@@ -6,7 +6,9 @@ An unofficial, original interactive 3D map of the HKUST(GZ) Nansha campus. It is
 
 ## 打开方式 · How to open
 
-浏览器不允许从 `file://` 加载 ES 模块，所以直接双击 `index.html` 打不开地图。请在仓库目录启动任意静态服务器：
+在线访问：<https://superyuh666.github.io/hkust-gz-campus-map/>（GitHub Pages，由 `main` 分支直接发布；根目录的 `.nojekyll` 让 Pages 原样提供所有文件）。
+
+本地打开：浏览器不允许从 `file://` 加载 ES 模块，所以直接双击 `index.html` 打不开地图。请在仓库目录启动任意静态服务器：
 
 ```bash
 cd /path/to/this/repo
