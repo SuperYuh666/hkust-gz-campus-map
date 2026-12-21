@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>香港科技大学（广州）三维校园地图 · HKUST(GZ) 3D Campus Map</title>
+  <meta name="description" content="香港科技大学（广州）南沙校区交互式三维校园地图（非官方示意）。An unofficial interactive 3D map of the HKUST(GZ) campus.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d5fa0'/%3E%3Crect x='11' y='30' width='12' height='23' fill='%23fff'/%3E%3Crect x='26' y='17' width='12' height='36' fill='%23fff'/%3E%3Crect x='41' y='26' width='12' height='27' fill='%23fff'/%3E%3Ccircle cx='47' cy='14' r='6' fill='%23e0483e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport" aria-label="三维校园场景"></div>
+
+  <header id="titlebar">
+    <button id="sidebar-toggle" type="button" title="显示 / 隐藏建筑列表" aria-label="显示或隐藏建筑列表">☰</button>
+    <div class="titles">
+      <h1>香港科技大学（广州）<span>三维校园地图</span></h1>
+      <p>HKUST(GZ) · 南沙校区 Nansha Campus · 交互式三维示意图（非官方）</p>
+    </div>
+  </header>
+
+  <aside id="sidebar" aria-label="建筑列表与图例">
+    <div class="search-wrap">
+      <input id="search" type="search" placeholder="搜索建筑 / 编号，如 E1、图书馆、宿舍 6A…" aria-label="搜索建筑">
+    </div>
+    <div id="feature-list"></div>
+    <div class="side-note">
+      <p><strong>说明：</strong>建筑平面位置与名称主要来自 OpenStreetMap 与学校官网，高度、立面、树木等为近似表达。<a href="#" id="note-link">查看数据来源与精度说明 →</a></p>
+    </div>
+  </aside>
+
+  <div id="toolbar" role="toolbar" aria-label="视图工具">
+    <button id="btn-reset" type="button" title="恢复默认视角">⟲ 重置视角</button>
+    <button id="btn-top" type="button" title="俯视（正北朝上）">▣ 俯视</button>
+    <button id="btn-walk" type="button" aria-pressed="false" title="以行人视角在校园内漫游">🚶 漫游模式</button>
+    <button id="btn-labels" type="button" class="on" aria-pressed="true" title="显示 / 隐藏名称标签">🏷 标签</button>
+    <button id="btn-trees" type="button" class="on" aria-pressed="true" title="显示 / 隐藏示意树木">🌳 树木</button>
+    <button id="btn-about" type="button" title="数据来源与精度说明">ⓘ 数据来源</button>
+  </div>
+
+  <section id="info" hidden aria-live="polite">
+    <button id="info-close" type="button" title="关闭" aria-label="关闭信息面板">×</button>
+    <div id="info-cat" class="chip"></div>
+    <h2 id="info-title"></h2>
+    <div id="info-en"></div>
+    <div id="info-code" class="code-badge"></div>
+    <p id="info-desc"></p>
+    <ul id="info-facts"></ul>
+    <div class="approx">
+      <h3>数据与精度</h3>
+      <p id="info-approx"></p>
+    </div>
+    <div class="srcs">
+      <h3>参考来源</h3>
+      <ul id="info-sources"></ul>
+    </div>
+    <button id="info-fly" type="button">◎ 定位到此处</button>
+  </section>
+
+  <div id="help">
+    <b>操作：</b>左键拖动 旋转 · 右键拖动 平移 · 滚轮 缩放 · 单击建筑 查看信息 · 双击 飞至建筑
+  </div>
+  <div id="walk-hint" hidden>
+    <b>漫游模式：</b>W A S D / 方向键 移动 · 按住鼠标拖动 环顾 · Shift 奔跑 · Q / E 转向 · Esc 退出
+  </div>
+
+  <button id="compass" type="button" title="点击朝向正北" aria-label="指北针，点击朝向正北">
+    <span id="compass-needle"><span class="n">北</span></span>
+  </button>
+  <div id="scalebar" aria-hidden="true"><div id="scalebar-bar"></div><span id="scalebar-text"></span></div>
+
+  <div id="tooltip" hidden></div>
+
+  <footer id="attribution">
+    地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> 贡献者（ODbL）· 原创三维示意，非官方地图
+  </footer>
+
+  <div id="about" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="about-title">
+    <div class="modal-card">
+      <button id="about-close" type="button" aria-label="关闭">×</button>
+      <div class="modal-body">
+        <h2 id="about-title">关于本地图 · 数据来源与精度说明</h2>
+        <p>本页面是根据公开资料制作的<strong>香港科技大学（广州）南沙校区</strong>原创三维示意地图，不是学校官方地图。模型中的几何体、材质与纹理均为程序生成，未使用任何校园照片、视频、标志或地图瓦片。</p>
+
+        <h3>校园概况</h3>
+        <table id="about-facts"></table>
+
+        <h3>哪些内容较准确</h3>
+        <ul>
+          <li><b>建筑平面位置与轮廓</b>：来自 OpenStreetMap 测绘（2026-12 快照），包括 W1–W4、E1–E4 八座科研翼楼、图书馆（C7）、行政大楼、C2 活动中心、中枢演讲厅、13 栋宿舍、7 栋教职工宿舍、体育馆、看台、能源中心等。</li>
+          <li><b>建筑名称与编号</b>：来自 OSM 与学校官网 / 学生指南 / 实验室名录；各楼内的实验室与设施信息均注明出处。</li>
+          <li><b>层数</b>：宿舍、翼楼、行政楼等的层数来自 OSM；体育馆高度（15.85 m）、田径场与游泳馆尺寸来自官网。</li>
+          <li><b>道路、河涌（四龙涌、占田涌、沙湾水道）、运动场地、校门编号与位置</b>：来自 OSM。</li>
+        </ul>
+
+        <h3>哪些内容是近似或推断</h3>
+        <ul>
+          <li><b>建筑高度</b>：多数按层数估算（翼楼按“6 层、最高约 31.5 m”估为 30 m）；图书馆、活动中心、中枢平台、连廊、能源 / 数据 / 消防中心的高度为估计。</li>
+          <li><b>立面与屋顶</b>：翼楼的白色水平遮阳百叶、屋顶光伏，行政楼的竹意象板材，活动中心与图书馆的绿化屋顶等，均依据官方 / 建筑师文字描述及照片做风格化表达，并非精确复原。</li>
+          <li><b>中央水道</b>：OSM 只测绘了北段；穿过图书馆拱门与中枢平台、南端水池的走向与宽度依据 KPF 照片与总图推断。</li>
+          <li><b>图书馆拱门</b>、<b>体育馆屋顶跑道</b>、<b>看台遮阳棚</b>、<b>红鸟日晷雕塑</b>：为示意造型。</li>
+          <li><b>树木与绿化</b>：沿道路、河涌和绿地程序化布置，仅为示意。</li>
+          <li><b>室外球场群</b>：依据 OSM 较新标注，未经官方资料逐一核实。</li>
+          <li><b>未包含</b>：室内布局、地下空间、二期及远期规划建筑（二期已于 2025 年 6 月动工，据维基百科）；校园北部空地为规划 / 预留用地。周边城市建筑仅少量示意。</li>
+        </ul>
+
+        <h3>参考来源（访问于 2026 年 12 月）</h3>
+        <ol id="about-sources"></ol>
+
+        <h3>许可与致谢</h3>
+        <ul>
+          <li>地理数据 © OpenStreetMap 贡献者，依 <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a> 授权；由其派生的 <code>js/data/campus-geo.js</code> 同样适用 ODbL。</li>
+          <li>三维渲染：<a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">three.js</a> r188（MIT），已本地打包于 <code>vendor/three/</code>。</li>
+          <li>建筑设计：KPF；工程：Arup；景观：James Corner Field Operations（据 BD+C）。本页与上述机构及学校无关联。</li>
+        </ul>
+        <p class="stats-line">本次场景：<span id="stats">生成中…</span></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <p>正在生成三维校园…</p>
+    <p class="sub">Building the 3D campus…</p>
+    <p id="file-hint" hidden>如果长时间停留在此页面：浏览器通常禁止从 <code>file://</code> 直接加载 ES 模块。请在项目目录运行 <code>python3 -m http.server 8000</code>，然后访问 <code>http://localhost:8000/</code>（详见 README）。</p>
+  </div>
+  <div id="fallback" class="modal" hidden>
+    <div class="modal-card small">
+      <h2>无法加载三维场景</h2>
+      <p>请确认浏览器支持 WebGL，并通过本地静态服务器打开本页面（例如在项目目录运行 <code>python3 -m http.server 8000</code> 后访问 <code>http://localhost:8000/</code>）。</p>
+      <p class="err"></p>
+    </div>
+  </div>
+
+  <script>
+    // Classic (non-module) script: explain what to do if ES modules cannot load (e.g. opened via file://).
+    (function () {
+      if (location.protocol === 'file:') document.getElementById('file-hint').hidden = false;
+      setTimeout(function () {
+        if (!window.__campusReady) document.getElementById('file-hint').hidden = false;
+      }, 6000);
+    })();
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

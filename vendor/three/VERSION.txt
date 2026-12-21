@@ -1,0 +1,8 @@
+three.js r188 (npm package three@0.188.0), MIT License (see LICENSE).
+Source tarball: https://registry.npmjs.org/three/-/three-0.188.0.tgz
+Integrity:      sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==
+Files copied unmodified:
+  build/three.module.js, build/three.core.js
+  examples/jsm/controls/OrbitControls.js      -> addons/controls/
+  examples/jsm/renderers/CSS2DRenderer.js     -> addons/renderers/
+  examples/jsm/utils/BufferGeometryUtils.js   -> addons/utils/
