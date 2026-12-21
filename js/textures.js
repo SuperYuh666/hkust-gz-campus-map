@@ -20,6 +20,9 @@ function canvasTexture(w, h, draw, { srgb = true, repeat = true } = {}) {
   return t;
 }
 
+/** Canvas texture drawn by `draw(g, w, h)` (sRGB, repeating, mipmapped). */
+export const makeCanvasTexture = canvasTexture;
+
 const glassGrad = (g, x0, y0, x1, y1, top, bottom) => {
   const gr = g.createLinearGradient(x0, y0, x1, y1);
   gr.addColorStop(0, top); gr.addColorStop(1, bottom);
@@ -30,17 +33,80 @@ const glassGrad = (g, x0, y0, x1, y1, top, bottom) => {
 export function makeFacades() {
   const F = {};
 
-  // Lab wings: recessed glass between white slab edges (fins are separate geometry).
-  F.lab = {
-    moduleW: 3.0, floorH: 4.8,
-    map: canvasTexture(128, 256, (g, w, h) => {
-      g.fillStyle = glassGrad(g, 0, 0, 0, h, '#86a3b4', '#5d7889');
+  // Lab wings (reference photos): curtain-wall glass recessed behind white sun-shading. The trays and
+  // vertical fins are real geometry (builders.js); this tile is only the glass with mullions and the
+  // dark ceiling zone under each slab.
+  F.labglass = {
+    moduleW: 1.5, floorH: 4.8,
+    map: canvasTexture(64, 256, (g, w, h) => {
+      g.fillStyle = glassGrad(g, 0, 0, 0, h, '#8ba6b5', '#5c7787');
       g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(255,255,255,0.10)';
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(w * 0.55, 0); g.lineTo(0, h * 0.6); g.fill();
-      g.fillStyle = '#eef1f2'; g.fillRect(0, h - 34, w, 34);            // slab edge
-      g.fillStyle = '#dfe4e6'; g.fillRect(0, 0, 5, h);                   // mullion
-      g.fillStyle = 'rgba(230,235,238,0.85)'; g.fillRect(0, h * 0.34, w, 3); // transom
+      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, 34, w, h * 0.35);
+      g.fillStyle = '#3c474f'; g.fillRect(0, 0, w, 34);                  // ceiling zone under the slab
+      g.fillStyle = '#d3d9dc'; g.fillRect(0, 0, 3, h);                   // mullion
+      g.fillStyle = 'rgba(214,221,225,0.85)'; g.fillRect(0, 96, w, 2);   // transom
+    }),
+  };
+
+  // Central hub, concourse links and the drum: storey-high glazing between the white bands.
+  F.hubglass = {
+    moduleW: 1.8, floorH: 4.8,
+    map: canvasTexture(64, 256, (g, w, h) => {
+      g.fillStyle = glassGrad(g, 0, 0, 0, h, '#7593a3', '#486473');
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.09)'; g.fillRect(0, 0, w * 0.45, h);
+      g.fillStyle = '#dde2e4'; g.fillRect(0, 0, 3, h);
+      g.fillStyle = 'rgba(222,228,231,0.85)'; g.fillRect(0, 52, w, 2);
+    }),
+  };
+
+  // Lantern at the centre of the drum: close-set white vertical fins over dark glass.
+  F.lantern = {
+    moduleW: 0.9, floorH: 4.0,
+    map: canvasTexture(64, 128, (g, w, h) => {
+      g.fillStyle = '#33424c'; g.fillRect(0, 0, w, h);
+      const gr = g.createLinearGradient(0, 0, w * 0.62, 0);
+      gr.addColorStop(0, '#f7f7f4'); gr.addColorStop(1, '#d6dad8');
+      g.fillStyle = gr; g.fillRect(0, 0, w * 0.62, h);
+    }),
+  };
+
+  // Library (reference photos): white vertical fins in front of dark glass, and a dark recessed band
+  // under every slab, which reads as horizontal stripes from a distance.
+  F.libfin = {
+    moduleW: 1.2, floorH: 4.4,
+    map: canvasTexture(64, 256, (g, w, h) => {
+      g.fillStyle = glassGrad(g, 0, 0, 0, h, '#435662', '#2b3a44');
+      g.fillRect(0, 0, w, h);
+      const band = Math.round(h * 0.3);
+      g.fillStyle = '#25313a'; g.fillRect(0, 0, w, band);
+      g.fillStyle = '#eceeec'; g.fillRect(0, 0, w, 7);                   // slab edge
+      const gr = g.createLinearGradient(4, 0, 4 + w * 0.56, 0);
+      gr.addColorStop(0, '#f8f8f5'); gr.addColorStop(1, '#d3d8d7');
+      g.fillStyle = gr; g.fillRect(4, band, w * 0.56, h - band);           // fin
+    }),
+  };
+
+  // Administration building (reference photos): white slab bands, glass and slender mullions.
+  F.admin = {
+    moduleW: 1.6, floorH: 3.45,
+    map: canvasTexture(64, 128, (g, w, h) => {
+      g.fillStyle = glassGrad(g, 0, 0, 0, h, '#7e98a7', '#506978');
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(0, 18, w, h * 0.3);
+      g.fillStyle = '#f1f1ed'; g.fillRect(0, 0, w, 18);                  // white band under the slab
+      g.fillStyle = '#e3e6e5'; g.fillRect(0, 0, 4, h);                   // mullion
+    }),
+  };
+
+  // Library rooftop volumes: light metal panels with a glazed strip.
+  F.pent = {
+    moduleW: 1.5, floorH: 4.4,
+    map: canvasTexture(64, 128, (g, w, h) => {
+      g.fillStyle = '#dadddc'; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(90,100,106,0.22)'; g.fillRect(0, 0, 2, h);
+      g.fillStyle = glassGrad(g, 0, 30, 0, 86, '#71899a', '#4b6170');
+      g.fillRect(0, 30, w, 56);
     }),
   };
 
@@ -72,50 +138,17 @@ export function makeFacades() {
     }),
   };
 
-  // Library: dark glass with fine vertical mullions.
-  F.glass = {
-    moduleW: 1.8, floorH: 4.5,
-    map: canvasTexture(64, 256, (g, w, h) => {
-      g.fillStyle = glassGrad(g, 0, 0, 0, h, '#4f6d7c', '#2c4351');
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, 0, w, h * 0.45);
-      g.fillStyle = '#b8c3c9'; g.fillRect(0, 0, 3, h);
-      g.fillStyle = '#9aa7ae'; g.fillRect(0, h - 10, w, 10);
-    }),
-  };
-
-  // Administration building: bamboo-like vertical panels with a glass band.
-  F.bamboo = {
-    moduleW: 2.4, floorH: 3.6,
-    map: canvasTexture(128, 192, (g, w, h) => {
-      const tones = ['#ece1c8', '#dcc8a0', '#f4ecda', '#e3d2ae', '#efe5cf'];
-      let x = 0, i = 0;
-      while (x < w) {
-        const sw = 10 + ((i * 7) % 3) * 6;
-        g.fillStyle = tones[i % tones.length];
-        g.fillRect(x, 0, sw, h);
-        g.fillStyle = 'rgba(120,95,60,0.18)'; g.fillRect(x + sw - 2, 0, 2, h);
-        for (let y = 18 + (i % 4) * 9; y < h; y += 46) { g.fillStyle = 'rgba(120,95,60,0.25)'; g.fillRect(x, y, sw, 2); } // nodes
-        x += sw; i++;
-      }
-      g.fillStyle = glassGrad(g, 0, 70, 0, 140, '#7d97a6', '#4c6474');
-      g.fillRect(0, 74, w, 64);
-      g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, 74, w, 10);
-    }),
-  };
-
-  // University Activity Center: jade/cream tile strips with tall slender windows.
+  // University Activity Center: slender beige-gold fins over glass (KPF: tiles and narrow windows that
+  // evoke bamboo; the colour follows the reference photos).
   F.uac = {
-    moduleW: 2.0, floorH: 5.0,
-    map: canvasTexture(96, 240, (g, w, h) => {
-      const tones = ['#d6e5cf', '#bcd4b4', '#e9f0e2', '#c9dcc0'];
-      for (let i = 0, x = 0; x < w; i++) {
-        const sw = 12;
-        g.fillStyle = tones[i % tones.length]; g.fillRect(x, 0, sw, h); x += sw;
-      }
-      g.fillStyle = glassGrad(g, 0, 30, 0, 210, '#6c8a90', '#3f5b63');
-      g.fillRect(40, 26, 18, 190);
-      g.fillStyle = '#f0f3ec'; g.fillRect(0, h - 10, w, 10);
+    moduleW: 1.1, floorH: 5.0,
+    map: canvasTexture(64, 256, (g, w, h) => {
+      g.fillStyle = glassGrad(g, 0, 0, 0, h, '#627a85', '#3e535d');
+      g.fillRect(0, 0, w, h);
+      const gr = g.createLinearGradient(0, 0, w * 0.6, 0);
+      gr.addColorStop(0, '#f0e5c9'); gr.addColorStop(1, '#cbb68b');
+      g.fillStyle = gr; g.fillRect(0, 0, w * 0.6, h);
+      g.fillStyle = '#ebe6da'; g.fillRect(0, h - 10, w, 10);
     }),
   };
 
@@ -173,6 +206,88 @@ export function makeFacades() {
     }),
   };
   return F;
+}
+
+// ------------------------------------------------------------------ night-time window light
+// One emissive tile per facade covers COLS x ROWS modules (one module = one window bay x one storey).
+// Each window is randomly lit or dark, so lit windows do not repeat in an obvious grid.
+// win: glazed area inside one module in canvas coordinates (0..1, y down), matching makeFacades().
+const NIGHT = {
+  dorm: { win: [0.2, 0.17, 0.8, 0.72], p: 0.58, cool: 0.15 },
+  faculty: { win: [0.17, 0.19, 0.78, 0.75], p: 0.5, cool: 0.1 },
+  labglass: { win: [0.05, 0.14, 1.0, 1.0], p: 0.4, cool: 0.6, run: [3, 6] },
+  hubglass: { win: [0.05, 0.0, 1.0, 1.0], p: 0.62, cool: 0.3, run: [2, 5] },
+  lantern: { win: [0.62, 0.0, 1.0, 1.0], p: 0.85, cool: 0.2, run: [4, 8] },
+  libfin: { win: [0.6, 0.3, 1.0, 1.0], p: 0.85, cool: 0.25, run: [4, 8] }, // the library opens until late
+  admin: { win: [0.07, 0.15, 1.0, 1.0], p: 0.32, cool: 0.45, run: [2, 4] },
+  uac: { win: [0.6, 0.0, 1.0, 0.96], p: 0.55, cool: 0.2 },
+  base: { win: [0.08, 0.13, 1.0, 1.0], p: 0.72, cool: 0.2 }, // ground-floor shops and lobbies
+  podium: { win: [0.03, 0.36, 1.0, 1.0], p: 0.6, cool: 0.35 },
+  generic: { win: [0.1, 0.25, 0.9, 0.66], p: 0.4, cool: 0.3 },
+  context: { win: [0.22, 0.25, 0.78, 0.72], p: 0.42, cool: 0.3 },
+};
+const WARM = ['#ffd9a1', '#ffcf8a', '#ffe4bd', '#fff0d4', '#ffc77a'];
+const COOL = ['#e4eeff', '#d6e5ff', '#f2f6ff'];
+
+export function makeNightWindows(cols = 8, rows = 8, cell = 32) {
+  const out = {};
+  let s = 4242;
+  const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (const [key, spec] of Object.entries(NIGHT)) {
+    const t = canvasTexture(cols * cell, rows * cell, (g) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, cols * cell, rows * cell);
+      const [x0, y0, x1, y1] = spec.win;
+      const [rMin, rMax] = spec.run || [1, 1]; // narrow curtain-wall bays light up a whole room at a time
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols;) {
+          const run = rMin + Math.floor(R() * (rMax - rMin + 1));
+          const lit = R() <= spec.p;
+          const pal = R() < spec.cool ? COOL : WARM;
+          const col = pal[Math.floor(R() * pal.length)];
+          const alpha = 0.55 + R() * 0.45, blind = R() < 0.25 ? 0.3 + R() * 0.4 : 0;
+          for (let k = 0; k < run && c < cols; k++, c++) {
+            if (!lit) continue;
+            const cx = c * cell, cy = r * cell;
+            g.globalAlpha = alpha;
+            const gr = g.createLinearGradient(0, cy + y0 * cell, 0, cy + y1 * cell);
+            gr.addColorStop(0, col); gr.addColorStop(1, '#ffffff');
+            g.fillStyle = gr;
+            g.fillRect(cx + x0 * cell, cy + y0 * cell, (x1 - x0) * cell, (y1 - y0) * cell);
+            // a drawn blind on some windows
+            if (blind) { g.globalAlpha = 0.55; g.fillStyle = '#000'; g.fillRect(cx + x0 * cell, cy + y0 * cell, (x1 - x0) * cell, (y1 - y0) * cell * blind); }
+          }
+        }
+      }
+      g.globalAlpha = 1;
+    });
+    t.repeat.set(1 / cols, 1 / rows);
+    out[key] = t;
+  }
+  return out;
+}
+
+/** Non-repeating canvas texture for a painted plan (e.g. the hub's landscaped roof). */
+export function makePlanTexture(w, h, draw) {
+  const t = canvasTexture(w, h, draw, { repeat: false });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+/** Soft radial falloff used for lamp glows and light pools. */
+export function makeGlowTexture(size = 128, falloff = 2.2) {
+  return canvasTexture(size, size, (g, w) => {
+    const img = g.createImageData(w, w);
+    for (let y = 0; y < w; y++)
+      for (let x = 0; x < w; x++) {
+        const d = Math.hypot(x + 0.5 - w / 2, y + 0.5 - w / 2) / (w / 2);
+        const a = Math.max(0, 1 - d);
+        const v = Math.pow(a, falloff) * 255;
+        const i = (y * w + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+        img.data[i + 3] = v;
+      }
+    g.putImageData(img, 0, 0);
+  }, { repeat: false });
 }
 
 export function makeNoiseTexture(base, amp = 14, size = 128, seed = 7) {

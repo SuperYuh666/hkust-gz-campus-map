@@ -2,11 +2,16 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>香港科技大学（广州）三维校园地图 · HKUST(GZ) 3D Campus Map</title>
-  <meta name="description" content="香港科技大学（广州）南沙校区交互式三维校园地图（非官方示意）。An unofficial interactive 3D map of the HKUST(GZ) campus.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d5fa0'/%3E%3Crect x='11' y='30' width='12' height='23' fill='%23fff'/%3E%3Crect x='26' y='17' width='12' height='36' fill='%23fff'/%3E%3Crect x='41' y='26' width='12' height='27' fill='%23fff'/%3E%3Ccircle cx='47' cy='14' r='6' fill='%23e0483e'/%3E%3C/svg%3E">
+  <meta name="description" content="香港科技大学（广州）南沙校区交互式三维校园地图（非官方示意）：真实太阳轨迹的昼夜光照、建筑信息与数据来源。An unofficial interactive 3D map of the HKUST(GZ) campus.">
+  <meta name="theme-color" content="#dfe9f1">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232a6fb8'/%3E%3Cstop offset='1' stop-color='%23174b86'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Crect x='12' y='31' width='11' height='21' rx='1.5' fill='%23fff'/%3E%3Crect x='26.5' y='18' width='11' height='34' rx='1.5' fill='%23fff'/%3E%3Crect x='41' y='26' width='11' height='26' rx='1.5' fill='%23fff' opacity='.85'/%3E%3Ccircle cx='47' cy='14' r='5.5' fill='%23f0b54a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="modulepreload" href="vendor/three/build/three.core.js">
+  <link rel="modulepreload" href="vendor/three/build/three.module.js">
+  <link rel="modulepreload" href="js/data/campus-geo.js">
   <script type="importmap">
     {
       "imports": {
@@ -17,67 +22,155 @@
   </script>
 </head>
 <body>
+  <!-- icon sprite (original line icons, 24 x 24) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></symbol>
+      <symbol id="i-top" viewBox="0 0 24 24"><path d="M12 3.5 20.5 8 12 12.5 3.5 8z"/><path d="M3.5 12 12 16.5 20.5 12"/><path d="M3.5 16 12 20.5 20.5 16"/></symbol>
+      <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.7"/><path d="M11.8 8.2 9.6 13.4l3 2.6.8 4.8"/><path d="M11.8 8.2l3.1 3.1 2.8.6"/><path d="M11.4 9.2 8 10.4l-1.3 3"/><path d="M9.6 13.4 8 20.5"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0z"/><circle cx="8.3" cy="8.3" r="1.4"/></symbol>
+      <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 21v-5.5"/><path d="M12 2.8a4.6 4.6 0 0 0-4.5 5.4A4.3 4.3 0 0 0 8.8 16.4h6.4a4.3 4.3 0 0 0 1.3-8.2A4.6 4.6 0 0 0 12 2.8z"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.5"/><path d="M12 7.6v.1" stroke-width="2.4"/></symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke-linejoin="round"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="2.6"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h5.5v15.5H6a1.5 1.5 0 0 0-1.5 1.5z"/><path d="M19.5 5.5A1.5 1.5 0 0 0 18 4h-5.5v15.5H18a1.5 1.5 0 0 1 1.5 1.5z"/></symbol>
+    </defs>
+  </svg>
+
   <div id="viewport" aria-label="三维校园场景"></div>
 
-  <header id="titlebar">
-    <button id="sidebar-toggle" type="button" title="显示 / 隐藏建筑列表" aria-label="显示或隐藏建筑列表">☰</button>
-    <div class="titles">
-      <h1>香港科技大学（广州）<span>三维校园地图</span></h1>
-      <p>HKUST(GZ) · 南沙校区 Nansha Campus · 交互式三维示意图（非官方）</p>
+  <header id="titlebar" class="glass">
+    <button id="sidebar-toggle" class="icon-btn" type="button" title="显示 / 隐藏建筑列表" aria-label="显示或隐藏建筑列表" aria-controls="sidebar" aria-expanded="true">
+      <svg class="ic"><use href="#i-menu"/></svg>
+    </button>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6fb8"/><stop offset="1" stop-color="#174b86"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lg)"/><rect x="12" y="31" width="11" height="21" rx="1.5" fill="#fff"/><rect x="26.5" y="18" width="11" height="34" rx="1.5" fill="#fff"/><rect x="41" y="26" width="11" height="26" rx="1.5" fill="#fff" opacity=".85"/><circle cx="47" cy="14" r="5.5" fill="#f0b54a"/></svg>
+      <div class="titles">
+        <h1>香港科技大学（广州）</h1>
+        <p title="HKUST(GZ) · Nansha Campus"><b>三维校园地图</b><span class="sep"></span><span class="en">HKUST(GZ)</span></p>
+      </div>
     </div>
   </header>
 
-  <aside id="sidebar" aria-label="建筑列表与图例">
+  <aside id="sidebar" class="glass" aria-label="建筑列表与图例">
     <div class="search-wrap">
-      <input id="search" type="search" placeholder="搜索建筑 / 编号，如 E1、图书馆、宿舍 6A…" aria-label="搜索建筑">
+      <svg class="ic search-ic"><use href="#i-search"/></svg>
+      <input id="search" type="search" placeholder="搜索建筑、编号，如 E1、图书馆、6A" aria-label="搜索建筑" autocomplete="off" spellcheck="false">
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
     </div>
-    <div id="feature-list"></div>
+    <div id="search-meta" class="search-meta" hidden></div>
+    <div id="feature-list" role="list"></div>
+    <div id="search-empty" class="search-empty" hidden>
+      <svg class="ic"><use href="#i-search"/></svg>
+      <p>没有找到匹配的建筑</p>
+      <span>试试编号（W3、C2、5B）或中英文名称</span>
+    </div>
     <div class="side-note">
-      <p><strong>说明：</strong>建筑平面位置与名称主要来自 OpenStreetMap 与学校官网，高度、立面、树木等为近似表达。<a href="#" id="note-link">查看数据来源与精度说明 →</a></p>
+      <p>平面位置与名称来自 OpenStreetMap 与学校官网；高度、立面、树木与光照为近似表达。</p>
+      <a href="#" id="note-link">数据来源与精度说明 <span aria-hidden="true">→</span></a>
     </div>
   </aside>
 
-  <div id="toolbar" role="toolbar" aria-label="视图工具">
-    <button id="btn-reset" type="button" title="恢复默认视角">⟲ 重置视角</button>
-    <button id="btn-top" type="button" title="俯视（正北朝上）">▣ 俯视</button>
-    <button id="btn-walk" type="button" aria-pressed="false" title="以行人视角在校园内漫游">🚶 漫游模式</button>
-    <button id="btn-labels" type="button" class="on" aria-pressed="true" title="显示 / 隐藏名称标签">🏷 标签</button>
-    <button id="btn-trees" type="button" class="on" aria-pressed="true" title="显示 / 隐藏示意树木">🌳 树木</button>
-    <button id="btn-about" type="button" title="数据来源与精度说明">ⓘ 数据来源</button>
-  </div>
+  <nav id="toolbar" class="glass" role="toolbar" aria-label="视图工具">
+    <button id="btn-reset" class="tb-btn" type="button" title="恢复默认视角（R）"><svg class="ic"><use href="#i-reset"/></svg><span>重置</span></button>
+    <button id="btn-top" class="tb-btn" type="button" title="俯视，正北朝上（T）"><svg class="ic"><use href="#i-top"/></svg><span>俯视</span></button>
+    <i class="tb-sep" aria-hidden="true"></i>
+    <button id="btn-walk" class="tb-btn walk-only" type="button" aria-pressed="false" title="以行人视角在校园内漫游"><svg class="ic"><use href="#i-walk"/></svg><span>漫游</span></button>
+    <i class="tb-sep walk-only" aria-hidden="true"></i>
+    <button id="btn-labels" class="tb-btn on" type="button" aria-pressed="true" title="显示 / 隐藏名称标签（L）"><svg class="ic"><use href="#i-tag"/></svg><span>标签</span></button>
+    <button id="btn-trees" class="tb-btn on" type="button" aria-pressed="true" title="显示 / 隐藏示意树木"><svg class="ic"><use href="#i-tree"/></svg><span>树木</span></button>
+    <button id="btn-light" class="tb-btn" type="button" aria-expanded="false" aria-controls="lightpanel" title="光照与时间：真实太阳轨迹、昼夜变化"><svg class="ic" id="btn-light-ic"><use href="#i-sun"/></svg><span id="btn-light-label">10:00</span></button>
+    <i class="tb-sep" aria-hidden="true"></i>
+    <button id="btn-about" class="tb-btn" type="button" title="数据来源与精度说明"><svg class="ic"><use href="#i-info"/></svg><span>关于</span></button>
+  </nav>
 
-  <section id="info" hidden aria-live="polite">
-    <button id="info-close" type="button" title="关闭" aria-label="关闭信息面板">×</button>
-    <div id="info-cat" class="chip"></div>
-    <h2 id="info-title"></h2>
-    <div id="info-en"></div>
-    <div id="info-code" class="code-badge"></div>
-    <p id="info-desc"></p>
-    <ul id="info-facts"></ul>
-    <div class="approx">
-      <h3>数据与精度</h3>
-      <p id="info-approx"></p>
+  <section id="lightpanel" class="glass popover" aria-label="光照与时间" aria-hidden="true">
+    <header class="pop-head">
+      <div class="pop-title"><svg class="ic"><use href="#i-sun"/></svg>光照与时间<span id="lp-phase" class="phase"></span></div>
+      <button id="lp-close" class="icon-btn sm" type="button" aria-label="关闭光照面板"><svg class="ic"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="lp-clock">
+      <button id="lp-play" class="play-btn" type="button" aria-label="播放一天中的光照变化" aria-pressed="false"><svg class="ic"><use href="#i-play"/></svg></button>
+      <div class="lp-time"><strong id="lp-time">10:00</strong><span id="lp-date"></span></div>
+      <button id="lp-now" class="chip-btn" type="button" title="切换到校园当地的当前时间（北京时间）">现在</button>
     </div>
-    <div class="srcs">
-      <h3>参考来源</h3>
-      <ul id="info-sources"></ul>
+    <div class="lp-slider">
+      <div id="lp-daybar" class="lp-daybar" aria-hidden="true"></div>
+      <input id="lp-range" type="range" min="0" max="24" step="0.05" value="10" aria-label="一天中的时间">
+      <div class="lp-ticks" aria-hidden="true"><span>0时</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
     </div>
-    <button id="info-fly" type="button">◎ 定位到此处</button>
+    <div class="seg" id="lp-presets" role="group" aria-label="时间预设"></div>
+    <div class="seg seg-sm" id="lp-seasons" role="group" aria-label="日期"></div>
+    <div class="lp-foot">
+      <label class="switch"><input id="lp-shadows" type="checkbox" checked><i aria-hidden="true"></i>投射阴影</label>
+      <span id="lp-readout" class="lp-readout"></span>
+    </div>
   </section>
 
-  <div id="help">
-    <b>操作：</b>左键拖动 旋转 · 右键拖动 平移 · 滚轮 缩放 · 单击建筑 查看信息 · 双击 飞至建筑
-  </div>
-  <div id="walk-hint" hidden>
-    <b>漫游模式：</b>W A S D / 方向键 移动 · 按住鼠标拖动 环顾 · Shift 奔跑 · Q / E 转向 · Esc 退出
+  <section id="info" class="glass" aria-live="polite" aria-hidden="true">
+    <div class="info-scroll">
+      <header class="info-head">
+        <span id="info-cat" class="cat-chip"><i></i><span></span></span>
+        <button id="info-close" class="icon-btn sm" type="button" title="关闭（Esc）" aria-label="关闭信息面板"><svg class="ic"><use href="#i-close"/></svg></button>
+      </header>
+      <h2 id="info-title"></h2>
+      <div id="info-en"></div>
+      <div id="info-meta" class="meta-row"></div>
+      <p id="info-desc"></p>
+      <ul id="info-facts" class="facts"></ul>
+      <div class="approx">
+        <h3><svg class="ic"><use href="#i-info"/></svg>数据与精度</h3>
+        <p id="info-approx"></p>
+      </div>
+      <div class="srcs">
+        <h3><svg class="ic"><use href="#i-book"/></svg>参考来源</h3>
+        <ol id="info-sources"></ol>
+      </div>
+    </div>
+    <footer class="info-actions">
+      <button id="info-fly" class="btn primary" type="button"><svg class="ic"><use href="#i-locate"/></svg>飞到这里</button>
+      <button id="info-walk" class="btn walk-only" type="button"><svg class="ic"><use href="#i-walk"/></svg>从这里漫游</button>
+      <button id="info-share" class="btn icon" type="button" title="复制此建筑的链接" aria-label="复制此建筑的链接"><svg class="ic"><use href="#i-link"/></svg></button>
+    </footer>
+  </section>
+
+  <div id="hint" class="glass">
+    <span id="hint-orbit" class="hint-body"></span>
+    <span id="hint-walk" class="hint-body" hidden><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>移动<i></i>拖动 环顾<i></i><kbd>Shift</kbd>奔跑<i></i><kbd>Q</kbd><kbd>E</kbd>转向<i></i><kbd>Esc</kbd>退出</span>
+    <button id="hint-close" class="icon-btn xs" type="button" aria-label="关闭操作提示"><svg class="ic"><use href="#i-close"/></svg></button>
   </div>
 
-  <button id="compass" type="button" title="点击朝向正北" aria-label="指北针，点击朝向正北">
-    <span id="compass-needle"><span class="n">北</span></span>
-  </button>
-  <div id="scalebar" aria-hidden="true"><div id="scalebar-bar"></div><span id="scalebar-text"></span></div>
+  <div id="navctl">
+    <button id="compass" class="glass" type="button" title="点击朝向正北（N）" aria-label="指北针，点击朝向正北">
+      <svg id="compass-dial" viewBox="0 0 48 48" aria-hidden="true">
+        <g class="ticks"><path d="M24 4.5v3M24 40.5v3M4.5 24h3M40.5 24h3"/><path d="M10.2 10.2l1.6 1.6M36.2 36.2l1.6 1.6M10.2 37.8l1.6-1.6M36.2 11.8l1.6-1.6" opacity=".55"/></g>
+        <path class="needle-n" d="M24 9.5 28.2 24h-8.4z"/>
+        <path class="needle-s" d="M24 38.5 19.8 24h8.4z"/>
+        <circle cx="24" cy="24" r="2.2" fill="#fff" stroke="rgba(20,32,44,.35)" stroke-width="1"/>
+        <text x="24" y="4.2" text-anchor="middle" class="n">N</text>
+      </svg>
+    </button>
+    <div class="zoom glass" role="group" aria-label="缩放">
+      <button id="zoom-in" type="button" title="放大（+）" aria-label="放大"><svg class="ic"><use href="#i-plus"/></svg></button>
+      <i aria-hidden="true"></i>
+      <button id="zoom-out" type="button" title="缩小（−）" aria-label="缩小"><svg class="ic"><use href="#i-minus"/></svg></button>
+    </div>
+  </div>
+  <div id="scalebar" aria-hidden="true"><span id="scalebar-text"></span><div id="scalebar-bar"><i></i><i></i></div></div>
 
-  <div id="tooltip" hidden></div>
+  <div id="tooltip" role="tooltip"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <footer id="attribution">
     地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> 贡献者（ODbL）· 原创三维示意，非官方地图
@@ -85,35 +178,54 @@
 
   <div id="about" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="about-title">
     <div class="modal-card">
-      <button id="about-close" type="button" aria-label="关闭">×</button>
+      <button id="about-close" class="icon-btn" type="button" aria-label="关闭"><svg class="ic"><use href="#i-close"/></svg></button>
       <div class="modal-body">
-        <h2 id="about-title">关于本地图 · 数据来源与精度说明</h2>
-        <p>本页面是根据公开资料制作的<strong>香港科技大学（广州）南沙校区</strong>原创三维示意地图，不是学校官方地图。模型中的几何体、材质与纹理均为程序生成，未使用任何校园照片、视频、标志或地图瓦片。</p>
+        <div class="about-hero">
+          <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="url(#lg)"/><rect x="12" y="31" width="11" height="21" rx="1.5" fill="#fff"/><rect x="26.5" y="18" width="11" height="34" rx="1.5" fill="#fff"/><rect x="41" y="26" width="11" height="26" rx="1.5" fill="#fff" opacity=".85"/><circle cx="47" cy="14" r="5.5" fill="#f0b54a"/></svg>
+          <div>
+            <h2 id="about-title">关于本地图 · 数据来源与精度说明</h2>
+            <p class="lead">本页面是根据公开资料制作的<strong>香港科技大学（广州）南沙校区</strong>原创三维示意地图，不是学校官方地图。模型中的几何体、材质与纹理均为程序生成，未使用任何校园照片、视频、标志或地图瓦片。</p>
+          </div>
+        </div>
 
         <h3>校园概况</h3>
         <table id="about-facts"></table>
 
-        <h3>哪些内容较准确</h3>
-        <ul>
-          <li><b>建筑平面位置与轮廓</b>：来自 OpenStreetMap 测绘（2026-12 快照），包括 W1–W4、E1–E4 八座科研翼楼、图书馆（C7）、行政大楼、C2 活动中心、中枢演讲厅、13 栋宿舍、7 栋教职工宿舍、体育馆、看台、能源中心等。</li>
-          <li><b>建筑名称与编号</b>：来自 OSM 与学校官网 / 学生指南 / 实验室名录；各楼内的实验室与设施信息均注明出处。</li>
-          <li><b>层数</b>：宿舍、翼楼、行政楼等的层数来自 OSM；体育馆高度（15.85 m）、田径场与游泳馆尺寸来自官网。</li>
-          <li><b>道路、河涌（四龙涌、占田涌、沙湾水道）、运动场地、校门编号与位置</b>：来自 OSM。</li>
-        </ul>
+        <div class="cols">
+          <section>
+            <h3>哪些内容较准确</h3>
+            <ul>
+              <li><b>建筑平面位置与轮廓</b>：来自 OpenStreetMap 测绘（2026-12 快照），包括 W1–W4、E1–E4 八座科研翼楼、图书馆（C7）、行政大楼、C2 活动中心、中枢演讲厅、13 栋宿舍、7 栋教职工宿舍、体育馆、看台、能源中心等。</li>
+              <li><b>建筑名称与编号</b>：来自 OSM 与学校官网 / 学生指南 / 实验室名录；各楼内的实验室与设施信息均注明出处。</li>
+              <li><b>层数</b>：宿舍、翼楼、行政楼等的层数来自 OSM；体育馆高度（15.85 m）、田径场与游泳馆尺寸来自官网。</li>
+              <li><b>道路、河涌（四龙涌、占田涌、沙湾水道）、运动场地、校门编号与位置</b>：来自 OSM。</li>
+              <li><b>太阳位置</b>：按校园经纬度与北京时间，用 NOAA 简化太阳位置公式计算，阴影方向与长度随日期和时刻变化。</li>
+            </ul>
+          </section>
+          <section>
+            <h3>哪些内容是近似或推断</h3>
+            <ul>
+              <li><b>建筑高度</b>：多数按层数估算（翼楼按“6 层、最高约 31.5 m”估为 30 m）；图书馆、活动中心、中枢平台、连廊、能源 / 数据 / 消防中心的高度为估计。</li>
+              <li><b>立面与屋顶</b>：翼楼每层出挑的白色遮阳板与竖向鳍片、靠中枢一端的逐层退台和屋顶深灰色机房，中枢平台的白色弧形腰带、屋顶草坪与跑道环和鼓楼，图书馆的白色竖向鳍片与椭圆窗洞，行政楼的白色楼板带，活动中心的绿化坡屋顶等，均依据官方 / 建筑师文字描述、实景照片与卫星影像做风格化表达，并非精确复原。照片与卫星影像只用作参考，未在本应用中使用或分发。</li>
+              <li><b>中央水道</b>：OSM 只测绘了北段；穿过图书馆拱门与中枢平台、南端水池的走向与宽度依据 KPF 照片与总图推断。</li>
+              <li><b>图书馆拱门</b>、<b>体育馆屋顶跑道</b>、<b>看台遮阳棚</b>、<b>红鸟日晷雕塑</b>：为示意造型。</li>
+              <li><b>树木、路灯与夜间窗灯</b>：沿道路、河涌和绿地程序化布置，仅为示意；夜景中亮灯的窗户是随机的。</li>
+              <li><b>嗨呗天地（W1 首层 High Bay）</b>：位置（W1 首层）来自开放日通知，面积约 950 m² 来自 reMIX；在 W1 内的具体位置、入口与看台朝向是按面积与轮廓推断的。室内的通高中庭、大楼梯与看台、LED 圆柱、展柜与 LED 屏、车道、无人机网与玻璃水池依据 reMIX 轴测图与 gooood 的说明和照片示意，尺寸与家具为估计。</li>
+              <li><b>室外球场群</b>：依据 OSM 较新标注，未经官方资料逐一核实。</li>
+              <li><b>未包含</b>：除嗨呗天地外的室内布局、地下空间、二期及远期规划建筑（二期已于 2025 年 6 月动工，据维基百科）；校园北部空地为规划 / 预留用地。周边城市建筑仅少量示意。</li>
+            </ul>
+          </section>
+        </div>
 
-        <h3>哪些内容是近似或推断</h3>
-        <ul>
-          <li><b>建筑高度</b>：多数按层数估算（翼楼按“6 层、最高约 31.5 m”估为 30 m）；图书馆、活动中心、中枢平台、连廊、能源 / 数据 / 消防中心的高度为估计。</li>
-          <li><b>立面与屋顶</b>：翼楼的白色水平遮阳百叶、屋顶光伏，行政楼的竹意象板材，活动中心与图书馆的绿化屋顶等，均依据官方 / 建筑师文字描述及照片做风格化表达，并非精确复原。</li>
-          <li><b>中央水道</b>：OSM 只测绘了北段；穿过图书馆拱门与中枢平台、南端水池的走向与宽度依据 KPF 照片与总图推断。</li>
-          <li><b>图书馆拱门</b>、<b>体育馆屋顶跑道</b>、<b>看台遮阳棚</b>、<b>红鸟日晷雕塑</b>：为示意造型。</li>
-          <li><b>树木与绿化</b>：沿道路、河涌和绿地程序化布置，仅为示意。</li>
-          <li><b>室外球场群</b>：依据 OSM 较新标注，未经官方资料逐一核实。</li>
-          <li><b>未包含</b>：室内布局、地下空间、二期及远期规划建筑（二期已于 2025 年 6 月动工，据维基百科）；校园北部空地为规划 / 预留用地。周边城市建筑仅少量示意。</li>
-        </ul>
+        <h3>操作与快捷键</h3>
+        <div class="keys">
+          <div><kbd>左键拖动</kbd>旋转</div><div><kbd>右键拖动</kbd>平移</div><div><kbd>滚轮</kbd>缩放</div><div><kbd>双击</kbd>飞至建筑</div>
+          <div><kbd>/</kbd>搜索</div><div><kbd>R</kbd>重置视角</div><div><kbd>T</kbd>俯视</div><div><kbd>N</kbd>朝北</div>
+          <div><kbd>L</kbd>标签</div><div><kbd>+</kbd><kbd>−</kbd>缩放</div><div><kbd>[</kbd><kbd>]</kbd>时间 ∓ 半小时</div><div><kbd>Esc</kbd>关闭 / 退出</div>
+        </div>
 
         <h3>参考来源（访问于 2026 年 12 月）</h3>
-        <ol id="about-sources"></ol>
+        <ol id="about-sources" class="src-list"></ol>
 
         <h3>许可与致谢</h3>
         <ul>
@@ -127,15 +239,19 @@
   </div>
 
   <div id="loading">
-    <div class="spinner"></div>
-    <p>正在生成三维校园…</p>
-    <p class="sub">Building the 3D campus…</p>
-    <p id="file-hint" hidden>如果长时间停留在此页面：浏览器通常禁止从 <code>file://</code> 直接加载 ES 模块。请在项目目录运行 <code>python3 -m http.server 8000</code>，然后访问 <code>http://localhost:8000/</code>（详见 README）。</p>
+    <div class="load-card">
+      <div class="load-mark" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+      <h2>香港科技大学（广州）</h2>
+      <p class="load-sub">三维校园地图 · HKUST(GZ) 3D Campus Map</p>
+      <div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="load-fill"></i></div>
+      <p id="load-stage">加载资源…</p>
+      <p id="file-hint" hidden>如果长时间停留在此页面：浏览器通常禁止从 <code>file://</code> 直接加载 ES 模块。请在项目目录运行 <code>python3 -m http.server 8000</code>，然后访问 <code>http://localhost:8000/</code>（详见 README）。</p>
+    </div>
   </div>
   <div id="fallback" class="modal" hidden>
     <div class="modal-card small">
       <h2>无法加载三维场景</h2>
-      <p>请确认浏览器支持 WebGL，并通过本地静态服务器打开本页面（例如在项目目录运行 <code>python3 -m http.server 8000</code> 后访问 <code>http://localhost:8000/</code>）。</p>
+      <p>请确认浏览器支持 WebGL 2，并通过本地静态服务器打开本页面（例如在项目目录运行 <code>python3 -m http.server 8000</code> 后访问 <code>http://localhost:8000/</code>）。</p>
       <p class="err"></p>
     </div>
   </div>
@@ -146,7 +262,8 @@
       if (location.protocol === 'file:') document.getElementById('file-hint').hidden = false;
       setTimeout(function () {
         if (!window.__campusReady) document.getElementById('file-hint').hidden = false;
-      }, 6000);
+      }, 8000);
+      if (window.matchMedia && window.matchMedia('(max-width: 820px)').matches) document.body.classList.add('sidebar-collapsed');
     })();
   </script>
   <script type="module" src="js/main.js"></script>
