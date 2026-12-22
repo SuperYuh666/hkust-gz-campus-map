@@ -6,15 +6,67 @@ import {
   ringArea, ringCentroid, pointInRing, pointInPolygon, bbox, distToSegment, tidyRing, offsetRing, obb, convexHull,
   clipHalfPlane, lineRingIntersections, sampleAlong, rng, SpatialGrid,
 } from './geo-utils.js';
-import { makeFacades, makeCourts, makeNoiseTexture, makeWaterNormal, makeNightWindows, makeGlowTexture, makePlanTexture } from './textures.js';
+import { makeFacades, makeCourts, makeNoiseTexture, makeWaterNormal, makeNightWindows, makeGlowTexture, makePlanTexture, makeBattenTexture } from './textures.js';
 import { SHARED, patchGround, patchBuilding } from './materials.js';
 import {
   prismGeometry, flatGeometry, ribbonArrays, arraysToGeometry, newArrays, ccwRing, cwRing, ringHit, clippedPart, insetRing,
-  ellipseRing, roundedRectRing, asGroup, mergeByGroup, bandGeometry, edgeBoxes, finsAlong,
+  ellipseRing, roundedRectRing, asGroup, mergeByGroup, bandGeometry, edgeBoxes, finsAlong, flipFaces,
 } from './geometry.js';
 import { buildHighBay, HALL_CUT } from './highbay.js';
+import { MASSING } from './data/massing.js';
 
 const _UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Centre of a curved bar: the point from which the vertices split into an inner and an outer arc of near-constant radius
+ * (smallest spread of distance within each arc), found by a coarse-to-fine grid search from the least-squares circle.
+ */
+function circleCentre(ring) {
+  const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
+  for (const [x, y] of ring) { // algebraic circle fit: x^2 + y^2 + D x + E y + F = 0
+    const r = [x, y, 1], z = -(x * x + y * y);
+    for (let i = 0; i < 3; i++) { b[i] += r[i] * z; for (let j = 0; j < 3; j++) A[i][j] += r[i] * r[j]; }
+  }
+  for (let i = 0; i < 3; i++) {
+    let p = i; for (let k = i + 1; k < 3; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+    [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+    for (let k = 0; k < 3; k++) if (k !== i) { const f = A[k][i] / A[i][i]; for (let j = i; j < 3; j++) A[k][j] -= f * A[i][j]; b[k] -= f * b[i]; }
+  }
+  let c = [-b[0] / A[0][0] / 2, -b[1] / A[1][1] / 2];
+  const spread = (cx, cy) => {
+    const d = ring.map((p) => Math.hypot(p[0] - cx, p[1] - cy));
+    const mid = (Math.min(...d) + Math.max(...d)) / 2;
+    let s = 0;
+    for (const g of [d.filter((v) => v < mid), d.filter((v) => v >= mid)]) {
+      if (!g.length) continue;
+      const m = g.reduce((a, v) => a + v, 0) / g.length;
+      s += g.reduce((a, v) => a + (v - m) ** 2, 0);
+    }
+    return s;
+  };
+  for (const step of [2, 0.5, 0.1]) {
+    let best = [spread(c[0], c[1]), c];
+    for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
+      const q = [c[0] + i * step, c[1] + j * step], v = spread(q[0], q[1]);
+      if (v < best[0]) best = [v, q];
+    }
+    c = best[1];
+  }
+  return c;
+}
+
+/** Height zones of a footprint measured from the 3DGS capture (data/massing.js): [{ ring, h }], or null. */
+function massingZones(key, outer, holes) {
+  const zones = key && !holes.length ? MASSING[key] : null;
+  if (!zones) return null;
+  const out = [];
+  for (const z of zones) {
+    let r = outer;
+    for (const [nx, ny, t] of z.cuts || []) r = clipHalfPlane(r, nx * t, ny * t, nx, ny);
+    if (r.length >= 3 && Math.abs(ringArea(r)) > 8) out.push({ ring: tidyRing(r, 0.3), h: z.h });
+  }
+  return out.length ? out : null;
+}
 
 // Vertical layering of flat surfaces (metres) + polygon offset to avoid z-fighting.
 const LAYER = { landuse: 0.02, campus: 0.04, green: 0.07, stone: 0.085, water: 0.095, canal: 0.1, paving: 0.11, sport: 0.12, court: 0.135, road: 0.15, path: 0.17, mark: 0.2 };
@@ -104,6 +156,35 @@ function lumpyCrown(radius, detail, seed) {
 }
 
 // ------------------------------------------------------------------------------------------
+/**
+ * Tapered blade swept along a smooth curve through `points` (THREE.Vector3): ring radius radiusAt(t), t = 0..1 from the
+ * first point, flattened across the curve by `flat` (1 = round).
+ */
+function sweptBlade(points, radiusAt, flat = 1, segs = 28, sides = 10) {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const fr = curve.computeFrenetFrames(segs, false);
+  const pos = [], idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs, p = curve.getPointAt(t), r = radiusAt(t), N = fr.normals[i], B = fr.binormals[i];
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * Math.PI * 2, cx = Math.cos(a) * r * flat, cy = Math.sin(a) * r;
+      pos.push(p.x + N.x * cx + B.x * cy, p.y + N.y * cx + B.y * cy, p.z + N.z * cx + B.z * cy);
+    }
+  }
+  for (let i = 0; i < segs; i++) for (let k = 0; k < sides; k++) {
+    const a = i * sides + k, b = i * sides + ((k + 1) % sides), c2 = a + sides, d = b + sides;
+    idx.push(a, b, c2, b, d, c2); // outward: (ring step) x (along the curve)
+  }
+  const tip = pos.length / 3, end = curve.getPointAt(1); // close the tip
+  pos.push(end.x, end.y, end.z);
+  for (let k = 0; k < sides; k++) idx.push(segs * sides + k, segs * sides + ((k + 1) % sides), tip);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export class CampusBuilder {
   constructor(scene, GEO, FEATURES, CATEGORIES) {
     this.scene = scene;
@@ -132,7 +213,7 @@ export class CampusBuilder {
     for (const g of Object.values(this.groups)) scene.add(g);
     this.mechMatrices = []; // dark grey rooftop plant rooms
     this.ahuMatrices = []; // light grey rooftop units and ducts
-    this.planterMatrices = []; // planters on stepped terraces
+    this.parapetMatrices = []; // white roof parapets of the residences
     this.hosted = new Map(FEATURES.filter((f) => f.host).map((f) => [f.host, f])); // wing key -> interior feature inside it
     this.walkItems = new Map(); // key -> walk-mode footprint item (interiors cut holes into it)
     this.interiors = []; // walkable interiors: {key, contains(x, y), floorAt(x, y, z)}
@@ -158,8 +239,8 @@ export class CampusBuilder {
       white: std({ color: '#f3f3ef', roughness: 0.5 }),
       mech: std({ color: '#5e6368', roughness: 0.7, metalness: 0.15 }),
       ahu: std({ color: '#b7babb', roughness: 0.6, metalness: 0.1 }),
-      planter: std({ color: '#7d9d5a', roughness: 0.95 }),
       timber: std({ color: '#8d5c3e', roughness: 0.8 }),
+      soffit: (() => { const t = makeBattenTexture(); return std({ color: '#c99a6c', map: t, roughness: 0.75, emissive: '#c08a5a', emissiveMap: t, emissiveIntensity: 0.36 }); })(), // light timber; the emissive stands in for light bounced up from the paving (and downlights at night)
       membrane: std({ color: '#fbfbf7', roughness: 0.45, side: THREE.DoubleSide }),
       skylight: std({ color: '#2e4350', roughness: 0.12, metalness: 0.3 }),
       arch: std({ color: '#f3f2ed', roughness: 0.55 }),
@@ -435,7 +516,7 @@ export class CampusBuilder {
     const featByOsm = new Map();
     for (const f of this.FEATURES) for (const id of f.osm || []) featByOsm.set(id, f);
     const hub = this.buildingById.get(this.FEATURES.find((f) => f.key === 'HUB')?.osm?.[0]);
-    this.hubCentre = hub ? hub.c : [0, 0]; // the wings' terraces step down toward the hub
+    this.hubCentre = hub ? hub.c : [0, 0]; // wings, activity centre and gym tell their hub end from their far end
     for (const b of this.GEO.buildings) {
       const f = featByOsm.get(b.id);
       const outer = tidyRing(b.outer, 0.3);
@@ -446,9 +527,12 @@ export class CampusBuilder {
       let top = f?.height ?? heightFromTags(b.tags, 2);
       if (type === 'dorm' || type === 'faculty') top = heightFromTags(b.tags, f?.levels ?? 6);
       if (key && f.levels && (type === 'dorm' || type === 'faculty') && !b.tags['building:levels']) top = f.levels * 3.1 + 1.2;
+      const zones = massingZones(key, outer, holes);
+      if (zones) top = Math.max(...zones.map((z) => z.h));
       const walkItem = this.addBlocker(outer, 0, this.walkBlockers, holes.slice(), { key, top });
       if (key) this.walkItems.set(key, walkItem);
-      this.aoCasters.push({ ring: outer, h: type === 'grandstand' ? 9 : top });
+      if (zones) for (const z of zones) this.aoCasters.push({ ring: z.ring, h: z.h });
+      else this.aoCasters.push({ ring: outer, h: type === 'grandstand' ? 10.5 : top });
       this.addFootprint(key, outer);
       switch (type) {
         case 'wing': this.buildWing(outer, top, key); break;
@@ -459,11 +543,14 @@ export class CampusBuilder {
         case 'uac': this.buildUAC(outer, top, key); break;
         case 'gym': this.buildGym(outer, top, key); break;
         case 'grandstand': this.buildGrandstand(outer, key); break;
-        case 'utility': this.addMesh(prismGeometry({ outer, holes, top, bands: [this.band('utility', 0, 'top', 0)], roofGroup: 1 }),
-          [this.facadeMat('utility'), this.M.roof.clone()], key); break;
-        case 'dorm': case 'faculty': this.buildResidence(b, outer, holes, top, key, type === 'faculty' ? 'faculty' : 'dorm'); break;
-        default: this.addMesh(prismGeometry({ outer, holes, top: Math.max(top, 6), bands: [this.band('generic', 0, 'top', 0)], roofGroup: 1 }),
-          [this.facadeMat('generic'), this.M.roof.clone()], key);
+        case 'utility': case 'small': default: {
+          const fac = type === 'utility' ? 'utility' : 'generic';
+          const parts = zones || [{ ring: outer, h: type === 'utility' ? top : Math.max(top, 6) }];
+          this.addMesh(mergeByGroup(parts.map((z) => prismGeometry({ outer: z.ring, holes: zones ? [] : holes, top: z.h,
+            bands: [this.band(fac, 0, 'top', 0)], roofGroup: 1 }))), [this.facadeMat(fac), this.M.roof.clone()], key);
+          break;
+        }
+        case 'dorm': case 'faculty': this.buildResidence(b, outer, holes, top, key, type === 'faculty' ? 'faculty' : 'dorm', zones); break;
       }
       if (key && !this.anchors.has(key)) {
         const c = ringCentroid(outer);
@@ -484,10 +571,14 @@ export class CampusBuilder {
     this.buildRoofDetails();
   }
 
-  buildResidence(b, outer, holes, top, key, facade) {
+  buildResidence(b, outer, holes, top, key, facade, zones = null) {
     const mats = [this.facadeMat('base'), this.facadeMat(facade), this.M.roof.clone()];
     const baseH = 4.2;
-    if (b.parts?.length) {
+    if (zones) { // measured height zones (towers and lower wings of one block)
+      this.addMesh(mergeByGroup(zones.map((z) => prismGeometry({ outer: z.ring, top: z.h, roofGroup: 2,
+        bands: [this.band('base', 0, Math.min(baseH, z.h - 0.5), 0), this.band(facade, baseH, 'top', 1, baseH)] }))), mats, key);
+      this.residenceRoofs(zones, key);
+    } else if (b.parts?.length) {
       let minH = Infinity;
       for (const p of b.parts) {
         const po = tidyRing(p.outer, 0.3);
@@ -503,62 +594,76 @@ export class CampusBuilder {
     }
   }
 
+  /** Residence roofs (3DGS capture): a white parapet, and stair / lift cores rising about 3.5 m near the ends of a block. */
+  residenceRoofs(zones) {
+    for (const z of zones) {
+      const ring = ccwRing(z.ring);
+      edgeBoxes(ring, this.parapetMatrices, -0.3, 0.05, z.h, z.h + 1.0);
+      if (z.h < 12 || Math.abs(ringArea(ring)) < 200) continue;
+      const t = obb(ring);
+      const q = new THREE.Quaternion().setFromAxisAngle(_UP, t.angle);
+      const la = Math.min(9, t.hl * 0.5), lb = Math.min(7, t.hw * 1.3);
+      for (const e of t.hl > 16 ? [-1, 1] : [0]) {
+        const a = e * (t.hl - la / 2 - 1.5);
+        const at = (da, db) => [t.cx + t.ux * (a + da) + t.vx * db, t.cy + t.uy * (a + da) + t.vy * db];
+        if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([p, r]) => pointInRing(...at((p * la) / 2, (r * lb) / 2), ring))) continue;
+        const c = at(0, 0);
+        this.ahuMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(c[0], z.h + 1.75, -c[1]), q, new THREE.Vector3(la, 3.5, lb)));
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- academic core
-  // Modelled after the KPF / ArchDaily photographs and Esri World Imagery (references only): white
-  // sun-shading trays at every slab with close-set vertical fins, recessed curtain-wall glass, terraces
-  // stepping down toward the central hub, and light roofs with dark grey plant rooms.
+  // Modelled after the KPF / ArchDaily photographs, Esri World Imagery and the 3DGS capture (references only): white
+  // sun-shading trays at every slab with close-set vertical fins, recessed curtain-wall glass, a flat roof at full height
+  // along the whole wing, and plant rooms and stair cores on the roof where the capture's height map shows them.
   buildWing(outer, top, key) {
-    const FH = 4.8, floors = Math.max(2, Math.round(top / FH));
+    // Six storeys up to the roof at `top` (chinanews: about 31.5 m; the 3DGS height map puts the roof at 32-33 m along the
+    // whole wing, so there are no terraces stepping down toward the hub). The two lowest storeys are 4.8 m (W1's High Bay
+    // spans them); the four above share the rest.
+    const LOW = 4.8, floors = 6;
+    const zAt = (f) => (f <= 2 ? f * LOW : 2 * LOW + ((f - 2) * (top - 2 * LOW)) / (floors - 2));
     const F = this.F.labglass;
     const ring = ccwRing(tidyRing(outer, 0.8));
     const o = obb(ring);
     const hc = this.hubCentre || [0, 0];
     const side = ((hc[0] - o.cx) * o.ux + (hc[1] - o.cy) * o.uy) > 0 ? 1 : -1;
     const ax = o.ux * side, ay = o.uy * side; // toward the hub end of the wing
-    const STEP = 6.5, GLASS = -1.0, TRAY_IN = -1.1, TRAY_OUT = 0.35;
+    const GLASS = -1.0, TRAY_IN = -1.1, TRAY_OUT = 0.35;
     // An interior shown inside the wing (W1's High Bay) takes the two lowest storeys of the hub-end block. The
     // storeys above are kept in their own meshes, so that the cutaway view can lift them off.
     const inner = this.hosted.get(key);
     const low = { body: [], white: [] };
-    const high = inner ? { body: [], white: [], mech: [], ahu: [], plant: [] } : low;
+    const high = inner ? { body: [], white: [], mech: [], ahu: [] } : low;
     let topRing = ring;
     for (let f = 0; f < floors; f++) {
-      const z0 = f * FH, z1 = (f + 1) * FH, last = f === floors - 1;
+      const z0 = zAt(f), z1 = zAt(f + 1), last = f === floors - 1;
       const S = f >= 2 ? high : low;
-      // floors 3-6 step back from the hub end, one bay per storey
-      const cut = f >= 2 ? (f - 1) * STEP : 0;
-      let fp = ring;
-      if (cut > 0) {
-        const c = clipHalfPlane(ring, o.cx + ax * (o.hl - cut), o.cy + ay * (o.hl - cut), -ax, -ay);
-        if (c.length >= 3 && Math.abs(ringArea(c)) > 300) fp = ccwRing(tidyRing(c, 0.3));
-      }
+      const fp = ring;
       let glass = insetRing(fp, -GLASS);
       if (inner && f < 2) glass = ccwRing(clipHalfPlane(glass, o.cx + ax * HALL_CUT, o.cy + ay * HALL_CUT, -ax, -ay));
       S.body.push(prismGeometry({ outer: glass, top: z1, roofGroup: 1, roofTile: 10,
-        bands: [{ z0, z1: 'top', group: 0, moduleW: F.moduleW, floorH: F.floorH, vBase: 0 }] }));
+        bands: [{ z0, z1: 'top', group: 0, moduleW: F.moduleW, floorH: z1 - z0, vBase: z0 }] }));
       // projecting tray at the slab with a louvre fascia along its edge; on the roof it is the parapet
-      const terrace = (dx, dy) => f >= 1 && !last && dy * ax - dx * ay > 0.85; // terrace edge facing the hub
       edgeBoxes(fp, S.white, TRAY_IN, TRAY_OUT, z1 - 0.45, last ? z1 + 1.1 : z1);
-      if (!last) edgeBoxes(fp, S.white, TRAY_OUT - 0.28, TRAY_OUT, z1, z1 + 0.85, (dx, dy) => !terrace(dx, dy));
+      if (!last) edgeBoxes(fp, S.white, TRAY_OUT - 0.28, TRAY_OUT, z1, z1 + 0.85);
       // close-set vertical fins on the long facades (the ground floor stays open)
       if (f >= 1) {
         finsAlong(fp, S.white, { spacing: 1.25, thick: 0.2, n0: GLASS, n1: TRAY_OUT - 0.3, z0, z1: z1 - 0.45,
           keep: (dx, dy, len) => len > 9 && Math.abs(dx * o.ux + dy * o.uy) > 0.85 });
       }
-      // planters along the terrace edges that face the hub
-      edgeBoxes(fp, inner ? high.plant : this.planterMatrices, -1.05, TRAY_OUT - 0.05, z1, z1 + 0.8, terrace);
       topRing = fp;
     }
     this.addMesh(mergeByGroup(low.body), [this.facadeMat('labglass'), this.M.labRoof.clone()], key);
     this.register(key, this.instanced(low.white, this.bmat(this.M.white)), false);
-    if (!inner) { this.roofPlant(topRing, floors * FH, ax, ay); return; }
+    if (!inner) { this.roofPlant(topRing, top, ax, ay); return; }
 
     const upper = this.addMesh(mergeByGroup(high.body), [this.facadeMat('labglass'), this.M.labRoof.clone()], key);
     upper.userData.edges = 'cut';
     const shade = this.instanced(high.white, this.bmat(this.M.white));
     this.register(key, shade, false);
-    this.roofPlant(topRing, floors * FH, ax, ay, high);
-    this.cutaway.push(upper, shade, ...[[high.mech, this.M.mech], [high.ahu, this.M.ahu], [high.plant, this.M.planter]]
+    this.roofPlant(topRing, top, ax, ay, high);
+    this.cutaway.push(upper, shade, ...[[high.mech, this.M.mech], [high.ahu, this.M.ahu]]
       .map(([list, mat]) => this.instanced(list, mat, this.groups.details)).filter(Boolean));
     const hb = buildHighBay(this, { key: inner.key, host: key, ring, o, ax, ay, cut: HALL_CUT });
     this.cutaway.push(...hb.cutaway);
@@ -590,7 +695,10 @@ export class CampusBuilder {
     return true;
   }
 
-  /** Rooftop plant: large dark plant rooms toward the outer end, units and ducts (satellite / photos). */
+  /**
+   * Rooftop plant (satellite, photos and the 3DGS height map: about 5.5 m above the roof over a stretch near the outer end
+   * and another a little toward the hub from the middle, a stair core about 7 m high at the outer end), units and ducts.
+   */
   roofPlant(ring, z, ax, ay, lists = null) {
     const mech = lists?.mech || this.mechMatrices, ahu = lists?.ahu || this.ahuMatrices;
     const t = obb(ring);
@@ -607,10 +715,11 @@ export class CampusBuilder {
       list.push(new THREE.Matrix4().compose(new THREE.Vector3(c[0], z + h / 2, -c[1]), q, new THREE.Vector3(la, h, lb)));
     };
     const W = t.hw * 2;
-    place(mech, -s * t.hl * 0.5, 0, t.hl * 0.62, W * 0.64, 5.4);
-    place(mech, s * t.hl * 0.3, t.hw * 0.3, 12, W * 0.36, 3.6);
-    for (let i = 0; i < 4; i++) place(ahu, s * t.hl * (0.08 + i * 0.13), -t.hw * 0.48, 4.6, 2.8, 2.2);
-    place(ahu, s * t.hl * 0.12, -t.hw * 0.12, t.hl * 0.85, 1.1, 1.1);
+    place(mech, -s * t.hl * 0.72, 0, t.hl * 0.28, W * 0.66, 5.6);
+    place(mech, s * t.hl * 0.17, 0, t.hl * 0.22, W * 0.6, 5.6);
+    place(mech, -s * (t.hl - 4.5), 0, 6, W * 0.42, 7.2);
+    for (let i = 0; i < 4; i++) place(ahu, -s * t.hl * (0.38 - i * 0.12), -t.hw * 0.5, 4.6, 2.8, 2.2);
+    place(ahu, -s * t.hl * 0.2, t.hw * 0.25, t.hl * 0.55, 1.1, 1.1);
   }
 
   /** Glazed volume with white fascia bands at the slab and roof edges (hub, concourse links, drum). */
@@ -649,14 +758,14 @@ export class CampusBuilder {
     if (oculus) this.addMesh(bandGeometry(offsetRing(oculus, 0.8), oculus, ROOF, ROOF + 1.1, { bottom: false, innerFrom: ROOF }), this.bmat(this.M.white), key);
 
     // drum (lecture-hall rotunda) rising two tiers above the platform, with a finned lantern at its centre
-    const D = HUB_PLAN.drum, DT = ROOF + 7.4;
+    const D = HUB_PLAN.drum, DT = ROOF + 5; // 3DGS height map: drum about 17 m, its centre about 22 m
     if (pointInRing(D.c[0], D.c[1], ring)) {
       const drum = ellipseRing(D.c[0], D.c[1], D.r - 0.4, D.r - 0.4, 0, 72);
       const dcore = this.bandedBlock(drum, [], { z0: ROOF, roofZ: DT, inset: 1.3, bands: [[ROOF + 3.0, ROOF + 4.4], [DT - 1.0, DT + 0.7]], key });
       this.addMesh(flatGeometry(dcore, lantern ? [lantern] : [], DT, 1 / 12), this.M.greenRoof.clone(), key);
       if (lantern && pointInRing(...ringCentroid(lantern), dcore)) {
         const L = this.F.lantern;
-        this.addMesh(prismGeometry({ outer: lantern, top: DT + 3.8, roofGroup: 1,
+        this.addMesh(prismGeometry({ outer: lantern, top: DT + 4.6, roofGroup: 1,
           bands: [{ z0: ROOF, z1: 'top', group: 0, moduleW: L.moduleW, floorH: L.floorH, vBase: 0 }] }),
         [this.facadeMat('lantern'), this.M.roof.clone()], key);
       }
@@ -698,7 +807,7 @@ export class CampusBuilder {
     this.anchors.set(key, { x: c[0], y: c[1], h: ROOF + 5 });
   }
 
-  /** Plan of the hub roof: planted rim, paved promenade, lawns, two running-track ovals, oculus lawn. */
+  /** Plan of the hub roof: planted rim, paved promenade, lawns, two round lawns ringed by paths, oculus lawn. */
   paintHubRoof(g, ring, core, oculus, minX, maxY, ppm) {
     const P = (x, y) => [(x - minX) * ppm, (maxY - y) * ppm];
     const poly = (r) => { g.beginPath(); r.forEach((p, i) => { const [X, Y] = P(p[0], p[1]); if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }); g.closePath(); };
@@ -707,10 +816,9 @@ export class CampusBuilder {
     g.fillStyle = '#d7d4cc'; poly(insetRing(core, 2.6)); g.fill();          // paved promenade
     g.strokeStyle = 'rgba(120,110,95,0.18)'; g.lineWidth = 0.25 * ppm; poly(insetRing(core, 2.6)); g.stroke();
     for (const [x, y, rx, ry, rot] of HUB_PLAN.lawns) { g.fillStyle = '#93b46f'; ell(x, y, rx, ry, rot); g.fill(); }
-    for (const t of HUB_PLAN.tracks) {
-      g.fillStyle = '#a65a43'; ell(t.c[0], t.c[1], t.rx, t.ry, t.rot); g.fill();
-      g.fillStyle = '#8fb26a'; ell(t.c[0], t.c[1], t.rx - 2.4, t.ry - 2.4, t.rot); g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 0.15 * ppm; ell(t.c[0], t.c[1], t.rx - 1.2, t.ry - 1.2, t.rot); g.stroke();
+    for (const t of HUB_PLAN.tracks) { // round lawns ringed by paths (3DGS capture; earlier read as running tracks)
+      g.fillStyle = '#dcd6c8'; ell(t.c[0], t.c[1], t.rx, t.ry, t.rot); g.fill();
+      g.fillStyle = '#8fb26a'; ell(t.c[0], t.c[1], t.rx - 2.0, t.ry - 2.0, t.rot); g.fill();
       g.strokeStyle = '#d8d0bd'; g.lineWidth = 1.2 * ppm; g.beginPath();
       const [X, Y] = P(t.c[0], t.c[1]), r = (t.rx - 3) * ppm;
       g.moveTo(X - r, Y + r * 0.2); g.bezierCurveTo(X - r * 0.3, Y - r * 0.6, X + r * 0.3, Y + r * 0.6, X + r, Y - r * 0.2); g.stroke();
@@ -746,7 +854,8 @@ export class CampusBuilder {
 
   buildRoofDetails() {
     const unit = new THREE.BoxGeometry(1, 1, 1);
-    for (const [list, mat] of [[this.mechMatrices, this.M.mech], [this.ahuMatrices, this.M.ahu], [this.planterMatrices, this.M.planter]]) {
+    for (const [list, mat] of [[this.mechMatrices, this.M.mech], [this.ahuMatrices, this.M.ahu],
+      [this.parapetMatrices, this.bmat(this.M.white)]]) {
       if (!list.length) continue;
       const im = new THREE.InstancedMesh(unit, mat, list.length);
       list.forEach((m, i) => im.setMatrixAt(i, m));
@@ -863,49 +972,133 @@ export class CampusBuilder {
     }
   }
 
-  /** Administration building (photos): curved, white slab bands with alternating deeper cantilevers. */
+  /**
+   * Administration building, measured from the 3DGS capture (elevation and height map) and checked against KPF: a curved bar
+   * of seven storeys (tall lobby, five office floors, a tall glazed top floor) around the plaza. On the gate axis a gateway
+   * opening runs through it under the two top storeys (timber soffit); the west end steps down in planted terraces, both
+   * ends finish in a single-storey wing, and two plant rooms stand on the roof. Facade: white slab bands and white fins.
+   */
   buildAdmin(outer, holes, top, key) {
     const ring = ccwRing(tidyRing(outer, 0.5));
     const F = this.F.admin;
-    const levels = 7, FH = F.floorH, roofZ = levels * FH;
-    const core = insetRing(ring, 1.0);
-    this.addMesh(prismGeometry({ outer: core, holes: holes.map(cwRing), top: roofZ, roofGroup: 1,
-      bands: [{ z0: 0, z1: 'top', group: 0, moduleW: F.moduleW, floorH: F.floorH, vBase: 0 }] }), [this.facadeMat('admin'), this.M.roof.clone()], key);
-    const white = [];
-    for (let f = 1; f <= levels; f++) {
-      const z = f * FH, last = f === levels;
-      edgeBoxes(ring, white, -1.15, last ? 0.2 : f % 3 === 2 ? 1.5 : 0.15, z - 0.42, last ? z + 1.0 : z);
+    const SL = [0, 6.3, 10.9, 15.4, 20.0, 24.6, 29.1, Math.max(top, 30)]; // slab levels
+    const [cx, cy] = circleCentre(ring);
+    const D2R = Math.PI / 180;
+    const left = (r, deg) => clipHalfPlane(r, cx, cy, -Math.sin(deg * D2R), Math.cos(deg * D2R)); // angles in (deg, deg + 180)
+    const right = (r, deg) => clipHalfPlane(r, cx, cy, Math.sin(deg * D2R), -Math.cos(deg * D2R)); // angles in (deg - 180, deg)
+    const sector = (a0, a1) => right(left(ring, a0), a1);
+    // gateway: a passage 20 m wide on the axis from the plaza centre through the middle of the bar
+    const c = ringCentroid(ring), ax = Math.atan2(c[1] - cy, c[0] - cx), mx = -Math.sin(ax), my = Math.cos(ax), GW = 10;
+    const side = (r, s) => clipHalfPlane(r, cx + mx * GW * s, cy + my * GW * s, mx * s, my * s); // beyond the passage, s = +-1
+    const strip = (r) => clipHalfPlane(clipHalfPlane(r, cx + mx * GW, cy + my * GW, -mx, -my), cx - mx * GW, cy - my * GW, mx, my);
+    // angles in degrees from east around the arc centre, measured on the height map and moved by the building's footprint
+    // offset against the capture (about 2.9 m)
+    const main = sector(-21, 109.5);
+    const parts = [ // [ring, z0, roof slab index, green roof]
+      [sector(-90, -21), 0, 1, false], [side(main, 1), 0, 7, false], [side(main, -1), 0, 7, false],
+      [strip(main), SL[5], 7, false], // spans over the gateway
+      [sector(109.5, 130), 0, 5, true], [sector(130, 138.5), 0, 3, true], [sector(138.5, 200), 0, 1, true],
+    ].filter(([r]) => r.length >= 3 && Math.abs(ringArea(r)) > 8).map(([r, z0, k, g]) => [ccwRing(tidyRing(r, 0.2)), z0, k, g]);
+    const bands = (z0, k) => SL.slice(0, k).map((z, i) => ({ z0: z, z1: SL[i + 1], group: 0, moduleW: F.moduleW, floorH: SL[i + 1] - z, vBase: z }))
+      .filter((b) => b.z1 > z0 + 0.01).map((b) => ({ ...b, z0: Math.max(b.z0, z0) }));
+    const geo = { plain: [], green: [] };
+    const white = [], fins = [];
+    for (const [r, z0, k, green] of parts) {
+      geo[green ? 'green' : 'plain'].push(prismGeometry({ outer: r, top: SL[k], bands: bands(z0, k), roofGroup: 1 }));
+      for (let f = 1; f <= k; f++) {
+        const z = SL[f], last = f === k;
+        if (z <= z0 + 0.01) continue;
+        edgeBoxes(r, white, -0.15, last ? 0.35 : f % 3 === 2 ? 1.4 : 0.6, z - 0.45, last ? z + 1.0 : z);
+        if (f >= 2 && f <= 6) finsAlong(r, fins, { spacing: 2.25, thick: 0.28, n0: 0, n1: 0.55, z0: SL[f - 1], z1: z - 0.45, margin: 0.8 });
+      }
     }
-    const shade = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.bmat(this.M.white), white.length);
-    white.forEach((m, i) => shade.setMatrixAt(i, m));
-    shade.castShadow = shade.receiveShadow = true;
-    this.groups.buildings.add(shade);
-    this.register(key, shade, false);
+    const mats = (roof) => [this.facadeMat('admin'), roof];
+    if (geo.plain.length) this.addMesh(mergeByGroup(geo.plain), mats(this.M.roof.clone()), key);
+    if (geo.green.length) this.addMesh(mergeByGroup(geo.green), mats(this.M.greenRoof.clone()), key);
+    const bridge = parts.find((p) => p[1] > 0);
+    if (bridge) {
+      const sof = flatGeometry(bridge[0], [], SL[5] - 0.02), sp = sof.attributes.position, suv = sof.attributes.uv;
+      for (let i = 0; i < sp.count; i++) { // battens across the passage, four 15 cm slats per tile
+        const dx = sp.getX(i) - cx, dy = -sp.getZ(i) - cy;
+        suv.setXY(i, (dx * mx + dy * my) / 2.4, (dx * Math.cos(ax) + dy * Math.sin(ax)) / 0.6);
+      }
+      this.addMesh(flipFaces(sof), this.bmat(this.M.soffit, { lit: true }), key);
+      this.walkItems.get(key)?.holes.push(bridge[0].slice()); // walk mode: the gateway is open
+    }
+    // two plant rooms on the roof (the height map puts their tops at about 40 m)
+    const arc = (a0, a1, r0, r1) => {
+      const pts = [];
+      for (let i = 0; i <= 12; i++) { const a = (a0 + ((a1 - a0) * i) / 12) * D2R; pts.push([cx + Math.cos(a) * r1, cy + Math.sin(a) * r1]); }
+      for (let i = 12; i >= 0; i--) { const a = (a0 + ((a1 - a0) * i) / 12) * D2R; pts.push([cx + Math.cos(a) * r0, cy + Math.sin(a) * r0]); }
+      return ccwRing(pts);
+    };
+    const plant = [arc(-2, 37.5, 48, 57), arc(75, 104, 48, 56.5)]
+      .map((r) => prismGeometry({ outer: r, top: SL[7] + 3.7, roofGroup: 0, bands: [{ z0: SL[7], z1: 'top', group: 0, moduleW: 4, floorH: 3.7 }] }));
+    this.addMesh(mergeByGroup(plant), this.bmat(this.M.mech), key);
+    for (const [list, mat] of [[white, this.M.white], [fins, this.M.white]]) {
+      const im = this.instanced(list, this.bmat(mat));
+      if (im) this.register(key, im, false);
+    }
   }
 
   buildUAC(outer, top, key) {
-    // sloping green roof rising toward the central campus (schematic; KPF: "green roof and fluid form")
+    // green roof (KPF: "green roof and fluid form") falling gently from `top` at the far end to about 4 m lower at the end
+    // facing the hub (3DGS height map)
     const o = obb(outer);
-    const dir = (o.ux * -1 + o.uy * 1) > 0 ? 1 : -1; // rise toward the north-west end
+    const hc = this.hubCentre || [0, 0];
+    const dir = ((hc[0] - o.cx) * o.ux + (hc[1] - o.cy) * o.uy) > 0 ? 1 : -1; // +1: the long axis points to the hub
     const topFn = (x, y) => {
-      const s = ((x - o.cx) * o.ux + (y - o.cy) * o.uy) / o.hl * dir; // -1..1
-      return 7 + (top - 7) * (0.5 + 0.5 * Math.max(-1, Math.min(1, s)));
+      const s = Math.max(-1, Math.min(1, (((x - o.cx) * o.ux + (y - o.cy) * o.uy) / o.hl) * dir)); // -1 far end .. 1 hub end
+      return top - 2 * (s + 1);
     };
     this.addMesh(prismGeometry({ outer, topFn, bands: [this.band('uac', 0, 'top', 0)], roofGroup: 1, roofTile: 8 }),
       [this.facadeMat('uac'), this.M.greenRoof.clone()], key);
   }
 
+  /**
+   * Gymnasium (official height 15.85 m; shape from the 3DGS capture and its height map, KPF: green roof with seating, an
+   * activity lawn and a running track): the hall lobe has a roof rim at about 11 m around a low grey membrane dome; a row of
+   * round vents stands on the green roof beyond it, and the long tail is a green roof ramping down to the ground.
+   */
   buildGym(outer, top, key) {
-    this.addMesh(prismGeometry({ outer, top, bands: [this.band('podium', 0, 'top', 0, top - 4.75 * Math.floor(top / 4.75))], roofGroup: 1, roofTile: 10 }),
-      [this.facadeMat('podium'), this.M.greenRoof.clone()], key);
-    // rooftop running loop (KPF: green roof with a running track) - schematic
-    const simple = tidyRing(outer, 3);
-    const outerLoop = offsetRing(simple, -7, 1.6), innerLoop = offsetRing(simple, -10.5, 1.6);
-    if (ringArea(outerLoop) * ringArea(simple) > 0 && Math.abs(ringArea(innerLoop)) > 200) {
-      const g = flatGeometry(outerLoop, [innerLoop.slice().reverse()], top + 0.08);
-      const m = new THREE.Mesh(g, layered(std({ color: '#b7593f' }), 1));
+    const ring = ccwRing(outer);
+    const o = obb(ring);
+    const hc = this.hubCentre || [0, 0];
+    const sg = ((hc[0] - o.cx) * o.ux + (hc[1] - o.cy) * o.uy) > 0 ? 1 : -1; // +1: the long axis points to the hall lobe
+    const RIM = 11;
+    const f = (x, y) => (((x - o.cx) * o.ux + (y - o.cy) * o.uy) / o.hl) * sg; // -1 tail tip .. 1 hall end
+    const topFn = (x, y) => RIM * Math.max(0, Math.min(1, (f(x, y) + 1) / 0.9));
+    const walls = this.facadeMat('podium');
+    walls.color.set('#d49a78');
+    this.addMesh(prismGeometry({ outer: ring, topFn, bands: [this.band('podium', 0, 'top', 0, 0)], roofGroup: 1, roofTile: 10 }),
+      [walls, this.M.greenRoof.clone()], key);
+    // membrane dome over the hall: ellipse centred at f = 0.58, semi-axes 0.32 hl x 0.62 hw, rising from the rim to near `top`
+    const ux = o.ux * sg, uy = o.uy * sg, cx = o.cx + ux * o.hl * 0.58, cy = o.cy + uy * o.hl * 0.58;
+    const A = o.hl * 0.32, B = o.hw * 0.66, TH = 0.9, rise = Math.max(2.5, top - 0.6 - RIM);
+    const dome = new THREE.SphereGeometry(1, 56, 10, 0, Math.PI * 2, 0, TH);
+    dome.translate(0, -Math.cos(TH), 0);
+    dome.scale(A / Math.sin(TH), rise / (1 - Math.cos(TH)), B / Math.sin(TH));
+    dome.rotateY(Math.atan2(uy, ux));
+    dome.translate(cx, RIM, -cy);
+    this.addMesh(dome, this.bmat(std({ color: '#c3c7c8', roughness: 0.5, side: THREE.DoubleSide })), key);
+    const vents = []; // a row of round roof vents across the green roof just beyond the dome
+    const vx = -uy, vy = ux, vc = [o.cx + ux * o.hl * 0.2, o.cy + uy * o.hl * 0.2];
+    for (let k = 0; k < 8; k++) {
+      const d = (k / 7 - 0.5) * o.hw * 1.1, p = [vc[0] + vx * d, vc[1] + vy * d];
+      if (!pointInRing(p[0], p[1], ring)) continue;
+      const v = new THREE.CylinderGeometry(1.0, 1.1, 1.6, 16);
+      v.translate(p[0], topFn(p[0], p[1]) + 0.8, -p[1]);
+      vents.push(v);
+    }
+    if (vents.length) this.addMesh(mergeGeometries(vents), this.bmat(this.M.mech), key);
+    // narrow red running track on the roof rim around the dome
+    const outerLoop = ellipseRing(cx, cy, A + 4.2, B + 4.2, Math.atan2(uy, ux), 72);
+    const innerLoop = ellipseRing(cx, cy, A + 2.6, B + 2.6, Math.atan2(uy, ux), 72);
+    if (outerLoop.every((p) => pointInRing(p[0], p[1], ring))) {
+      const m = new THREE.Mesh(flatGeometry(outerLoop, [innerLoop.slice().reverse()], RIM + 0.06), layered(std({ color: '#b7593f' }), 1));
       m.receiveShadow = true;
       this.groups.details.add(m);
+      this.register(key, m, false);
     }
   }
 
@@ -924,13 +1117,9 @@ export class CampusBuilder {
       step.position.set(0, h / 2, (o.hw - depth * (i + 0.5)) * sx);
       g.add(step);
     }
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(o.hl * 2 + 4, 0.4, o.hw * 2 + 5), std({ color: '#f4f4f2', roughness: 0.5 }));
-    canopy.position.set(0, 12.5, -1.5 * sx);
-    canopy.rotation.x = 0.06 * sx;
-    g.add(canopy);
-    for (let i = 0; i <= 6; i++) {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.6, 12.5, 0.6), this.M.concrete);
-      col.position.set(-o.hl + (o.hl * 2 * i) / 6, 6.25, -(o.hw - 0.5) * sx);
+    for (let i = 0; i <= 6; i++) { // back columns carrying the canopy
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9.6, 0.6), this.M.concrete);
+      col.position.set(-o.hl * 0.8 + (o.hl * 1.6 * i) / 6, 4.8, -(o.hw - 1.0) * sx);
       g.add(col);
     }
     const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(o.ux, 0, -o.uy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(zx, 0, -zy));
@@ -939,6 +1128,15 @@ export class CampusBuilder {
     g.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; c.material = this.bmat(c.material); c.userData.edges = 'campus'; } });
     this.groups.buildings.add(g);
     g.children.forEach((c) => this.register(key, c));
+    // canopy (3DGS height map: about 10 m over the whole stand, its front edge a little higher): a thin white leaf
+    // following the OSM outline, reaching 2 m beyond it toward the pitch
+    const leaf = ccwRing(offsetRing(ccwRing(outer), 1.2)).map(([x, y]) => {
+      const d = (x - o.cx) * zx + (y - o.cy) * zy; // across the stand, + toward the pitch when sx = 1
+      return d * sx > 0 ? [x + zx * sx * 0.8, y + zy * sx * 0.8] : [x, y];
+    });
+    const lift = (x, y) => 10.1 + 0.05 * ((x - o.cx) * zx + (y - o.cy) * zy) * sx;
+    const roof = prismGeometry({ outer: leaf, topFn: lift, roofGroup: 0, bands: [{ z0: 9.55, z1: 'top', group: 0, moduleW: 4, floorH: 1 }] });
+    this.addMesh(roof, this.bmat(this.M.membrane), key);
   }
 
   // ---------------------------------------------------------------- sports areas
@@ -968,6 +1166,7 @@ export class CampusBuilder {
       }
       const c = ringCentroid(tr.outer);
       this.anchors.set('TRACK', { x: c[0], y: c[1], h: 6 });
+      this.buildFloodlights(featureOfArea.get(tr.id) || 'TRACK', c);
     }
     const netMat = std({ color: '#2f3a3f' });
     const groupsByKey = new Map();
@@ -1018,24 +1217,60 @@ export class CampusBuilder {
     }
   }
 
+  /** Four floodlight masts around the athletics field, at the positions and height (about 38 m) of the 3DGS height map. */
+  buildFloodlights(key, centre) {
+    const MASTS = [[382.6, -89.8], [470.4, -74.7], [423.3, -224.0], [506.8, -201.7]], H = 37;
+    const pole = this.bmat(std({ color: '#c9cdd0', roughness: 0.45, metalness: 0.4 }));
+    const lamp = this.bmat(std({ color: '#e9ecee', roughness: 0.35, metalness: 0.2, emissive: '#fff6dc', emissiveIntensity: 0.9 }));
+    const parts = { pole: [], lamp: [] };
+    for (const [x, y] of MASTS) {
+      if (Math.hypot(x - centre[0], y - centre[1]) > 160) continue;
+      const p = new THREE.CylinderGeometry(0.32, 0.62, H, 10);
+      p.translate(x, H / 2, -y);
+      parts.pole.push(p);
+      const yaw = Math.atan2(centre[1] - y, centre[0] - x); // face the field
+      const head = new THREE.BoxGeometry(0.7, 3.2, 5.2);
+      head.rotateZ(-0.35); // tilted down toward the field
+      head.rotateY(yaw);
+      head.translate(x + Math.cos(yaw) * 0.6, H + 1.0, -(y + Math.sin(yaw) * 0.6));
+      parts.lamp.push(head);
+    }
+    if (!parts.pole.length) return;
+    for (const [list, mat] of [[parts.pole, pole], [parts.lamp, lamp]]) {
+      const m = new THREE.Mesh(mergeGeometries(list), mat);
+      m.castShadow = true; m.receiveShadow = true;
+      this.groups.details.add(m);
+      this.register(key, m);
+    }
+  }
+
   // ---------------------------------------------------------------- landmarks, gates, transport
   buildLandmarks() {
     const poi = (id) => this.GEO.pois.find((p) => p.id === id);
-    // Red Bird sundial: abstract red sculpture on a round stone base (schematic, not the artwork itself)
+    // Red Bird sundial, after the 3DGS capture (KPF: "firebird sculpture"): a tall red blade curving up from a cluster of
+    // four red feathers in a dark round basin, at the centre of low concentric stone rings. Schematic, not the artwork.
     const rb = poi(10062712727);
     if (rb) {
       const g = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 8, 0.8, 48), std({ color: '#e7e1d4' }));
-      base.position.y = 0.4;
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 0.25, 48), std({ color: '#d6cfbf' }));
-      disc.position.y = 0.9;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.38, 14, 48), this.M.red.clone());
-      ring.position.y = 4.4; ring.rotation.set(0.35, 0, 0.5);
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.5, 8.5, 1.4), this.M.red.clone());
-      blade.position.set(0.2, 4.6, 0); blade.rotation.z = -0.42;
-      const wing = new THREE.Mesh(new THREE.ConeGeometry(1.1, 4.8, 3), this.M.red.clone());
-      wing.position.set(-1.7, 6.6, 0.3); wing.rotation.z = 1.05;
-      g.add(base, disc, ring, blade, wing);
+      const stone = [std({ color: '#e6e1d6' }), std({ color: '#d6d0c3' })];
+      [[11.5, 0.12], [8.2, 0.24], [5.2, 0.36]].forEach(([r, h], i) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.2, h, 72), stone[i % 2]);
+        m.position.y = h / 2;
+        g.add(m);
+      });
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.44, 48), std({ color: '#3c4043', roughness: 0.55 }));
+      basin.position.y = 0.22;
+      g.add(basin);
+      const red = this.M.red.clone();
+      const V = (x, y, z) => new THREE.Vector3(x, y, z);
+      g.add(new THREE.Mesh(sweptBlade([V(0, 0.3, 0), V(0.35, 2.6, 0.1), V(0.15, 5.2, 0), V(-0.45, 7.5, -0.05), V(-0.15, 9.3, 0)],
+        (t) => 0.46 * (1 - t) + 0.035, 0.42), red));
+      for (let i = 0; i < 4; i++) { // feathers curling outward and up
+        const a = (i * Math.PI) / 2 + 0.55, c = Math.cos(a), sn = Math.sin(a), L = i % 2 ? 2.5 : 3.1;
+        const at = (d, h, side = 0) => V(c * d - sn * side, h, -(sn * d + c * side));
+        g.add(new THREE.Mesh(sweptBlade([at(0.1, 0.35), at(L * 0.35, 0.75, 0.15), at(L * 0.75, 1.45, 0.1), at(L, 2.5 + (i % 2) * 0.3, -0.1)],
+          (t) => 0.38 * (1 - t) + 0.03, 0.38), red));
+      }
       g.position.set(rb.x, 0, -rb.y);
       g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
       this.groups.details.add(g);

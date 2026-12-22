@@ -110,31 +110,36 @@ export function makeFacades() {
     }),
   };
 
-  // Student residences: white walls, punched windows, balcony rail.
+  // Student residences (3DGS capture, campus photos): a white frame of slab bands and wide pilasters at every bay, with
+  // dark brown recesses holding the windows and a warm brown panel beside each.
   F.dorm = {
     moduleW: 3.6, floorH: 3.1,
     map: canvasTexture(128, 128, (g, w, h) => {
-      g.fillStyle = '#f3f0ea'; g.fillRect(0, 0, w, h);
-      g.fillStyle = glassGrad(g, 0, 22, 0, 92, '#6f8796', '#3e5361');
-      g.fillRect(26, 22, 76, 70);
-      g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(26, 22, 76, 12);
-      g.fillStyle = '#d9d4cb'; g.fillRect(62, 22, 4, 70);               // window divider
-      g.fillStyle = '#c9c3b8'; g.fillRect(20, 92, 88, 5);               // sill / balcony slab
-      g.fillStyle = 'rgba(120,120,120,0.55)'; g.fillRect(22, 76, 84, 2); // rail
-      g.fillStyle = '#e6e1d8'; g.fillRect(0, h - 6, w, 6);
+      g.fillStyle = '#76655a'; g.fillRect(0, 0, w, h);                  // recess
+      g.fillStyle = glassGrad(g, 0, 20, 0, 100, '#6b7a83', '#3d4a53');
+      g.fillRect(8, 20, 42, 80);                                          // window
+      g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(8, 20, 42, 12);
+      const pg = g.createLinearGradient(54, 0, 84, 0);
+      pg.addColorStop(0, '#a5826a'); pg.addColorStop(1, '#8f6c55');
+      g.fillStyle = pg; g.fillRect(54, 14, 30, 92);                       // brown panel
+      g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, 0, w, 6);         // shadow under the slab
+      g.fillStyle = '#efeee9'; g.fillRect(88, 0, 40, h);                // pilaster
+      g.fillStyle = '#ebe9e3'; g.fillRect(0, h - 22, w, 22);            // slab band
     }),
   };
 
-  // Faculty housing: warm white with terracotta fins.
+  // Faculty housing (3DGS capture): the same white frame, with terracotta-brown panels.
   F.faculty = {
     moduleW: 3.4, floorH: 3.0,
     map: canvasTexture(128, 128, (g, w, h) => {
-      g.fillStyle = '#efe7dc'; g.fillRect(0, 0, w, h);
-      g.fillStyle = glassGrad(g, 0, 24, 0, 96, '#71889a', '#40566a');
-      g.fillRect(22, 24, 78, 72);
-      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(22, 24, 78, 12);
-      g.fillStyle = '#b8694c'; g.fillRect(106, 0, 12, h);               // terracotta fin
-      g.fillStyle = '#d8cfc2'; g.fillRect(0, h - 8, w, 8);
+      g.fillStyle = '#786352'; g.fillRect(0, 0, w, h);
+      g.fillStyle = glassGrad(g, 0, 20, 0, 100, '#697a85', '#3d4b58');
+      g.fillRect(8, 20, 42, 80);
+      g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(8, 20, 42, 12);
+      g.fillStyle = '#b0775a'; g.fillRect(54, 14, 30, 92);               // terracotta panel
+      g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(0, 0, w, 6);
+      g.fillStyle = '#f0ece5'; g.fillRect(88, 0, 40, h);                // pilaster
+      g.fillStyle = '#ebe6de'; g.fillRect(0, h - 22, w, 22);            // slab band
     }),
   };
 
@@ -213,8 +218,8 @@ export function makeFacades() {
 // Each window is randomly lit or dark, so lit windows do not repeat in an obvious grid.
 // win: glazed area inside one module in canvas coordinates (0..1, y down), matching makeFacades().
 const NIGHT = {
-  dorm: { win: [0.2, 0.17, 0.8, 0.72], p: 0.58, cool: 0.15 },
-  faculty: { win: [0.17, 0.19, 0.78, 0.75], p: 0.5, cool: 0.1 },
+  dorm: { win: [0.06, 0.16, 0.39, 0.78], p: 0.58, cool: 0.15 },
+  faculty: { win: [0.06, 0.16, 0.39, 0.78], p: 0.5, cool: 0.1 },
   labglass: { win: [0.05, 0.14, 1.0, 1.0], p: 0.4, cool: 0.6, run: [3, 6] },
   hubglass: { win: [0.05, 0.0, 1.0, 1.0], p: 0.62, cool: 0.3, run: [2, 5] },
   lantern: { win: [0.62, 0.0, 1.0, 1.0], p: 0.85, cool: 0.2, run: [4, 8] },
@@ -301,6 +306,20 @@ export function makeNoiseTexture(base, amp = 14, size = 128, seed = 7) {
       img.data[i] += d; img.data[i + 1] += d; img.data[i + 2] += d;
     }
     g.putImageData(img, 0, 0);
+  });
+}
+
+/** Timber battens for a soffit: four slats per tile with dark joints (tint it with the material colour). */
+export function makeBattenTexture(size = 64) {
+  let s = 11;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  return canvasTexture(size, size, (g, w, h) => {
+    const n = 4, sh = h / n;
+    for (let i = 0; i < n; i++) {
+      const l = 232 + Math.round((rand() - 0.5) * 34);
+      g.fillStyle = `rgb(${l},${l},${l})`; g.fillRect(0, i * sh, w, sh);
+      g.fillStyle = 'rgb(84,76,68)'; g.fillRect(0, i * sh + sh - 3, w, 3);
+    }
   });
 }
 
