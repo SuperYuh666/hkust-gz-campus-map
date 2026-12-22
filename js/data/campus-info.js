@@ -131,7 +131,7 @@ export const SOURCES = {
   gs_tour: {
     title: '港科大（广州）校园 3D 高斯泼溅（3DGS）实景漫游（仅作测量与造型参考，未在本应用中使用或分发）',
     url: 'https://hkustgz-tour.dreamscrf.com/',
-    note: '整个校园的 3D 高斯泼溅实景模型。把它的俯视高度图（约 0.5 m 一个像素）与 OSM 轮廓做相似变换配准后，量取各建筑的屋面高度，并把同一栋楼按屋面高度分段（js/data/massing.js，高度误差约 1–2 m；各楼与 OSM 轮廓仍有约 1–4 m 的局部偏差，分段线已按每栋楼的偏移换算到 OSM 轮廓上）；另用其正射立面与视角对照核对：翼楼全长通高、行政楼中部门洞与西端退台、看台遮阳棚高度、田径场四根灯杆的位置、红鸟雕塑的形状等。拍摄时间未知，个别建筑与 OSM 不一致之处在条目中注明。',
+    note: '整个校园的 3D 高斯泼溅实景模型。把它的俯视高度图（约 0.5 m 一个像素）与 OSM 轮廓做相似变换配准后，量取各建筑的屋面高度，并把同一栋楼按屋面高度分段（js/data/massing.js，高度误差约 1–2 m；各楼与 OSM 轮廓仍有约 1–4 m 的局部偏差，分段线已按每栋楼的偏移换算到 OSM 轮廓上）；在建筑轮廓之外按高度提取架空连廊，量出走向、宽度与顶面高度（js/data/bridges.js）；另用其正射立面与视角对照核对：翼楼全长通高、行政楼中部门洞与西端退台、看台遮阳棚高度、田径场四根灯杆的位置、红鸟雕塑的形状等。拍摄时间未知，个别建筑与 OSM 不一致之处在条目中注明。',
   },
 };
 
@@ -147,7 +147,7 @@ export const CATEGORIES = {
   transport: { zh: '周边交通', en: 'Transport', color: '#2b8c99' },
 };
 
-const WING_APPROX = '平面轮廓与“6层”来自 OSM；屋面高度取中新网“6层、单体最高约 31.5 m”，与 3DGS 实景模型量得的屋面（约 32–33 m）相符；实景模型显示翼楼全长通高，没有向中枢逐层退台。每层出挑的白色遮阳板与竖向鳍片、屋顶两处设备机房与外端楼梯间，依据 ArchDaily / KPF 实景照片、卫星影像与实景模型做风格化表达；层高分配、鳍片间距与机房尺寸为估计。';
+const WING_APPROX = '平面轮廓与“6层”来自 OSM；屋面高度取中新网“6层、单体最高约 31.5 m”，与 3DGS 实景模型量得的屋面（约 32–33 m）相符；实景模型显示翼楼全长通高，没有向中枢逐层退台。每层出挑的白色遮阳板与竖向鳍片、屋顶两处设备机房与外端楼梯间，依据 ArchDaily / KPF 实景照片、卫星影像与实景模型做风格化表达；层高分配、鳍片间距与机房尺寸为估计。相邻翼楼之间（W1–W2、W2–W3、E1–E2、E2–E3）约三层高处的玻璃连桥，位置、宽度与顶面（约 16–17 m）按 3DGS 实景模型测量，桥面所在楼层（三层）为推断。';
 const DORM_APPROX = '平面轮廓、名称与层数来自 OSM；体量高度按 3DGS 实景模型量得的屋面高度分段建模（同一栋楼的塔楼与较低的翼段分开，误差约 1–2 m），与 OSM 的层数、高度不一定一致；屋顶楼梯间与立面为风格化表达。';
 const FAC_APPROX = '平面轮廓、名称与层数来自 OSM；体量高度按 3DGS 实景模型量得的屋面高度分段建模（误差约 1–2 m），与 OSM 的“13 层”不一定一致；立面为风格化表达。';
 
@@ -218,40 +218,40 @@ export const FEATURES = [
     facts: ['智慧教室：E4-101、E4-102、E4-201、E4-202', '层数：6 层（OSM；OSM 的 20 m 高度值与层数不符，未采用）'],
     src: ['osm', 'labs', 'lib', 'itd', 'archdaily', 'esri', 'gs_tour'], approx: WING_APPROX,
   },
-  { key: 'LW1', osm: [1098450395], cat: 'academic', type: 'link', height: 10, label: 0, list: false,
-    zh: '西侧翼楼连廊（W1–W2）', en: 'West concourse link', desc: '翼楼内端之间的连接体（OSM 无名称）。KPF 称中枢有两条学术连廊（academic concourses）。', src: ['osm', 'kpf', 'bdc'], approx: '平面来自 OSM；高度（约 2 层）为估计。' },
-  { key: 'LW2', osm: [1098450396], cat: 'academic', type: 'link', height: 10, label: 0, list: false,
-    zh: '西侧翼楼连廊（W2–W3）', en: 'West concourse link', desc: '翼楼内端之间的连接体（OSM 无名称）。', src: ['osm', 'kpf'], approx: '平面来自 OSM；高度为估计。' },
-  { key: 'LW3', osm: [1098450399], cat: 'academic', type: 'link', height: 10, label: 0, list: false,
-    zh: '西侧翼楼连廊（W3–W4）', en: 'West concourse link', desc: '翼楼内端之间的连接体（OSM 无名称）。', src: ['osm', 'kpf'], approx: '平面来自 OSM；高度为估计。' },
-  { key: 'LE1', osm: [1098450390], cat: 'academic', type: 'link', height: 10, label: 0, list: false,
-    zh: '东侧翼楼连廊（E1–E2）', en: 'East concourse link', desc: '翼楼内端之间的连接体（OSM 无名称）。', src: ['osm', 'kpf'], approx: '平面来自 OSM；高度为估计。' },
-  { key: 'LE2', osm: [1098450391], cat: 'academic', type: 'link', height: 10, label: 0, list: false,
-    zh: '东侧翼楼连廊（E2–E3）', en: 'East concourse link', desc: '翼楼内端之间的连接体（OSM 无名称）。', src: ['osm', 'kpf'], approx: '平面来自 OSM；高度为估计。' },
-  { key: 'LE3', osm: [1098450392], cat: 'academic', type: 'link', height: 10, label: 0, list: false,
-    zh: '东侧翼楼连廊（E3–E4）', en: 'East concourse link', desc: '翼楼内端之间的连接体（OSM 无名称）。', src: ['osm', 'kpf'], approx: '平面来自 OSM；高度为估计。' },
+  { key: 'LW1', osm: [1098450395], cat: 'academic', type: 'link', height: 31.5, label: 0, list: false,
+    zh: '西侧学术连廊（W1–W2 之间）', en: 'West concourse link', desc: 'W1、W2 两座翼楼内端之间的连接体（OSM 无名称）。3DGS 实景模型显示它与翼楼同高，和两侧翼楼的内端连成一条通高的学术连廊（KPF 称中枢由椭圆形展馆、两条学术连廊与八座科研翼楼组成）。二层有一条有顶连廊通往中枢平台（3DGS 实景模型）。', src: ['osm', 'kpf', 'gs_tour'], approx: '平面来自 OSM；高度按 3DGS 实景模型（屋面约 32 m）取与翼楼相同的 31.5 m；楼层、玻璃与白色遮阳板按翼楼做风格化表达。' },
+  { key: 'LW2', osm: [1098450396], cat: 'academic', type: 'link', height: 31.5, label: 0, list: false,
+    zh: '西侧学术连廊（W2–W3 之间）', en: 'West concourse link', desc: 'W2、W3 两座翼楼内端之间的连接体（OSM 无名称）。3DGS 实景模型显示它与翼楼同高，和两侧翼楼的内端连成一条通高的学术连廊（KPF 称中枢由椭圆形展馆、两条学术连廊与八座科研翼楼组成）。二层有一条有顶连廊通往中枢平台（3DGS 实景模型）。', src: ['osm', 'kpf', 'gs_tour'], approx: '平面来自 OSM；高度按 3DGS 实景模型（屋面约 32 m）取与翼楼相同的 31.5 m；楼层、玻璃与白色遮阳板按翼楼做风格化表达。' },
+  { key: 'LW3', osm: [1098450399], cat: 'academic', type: 'link', height: 31.5, label: 0, list: false,
+    zh: '西侧学术连廊（W3–W4 之间）', en: 'West concourse link', desc: 'W3、W4 两座翼楼内端之间的连接体（OSM 无名称）。3DGS 实景模型显示它与翼楼同高，和两侧翼楼的内端连成一条通高的学术连廊（KPF 称中枢由椭圆形展馆、两条学术连廊与八座科研翼楼组成）。', src: ['osm', 'kpf', 'gs_tour'], approx: '平面来自 OSM；高度按 3DGS 实景模型（屋面约 32 m）取与翼楼相同的 31.5 m；楼层、玻璃与白色遮阳板按翼楼做风格化表达。' },
+  { key: 'LE1', osm: [1098450390], cat: 'academic', type: 'link', height: 31.5, label: 0, list: false,
+    zh: '东侧学术连廊（E1–E2 之间）', en: 'East concourse link', desc: 'E1、E2 两座翼楼内端之间的连接体（OSM 无名称）。3DGS 实景模型显示它与翼楼同高，和两侧翼楼的内端连成一条通高的学术连廊（KPF 称中枢由椭圆形展馆、两条学术连廊与八座科研翼楼组成）。二层有一条有顶连廊通往中枢平台（3DGS 实景模型）。', src: ['osm', 'kpf', 'gs_tour'], approx: '平面来自 OSM；高度按 3DGS 实景模型（屋面约 32 m）取与翼楼相同的 31.5 m；楼层、玻璃与白色遮阳板按翼楼做风格化表达。' },
+  { key: 'LE2', osm: [1098450391], cat: 'academic', type: 'link', height: 31.5, label: 0, list: false,
+    zh: '东侧学术连廊（E2–E3 之间）', en: 'East concourse link', desc: 'E2、E3 两座翼楼内端之间的连接体（OSM 无名称）。3DGS 实景模型显示它与翼楼同高，和两侧翼楼的内端连成一条通高的学术连廊（KPF 称中枢由椭圆形展馆、两条学术连廊与八座科研翼楼组成）。二层有一条有顶连廊通往中枢平台（3DGS 实景模型）。', src: ['osm', 'kpf', 'gs_tour'], approx: '平面来自 OSM；高度按 3DGS 实景模型（屋面约 32 m）取与翼楼相同的 31.5 m；楼层、玻璃与白色遮阳板按翼楼做风格化表达。' },
+  { key: 'LE3', osm: [1098450392], cat: 'academic', type: 'link', height: 31.5, label: 0, list: false,
+    zh: '东侧学术连廊（E3–E4 之间）', en: 'East concourse link', desc: 'E3、E4 两座翼楼内端之间的连接体（OSM 无名称）。3DGS 实景模型显示它与翼楼同高，和两侧翼楼的内端连成一条通高的学术连廊（KPF 称中枢由椭圆形展馆、两条学术连廊与八座科研翼楼组成）。二层有一条有顶连廊通往中枢平台（3DGS 实景模型）。', src: ['osm', 'kpf', 'gs_tour'], approx: '平面来自 OSM；高度按 3DGS 实景模型（屋面约 32 m）取与翼楼相同的 31.5 m；楼层、玻璃与白色遮阳板按翼楼做风格化表达。' },
   {
     key: 'HUB', osm: [14632285], code: '', cat: 'academic', type: 'podium', height: 12, label: 1,
     zh: '中枢演讲厅与公共平台', en: 'Central Hub · Lecture Halls',
-    desc: 'OSM 将此建筑标注为“演讲厅 Lecture Halls”。KPF 介绍学术与科研中枢“位于校园中心”，由椭圆形展馆、两条学术连廊与八座科研翼楼组成，设有演讲厅（含 600 人报告厅）、创客空间、咖啡厅等；校内通知提及 Lecture Hall A、B、C。OSM 标注中枢食堂（香港科技大学（广州）食堂）与逸林港式茶餐厅位于此。屋面为绿化平台（参考 KPF 照片）。',
-    facts: ['建筑面积（学术与科研中枢整体）：约 20.7 万 m²（KPF）', '中央水道从平台下方穿过（据 KPF 照片推断）'],
-    src: ['osm', 'kpf', 'itd', 'kpf_photos', 'archdaily', 'esri', 'gs_tour'], approx: '平面轮廓（含中央天井与鼓楼中心两处内院）来自 OSM；平台屋面约 12 m、鼓楼约 17 m、中心圆筒约 22 m，按 3DGS 实景模型测量（OSM 将鼓楼中心标为内院，模型按照片表达为白色鳍片圆筒）；屋顶草坪、环形步道、圆形看台与张拉膜的位置依据卫星影像、实景模型与 KPF / ArchDaily 照片示意；实景中的多层退台与种植未逐一表达；未表达室内。',
+    desc: 'OSM 将此建筑标注为“演讲厅 Lecture Halls”。KPF 介绍学术与科研中枢“位于校园中心”，由椭圆形展馆、两条学术连廊与八座科研翼楼组成，设有演讲厅（含 600 人报告厅）、创客空间、咖啡厅等；校内通知提及 Lecture Hall A、B、C。OSM 标注中枢食堂（香港科技大学（广州）食堂）与逸林港式茶餐厅位于此。屋面为绿化平台（参考 KPF 照片）。二层有五条有顶连廊从平台伸向东西两侧的学术连廊：西侧两条，东侧三条（其中一条从鼓楼一侧伸出）；ArchDaily 照片中，连廊首层架空，二层是有顶的步行廊，屋面延续平台的屋顶花园与步道，一直通到翼楼。',
+    facts: ['建筑面积（学术与科研中枢整体）：约 20.7 万 m²（KPF）', '中央水道从平台下方穿过（据 KPF 照片推断）', '二层连廊：5 条，宽约 7 m，顶面约 12 m，与平台屋面同高（3DGS 实景模型）'],
+    src: ['osm', 'kpf', 'itd', 'kpf_photos', 'archdaily', 'esri', 'gs_tour'], approx: '平面轮廓（含中央天井与鼓楼中心两处内院）来自 OSM；平台屋面约 12 m、鼓楼约 17 m、中心圆筒约 22 m，按 3DGS 实景模型测量（OSM 将鼓楼中心标为内院，模型按照片表达为白色鳍片圆筒）；屋顶草坪、环形步道、圆形看台与张拉膜的位置依据卫星影像、实景模型与 KPF / ArchDaily 照片示意；实景中的多层退台与种植未逐一表达；未表达室内。五条二层连廊的走向、宽度与顶面高度按 3DGS 实景模型测量，两端接入 OSM 轮廓（东侧三条因轮廓与实景相差几米，比实景长约 5–9 m）；二层楼面高度、首层柱距与栏板为估计。',
   },
   {
     key: 'LIB', osm: [1098450394], code: 'C7', cat: 'academic', type: 'library', height: 28, label: 1,
     zh: '图书馆', en: 'Library',
     desc: '横跨中央水道、连接东西片区（官网封顶新闻）。KPF：建筑底部融入拱形，跨越水道，是中枢的视觉焦点；内有大型螺旋楼梯、中庭与天窗，建筑面积约 1 万 m²。官网称其为玻璃幕墙、绿化屋面。学生指南：开放空间位于 1F–4F，1F 西侧为主入口，2F 设东、西连廊入口，3F–4F 有 38 间研讨室；开放时间每日 08:00–23:00。',
     facts: ['OSM 编号 ref = C7', 'Arup 称其为 24 小时图书馆（以学校最新公布为准）', '2F 东、西连廊入口与 E4、W4 方向相通'],
-    src: ['osm', 'hkgz_topping', 'kpf', 'lib', 'arup', 'archdaily', 'esri', 'gs_tour'], approx: '平面轮廓来自 OSM；主体屋面约 28 m、屋顶两端体量约 32.5 m，按 3DGS 实景模型测量；拱门尺寸与位置为估计；中央水道穿过的位置为推断。立面白色竖向鳍片、椭圆窗洞、屋顶两端圆角体量与中央椭圆天窗依据 ArchDaily / KPF 照片与卫星影像示意；屋面按卫星影像表达为浅色屋面。',
+    src: ['osm', 'hkgz_topping', 'kpf', 'lib', 'arup', 'archdaily', 'esri', 'gs_tour'], approx: '平面轮廓来自 OSM；主体屋面约 28 m、屋顶两端体量约 32.5 m，按 3DGS 实景模型测量；拱门尺寸与位置为估计；中央水道穿过的位置为推断。立面白色竖向鳍片、椭圆窗洞、屋顶两端圆角体量与中央椭圆天窗依据 ArchDaily / KPF 照片与卫星影像示意；屋面按卫星影像表达为浅色屋面。二层通往 W4、E4 的两条玻璃连廊按 3DGS 实景模型测量（宽约 4.7 m，顶面约 10.8 m），楼面高度按翼楼二层（4.8 m）估计。',
   },
 
   // ---------------------------------------------------------------- admin & student life
   {
     key: 'ADMIN', osm: [1154868988], code: 'C1', cat: 'admin', type: 'admin', levels: 7, height: 36.3, label: 1,
     zh: '行政大楼', en: 'Administration Building',
-    desc: '位于主入口礼仪广场（红鸟广场）东北侧的弧形建筑，环抱广场中央的红鸟日晷雕塑（官网：“半圆形建筑环绕中央的红色日晷雕塑”）。KPF：建筑面积约 1.66 万 m²，弧形设计，首层南段为访客中心，另一端为咖啡厅，顶部为校董会会议厅；立面采用竹子意象的纹理板材与玻璃窗。维基百科图片说明称其为“C-1 行政大楼”。',
-    facts: ['层数 / 高度：7 层、约 25 m（OSM）', '3DGS 实景模型量得主体屋面约 36 m、屋顶设备间约 40 m，与 OSM 的高度不一致；层数（7 层）一致'],
-    src: ['osm', 'hkgz_topping', 'kpf', 'wiki_zh', 'archdaily', 'gs_tour'], approx: '平面轮廓与层数来自 OSM；高度与形体按 3DGS 实景模型测量：主体约 36 m（首层与顶层较高），正对礼仪广场中轴处有贯通的门洞（宽约 20 m、高约 24.6 m），顶部两层横跨其上；西端逐层退台（约 25、16、7 m）并有绿化，东南端接一段单层体量；屋顶两处设备间。门洞顶棚的木色、白色楼板带与竖向鳍片依据实景模型与照片做风格化表达；KPF 所述竹意象纹理板材未单独表达。',
+    desc: '位于主入口礼仪广场（红鸟广场）东北侧的弧形建筑，环抱广场中央的红鸟日晷雕塑（官网：“半圆形建筑环绕中央的红色日晷雕塑”）。KPF：建筑面积约 1.66 万 m²，弧形设计，首层南段为访客中心，另一端为咖啡厅，顶部为校董会会议厅；立面采用竹子意象的纹理板材与玻璃窗。维基百科图片说明称其为“C-1 行政大楼”。西北端有一条二层有顶连廊向北通往 W1（3DGS 实景模型）。',
+    facts: ['层数 / 高度：7 层、约 25 m（OSM）', '3DGS 实景模型量得主体屋面约 36 m、屋顶设备间约 40 m，与 OSM 的高度不一致；层数（7 层）一致', '通往 W1 的二层连廊：实景长约 54 m、宽约 5.5 m，顶面约 11 m（3DGS 实景模型）'],
+    src: ['osm', 'hkgz_topping', 'kpf', 'wiki_zh', 'archdaily', 'gs_tour'], approx: '平面轮廓与层数来自 OSM；高度与形体按 3DGS 实景模型测量：主体约 36 m（首层与顶层较高），正对礼仪广场中轴处有贯通的门洞（宽约 20 m、高约 24.6 m），顶部两层横跨其上；西端逐层退台（约 25、16、7 m）并有绿化，东南端接一段单层体量；屋顶两处设备间。门洞顶棚的木色、白色楼板带与竖向鳍片依据实景模型与照片做风格化表达；KPF 所述竹意象纹理板材未单独表达。通往 W1 的连廊接入 OSM 的 W1 轮廓，因该处轮廓与实景相差十余米，模型中比实景长约 13 m。',
   },
   {
     key: 'UAC', osm: [1098450388], code: 'C2', cat: 'admin', type: 'uac', levels: 3, height: 17, label: 1,

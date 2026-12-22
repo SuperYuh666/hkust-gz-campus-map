@@ -323,6 +323,27 @@ export function makeBattenTexture(size = 64) {
   });
 }
 
+/**
+ * Roof garden of a walkway, laid on a ribbon (u along the walkway, v across): planting on both sides of a paved path
+ * that takes `path` of the width, with paving joints across it.
+ */
+export function makeRoofPathTexture(path = 0.36, size = 64) {
+  let s = 17;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  return canvasTexture(size, size, (g, w, h) => {
+    g.fillStyle = '#8eab6b'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { // shrubs and grasses
+      const l = rand() < 0.5 ? 'rgba(96,130,74,0.55)' : 'rgba(170,196,128,0.45)';
+      g.fillStyle = l; g.beginPath(); g.arc(rand() * w, rand() * h, 1 + rand() * 2.5, 0, Math.PI * 2); g.fill();
+    }
+    const y0 = Math.round(h * (0.5 - path / 2)), y1 = Math.round(h * (0.5 + path / 2));
+    g.fillStyle = '#d7d4cc'; g.fillRect(0, y0, w, y1 - y0);
+    g.fillStyle = 'rgba(120,110,95,0.22)';
+    for (let x = 0; x < w; x += w / 4) g.fillRect(x, y0, 1, y1 - y0);
+    g.fillStyle = '#c9c4b8'; g.fillRect(0, y0, w, 1); g.fillRect(0, y1 - 1, w, 1);
+  });
+}
+
 /** Tileable ripple normal map for water (sum of sines), linear colour space. */
 export function makeWaterNormal(size = 256) {
   const hgt = new Float32Array(size * size);

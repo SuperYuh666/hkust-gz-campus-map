@@ -88,19 +88,21 @@ export function flatGeometry(outer, holes = [], y = 0, uvScale = 0) {
   return g;
 }
 
-/** Ribbon along a polyline (mitred joins), flat at height y. */
-export function ribbonArrays(line, width, y, out) {
-  const n = line.length;
-  if (n < 2) return;
-  const hw = width / 2;
+/** Left and right edges of a strip of the given width along a polyline (mitred joins). */
+function ribbonSides(line, width) {
+  const n = line.length, hw = width / 2;
   const L = [], R = [];
   for (let i = 0; i < n; i++) {
     const p = line[i];
     const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)];
     let d1x = p[0] - a[0], d1y = p[1] - a[1], d2x = b[0] - p[0], d2y = b[1] - p[1];
     const l1 = Math.hypot(d1x, d1y), l2 = Math.hypot(d2x, d2y);
-    if (l1 < 1e-6) { d1x = d2x; d1y = d2y; } else { d1x /= l1; d1y /= l1; }
-    if (l2 < 1e-6) { d2x = d1x; d2y = d1y; } else { d2x /= l2; d2y /= l2; }
+    if (l1 >= 1e-6) { d1x /= l1; d1y /= l1; }
+    if (l2 >= 1e-6) { d2x /= l2; d2y /= l2; }
+    // at the ends one direction is missing: use the other one, already of unit length (a raw copy would shrink the
+    // mitre below by the segment's length, tapering every ribbon at its start)
+    if (l1 < 1e-6) { d1x = d2x; d1y = d2y; }
+    if (l2 < 1e-6) { d2x = d1x; d2y = d1y; }
     let nx = -(d1y + d2y), ny = d1x + d2x;
     const nl = Math.hypot(nx, ny);
     if (nl < 1e-6) { nx = -d1y; ny = d1x; } else { nx /= nl; ny /= nl; }
@@ -109,6 +111,20 @@ export function ribbonArrays(line, width, y, out) {
     L.push([p[0] + nx * m, p[1] + ny * m]);
     R.push([p[0] - nx * m, p[1] - ny * m]);
   }
+  return { L, R };
+}
+
+/** Closed CCW outline of a strip of the given width along a polyline (mitred joins). */
+export function stripRing(line, width) {
+  const { L, R } = ribbonSides(line, width);
+  return [...R, ...L.reverse()];
+}
+
+/** Ribbon along a polyline (mitred joins), flat at height y. */
+export function ribbonArrays(line, width, y, out) {
+  const n = line.length;
+  if (n < 2) return;
+  const { L, R } = ribbonSides(line, width);
   let dist = 0;
   const base = out.pos.length / 3;
   for (let i = 0; i < n; i++) {

@@ -6,14 +6,18 @@ import {
   ringArea, ringCentroid, pointInRing, pointInPolygon, bbox, distToSegment, tidyRing, offsetRing, obb, convexHull,
   clipHalfPlane, lineRingIntersections, sampleAlong, rng, SpatialGrid,
 } from './geo-utils.js';
-import { makeFacades, makeCourts, makeNoiseTexture, makeWaterNormal, makeNightWindows, makeGlowTexture, makePlanTexture, makeBattenTexture } from './textures.js';
+import {
+  makeFacades, makeCourts, makeNoiseTexture, makeWaterNormal, makeNightWindows, makeGlowTexture, makePlanTexture, makeBattenTexture,
+  makeRoofPathTexture,
+} from './textures.js';
 import { SHARED, patchGround, patchBuilding } from './materials.js';
 import {
   prismGeometry, flatGeometry, ribbonArrays, arraysToGeometry, newArrays, ccwRing, cwRing, ringHit, clippedPart, insetRing,
-  ellipseRing, roundedRectRing, asGroup, mergeByGroup, bandGeometry, edgeBoxes, finsAlong, flipFaces,
+  ellipseRing, roundedRectRing, asGroup, mergeByGroup, bandGeometry, edgeBoxes, finsAlong, flipFaces, stripRing, boxAlong,
 } from './geometry.js';
 import { buildHighBay, HALL_CUT } from './highbay.js';
 import { MASSING } from './data/massing.js';
+import { BRIDGES } from './data/bridges.js';
 
 const _UP = new THREE.Vector3(0, 1, 0);
 
@@ -203,7 +207,7 @@ export class CampusBuilder {
     this.roadGrid = new SpatialGrid(40);
     this.treeGrid = new SpatialGrid(20); // tree trunks, for walk-mode collision
     this.footprints = new Map(); // key -> [ring] (map coords), outlines used by the selection halo
-    this.aoCasters = []; // {ring, h}: footprints baked into the ground occlusion map
+    this.aoCasters = []; // {ring, h, alpha?}: footprints baked into the ground occlusion map
     this.buildingById = new Map(GEO.buildings.map((b) => [b.id, b]));
     this.groups = {
       ground: new THREE.Group(), buildings: new THREE.Group(), roads: new THREE.Group(), water: new THREE.Group(),
@@ -241,6 +245,10 @@ export class CampusBuilder {
       ahu: std({ color: '#b7babb', roughness: 0.6, metalness: 0.1 }),
       timber: std({ color: '#8d5c3e', roughness: 0.8 }),
       soffit: (() => { const t = makeBattenTexture(); return std({ color: '#c99a6c', map: t, roughness: 0.75, emissive: '#c08a5a', emissiveMap: t, emissiveIntensity: 0.36 }); })(), // light timber; the emissive stands in for light bounced up from the paving (and downlights at night)
+      // ceiling of the covered walkways: light bounced up from the paving by day, downlights at night
+      ceil: std({ color: '#f4f1ec', roughness: 0.75, emissive: '#f6efe4', emissiveIntensity: 0.45 }),
+      rail: std({ color: '#d3e4ea', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
+      roofPath: std({ map: makeRoofPathTexture(), color: '#ffffff', roughness: 0.9 }),
       membrane: std({ color: '#fbfbf7', roughness: 0.45, side: THREE.DoubleSide }),
       skylight: std({ color: '#2e4350', roughness: 0.12, metalness: 0.3 }),
       arch: std({ color: '#f3f2ed', roughness: 0.55 }),
@@ -277,12 +285,14 @@ export class CampusBuilder {
   bmat(base, opts) { return patchBuilding(base.clone(), opts); }
 
   // ---------------------------------------------------------------- registry helpers
-  register(key, obj, pickable = true) {
+  /** `grow`: false keeps the feature's bounds (camera framing, modelled height) as they are, e.g. for its links. */
+  register(key, obj, pickable = true, grow = true) {
     if (!key) return;
     if (!this.featureObjects.has(key)) this.featureObjects.set(key, []);
     this.featureObjects.get(key).push(obj);
     obj.userData.key = key;
     if (pickable) this.pickables.push(obj);
+    if (!grow) return;
     obj.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(obj);
     if (!this.bounds.has(key)) this.bounds.set(key, box); else this.bounds.get(key).union(box);
@@ -558,6 +568,7 @@ export class CampusBuilder {
         this.anchors.set(key, { x: inside ? c[0] : b.c[0], y: inside ? c[1] : b.c[1], h: type === 'grandstand' ? 14 : top + 3 });
       }
     }
+    this.buildBridges();
     // context (off-campus) buildings
     for (const b of this.GEO.context) {
       const outer = tidyRing(b.outer, 0.3);
@@ -736,9 +747,57 @@ export class CampusBuilder {
   }
 
   buildLink(outer, top, key) {
+    if (top >= 20) { this.buildConcourse(outer, top, key); return; }
     const ring = ccwRing(tidyRing(outer, 0.5));
     const roofZ = Math.max(6, top - 0.4);
     this.bandedBlock(ring, [], { roofZ, inset: 1.0, bands: [[4.3, 5.9], [roofZ - 1.1, roofZ + 0.8]], key, roofMat: this.M.labRoof.clone() });
+  }
+
+  /**
+   * Block between the inner ends of two wings. The 3DGS capture shows these at the wings' full height (roof about 32 m),
+   * so with the wings' inner ends they form the two academic concourses KPF describes; storeys, recessed glass and white
+   * trays follow the wings. Sides that abut another building get trays but no fascia, fins or parapet, and the trays sit
+   * a few centimetres below the wing's so that the two never share a face.
+   */
+  buildConcourse(outer, top, key) {
+    const LOW = 4.8, floors = 6;
+    const zAt = (f) => (f <= 2 ? f * LOW : 2 * LOW + ((f - 2) * (top - 2 * LOW)) / (floors - 2));
+    const F = this.F.labglass;
+    const ring = ccwRing(tidyRing(outer, 0.8));
+    const n = ring.length;
+    const others = this.GEO.buildings.map((b) => b.outer);
+    const open = ring.map((a, i) => { // fewer than half of five points 0.6 m outside the edge fall in another building
+      const b = ring[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+      let hits = 0;
+      for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        const x = a[0] + dx * t + (dy / l) * 0.6, y = a[1] + dy * t - (dx / l) * 0.6;
+        if (others.some((r) => pointInRing(x, y, r))) hits++;
+      }
+      return hits < 3;
+    });
+    const body = [], white = [];
+    for (let f = 0; f < floors; f++) {
+      const z0 = zAt(f), z1 = zAt(f + 1), last = f === floors - 1;
+      body.push(prismGeometry({ outer: insetRing(ring, 1.0), top: z1, roofGroup: 1, roofTile: 10,
+        bands: [{ z0, z1: 'top', group: 0, moduleW: F.moduleW, floorH: z1 - z0, vBase: z0 }] }));
+      for (let i = 0; i < n; i++) {
+        const a = ring[i], b = ring[(i + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len < 0.3) continue;
+        const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
+        boxAlong(white, a[0], a[1], dx, dy, -0.35, len + 0.35, -1.1, 0.35, z1 - 0.51, last && open[i] ? z1 + 1.04 : z1 - 0.06);
+        if (!open[i]) continue;
+        if (!last) boxAlong(white, a[0], a[1], dx, dy, -0.35, len + 0.35, 0.07, 0.35, z1 - 0.06, z1 + 0.79);
+        if (f >= 1 && len > 9) { // close-set vertical fins, as on the wings
+          const count = Math.floor((len - 1.8) / 1.25) + 1, start = (len - (count - 1) * 1.25) / 2;
+          for (let k = 0; k < count; k++) {
+            const t = start + k * 1.25;
+            boxAlong(white, a[0], a[1], dx, dy, t - 0.1, t + 0.1, -1.0, 0.05, z0, z1 - 0.51);
+          }
+        }
+      }
+    }
+    this.addMesh(mergeByGroup(body), [this.facadeMat('labglass'), this.M.labRoof.clone()], key);
+    this.register(key, this.instanced(white, this.bmat(this.M.white)), false);
   }
 
   /** Central hub (KPF photos + satellite): banded glass podium with a landscaped roof, drum, lantern, oculus. */
@@ -747,6 +806,7 @@ export class CampusBuilder {
     const hs = holes.map(ccwRing).sort((a, b) => ringArea(a) - ringArea(b));
     const oculus = hs.length > 1 ? hs[0] : null, lantern = hs.length > 1 ? hs[1] : hs[0] || null;
     const ROOF = Math.max(8.5, top + 0.1);
+    this.hubRoof = ROOF; // the arms' roof gardens continue at this level (buildBridges)
     const core = this.bandedBlock(ring, oculus ? [oculus] : [], { roofZ: ROOF, inset: 1.6, bands: [[4.3, 5.9], [ROOF - 1.1, ROOF + 0.8]], key });
     // landscaped roof, painted in plan
     const roof = flatGeometry(core, oculus ? [oculus] : [], ROOF);
@@ -850,6 +910,109 @@ export class CampusBuilder {
     g.fillRect(0, 0, g.canvas.width, g.canvas.height);
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
+  }
+
+  // ---------------------------------------------------------------- elevated links
+  /**
+   * Links measured from the 3DGS capture (data/bridges.js), drawn after the ArchDaily / KPF photographs. 'arm': one of
+   * the hub's walkways to the concourses: an open ground floor on round columns, a covered walkway with glass balustrades
+   * on the second floor, and a planted roof with a path at the level of the hub's roof garden. 'walk': the same covered
+   * walkway under a plain roof. 'glass': an enclosed glazed corridor between white slab edges. The links belong to a
+   * feature for picking but leave its camera framing and modelled height alone.
+   */
+  buildBridges() {
+    const hubRoof = this.hubRoof ?? 12.1;
+    const sets = new Map(); // key -> geometry lists by material
+    const set = (key) => {
+      if (!sets.has(key)) sets.set(key, { white: [], ceil: [], glass: [], floor: [], garden: [] });
+      return sets.get(key);
+    };
+    const boxes = [], panes = []; // instanced: white parapets and handrails; glass balustrade panes
+    const column = (out, x, y, r, z0, z1) => {
+      const g = new THREE.CylinderGeometry(r, r, z1 - z0, 12, 1, true);
+      g.translate(x, (z0 + z1) / 2, -y);
+      out.push(asGroup(g, 0));
+    };
+    // walls of a slab between z0 and z1 and, given a list, its underside (the top is drawn separately or hidden)
+    const slab = (S, ring, z0, z1, under) => {
+      S.white.push(asGroup(prismGeometry({ outer: ring, top: z1, bands: [{ z0, z1: 'top', group: 0, moduleW: 4, floorH: 4 }] }), 0));
+      if (under) under.push(asGroup(flipFaces(flatGeometry(ring, [], z0)), 0));
+    };
+    const inBuilding = (x, y) => this.walkBlockers.query(x, y).some((it) => pointInPolygon(x, y, it.ring, it.holes));
+    for (const br of BRIDGES) {
+      const S = set(br.key);
+      const ring = stripRing(br.line, br.w);
+      // the two long sides as edges of the CCW outline (outward on their right); the ends lie inside the buildings
+      const m = br.line.length, sides = [];
+      for (let i = 0; i < m - 1; i++) sides.push([ring[i], ring[i + 1]], [ring[2 * m - 2 - i], ring[2 * m - 1 - i]]);
+      const along = (n0, n1, z0, z1, out) => {
+        for (const [a, b] of sides) {
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (len > 0.3) boxAlong(out, a[0], a[1], (b[0] - a[0]) / len, (b[1] - a[1]) / len, 0, len, n0, n1, z0, z1);
+        }
+      };
+      let length = 0;
+      for (let i = 1; i < m; i++) length += Math.hypot(br.line[i][0] - br.line[i - 1][0], br.line[i][1] - br.line[i - 1][1]);
+      // columns along both sides, `off` m from the centreline, evenly spaced, none inside a building
+      const posts = (step, off, fn) => {
+        const count = Math.max(1, Math.round(length / step)), d = length / count;
+        for (const p of sampleAlong(br.line, d, d / 2)) {
+          for (const s of [-1, 1]) {
+            const x = p.x - p.dy * off * s, y = p.y + p.dx * off * s;
+            if (!inBuilding(x, y)) fn(x, y);
+          }
+        }
+      };
+      this.addBlocker(ring, 1.0, this.blockers); // no decorative trees under the links
+      if (br.kind === 'glass') {
+        const roofTop = br.top - 0.3, roof0 = roofTop - 0.85, deck = br.deck, G = this.F.hubglass;
+        slab(S, ring, deck - 0.85, deck, S.white);
+        S.glass.push(asGroup(prismGeometry({ outer: insetRing(ring, 0.18), top: roof0,
+          bands: [{ z0: deck, z1: 'top', group: 0, moduleW: G.moduleW, floorH: roof0 - deck, vBase: deck }] }), 0));
+        slab(S, ring, roof0, roofTop);
+        S.floor.push(asGroup(flatGeometry(ring, [], roofTop, 1 / 10), 0));
+        along(-0.22, 0, roofTop - 0.01, roofTop + 0.4, boxes);
+        this.aoCasters.push({ ring, h: 3, alpha: 0.25 });
+        continue;
+      }
+      // covered walkway. The arms keep just below the hub's white bands (4.3-5.9 m and the roof edge) so that no faces
+      // coincide where they run into the hub.
+      const arm = br.kind === 'arm';
+      const deck = arm ? 5.85 : br.deck, deck0 = arm ? 4.25 : deck - 0.9;
+      const roofTop = arm ? hubRoof - 0.02 : br.top - 0.4, roof0 = roofTop - (arm ? 1.14 : 0.75);
+      slab(S, ring, deck0, deck, S.ceil);
+      S.floor.push(asGroup(flatGeometry(ring, [], deck, 1 / 10), 0));
+      slab(S, ring, roof0, roofTop, S.ceil);
+      if (arm) { // planted roof with a path down the middle, one surface
+        const a = newArrays();
+        ribbonArrays(br.line, br.w - 0.5, roofTop, a);
+        S.garden.push(asGroup(arraysToGeometry(a), 0));
+      } else S.floor.push(asGroup(flatGeometry(ring, [], roofTop, 1 / 10), 0));
+      along(-0.26, 0, roofTop - 0.01, roofTop + (arm ? 0.76 : 0.4), boxes); // roof parapets
+      along(-0.32, -0.28, deck, deck + 1.05, panes); // glass balustrades with a handrail
+      along(-0.36, -0.24, deck + 1.05, deck + 1.12, boxes);
+      const r0 = arm ? 0.35 : 0.3;
+      posts(9, br.w / 2 - 1.1, (x, y) => {
+        column(S.white, x, y, r0, 0, deck0);
+        this.addBlocker([[x - r0, y - r0], [x + r0, y - r0], [x + r0, y + r0], [x - r0, y + r0]], 0, this.walkBlockers, [], { top: deck0 });
+      });
+      posts(6, br.w / 2 - 0.45, (x, y) => column(S.white, x, y, 0.13, deck, roof0));
+      this.aoCasters.push({ ring, h: 3, alpha: 0.4 });
+    }
+    for (const [key, S] of sets) {
+      const parts = [
+        [S.white, this.bmat(this.M.white)], [S.ceil, this.bmat(this.M.ceil, { lit: true })], [S.floor, this.M.labRoof.clone()],
+        [S.glass, this.facadeMat('hubglass')], [S.garden, this.M.roofPath.clone()],
+      ];
+      for (const [list, mat] of parts) {
+        if (!list.length) continue;
+        this.register(key, this.addMesh(mergeByGroup(list), mat, null), true, false);
+      }
+    }
+    const shade = this.instanced(boxes, this.bmat(this.M.white));
+    if (shade) shade.userData.edges = null;
+    const glass = this.instanced(panes, this.M.rail);
+    if (glass) { glass.castShadow = false; glass.renderOrder = 2; }
   }
 
   buildRoofDetails() {
@@ -1603,14 +1766,16 @@ export class CampusBuilder {
       ring.forEach(([x, y], i) => { const px = (x - minX) * s, py = (minY + size - y) * s; if (i) g.lineTo(px, py); else g.moveTo(px, py); });
       g.closePath();
     };
-    for (const { ring, h } of this.aoCasters) {
+    for (const { ring, h, alpha = 1 } of this.aoCasters) { // alpha < 1: raised structures that the ground runs under
       const spread = Math.min(16, 3 + h * 0.24); // metres
       g.shadowColor = `rgba(0,255,255,${Math.min(0.8, 0.5 + h * 0.008)})`;
       g.shadowBlur = spread * s * 2;
       g.fillStyle = 'rgb(0,255,255)';
+      g.globalAlpha = alpha;
       trace(ring);
       g.fill();
     }
+    g.globalAlpha = 1;
     g.shadowColor = 'rgba(0,0,0,0)';
     g.shadowBlur = 0;
     // tree blots
