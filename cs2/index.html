@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>港科广教学区 · CS2 白模</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../vendor/three/build/three.module.js",
+        "three/addons/": "../vendor/three/addons/"
+      }
+    }
+  </script>
+  <style>
+    html, body { margin: 0; height: 100%; font: 14px/1.45 -apple-system, "PingFang SC", "Helvetica Neue", Arial, sans-serif; color: #1d2328; }
+    #viewport { position: fixed; inset: 0; }
+    #panel { position: fixed; top: 12px; left: 12px; width: 300px; background: rgba(255, 255, 255, 0.92); border-radius: 10px; padding: 12px 14px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12); }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    p { margin: 4px 0 10px; color: #4a5560; font-size: 13px; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+    button { border: 1px solid #c9d2d8; background: #fff; border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 13px; cursor: pointer; }
+    button:hover { background: #eef4f7; }
+    .label { font-size: 12px; color: #6a757e; margin-top: 8px; }
+    #status { font-size: 12px; color: #6a757e; }
+  </style>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="panel">
+    <h1>港科广教学区 · CS2 白模</h1>
+    <p>导入 CS2 Hammer 用的白模。W1 东端（嗨呗天地）、W1 首层和二层、LW1 可以走进去，其余楼是实心体块。比例 1 米 = 52.49 单位。</p>
+    <div class="label">视角</div>
+    <div class="row">
+      <button data-view="overview">全景</button><button data-view="w1area">W1 一带</button>
+      <button data-view="cut1">剖切 · 首层</button><button data-view="cut2">剖切 · 二层</button><button data-view="plan1">平面 · 首层</button><button data-view="plan2">平面 · 二层</button><button data-view="planW1">W1 全楼平面</button>
+      <button data-view="hall">嗨呗天地</button><button data-view="hallUp">二层回廊</button><button data-view="entrance">前庭</button>
+      <button data-view="lobby">W1 门厅</button><button data-view="corridor">W1 走廊</button><button data-view="lw1">LW1 二层</button>
+      <button data-view="walkway">中枢连廊</button><button data-view="admin">行政楼连廊</button>
+    </div>
+    <div class="label">下载</div>
+    <div class="row">
+      <button data-file="scale_test.fbx scale_test.obj scale_test.mtl">比例测试</button>
+      <button data-file="w1_highbay_area.fbx">W1 一带 FBX</button>
+      <button data-file="hkust_gz_teaching_area.fbx">整个教学区 FBX</button>
+      <button data-file="hkust_gz_teaching_area.obj hkust_gz_teaching_area.mtl">整个教学区 OBJ</button>
+    </div>
+    <div id="status">加载中…</div>
+  </div>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

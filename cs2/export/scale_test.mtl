@@ -1,0 +1,11 @@
+newmtl concrete
+Kd 0.72 0.72 0.7
+
+newmtl turquoise
+Kd 0.24 0.71 0.77
+
+newmtl metal
+Kd 0.38 0.4 0.42
+
+newmtl water
+Kd 0.2 0.45 0.6
