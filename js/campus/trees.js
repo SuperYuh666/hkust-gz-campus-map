@@ -1,0 +1,206 @@
+// Vegetation: the measured trees (position, height and crown width from the capture; the species is chosen to fit those
+// proportions), palms at the places where the reference shows them, the measured undergrowth, and all bushes collected
+// by the other modules.
+//
+// Street trees further out come from surroundings.js (C.farTrees) and are illustrative.
+//
+// Every kind is instanced at up to three levels of detail, chosen by the distance from the camera.
+import * as THREE from 'three';
+import { LANDSCAPE } from '../data/landscape.js';
+import { KINDS, TUFTS } from '../build/tree.js';
+import { foliageMaterial, foliageDepthMaterial } from '../materials/foliage.js';
+import { LAYER } from '../build/mesher.js';
+import { ellipse, fbm } from '../build/shape.js';
+import { grassTone } from './turf.js';
+import { pointInRing, distToRing, SpatialGrid } from '../geo-utils.js';
+import { GATE_PALMS, PASSAGE_PALMS, COURT_TREES } from '../data/south-plan.js';
+import { SPORT_ZONES } from './sports.js';
+import { BARE } from '../data/court-plan.js';
+
+const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
+
+// palms seen in the reference views: [x, y, height, kind]
+const PALMS = [
+  [-93.9, -82.8, 6.5, 'date'], [-106.1, -83.7, 6.2, 'date'], [-109.9, -79.8, 6.4, 'date'],
+  [-25.4, -186.4, 6.3, 'date'], [-16.6, -203.6, 6.4, 'date'], [-10.6, -210.6, 6.5, 'date'], [5.8, -226.6, 6.2, 'date'], [6.4, -231.6, 6, 'date'], [12.4, -235.8, 6.3, 'date'], [-29.6, -183.6, 5.8, 'date'],
+  [-214.3, -28.4, 7.4, 'date'], [-202.8, -30, 6.8, 'date'], [-168.1, -42, 6.3, 'date'], [-152.5, -45.5, 7.3, 'date'], [-208.4, -29.2, 5.6, 'royal'], [-205, -28.2, 5.9, 'royal'], [-219.4, -36, 5.3, 'royal'], [-214.5, -36.2, 5.2, 'royal'], [-218.6, -31.6, 5.6, 'royal'],
+  [-66.6, -36.6, 7.4, 'royal'], [-63.4, -40.2, 6.8, 'royal'], [-26.8, -48.6, 7.6, 'royal'], [-20.2, -49.4, 6.6, 'royal'], [-14.6, -53.6, 7, 'royal'],
+];
+
+/** Kind of tree for its proportions; `tone` (0 dark … 7 pale, or -1): light crowns are rather the airy kinds. */
+function choose(x, y, h, r, tone = -1) {
+  const q = h / r, k = tone < 0 ? hash(x, y) : Math.min(0.999, Math.max(0, 0.62 * hash(x, y) + 0.38 * [0, 0.12, 0.3, 0.5, 0.45, 0.8, 1, 0.9][tone]));
+  if (q > 3.3) return k < 0.55 ? 'cone' : 'oval';
+  if (q > 2.35) return k < 0.4 ? 'oval' : k < 0.66 ? 'tiered' : k < 0.86 ? 'open' : 'cone';
+  if (q > 1.65) return k < 0.3 ? 'round' : k < 0.5 ? 'dense' : k < 0.74 ? 'tiered' : k < 0.88 ? 'oval' : 'open';
+  return k < 0.45 ? 'umbrella' : k < 0.8 ? 'round' : 'dense';
+}
+
+export function buildTrees(C) {
+  const list = [], T = LANDSCAPE.trees, taken = [];
+  const blocked = (x, y, pad) => C.walkBlockers.query(x, y).some((it) => pointInRing(x, y, it.ring) || distToRing(x, y, it.ring) < pad)
+    || C.noTrees.query(x, y).some((it) => { const r = it.ring || null; return r ? pointInRing(x, y, r) : true; });
+  const leaves = LANDSCAPE.leaves.map((c) => { const q = {}, k = new THREE.Color(c).getHSL(q) && new THREE.Color(); return k.setHSL(q.h, Math.min(0.5, q.s * 1.25), q.l * 0.92); }); // sunlit cards come out paler than the crown they make up
+  const add = (x, y, h, r, kind, z = null, tone = -1) => {
+    const k = KINDS[kind], a = hash(y, x), tint = new THREE.Color(k.tint[0]).lerp(new THREE.Color(k.tint[1]), hash(x * 1.7, y * 0.9));
+    if (tone >= 0) tint.lerp(leaves[tone], 0.6);
+    else if (hash(x * 0.31, y * 0.57) < 0.02 && kind !== 'royal' && kind !== 'date') tint.lerp(new THREE.Color('#9a6a3a'), 0.4); // turning leaves
+    list.push({ x, y, h, r, kind, a: a * Math.PI * 2, tint, z: z ?? (C.groundAt?.(x, y) || 0), deck: z !== null });
+    if (!z) C.treeGrid.insertBox(x - 0.6, y - 0.6, x + 0.6, y + 0.6, { x, y, r: 0.22 });
+    const [cc, hh] = k.crown;
+    C.crowns.push({ x, z: -y, y: (z || 0) + h * cc, r: r * 0.92, k: (h * hh) / (r * 0.92), density: kind === 'bare' ? 0.08 : kind === 'open' || kind === 'royal' ? 0.35 : 0.6 });
+  };
+  for (const [x, y] of [...GATE_PALMS, ...PASSAGE_PALMS]) { add(x, y, 6.8 + 0.8 * hash(x, y), 3.3, 'date'); taken.push([x, y]); }
+  for (const [x, y] of COURT_TREES) { add(x, y, 5.2, 1.7, 'dense'); taken.push([x, y]); }
+  for (const [x, y, h, kind] of PALMS) { add(x, y, h, kind === 'date' ? 3.1 : 2.9, kind); taken.push([x, y]); }
+  for (const [x, y, h] of BARE) { add(x, y, h, 1.5 + 0.075 * h, 'bare'); taken.push([x, y]); }
+  for (const [x, y, h, r, kind, z] of C.deckTrees) { add(x, y, h, r, kind, z); taken.push([x, y]); }
+  // The crown radius was taken from the height map and reaches beyond the leaves: 0.55-0.7 of it is leaf where a tree
+  // stands free (checked on registered views), more where crowns close up.
+  const near = new SpatialGrid(12), paths = C.paved.filter((p) => p.park);
+  for (let i = 0; i < T.length; i += 4) { const r = T[i + 3] / 10; near.insertBox(T[i] / 10 - r - 3, T[i + 1] / 10 - r - 3, T[i] / 10 + r + 3, T[i + 1] / 10 + r + 3, i); }
+  for (let i = 0; i < T.length; i += 4) {
+    let x = T[i] / 10, y = T[i + 1] / 10;
+    const h = T[i + 2] / 10, r = Math.max(0.9, T[i + 3] / 10), tone = LANDSCAPE.treeTones.charCodeAt(i / 4) - 97;
+    if (blocked(x, y, 0.8) || C.nearRoad?.(x, y, -0.2) || C.bare.some((q) => pointInRing(x, y, q)) || taken.some((p) => Math.hypot(p[0] - x, p[1] - y) < 3)) continue;
+    let crowd = 0; // share of the directions in which the next crown follows
+    for (const j of near.query(x, y)) if (j !== i) { const d = Math.hypot(T[j] / 10 - x, T[j + 1] / 10 - y), q = T[j + 3] / 10; if (d < r + q + 0.6) crowd += Math.asin(Math.min(1, q / d)) / Math.PI; }
+    const k = 0.6 + 0.2 * Math.min(1, crowd * 1.2);
+    for (const p of paths) if (pointInRing(x, y, p.ring) && !p.holes.some((o) => pointInRing(x, y, o))) [x, y] = beside(x, y, [p.ring, ...p.holes]);
+    add(x, y, Math.max(2.4, h * 0.93), Math.max(0.8, Math.min(r, h * (h < 8 ? 0.62 : 0.7)) * k), choose(x, y, h, r * 0.9, tone < 0 || tone > 7 ? -1 : tone), null, tone < 0 || tone > 7 ? -1 : tone);
+  }
+  C.treeCount = list.length; // the measured ones; what follows is illustrative
+  for (const [x, y, h, r] of C.farTrees) add(x, y, h, r, choose(x, y, h * 1.15, r));
+  C.trees = list;
+
+  // planting squares where a tree stands in paving
+  const P = C.part('', 'pits'), M = P.M; P.group = 'ground'; P.cast = false;
+  for (const t of list) {
+    if (t.deck || !pointInRing(t.x, t.y, C.GEO.campus) || C.onGrass(t.x, t.y)) continue;
+    const ring = (r) => ellipse(t.x, t.y, r, r, 0, 12);
+    M.use(LAYER.SOIL, '#5d4c3c').cap(ring(0.68), [], 0.05);
+    M.use(LAYER.CONCRETE, '#b9b9b5').sweep(ring(0.86), [[0, -0.05], [0, 0.06], [-0.2, 0.06]], { closed: true, smooth: true });
+  }
+
+  undergrowth(C, blocked);
+  instance(C, list);
+}
+
+/** The nearest place beside an outline, a step away from it. */
+function beside(x, y, rings, gap = 0.8) {
+  let best = 1e9, q = [x, y];
+  for (const r of rings) for (let i = 0; i < r.length; i++) {
+    const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length], dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), px = ax + dx * t, py = ay + dy * t, d = Math.hypot(px - x, py - y);
+    if (d < best) { best = d; const l = d || 1; q = [px + ((px - x) / l) * gap, py + ((py - y) / l) * gap]; }
+  }
+  return q;
+}
+
+/** Bushes between the trees, from the measured grid: they gather in clusters, and low ones are left out where the grid only saw tall grass. */
+function undergrowth(C, blocked) {
+  const { x0, y0, step, rows } = LANDSCAPE.scrub, free = (x, y) => C.groundAt(x, y) > -0.7 && !C.nearRoad?.(x, y, 0.6) && C.onGrass(x, y) && !SPORT_ZONES.some((z) => pointInRing(x, y, z)) && !blocked(x, y, 0.5);
+  const put = (x, y, size, h, kind) => { const t = kind === 4 ? null : grassTone(x, y); C.tufts.push([x, y, C.groundAt(x, y) - 0.08, size, kind, false, h, t && t.clone().multiplyScalar(0.78)]); };
+  rows.split('|').forEach((row, j) => {
+    let i = 0;
+    for (const t of row.match(/\d+|[a-zA-Z]/g) || []) {
+      if (t < 'A') { i += +t; continue; }
+      const u = hash(i * 1.3, j * 2.1), v = hash(j * 1.7, i * 0.9), w = hash(i * 0.7 + 3, j * 1.1), k = t.toLowerCase().charCodeAt(0) - 97, x = x0 + (i + 0.5 + 0.95 * (u - 0.5)) * step, y = y0 + (j + 0.5 + 0.95 * (v - 0.5)) * step, red = t < 'a', h = (0.68 + 0.23 * k) * (0.8 + 0.4 * v);
+      i++;
+      const drift = 2.4 * (fbm(x / 8.5, y / 8.5, 2) - 0.5) + 0.5;
+      if ((w > 0.3 + 0.12 * k + 0.75 * drift && !red) || !free(x, y)) continue;
+      const wide = (0.36 + 0.62 * u * u + 0.05 * k) * (0.8 + 0.5 * Math.max(0, Math.min(1, drift)));
+      put(x, y, wide, h, red ? 4 : v < 0.16 ? 3 : 2);
+      if (k > 1 && u > 0.55) { const a = w * 40, X = x + Math.cos(a) * wide * 1.5, Y = y + Math.sin(a) * wide * 1.5; if (free(X, Y)) put(X, Y, wide * 0.6, h * 0.62, red ? 4 : 2); } // a smaller one leaning against it
+    }
+  });
+}
+
+const LEVELS = 3; // full crowns near the camera, a few large leaf cards further away, a handful in the distance
+
+/**
+ * All plants of one kind. `m`, `c`, `b`: matrices, colours and bounding spheres; the meshes (one per level of detail)
+ * are filled with the plants the camera can see.
+ */
+class Stand {
+  constructor(name, plants, levels, { mat, depth, group, cast = levels.map(() => true) }) {
+    this.n = plants.length;
+    this.m = new Float32Array(this.n * 16); this.c = new Float32Array(this.n * 3); this.b = new Float32Array(this.n * 4);
+    plants.forEach((t, i) => { this.m.set(t.m.elements, i * 16); this.c.set([t.tint.r, t.tint.g, t.tint.b], i * 3); this.b.set(t.b, i * 4); });
+    this.meshes = levels.map((g, l) => {
+      const im = new THREE.InstancedMesh(g, mat, this.n);
+      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.n * 3), 3);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      im.customDepthMaterial = depth; im.castShadow = cast[l]; im.receiveShadow = true; im.frustumCulled = false; im.matrixAutoUpdate = false; im.name = `${name}:${l}`;
+      group.add(im);
+      return im;
+    });
+  }
+
+  /** Copy every plant inside the planes (or all) into the mesh for its distance from the eye. */
+  fill(eye, planes, limits) {
+    const { n, m, c, b, meshes } = this, count = meshes.map(() => 0), last = meshes.length - 1;
+    for (let i = 0; i < n; i++) {
+      const x = b[i * 4], y = b[i * 4 + 1], z = b[i * 4 + 2], r = b[i * 4 + 3];
+      if (planes && planes.some((p) => p[0] * x + p[1] * y + p[2] * z + p[3] < -r)) continue;
+      const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+      let l = 0; while (l < last && d > limits[l]) l++;
+      const M = meshes[l].instanceMatrix.array, K = meshes[l].instanceColor.array, k = count[l]++;
+      for (let q = 0; q < 16; q++) M[k * 16 + q] = m[i * 16 + q];
+      K[k * 3] = c[i * 3]; K[k * 3 + 1] = c[i * 3 + 1]; K[k * 3 + 2] = c[i * 3 + 2];
+    }
+    meshes.forEach((im, l) => { im.count = count[l]; im.visible = count[l] > 0; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; });
+  }
+}
+
+const UP = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion();
+/** One plant: foot (map x, y, height), turn, scale across and upwards. */
+const plant = (x, y, h, a, sx, sy, tint, r) => ({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, h, -y), turn.setFromAxisAngle(UP, a), new THREE.Vector3(sx, sy, sx)), tint, b: [x, h + r * 0.7, -y, r] });
+
+function instance(C, list) {
+  const o = { mat: foliageMaterial(), depth: foliageDepthMaterial(), group: C.groups.trees }, trees = [], bushes = [];
+  for (const [kind, K] of Object.entries(KINDS)) {
+    const own = list.filter((t) => t.kind === kind).map((t) => plant(t.x, t.y, t.z, t.a, t.r / K.ref[1], t.h / K.ref[0], t.tint, t.h * 0.75));
+    if (own.length) trees.push(new Stand(`tree:${kind}`, own, Array.from({ length: LEVELS }, (_, l) => K.make(l)), o));
+  }
+  const a = new THREE.Color(), b = new THREE.Color(), leaf = (c, tone) => (tone ? c.lerp(tone, 0.6) : c); // takes on the tone measured around it
+  TUFTS.forEach((K, kind) => {
+    const own = [[], []]; // the second list: plants on storeys that the cutaway view takes away
+    for (const [x, y, h, size, k, upper, high, tone] of C.tufts) {
+      if (k !== kind) continue;
+      const s = size * K.size;
+      own[upper ? 1 : 0].push(plant(x, y, h, hash(y, x) * 6.283, s, high ? high / 0.86 : s * (0.8 + 0.4 * hash(x, y)), leaf(a.set(K.tint[0]).lerp(b.set(K.tint[1]), hash(x * 2.1, y * 1.3)).clone(), tone), s * 1.2));
+    }
+    own.forEach((q, i) => {
+      if (!q.length) return;
+      const st = new Stand(`tuft:${kind}`, q, K.far ? [K.close(), K.make(), K.far()] : [K.make()], { ...o, cast: [true, true, false] });
+      bushes.push(st);
+      if (i) for (const im of st.meshes) { const g = new THREE.Group(); g.matrixAutoUpdate = false; o.group.add(g); g.add(im); C.cutaway.push(g); } // `visible` of the mesh itself follows the camera
+    });
+  });
+
+  let last = null;
+  const f = new THREE.Vector3(), cam2 = new THREE.PerspectiveCamera(), planes = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+  /**
+   * Sort the plants by distance from the camera and leave out those that can neither be seen nor throw a shadow into the
+   * picture. `margin`: metres kept around the view for shadows. Returns true when the sets have changed.
+   */
+  C.updateTrees = (cam, { near = 210, mid = 640, margin = 40, force = false } = {}) => {
+    const e = cam.position, limits = [near, mid], key = near * 1e4 + Math.round(margin / 10) + cam.fov + cam.aspect * 10;
+    cam.getWorldDirection(f);
+    const step = Math.min(30, Math.max(9, e.y * 0.05));
+    if (!force && last && last.key === key && e.distanceToSquared(last.e) < step * step && f.dot(last.f) > 0.9976) return false; // 4 degrees
+    last = { e: e.clone(), f: f.clone(), key };
+    // four side planes of a slightly wider view
+    cam2.fov = Math.min(150, cam.fov + 11); cam2.aspect = Math.tan(Math.min(1.4, Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect) + 0.1)) / Math.tan((cam2.fov * Math.PI) / 360);
+    cam2.near = 1; cam2.far = 1e4; cam2.updateProjectionMatrix();
+    const E = new THREE.Matrix4().multiplyMatrices(cam2.projectionMatrix, cam.matrixWorldInverse).elements;
+    [[0, 1], [0, -1], [1, 1], [1, -1]].forEach(([r, sg], i) => {
+      const q = [E[3] + sg * E[r], E[7] + sg * E[r + 4], E[11] + sg * E[r + 8], E[15] + sg * E[r + 12]], l = Math.hypot(q[0], q[1], q[2]);
+      for (let k = 0; k < 4; k++) planes[i][k] = q[k] / l;
+      planes[i][3] += margin + step;
+    });
+    for (const s of trees) s.fill(e, planes, limits);
+    for (const s of bushes) s.fill(e, planes, [38, near * 1.6]);
+    return true;
+  };
+}

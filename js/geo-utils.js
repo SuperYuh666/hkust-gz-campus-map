@@ -34,10 +34,10 @@ export function ringCentroid(ring) {
 
 export function pointInRing(x, y, ring) {
   let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i];
-    const [xj, yj] = ring[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi || 1e-12) + xi) inside = !inside;
+  for (let i = 0, n = ring.length, q = ring[n - 1]; i < n; i++) {
+    const p = ring[i], yi = p[1], yj = q[1];
+    if ((yi > y) !== (yj > y) && x < ((q[0] - p[0]) * (y - yi)) / (yj - yi || 1e-12) + p[0]) inside = !inside;
+    q = p;
   }
   return inside;
 }

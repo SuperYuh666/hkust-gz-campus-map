@@ -1,7 +1,7 @@
 // DOM user interface: building list / legend and search, info panel, light & time panel, about dialog,
 // tooltip, hints, compass, zoom, scale bar, keyboard shortcuts and the loading screen.
 import { SOURCES, CATEGORIES, FEATURES, CAMPUS_FACTS } from './data/campus-info.js';
-import { formatClock, sunCrossing, solarPosition, smoothstep } from './lighting.js';
+import { formatClock, sunCrossing, solarPosition, smoothstep } from './render/sky.js';
 import { ringArea } from './geo-utils.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);

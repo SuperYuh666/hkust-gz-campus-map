@@ -1,0 +1,387 @@
+// Mesh writer. Collects quads, boxes, sweeps and tubes of any surface layer into one indexed geometry.
+//
+// Two coordinate systems:
+//   map      x east, y north, h up (metres); world space is (x, h, -y)
+//   façade   s along a wall, h up, t out of the wall, set with `at()`; most detail is written in this one
+// Texture coordinates are metres, so patterns keep their real size on everything (materials/surfaces.js).
+import * as THREE from 'three';
+import { LAYER } from '../materials/surfaces.js';
+
+const tmpColor = new THREE.Color();
+const colorCache = new Map();
+
+/** Colour as three bytes, square-root encoded (the shader squares them), which keeps dark tones smooth. */
+export function encodeColor(c) {
+  if (typeof c === 'string' && colorCache.has(c)) return colorCache.get(c);
+  if (c.isColor) tmpColor.copy(c); else tmpColor.set(c);
+  const e = (v) => Math.min(255, Math.round(Math.sqrt(Math.max(0, v)) * 255));
+  const out = [e(tmpColor.r), e(tmpColor.g), e(tmpColor.b)];
+  if (typeof c === 'string') colorCache.set(c, out);
+  return out;
+}
+
+export const FRONT = 1, BACK = 2, LEFT = 4, RIGHT = 8, TOP = 16, BOTTOM = 32; // faces a box can leave out
+
+export class Mesher {
+  constructor({ rooms = false, cap = 2048 } = {}) {
+    this.rooms = rooms;
+    this.nv = 0; this.ni = 0;
+    this.pos = new Float32Array(cap * 3); this.nor = new Int8Array(cap * 4); this.uv = new Float32Array(cap * 2);
+    this.surf = new Uint8Array(cap * 4); this.room = rooms ? new Uint8Array(cap * 4) : null;
+    this.idx = new Uint32Array(cap * 2);
+    this.cr = 255; this.cg = 255; this.cb = 255; this.cl = 0;
+    this.rm = [50, 84, 70, 0];
+    this.seed = 7919;
+    this.at(0, 0, 1, 0, 0);
+  }
+
+  /** Repeatable random number 0..1: the same campus every time it is built. */
+  rand() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+
+  get empty() { return this.ni === 0; }
+
+  grow(v, i) {
+    if (this.nv + v > this.pos.length / 3) {
+      const n = Math.max(this.nv + v, Math.ceil((this.pos.length / 3) * 1.8));
+      const g = (A, a, k) => { const b = new A(n * k); b.set(a); return b; };
+      this.pos = g(Float32Array, this.pos, 3); this.nor = g(Int8Array, this.nor, 4); this.uv = g(Float32Array, this.uv, 2); this.surf = g(Uint8Array, this.surf, 4);
+      if (this.rooms) this.room = g(Uint8Array, this.room, 4);
+    }
+    if (this.ni + i > this.idx.length) { const b = new Uint32Array(Math.max(this.ni + i, Math.ceil(this.idx.length * 1.8))); b.set(this.idx); this.idx = b; }
+  }
+
+  /** Current surface: layer and tint; `vary` changes the brightness of this element by up to ± that share. */
+  use(layer, color = '#ffffff', vary = 0) {
+    const c = encodeColor(color);
+    const k = vary ? 1 + (this.rand() - 0.5) * vary : 1;
+    this.cr = Math.min(255, c[0] * k); this.cg = Math.min(255, c[1] * k); this.cb = Math.min(255, c[2] * k); this.cl = layer;
+    return this;
+  }
+
+  roomType(attr) { this.rm = attr; return this; }
+
+  /** Thin translucent sheets: undersides written since vertex `from` are lit like the upper side. */
+  lit(from) { for (let q = from * 4; q < this.nv * 4; q += 4) if (this.nor[q + 1] < -40) { this.nor[q] *= -1; this.nor[q + 1] *= -1; this.nor[q + 2] *= -1; } return this; }
+
+  /** Façade frame: origin (map x, y), direction of s, height of h = 0. t points to the right of s (outwards for a counter-clockwise outline). */
+  at(x, y, ux, uy, h0 = 0) {
+    this.ox = x; this.oy = h0; this.oz = -y;
+    this.ax = ux; this.az = -uy; // s axis in world space
+    this.nx = uy; this.nz = ux; // t axis: (uy, -ux) in map space
+    return this;
+  }
+
+  vert(s, h, t, ns, nh, nt, u, v) {
+    const i = this.nv++, p = i * 3, q = i * 4;
+    this.pos[p] = this.ox + s * this.ax + t * this.nx;
+    this.pos[p + 1] = this.oy + h;
+    this.pos[p + 2] = this.oz + s * this.az + t * this.nz;
+    this.nor[q] = (ns * this.ax + nt * this.nx) * 127; this.nor[q + 1] = nh * 127; this.nor[q + 2] = (ns * this.az + nt * this.nz) * 127;
+    this.uv[i * 2] = u; this.uv[i * 2 + 1] = v;
+    this.surf[q] = this.cr; this.surf[q + 1] = this.cg; this.surf[q + 2] = this.cb; this.surf[q + 3] = this.cl;
+    if (this.rooms) { const r = this.rm; this.room[q] = r[0]; this.room[q + 1] = r[1]; this.room[q + 2] = r[2]; this.room[q + 3] = r[3]; }
+    return i;
+  }
+
+  quadIdx(a) { const k = this.ni; this.idx[k] = a; this.idx[k + 1] = a + 1; this.idx[k + 2] = a + 2; this.idx[k + 3] = a; this.idx[k + 4] = a + 2; this.idx[k + 5] = a + 3; this.ni += 6; }
+
+  /** Rectangle facing +t at depth t. */
+  rect(s0, s1, h0, h1, t = 0, u0 = 0, v0 = 0) {
+    this.grow(4, 6);
+    const a = this.vert(s0, h0, t, 0, 0, 1, s0 + u0, h0 + v0);
+    this.vert(s1, h0, t, 0, 0, 1, s1 + u0, h0 + v0);
+    this.vert(s1, h1, t, 0, 0, 1, s1 + u0, h1 + v0);
+    this.vert(s0, h1, t, 0, 0, 1, s0 + u0, h1 + v0);
+    this.quadIdx(a);
+    return this;
+  }
+
+  /** Free quad in façade coordinates, corners counter-clockwise seen from outside; flat normal. */
+  quad(a, b, c, d, uvs = null) {
+    const x1 = b[0] - a[0], y1 = b[1] - a[1], z1 = b[2] - a[2], x2 = d[0] - a[0], y2 = d[1] - a[1], z2 = d[2] - a[2];
+    let nx = y1 * z2 - z1 * y2, ny = z1 * x2 - x1 * z2, nz = x1 * y2 - y1 * x2;
+    if (Math.abs(nx) + Math.abs(ny) + Math.abs(nz) < 1e-12) { // degenerate first corner: use the other diagonal
+      const x3 = c[0] - a[0], y3 = c[1] - a[1], z3 = c[2] - a[2];
+      nx = y1 * z3 - z1 * y3 || y3 * z2 - z3 * y2; ny = z1 * x3 - x1 * z3 || z3 * x2 - x3 * z2; nz = x1 * y3 - y1 * x3 || x3 * y2 - y3 * x2;
+    }
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    this.grow(4, 6);
+    const lu = Math.hypot(x1, y1, z1), lv = Math.hypot(x2, y2, z2);
+    const w = uvs || [[0, 0], [lu, 0], [lu, lv], [0, lv]];
+    const i = this.vert(a[0], a[1], a[2], nx, ny, nz, w[0][0], w[0][1]);
+    this.vert(b[0], b[1], b[2], nx, ny, nz, w[1][0], w[1][1]);
+    this.vert(c[0], c[1], c[2], nx, ny, nz, w[2][0], w[2][1]);
+    this.vert(d[0], d[1], d[2], nx, ny, nz, w[3][0], w[3][1]);
+    this.quadIdx(i);
+    return this;
+  }
+
+  /** Axis-aligned box in the façade frame. `skip` leaves out faces nobody can see. */
+  box(s0, s1, h0, h1, t0, t1, skip = 0) {
+    this.grow(24, 36);
+    const V = (s, h, t, a, b, c, u, v) => this.vert(s, h, t, a, b, c, u, v);
+    let a;
+    if (!(skip & FRONT)) { a = V(s0, h0, t1, 0, 0, 1, s0, h0); V(s1, h0, t1, 0, 0, 1, s1, h0); V(s1, h1, t1, 0, 0, 1, s1, h1); V(s0, h1, t1, 0, 0, 1, s0, h1); this.quadIdx(a); }
+    if (!(skip & BACK)) { a = V(s1, h0, t0, 0, 0, -1, -s1, h0); V(s0, h0, t0, 0, 0, -1, -s0, h0); V(s0, h1, t0, 0, 0, -1, -s0, h1); V(s1, h1, t0, 0, 0, -1, -s1, h1); this.quadIdx(a); }
+    if (!(skip & LEFT)) { a = V(s0, h0, t0, -1, 0, 0, t0, h0); V(s0, h0, t1, -1, 0, 0, t1, h0); V(s0, h1, t1, -1, 0, 0, t1, h1); V(s0, h1, t0, -1, 0, 0, t0, h1); this.quadIdx(a); }
+    if (!(skip & RIGHT)) { a = V(s1, h0, t1, 1, 0, 0, -t1, h0); V(s1, h0, t0, 1, 0, 0, -t0, h0); V(s1, h1, t0, 1, 0, 0, -t0, h1); V(s1, h1, t1, 1, 0, 0, -t1, h1); this.quadIdx(a); }
+    if (!(skip & TOP)) { a = V(s0, h1, t1, 0, 1, 0, s0, -t1); V(s1, h1, t1, 0, 1, 0, s1, -t1); V(s1, h1, t0, 0, 1, 0, s1, -t0); V(s0, h1, t0, 0, 1, 0, s0, -t0); this.quadIdx(a); }
+    if (!(skip & BOTTOM)) { a = V(s0, h0, t0, 0, -1, 0, s0, t0); V(s1, h0, t0, 0, -1, 0, s1, t0); V(s1, h0, t1, 0, -1, 0, s1, t1); V(s0, h0, t1, 0, -1, 0, s0, t1); this.quadIdx(a); }
+    return this;
+  }
+
+  /** Box centred at (s, t) and turned by `rot` radians about the vertical. */
+  boxAt(s, t, h0, h1, w, d, rot = 0, skip = BOTTOM) {
+    const save = [this.ox, this.oy, this.oz, this.ax, this.az, this.nx, this.nz];
+    this.ox += s * this.ax + t * this.nx; this.oz += s * this.az + t * this.nz;
+    const c = Math.cos(rot), n = Math.sin(rot), { ax, az, nx, nz } = this;
+    this.ax = c * ax - n * nx; this.az = c * az - n * nz; this.nx = n * ax + c * nx; this.nz = n * az + c * nz;
+    this.box(-w / 2, w / 2, h0, h1, -d / 2, d / 2, skip);
+    [this.ox, this.oy, this.oz, this.ax, this.az, this.nx, this.nz] = save;
+    return this;
+  }
+
+  // ------------------------------------------------------------------ map-space shapes
+  /** Flat polygon (map coordinates) at height h. uv turned by `ang` so paving can follow a building. */
+  cap(ring, holes = [], h = 0, { up = true, ang = 0, soften = 0 } = {}) {
+    this.at(0, 0, 1, 0, 0);
+    const pts = ring.map((p) => new THREE.Vector2(p[0], p[1])), hs = holes.map((r) => r.map((p) => new THREE.Vector2(p[0], p[1])));
+    if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+    for (const q of hs) if (!THREE.ShapeUtils.isClockWise(q)) q.reverse();
+    const faces = THREE.ShapeUtils.triangulateShape(pts, hs), all = pts.concat(...hs);
+    this.grow(all.length, faces.length * 3);
+    const c = Math.cos(-ang), s = Math.sin(-ang), base = this.nv, n = up ? 1 : -1;
+    const hf = typeof h === 'function' ? h : () => h;
+    for (const p of all) this.vert(p.x, hf(p.x, p.y), -p.y, 0, n, 0, p.x * c - p.y * s, p.x * s + p.y * c); // at(): t axis is -y
+    for (const f of faces) { const k = this.ni; this.idx[k] = base + f[0]; this.idx[k + 1] = base + f[up ? 1 : 2]; this.idx[k + 2] = base + f[up ? 2 : 1]; this.ni += 3; }
+    return this;
+  }
+
+  /** Vertical walls along a ring or an open path; faces point to the right of the path (outwards for CCW rings). */
+  walls(path, h0, h1, { closed = true, smooth = false, flip = false, u0 = 0 } = {}) {
+    return this.sweep(path, flip ? [[0, h1], [0, h0]] : [[0, h0], [0, h1]], { closed, smooth, flip, u0 });
+  }
+
+  /**
+   * Sweep a cross-section along a path. Profile points are [t, h] (t to the right of the path), listed so that
+   * the visible side is on the right when walking up the profile. Corners are mitred; `smooth` rounds the shading.
+   */
+  sweep(path, profile, { closed = false, smooth = false, caps = false, u0 = 0, flip = false } = {}) {
+    this.at(0, 0, 1, 0, 0);
+    const n = path.length, P = [];
+    let u = u0;
+    for (let i = 0; i < n; i++) {
+      const p = path[i], a = path[(i + n - 1) % n], b = path[(i + 1) % n];
+      const hasA = closed || i > 0, hasB = closed || i < n - 1;
+      let ax = p[0] - a[0], ay = p[1] - a[1], bx = b[0] - p[0], by = b[1] - p[1];
+      const la = Math.hypot(ax, ay) || 1, lb = Math.hypot(bx, by) || 1;
+      ax /= la; ay /= la; bx /= lb; by /= lb;
+      if (!hasA) { ax = bx; ay = by; } if (!hasB) { bx = ax; by = ay; }
+      if (i > 0) u += la;
+      let mx = ay + by, my = -ax - bx; const lm = Math.hypot(mx, my) || 1; mx /= lm; my /= lm; // mitre direction
+      const k = 1 / Math.max(0.35, mx * ay + my * -ax);
+      P.push({ x: p[0], y: p[1], h: p[2] || 0, mx: mx * k, my: my * k, sx: mx, sy: my, ax: ay, ay: -ax, bx: by, by: -bx, u });
+    }
+    if (closed) { const a = path[n - 1], b = path[0]; P.push({ ...P[0], u: u + Math.hypot(b[0] - a[0], b[1] - a[1]) }); }
+    const m = profile.length;
+    let v = 0;
+    for (let j = 0; j < m - 1; j++) {
+      const [t0, h0] = profile[j], [t1, h1] = profile[j + 1];
+      const dt = t1 - t0, dh = h1 - h0, l = Math.hypot(dt, dh);
+      if (l < 1e-6) continue;
+      const nt = dh / l, nh = -dt / l; // normal of this strip in the (t, h) plane
+      for (let i = 0; i < P.length - 1; i++) {
+        const p = P[i], q = P[i + 1];
+        const n0x = smooth ? p.sx : p.bx, n0y = smooth ? p.sy : p.by, n1x = smooth ? q.sx : p.bx, n1y = smooth ? q.sy : p.by;
+        this.grow(4, 6);
+        const w = (r, t, h, nx, ny, uu, vv) => this.vert(r.x + r.mx * t, r.h + h, -(r.y + r.my * t), nx * nt, nh, -ny * nt, uu, vv);
+        const a = w(p, t0, h0, n0x, n0y, p.u, v);
+        w(q, t0, h0, n1x, n1y, q.u, v); w(q, t1, h1, n1x, n1y, q.u, v + l); w(p, t1, h1, n0x, n0y, p.u, v + l);
+        this.quadIdx(a);
+      }
+      v += l;
+    }
+    if (caps && !closed) {
+      for (const [p, sgn] of [[P[0], -1], [P[P.length - 1], 1]]) {
+        const pts = profile.map(([t, h]) => new THREE.Vector2(t, h)), cw = THREE.ShapeUtils.isClockWise(pts);
+        const f = THREE.ShapeUtils.triangulateShape(cw ? pts.slice().reverse() : pts, []);
+        const list = cw ? profile.slice().reverse() : profile, base = this.nv;
+        this.grow(list.length, f.length * 3);
+        const dx = sgn > 0 ? -p.ay : -p.by, dy = sgn > 0 ? p.ax : p.bx; // path direction from the normal
+        for (const [t, h] of list) this.vert(p.x + p.mx * t, p.h + h, -(p.y + p.my * t), dx * sgn, 0, -dy * sgn, t, h);
+        for (const [a, b, c] of f) { const k = this.ni; this.idx[k] = base + a; this.idx[k + 1] = base + (sgn > 0 ? c : b); this.idx[k + 2] = base + (sgn > 0 ? b : c); this.ni += 3; }
+      }
+    }
+    return this;
+  }
+
+  /** Upright cylinder or cone at map position (x, y). */
+  cyl(x, y, h0, h1, r0, r1 = r0, seg = 12, { top = true, bottom = false } = {}) {
+    this.at(x, y, 1, 0, 0);
+    this.grow((seg + 1) * 4 + 2, seg * 12);
+    const sl = (r0 - r1) / (h1 - h0), k = 1 / Math.hypot(1, sl), base = this.nv;
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      this.vert(c * r0, h0, -s * r0, c * k, sl * k, -s * k, (i / seg) * Math.PI * 2 * r0, h0);
+      this.vert(c * r1, h1, -s * r1, c * k, sl * k, -s * k, (i / seg) * Math.PI * 2 * r0, h1);
+    }
+    for (let i = 0; i < seg; i++) { const b = base + i * 2, q = this.ni; this.idx[q] = b; this.idx[q + 1] = b + 2; this.idx[q + 2] = b + 3; this.idx[q + 3] = b; this.idx[q + 4] = b + 3; this.idx[q + 5] = b + 1; this.ni += 6; }
+    const disc = (h, r, n) => {
+      const c0 = this.vert(0, h, 0, 0, n, 0, 0, 0);
+      for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2; this.vert(Math.cos(a) * r, h, -Math.sin(a) * r, 0, n, 0, Math.cos(a) * r, Math.sin(a) * r); }
+      for (let i = 0; i < seg; i++) { const q = this.ni; this.idx[q] = c0; this.idx[q + 1] = c0 + 1 + i + (n > 0 ? 0 : 1); this.idx[q + 2] = c0 + 1 + i + (n > 0 ? 1 : 0); this.ni += 3; }
+    };
+    if (top && r1 > 0) disc(h1, r1, 1);
+    if (bottom && r0 > 0) disc(h0, r0, -1);
+    return this;
+  }
+
+  /** Round tube through 3D points [x, y, h] (map space): ducts, pipes, handrails, branches. */
+  tube(pts, r, seg = 8, { caps = true } = {}) {
+    this.at(0, 0, 1, 0, 0);
+    const V = pts.map((p) => new THREE.Vector3(p[0], p[2], -p[1])), n = V.length;
+    const R = typeof r === 'function' ? r : () => r;
+    let up = new THREE.Vector3(0, 1, 0), u = 0;
+    const rings = [];
+    for (let i = 0; i < n; i++) {
+      const d = new THREE.Vector3();
+      if (i > 0) d.add(V[i].clone().sub(V[i - 1]).normalize());
+      if (i < n - 1) d.add(V[i + 1].clone().sub(V[i]).normalize());
+      d.normalize();
+      if (Math.abs(d.dot(up)) > 0.95) up = Math.abs(d.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+      const a = new THREE.Vector3().crossVectors(d, up).normalize(), b = new THREE.Vector3().crossVectors(a, d);
+      up = b.clone();
+      if (i > 0) u += V[i].distanceTo(V[i - 1]);
+      rings.push({ c: V[i], a, b, d, u, r: R(i / (n - 1)) });
+    }
+    this.grow(n * (seg + 1) + (caps ? 2 * seg : 0), (n - 1) * seg * 6 + (caps ? 6 * seg : 0));
+    const base = this.nv, N = new THREE.Vector3();
+    for (const g of rings) for (let k = 0; k <= seg; k++) {
+      const t = (k / seg) * Math.PI * 2; N.copy(g.a).multiplyScalar(Math.cos(t)).addScaledVector(g.b, Math.sin(t));
+      this.vert(g.c.x + N.x * g.r, g.c.y + N.y * g.r, g.c.z + N.z * g.r, N.x, N.y, N.z, (k / seg) * Math.PI * 2 * g.r, g.u); // at(): s = x, t = z
+    }
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k < seg; k++) {
+      const a = base + i * (seg + 1) + k, b = a + seg + 1, q = this.ni;
+      this.idx[q] = a; this.idx[q + 1] = b + 1; this.idx[q + 2] = a + 1; this.idx[q + 3] = a; this.idx[q + 4] = b; this.idx[q + 5] = b + 1; this.ni += 6;
+    }
+    if (caps) for (const [g, sg] of [[rings[0], -1], [rings[n - 1], 1]]) {
+      const c0 = this.nv;
+      for (let k = 0; k < seg; k++) { const t = (k / seg) * Math.PI * 2; N.copy(g.a).multiplyScalar(Math.cos(t)).addScaledVector(g.b, Math.sin(t)); this.vert(g.c.x + N.x * g.r, g.c.y + N.y * g.r, g.c.z + N.z * g.r, g.d.x * sg, g.d.y * sg, g.d.z * sg, 0, 0); }
+      for (let k = 1; k < seg - 1; k++) { const q = this.ni; this.idx[q] = c0; this.idx[q + 1] = c0 + (sg > 0 ? k + 1 : k); this.idx[q + 2] = c0 + (sg > 0 ? k : k + 1); this.ni += 3; }
+    }
+    return this;
+  }
+
+  /** Surface from a grid of points P(i, j) → [x, y, h] (map space), smooth normals; seen from the side where i × j points. */
+  grid(nu, nv, P, { uvScale = 1, flip = false } = {}) {
+    this.at(0, 0, 1, 0, 0);
+    this.grow((nu + 1) * (nv + 1), nu * nv * 6);
+    const base = this.nv, pts = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pts.push(P(i / nu, j / nv));
+    const G = (i, j) => pts[Math.min(nv, Math.max(0, j)) * (nu + 1) + Math.min(nu, Math.max(0, i))];
+    const lu = [], lv = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const p = G(i, j), a = G(i - 1, j), b = G(i + 1, j), c = G(i, j - 1), d = G(i, j + 1);
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - c[0], vy = d[1] - c[1], vz = d[2] - c[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = (Math.hypot(nx, ny, nz) || 1) * (flip ? -1 : 1); nx /= l; ny /= l; nz /= l;
+      const k = j * (nu + 1) + i;
+      lu[k] = i ? lu[k - 1] + Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]) : 0;
+      lv[k] = j ? lv[k - nu - 1] + Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) : 0;
+      this.vert(p[0], p[2], -p[1], nx, nz, -ny, lu[k] * uvScale, lv[k] * uvScale);
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = base + j * (nu + 1) + i, b = a + 1, c = a + nu + 2, d = a + nu + 1, q = this.ni;
+      const I = flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d];
+      for (let k = 0; k < 6; k++) this.idx[q + k] = I[k];
+      this.ni += 6;
+    }
+    return this;
+  }
+
+  /**
+   * Landscape inside an outline (map coordinates): a square net whose border points are pulled onto the outline.
+   * h(x, y) gives the height, tint(x, y) a position 0..1 between the colours `tones`, or paint(x, y) the encoded colour
+   * and the layer of every point.
+   */
+  terrain(ring, step, h, { tones = null, tint = null, paint = null, holes = [] } = {}) {
+    this.at(0, 0, 1, 0, 0);
+    const X = ring.map((p) => p[0]), Y = ring.map((p) => p[1]), x0 = Math.min(...X) - step * 0.51, y0 = Math.min(...Y) - step * 0.51;
+    const nx = Math.ceil((Math.max(...X) - x0) / step) + 1, ny = Math.ceil((Math.max(...Y) - y0) / step) + 1, id = new Int32Array(nx * ny).fill(-1), inside = new Uint8Array(nx * ny);
+    const pal = tones?.map(encodeColor), rings = [ring, ...holes], base = [this.cr, this.cg, this.cb, this.cl];
+    const near = (x, y) => {
+      let b = step * step * 2.1, r = null;
+      for (const q of rings) for (let i = 0, n = q.length; i < n; i++) { const [ax, ay] = q[i], [bx, by] = q[(i + 1) % n], dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), px = ax + dx * t, py = ay + dy * t, d = (px - x) ** 2 + (py - y) ** 2; if (d < b) { b = d; r = [px, py]; } }
+      return r;
+    };
+    const flip = new Uint8Array(nx * ny);
+    rings.forEach((q, r) => { // which net points lie inside: row by row from the crossings of the outline
+      flip.fill(0);
+      for (let k = 0, n = q.length; k < n; k++) {
+        const [ax, ay] = q[k], [bx, by] = q[(k + 1) % n], lo = Math.min(ay, by), hi = Math.max(ay, by);
+        for (let j = Math.max(0, Math.ceil((lo - y0) / step)); j < ny && y0 + j * step < hi; j++) { const i = Math.max(0, Math.ceil((ax + ((y0 + j * step - ay) * (bx - ax)) / (by - ay) - x0) / step)); if (i < nx) flip[j * nx + i] ^= 1; }
+      }
+      for (let j = 0; j < ny; j++) for (let i = 0, p = 0; i < nx; i++) { p ^= flip[j * nx + i]; if (p) inside[j * nx + i] = r === 0 ? 1 : 0; }
+    });
+    this.grow(nx * ny, nx * ny * 6);
+    const node = (i, j) => {
+      const k = j * nx + i;
+      if (id[k] >= 0) return id[k];
+      let x = x0 + i * step, y = y0 + j * step;
+      if (!inside[k]) { const q = near(x, y); if (!q) return -1; [x, y] = q; }
+      const e = step * 0.4, z = h(x, y), gx = (h(x + e, y) - h(x - e, y)) / (2 * e), gy = (h(x, y + e) - h(x, y - e)) / (2 * e), l = 1 / Math.hypot(gx, gy, 1);
+      if (paint) [this.cr, this.cg, this.cb, this.cl] = paint(x, y);
+      if (pal) { const f = Math.min(0.9999, Math.max(0, tint(x, y))) * (pal.length - 1), a = pal[Math.floor(f)], b = pal[Math.floor(f) + 1] || a, w = f % 1; this.cr = a[0] + (b[0] - a[0]) * w; this.cg = a[1] + (b[1] - a[1]) * w; this.cb = a[2] + (b[2] - a[2]) * w; }
+      return (id[k] = this.vert(x, z, -y, -gx * l, l, gy * l, x, y)); // at(): t axis is -y
+    };
+    const area = (a, b, c) => { const p = this.pos, A = a * 3, B = b * 3, C = c * 3; return (p[B] - p[A]) * (p[C + 2] - p[A + 2]) - (p[B + 2] - p[A + 2]) * (p[C] - p[A]); };
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const k = j * nx + i;
+      if (!(inside[k] || inside[k + 1] || inside[k + nx] || inside[k + nx + 1])) continue;
+      const c = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)];
+      if (c.some((v) => v < 0)) continue;
+      for (const [a, b, d] of (i + j) & 1 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) if (area(c[a], c[b], c[d]) < -1e-4) { const q = this.ni; this.idx[q] = c[a]; this.idx[q + 1] = c[b]; this.idx[q + 2] = c[d]; this.ni += 3; }
+    }
+    [this.cr, this.cg, this.cb, this.cl] = base;
+    return this;
+  }
+
+  /** Copy another mesher (written in façade coordinates around the origin with `at(0,0,1,0)`) to the current frame. */
+  stamp(o, { mirror = false } = {}) {
+    this.grow(o.nv, o.ni);
+    const base = this.nv, mk = mirror ? -1 : 1;
+    for (let i = 0; i < o.nv; i++) {
+      const p = i * 3, q = i * 4;
+      // in the module frame: s = x, h = y, t = z
+      this.vert(o.pos[p] * mk, o.pos[p + 1], o.pos[p + 2], (o.nor[q] / 127) * mk, o.nor[q + 1] / 127, o.nor[q + 2] / 127, o.uv[i * 2], o.uv[i * 2 + 1]);
+    }
+    this.surf.set(o.surf.subarray(0, o.nv * 4), base * 4);
+    if (this.rooms && o.rooms) this.room.set(o.room.subarray(0, o.nv * 4), base * 4);
+    if (mirror) for (let i = 0; i < o.ni; i += 3) { this.idx[this.ni + i] = o.idx[i] + base; this.idx[this.ni + i + 1] = o.idx[i + 2] + base; this.idx[this.ni + i + 2] = o.idx[i + 1] + base; }
+    else for (let i = 0; i < o.ni; i++) this.idx[this.ni + i] = o.idx[i] + base;
+    this.ni += o.ni;
+    return this;
+  }
+
+  geometry() {
+    const g = new THREE.BufferGeometry(), n = this.nv;
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.nor.slice(0, n * 4), 4, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2));
+    g.setAttribute('aSurf', new THREE.BufferAttribute(this.surf.slice(0, n * 4), 4, true));
+    if (this.rooms) g.setAttribute('aRoom', new THREE.BufferAttribute(this.room.slice(0, n * 4), 4, false));
+    g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(this.idx.subarray(0, this.ni)) : this.idx.slice(0, this.ni), 1));
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+    return g;
+  }
+
+  mesh(material, { cast = true, receive = true, name = '' } = {}) {
+    const m = new THREE.Mesh(this.geometry(), material);
+    m.castShadow = cast; m.receiveShadow = receive; m.name = name;
+    m.matrixAutoUpdate = false;
+    return m;
+  }
+}
+
+export { LAYER };

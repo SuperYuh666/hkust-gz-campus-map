@@ -12,6 +12,7 @@ export class LabelManager {
     this.selected = null;
     this.hovered = null;
     this.items = [];
+    this.fresh = [];
     this.byKey = new Map();
     this.lastUpdate = 0;
     this.lastCam = new THREE.Vector3(Infinity, 0, 0);
@@ -50,6 +51,7 @@ export class LabelManager {
       const obj = new CSS2DObject(el);
       obj.center.set(0.5, 1.0);
       obj.position.set(a.x, water ? 1.5 : a.h, -a.y);
+      obj.visible = false; // hidden labels cost nothing: the renderer skips them
       scene.add(obj);
       const it = { f, el, obj, w: 0, h: 0, level: f.label, shown: false };
       this.items.push(it);
@@ -103,12 +105,25 @@ export class LabelManager {
 
   /** CSS2DRenderer writes a distance-based z-index on every render; keep the active labels on top. */
   raise() {
+    // an element that has just come back into the page fades in from the next frame on
+    if (this.fresh.length) { const list = this.fresh; this.fresh = []; requestAnimationFrame(() => { for (const it of list) if (it.shown) it.el.classList.remove('off'); }); }
     for (const key of [this.hovered, this.selected]) {
       const it = key && this.byKey.get(key);
       if (it) it.el.style.zIndex = '100000';
     }
   }
 
-  _show(it) { if (!it.shown) { it.el.classList.remove('off'); it.shown = true; } }
-  _hide(it) { if (it.shown !== false || !it.el.classList.contains('off')) { it.el.classList.add('off'); it.shown = false; } }
+  _show(it) {
+    if (it.shown) return;
+    it.shown = true;
+    clearTimeout(it.timer);
+    if (it.obj.visible) it.el.classList.remove('off'); else { it.obj.visible = true; this.fresh.push(it); }
+  }
+
+  _hide(it) {
+    if (!it.shown) return;
+    it.shown = false;
+    it.el.classList.add('off');
+    it.timer = setTimeout(() => { it.obj.visible = false; }, 260); // after the fade
+  }
 }

@@ -1,0 +1,303 @@
+// The two ends of the academic wings. Towards the garden: dark glass boxes, one per storey, shifted sideways against each
+// other and stepping back, with planted ledges and sun shades; on the hub side pairs of boxes hanging in front of a tall
+// dark wall. At the outer end: a hollow ribbed tower, the open stair and stacked balconies round the corner.
+import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, along, railing, hedge } from '../build/facade.js';
+import * as Plant from './plant.js';
+import { roomAttr } from '../materials/glass.js';
+import { LEVEL } from '../data/wing-plan.js';
+import { ccw } from './campus.js';
+import { blank, corner } from './wing-bays.js';
+
+const S = LEVEL.storey, DARK = '#687b8e', DARKER = '#5c6d7e', FIN = '#c3cbd2', RIM = '#ccd3d8'; // blue-grey glass, pale uprights and rims
+const Z = LEVEL.floors, END = LEVEL.end, WALL = LEVEL.soffit, SLAB = LEVEL.slab;
+
+/** Straight stretch of dark glass with white uprights, a coping and a sill band. */
+export function pane(F, a, b, z0, z1, { step = 0.95, fin = 0.22, w = 0.06, tint = DARK, seed = 0, base = z0, cap = 0.14, sill = 0.14, t = 0, ends = true } = {}) {
+  if (b - a < 0.05) return;
+  F.glass(a, b, z0, z1, t, { room: ROOM.CURTAIN, w: 4.4, sh: S, d: 8, base, tint, seed });
+  if (b - a > 0.5) fins(F.M.use(LAYER.PLAIN, FIN), a, b, z0, z1, t, t + fin, { step, w, ends });
+  if (cap) F.M.use(LAYER.PLAIN, TONE.slab).box(a - 0.04, b + 0.04, z1, z1 + cap, t - 0.26, t + fin + 0.03, 0);
+  if (sill) F.M.use(LAYER.PLAIN, RIM).box(a - 0.04, b + 0.04, z0 - sill, z0, t - 0.3, t + fin + 0.03, BACK);
+}
+
+/** Glass box [s0, s1] x [t0, t1] standing out from a wall: `faces` names its glazed sides (g garden, o outer end, m -t, p +t). */
+function glassBox(w, P, [s0, s1, t0, t1], z0, z1, faces, { seed = 0, base = z0, roof = null, step = 0.95 } = {}) {
+  for (const f of faces) {
+    const F = f === 'g' ? w.across(P, -1, s0, t0, t1) : f === 'o' ? w.across(P, 1, s1, t0, t1) : w.side(P, f === 'p' ? 1 : -1, s0, s1, f === 'p' ? t1 : t0);
+    pane(F, 0, F.len, z0, z1, { seed: seed + f.charCodeAt(0) % 7, base, step });
+  }
+  const ring = w.rect(s0, s1, t0, t1);
+  P.M.use(LAYER.PLAIN, '#c9cfd1').cap(ring, [], z0 - 0.13, { up: false });
+  P.M.use(LAYER.SCREED, TONE.roof).cap(ring, [], roof ?? z1 - 0.02);
+}
+
+/** Rail round three sides of a box roof. */
+function roofRail(w, P, [s0, s1, t0, t1], h, sg, open = '') {
+  const o = sg > 0 ? t1 - 0.12 : t0 + 0.12, i = sg > 0 ? t0 : t1, a = s0 + 0.12, b = s1 - 0.12;
+  const path = [...(open.includes('g') ? [] : [w.pt(a, i)]), w.pt(a, o), w.pt(b, o), ...(open.includes('o') ? [] : [w.pt(b, i)])];
+  railing(P, sg > 0 ? path.slice().reverse() : path, h, { height: 1.1, post: 1.6 });
+}
+
+// ------------------------------------------------------------------ garden end
+export function gardenEnd(C, w, up, low) {
+  const { front, hub } = w, M = up.M, last = Z.length - 1;
+  const range = (k) => (k % 2 ? front.even : front.odd);
+  const path = (k, d, a, b, step = 1.3) => { const n = Math.max(2, Math.round((b - a) / step)), o = []; for (let i = 0; i <= n; i++) { const t = a + ((b - a) * i) / n; o.push(w.pt(w.frontAt(k, t) + d, t)); } return o; };
+
+  Z.forEach((z, k) => {
+    const [a, b] = range(k), z0 = z + 0.14, z1 = k < last ? Z[k + 1] + 0.05 : END - 0.14, line = path(k, 0, a, b);
+    up.G.use(0, DARK).roomType(roomAttr(ROOM.CURTAIN, 5, S, 8, (k * 5 + w.seed) & 15)).sweep(line, [[0, z0], [0, z1]], { smooth: true, u0: w.seed * 13 });
+    M.use(LAYER.PLAIN, FIN);
+    for (const p of along(line, 0.92)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.025, 0.025, z0, z1, 0, 0.25, BACK | TOP | BOTTOM);
+    M.use(LAYER.PLAIN, TONE.slab).sweep(line, [[0.27, z1], [0.27, z1 + 0.14], [-0.2, z1 + 0.14], [-0.2, z1]], { caps: true });
+    M.use(LAYER.PLAIN, RIM).sweep(line, [[-0.3, z0 - 0.14], [0.26, z0 - 0.14], [0.26, z0], [0, z0]], { caps: true });
+    if (k === last) M.use(LAYER.PLAIN, '#77848f').sweep(line, [[0.03, z1 - 1.5], [0.03, z1]]); // edge of the roof slab behind the top panes
+    // sun shade in front of the upper third: translucent white panels on brackets, falling slightly outwards
+    const cut = path(k, 0, a + 1.2, b - 1.2), hs = z + 3.72, from = M.nv;
+    M.use(LAYER.PLAIN, '#f3f8fc').sweep(cut, [[0.42, hs], [2.05, hs - 0.26], [2.05, hs - 0.2], [0.42, hs + 0.06], [0.42, hs]], { caps: true }).lit(from);
+    M.use(LAYER.PLAIN, '#dfe7ec').sweep(cut, [[2.04, hs - 0.34], [2.09, hs - 0.34], [2.09, hs - 0.17], [2.04, hs - 0.17]]).lit(from);
+    for (const p of along(cut, 1.84)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#a9b5bd').quad([-0.03, hs - 0.02, 0.05], [0.03, hs - 0.02, 0.05], [0.03, hs - 0.3, 2.04], [-0.03, hs - 0.3, 2.04]).box(-0.022, 0.022, hs + 0.055, hs + 0.085, 0.42, 0.5, BACK | BOTTOM).quad([-0.02, hs - 0.18, 2.06], [0.02, hs - 0.18, 2.06], [0.02, hs + 0.08, 0.42], [-0.02, hs + 0.08, 0.42]);
+    // the storey's floor over what steps back below it, and the ledge in front of the next one
+    const inner = path(k, 9.5, a, b).reverse(), ring = [...line, ...inner];
+    M.use(LAYER.PLAIN, '#c9cfd1').cap(ring, [], z0 - 0.135, { up: false });
+    if (k < last) {
+      M.use(LAYER.SCREED, TONE.deck).cap(ring, [], z1 + 0.02);
+      const nx = range(k + 1), a2 = Math.max(a, nx[0] - 0.4) + 0.2, b2 = Math.min(b, nx[1] + 0.4) - 0.2;
+      hedge(C, up, path(k, 0, a2, b2), z1 + 0.03, z1 + 0.3, -1.1, -0.24, { size: 0.3, tufts: 2.1, color: '#4d6a38' });
+      for (const [p, q] of [[a, a2], [b2, b]]) if (q - p > 1.5) railing(up, path(k, 0, p + 0.1, q - 0.1), z1 + 0.14, { t: -0.1, height: 1.05, post: 1.5 }); // terrace beside the next storey
+    } else M.use(LAYER.SCREED, TONE.roof).cap(ring, [], w.roof + 0.006);
+
+    // ---- sides
+    for (const sg of [-1, 1]) {
+      const T = sg < 0 ? a : b, f = w.frontAt(k, T), o = sg > 0 ? 'p' : 'm', box = (s0, s1, ta, tb) => [s0, s1, Math.min(ta, tb), Math.max(ta, tb)];
+      if (hub && hub.side === sg) {
+        const g = hub.gap[2], hang = k % 2 ? 1.35 : 0, odd = front.odd[sg < 0 ? 0 : 1];
+        if (hang) { // box hanging over the storey below: the part beyond that storey reaches lower
+          glassBox(w, up, box(f + 0.02, f + 6.5, T, g), z0 - hang, z1, `${o}o`, { seed: k * 3, base: z, roof: k < last ? z1 : w.roof + 0.01 });
+          const e = w.across(up, -1, f, Math.min(T, odd), Math.max(T, odd)); pane(e, 0, e.len, z0 - hang, z0, { cap: 0, base: z, seed: k, step: 1.02 });
+          glassBox(w, up, box(hub.rear[0], hub.rear[1], hub.rear[2], g), z0 - hang, z1, `g${o}o`, { seed: k * 3 + 1, base: z, roof: k < last ? z1 : w.roof + 0.01 });
+          if (k < last) for (const r of [box(f, f + 6.5, T, g), box(hub.rear[0], hub.rear[1], hub.rear[2], g)]) roofRail(w, up, r, z1 + 0.14, sg);
+        } else glassBox(w, up, box(f + 0.02, f + 6.5, T, g), z0, z1, `${o}o`, { seed: k * 3 });
+      } else {
+        const B = w.bar[sg], n = T - 0.7 * sg, e = T + 2.9 * sg, x = f + 4.7, y = f + 6.2, q = f + 9.3, hang = 1.2, F = (s0, s1, t) => w.side(up, sg, s0, s1, t);
+        pane(F(f, x, T), 0, 4.7, z0, z1, { seed: k + 2, base: z });
+        pane(F(x, y, n), 0, 1.5, z0, z1, { seed: k + 4, base: z });
+        glassBox(w, up, box(y, q, e, Math.abs(n) < Math.abs(B) ? n : B), z0 - hang, z1, `g${o}o`, { seed: k * 3 + 2, base: z, roof: k < last ? z1 : w.roof + 0.01 });
+        if (k < last) roofRail(w, up, box(y, q, e, n), z1 + 0.14, sg);
+        const L = (w.link[0] === sg ? w.link : w.link2)[1] + 0.6;
+        if (L > q) pane(F(q, L, B), 0, L - q, z0 - 0.14, z1 + 0.14, { seed: k + 6, base: z, cap: 0, sill: 0, step: 1.5 });
+        const e2 = w.across(up, 1, x, Math.min(n, T), Math.max(n, T)); e2.M.use(LAYER.PLAIN, TONE.frame).rect(0, e2.len, z0, z1, 0);
+      }
+    }
+  });
+  railing(up, path(last, 1.2, front.even[0] + 1, front.even[1] - 1), w.roof, { glass: false, post: 2.2, height: 1.35 });
+
+  // ---- white slab under the boxes: planted trough along its edge
+  const [a, b] = front.odd, L0 = front.ledge - front.s[0], edge = (d, p = a - 0.35, q = b + 0.35) => path(0, L0 + d, p, q);
+  const back = (sg) => (hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.4);
+  const line = [w.pt(back(-1), a - 0.35), ...edge(0), w.pt(back(1), b + 0.35)];
+  up.M.use(LAYER.PANEL, TONE.white).sweep(line, [[0, WALL], [0, SLAB - 0.1]]).use(LAYER.PLAIN, TONE.slab).sweep(line, [[0, SLAB - 0.1], [0.05, SLAB - 0.1], [0.05, SLAB], [-0.2, SLAB], [-0.2, Z[0] - 0.3]]);
+  for (const p of along(edge(0), 1.55)) up.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#c5cacc').box(-0.012, 0.012, WALL, SLAB - 0.1, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
+  const slabRing = [...line, w.pt(front.s[0] + 7.2, b - 1), w.pt(front.s[0] + 7.2, a + 1)];
+  up.M.use(LAYER.PLAIN, '#e4e7e7').cap(ccw(slabRing), [], WALL, { up: false }).use(LAYER.SCREED, TONE.deck).cap(ccw(slabRing), [], Z[0] - 0.12);
+  hedge(C, up, edge(0, a + 0.6, b - 0.6), Z[0] - 0.1, Z[0] + 0.24, -1.05, -0.24, { size: 0.32, tufts: 1.7, color: '#4d6a38' });
+
+  // ---- planted ledge below it
+  const mid = front.mid || [front.ledge + 0.1, a + 3, b - 3], dm = mid[0] - front.s[0], ml = path(0, dm, mid[1], mid[2]), deep = L0 + 2.6 - dm;
+  const mp = w.open ? up : low;
+  mp.M.use(LAYER.PANEL, TONE.white).sweep(ml, [[-deep, 4.45], [0, 4.45], [0, 5.72], [-0.2, 5.72], [-0.2, 5.3], [-deep, 5.3]], { caps: true });
+  for (const p of along(ml, 1.55)) mp.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#c5cacc').box(-0.012, 0.012, 4.45, 5.7, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
+  hedge(C, mp, path(0, dm, mid[1] + 0.3, mid[2] - 0.3), 5.32, 5.95, -1.1, -0.24, { size: 0.42, tufts: 1.1 });
+  railing(mp, [w.pt(w.frontAt(0, mid[1]) + dm + deep - 0.4, mid[1] + 0.12), ...path(0, dm + 1.35, mid[1] + 0.12, mid[2] - 0.12), w.pt(w.frontAt(0, mid[2]) + dm + deep - 0.4, mid[2] - 0.12)], 5.3, { height: 1.25 });
+  baseGlass(C, w, low, path, L0);
+}
+
+/** Two glazed storeys under the white slab. The High Bay in W1 brings its own glass (highbay.js). */
+function baseGlass(C, w, P, path, L0) {
+  const { front, hub } = w, M = P.M, d = L0 + 2.5, [a, b] = w.baseRange();
+  if (w.open) return;
+  const g = path(0, d, a, b);
+  P.G.use(0, '#b9c8c8').roomType(roomAttr(ROOM.LOBBY, 6.5, 4.6, 12, 3)).sweep(g, [[0, 0.05], [0, 4.5]], { smooth: true });
+  P.G.use(0, '#a9b8b9').roomType(roomAttr(ROOM.CURTAIN, 5, 3.8, 9, 7)).sweep(g, [[0, 5.3], [0, WALL]], { smooth: true });
+  M.use(LAYER.PLAIN, TONE.frame);
+  for (const p of along(g, 1.5)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, 0, WALL, 0, 0.17, BACK | TOP | BOTTOM);
+  M.use(LAYER.PLAIN, TONE.white).sweep(g, [[-0.1, 4.45], [0.1, 4.45], [0.1, 5.35], [-0.1, 5.35]], {});
+  for (const sg of [-1, 1]) {
+    const t = sg < 0 ? a : b, s0 = w.frontAt(0, t) + d, s1 = hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.6, F = w.side(P, sg, s0, s1, t);
+    F.glass(0, F.len, 0.05, 4.5, 0, { room: ROOM.LOBBY, w: 4, sh: 4.6, d: 9, tint: '#b9c8c8' }); F.glass(0, F.len, 5.3, WALL, 0, { room: ROOM.CURTAIN, w: 4, sh: 3.8, d: 9, tint: '#a9b8b9' });
+    fins(F.M.use(LAYER.PLAIN, TONE.frame), 0, F.len, 0, WALL, 0, 0.15, { step: 1.5, w: 0.06, ends: true });
+    F.M.use(LAYER.PLAIN, TONE.white).box(0, F.len, 4.45, 5.35, -0.1, 0.1, BACK);
+    if (hub && hub.side === sg) { const G = w.across(P, -1, s1, Math.min(t, hub.gap[2]), Math.max(t, hub.gap[2])); G.glass(0, G.len, 0.05, WALL, 0, { room: ROOM.CURTAIN, w: 4, sh: S, d: 8, base: 0.6, tint: DARKER }); }
+  }
+  const c = w.pt(front.ledge - 1.5, (a + b) / 2); C.lampSpots.push({ x: c[0], y: c[1], h: 4, r: 9, color: '#ffe4bd', power: 0.7 });
+}
+
+/** Tall dark wall behind the hanging boxes, the shades beside them and the white pier that ends the hub side. */
+export function hubSide(C, w, up, low) {
+  const { hub, front } = w, sg = hub.side, g = hub.gap[2], [p0, p1, pt] = hub.pier, s0 = front.s[0] + 3.2, s1 = w.open ? w.hallBack : front.s[0] + 7.2, F = (P, a, b, t) => w.side(P, sg, a, b, t);
+  // from the ground to the roof; the lower part of W1 belongs to what the cutaway view keeps
+  const T = F(up, s0, p0 + 0.3, g), D = F(low, s1, p0 + 0.3, g);
+  if (w.open) up.M.use(LAYER.PLAIN, '#c9cfd1').cap(w.rect(front.s[0] + 7, s1, Math.min(g, 0), Math.max(g, 0)), [], WALL - 0.004, { up: false });
+  for (const [f, z0, z1] of [[D, 0.05, WALL], [T, WALL, END - 0.14]]) {
+    f.glass(0, f.len, z0, z1, 0, { room: ROOM.CURTAIN, w: 4.5, sh: S, d: 8, base: 1, tint: DARKER, seed: 9 });
+    fins(f.M.use(LAYER.PLAIN, '#a3aeb6'), 0, f.len, z0, z1, 0, 0.12, { step: 1.5, w: 0.05, ends: true });
+  }
+  for (const z of [5.3, ...Z]) (z < WALL ? D : T).M.use(LAYER.PLAIN, '#8d979c').box(0, (z < WALL ? D : T).len, z - 0.04, z + 0.04, 0, 0.06, BACK);
+  T.M.use(LAYER.PLAIN, TONE.slab).box(0, T.len, END - 0.14, END, -0.3, 0.25, 0);
+  if (hub.blades) { // shades along the outer side of the rear box
+    const [a, b, t0, t1] = hub.blades;
+    for (const z of [14.6, 19.6, 24.6, 29.6]) up.M.use(LAYER.PLAIN, '#e9eef1').at(...w.pt(0, 0), w.ux, w.uy, 0).box(a, b, z, z + 0.09, Math.min(t0, t1), Math.max(t0, t1), 0);
+  }
+  // pier with two strips of louvred slits
+  const L = p1 - p0, P = F(up, p0, p1, pt), Q = F(low, p0, p1, pt), slits = [[0.13, 0.27], [0.74, 0.88]].map(([x, y]) => (sg > 0 ? [x * L, y * L] : [(1 - y) * L, (1 - x) * L]));
+  for (const [f, z0, z1] of [[Q, 0, WALL], [P, WALL, LEVEL.pier]]) {
+    f.M.use(LAYER.PANEL, TONE.pier).box(0, L, z0, z1, -4.5, 0, BOTTOM | (z1 < 12 ? TOP : 0));
+    fins(f.M.use(LAYER.PLAIN, TONE.white), 0, L, z0, z1, 0, 0.1, { step: L / 5, w: 0.09, ends: true });
+    for (const [x, y] of slits) {
+      f.M.use(LAYER.PLAIN, '#59646b').rect(x, y, Math.max(0.3, z0), z1 - (z1 > 12 ? 1.2 : 0), 0.012);
+      const m = f.M.use(LAYER.PLAIN, '#cfd5d8');
+      for (let z = Math.max(0.6, z0); z < z1 - 1.4; z += 0.62) m.box(x, y, z, z + 0.1, 0.012, 0.1, BACK | LEFT | RIGHT);
+    }
+  }
+  P.M.use(LAYER.PLAIN, TONE.slab).box(-0.05, L + 0.05, LEVEL.pier, LEVEL.pier + 0.12, -4.55, 0.12, BOTTOM);
+}
+
+// ------------------------------------------------------------------ outer end
+export function outerEnd(C, w, P) {
+  const e = w.end, top = LEVEL.tower, A = w.sides.find((q) => q.kind === 'A'), [, , t0, t1] = e.tower;
+  if (e.open) openTower(w, P, e, top); else tower(C, w, P, e);
+  if (e.slab) shell(w, P, e.slab, top, { ribs: 1.4, base: w.roof - 0.4 });
+  for (const [t, z0, z1] of e.panes || []) { // small windows in the outer wall
+    const f = w.across(P, 1, e.tower[1], t - 0.85, t + 0.85);
+    f.glass(0, f.len, z0, z1, 0.05, { room: ROOM.OFFICE, w: 3, sh: 3.4, d: 4, base: z0 - 0.9, tint: '#8d9aa0' });
+    f.M.use(LAYER.PLAIN, '#dfe4e6').box(-0.07, 0, z0 - 0.07, z1 + 0.07, 0, 0.16, BACK).box(f.len, f.len + 0.07, z0 - 0.07, z1 + 0.07, 0, 0.16, BACK).box(0, f.len, z1, z1 + 0.07, 0, 0.16, BACK).box(0, f.len, z0 - 0.07, z0, 0, 0.16, BACK).box(f.len / 2 - 0.03, f.len / 2 + 0.03, z0, z1, 0.05, 0.12, BACK | TOP | BOTTOM);
+  }
+  // stair core: closed white walls up to the top of the tower, open above the roof
+  for (const [a, b, c, d] of e.shafts || []) shell(w, P, [a, b, c, d], top, { ribs: 2.2, windows: true });
+  if (e.flights) openStair(w, P, e.flights, LEVEL.roof + 1.5);
+  const piers = e.flights ? [[Math.min(...e.shafts.map((q) => q[2])), e.flights[2]], [e.flights[3], Math.max(...e.shafts.map((q) => q[3]))]].filter(([a, b]) => b - a > 0.5) : [];
+  for (const [a, b] of piers) { // white wall between the stair and the balconies
+    const f = w.across(P, 1, e.flights[1] + 0.12, a, b), g = [w.side(P, 1, e.flights[0], e.flights[1] + 0.12, b), w.side(P, -1, e.flights[0], e.flights[1] + 0.12, a)], h = top - 1.3;
+    for (const q of [f, ...g]) { q.M.use(LAYER.PANEL, TONE.white).rect(0, q.len, LEVEL.first, h, 0).use(LAYER.PLAIN, TONE.slab).box(-0.03, q.len + 0.03, h, h + 0.12, -0.3, 0.05, 0); }
+    P.M.use(LAYER.PLAIN, TONE.slab).cap(w.rect(e.flights[0], e.flights[1] + 0.1, a, b), [], h + 0.02);
+  }
+  if (e.path) {
+    const sg = A.side, [ps] = e.path[e.path.length - 1], near = sg > 0 ? Math.max(...e.shafts.map((q) => q[3])) : Math.min(...e.shafts.map((q) => q[2])), path = [...e.path, [ps, near]].map(([s, t]) => w.pt(s, t));
+    balconies(P, sg < 0 ? path.reverse() : path, w);
+  }
+  // narrow ends of the straight sides beside the tower
+  for (const q of w.sides) {
+    if (q.kind !== 'B') continue;
+    const near = q.side > 0 ? Math.max(t1, ...(e.shafts || []).map((x) => x[3])) : Math.min(t0, ...(e.shafts || []).map((x) => x[2])), lo = Math.min(q.t, near), hi = Math.max(q.t, near);
+    if (hi - lo < 0.2) continue;
+    if (q.corner) { const c = [[q.s[1] - q.corner, q.t], [q.s[1], q.t], [q.s[1], near]].map(([s, t]) => w.pt(s, t)); corner(P, q.side > 0 ? c : c.reverse(), w); } else { const f = w.across(P, 1, q.s[1], lo, hi); blank(f, 0, f.len, WALL, w.top, { step: 0.9 }); }
+  }
+}
+
+/** Four white walls with a dark hollow inside, open at the top. */
+function shell(w, P, [s0, s1, t0, t1], top, { ribs = 1.35, floor = 4.2, windows = false, base = LEVEL.first } = {}) {
+  for (const [dir, F] of [[1, w.across(P, 1, s1, t0, t1)], [-1, w.across(P, -1, s0, t0, t1)], [2, w.side(P, 1, s0, s1, t1)], [-2, w.side(P, -1, s0, s1, t0)]]) {
+    const z0 = dir === -1 ? w.roof - 0.5 : base;
+    F.M.use(LAYER.PANEL, TONE.white).rect(0, F.len, z0, top, 0);
+    if (ribs) fins(F.M.use(LAYER.PLAIN, TONE.pier), 0, F.len, z0, top, 0, 0.13, { step: ribs, w: 0.1, ends: true });
+    for (const h of [14, 23, 32]) if (h > z0) F.M.use(LAYER.PLAIN, '#aab2b6').box(0, F.len, h, h + 0.04, 0, 0.02, BACK | LEFT | RIGHT);
+    F.M.use(LAYER.STUCCO, '#aeb4b6').box(0, F.len, top - floor, top, -0.36, -0.3, FRONT | LEFT | RIGHT | TOP | BOTTOM);
+    F.M.use(LAYER.PLAIN, TONE.slab).box(-0.03, F.len + 0.03, top - 0.02, top + 0.1, -0.38, 0.14, BOTTOM);
+    if (windows && dir === 1 && F.len > 2.6) for (const h of [33.4, 36.6]) F.M.use(LAYER.PLAIN, '#6f7a80').rect(F.len * 0.55, F.len * 0.55 + 1.1, h, h + 1.6, 0.015);
+  }
+  P.M.use(LAYER.SCREED, '#5d6162').cap(w.rect(s0, s1, t0, t1), [], top - floor);
+}
+
+function tower(C, w, P, e) {
+  const [s0, s1, t0, t1] = e.tower, top = LEVEL.tower, G = () => P.M.at(...w.pt(0, 0), w.ux, w.uy, 0);
+  shell(w, P, [s0, s1, t0, t1], top);
+  // thin white walls divide the hollow into bays
+  const n = Math.max(1, Math.round((t1 - t0) / 5.4));
+  P.M.use(LAYER.STUCCO, TONE.white);
+  for (let i = 1; i <= n - 1; i++) { const t = t0 + ((t1 - t0) * i) / n; G().box(s0 + 0.3, s1 - 0.3, top - 4.2, top - 0.1, t - 0.13, t + 0.13, BOTTOM); }
+  G().box((s0 + s1) / 2 - 0.13, (s0 + s1) / 2 + 0.13, top - 4.2, top - 0.1, t0 + 0.3, t1 - 0.3, BOTTOM);
+  if (e.lid) { const [a, b, c, d] = e.lid; P.M.use(LAYER.SCREED, TONE.roof); G().box(a + 0.2, b - 0.2, top - 0.5, top - 0.15, Math.max(c, t0 + 0.2), Math.min(d, t1 - 0.2), BOTTOM); }
+  if (e.tanks) for (const d of [0, 2.4]) Plant.cabinet(w.plan(P), e.tanks[0], e.tanks[1] + d, top - 0.6, top + 3.9);
+}
+
+/** Tower without a wall towards the garden (W4): white walls round a raised deck, a hollow pier at one end, steps up from the roof. */
+function openTower(w, P, e, top) {
+  const [s0, s1, t0, t1] = e.tower, d = 0.36, z = e.open, h0 = w.roof, G = (l, c) => P.M.at(...w.pt(0, 0), w.ux, w.uy, 0).use(l, c);
+  for (const F of [w.across(P, 1, s1, t0, t1), w.side(P, 1, s0, s1, t1), w.side(P, -1, s0, s1, t0)]) {
+    F.M.use(LAYER.PANEL, TONE.white).rect(0, F.len, LEVEL.first, top, 0);
+    fins(F.M.use(LAYER.PLAIN, TONE.pier), 0, F.len, LEVEL.first, top, 0, 0.13, { step: 1.35, w: 0.1, ends: true });
+    for (const h of [14, 23, 32]) F.M.use(LAYER.PLAIN, '#aab2b6').box(0, F.len, h, h + 0.04, 0, 0.02, BACK | LEFT | RIGHT);
+  }
+  // inside: plain walls with posts and rails
+  for (const F of [w.across(P, -1, s1 - d, t0 + d, t1 - d), w.side(P, -1, s0, s1 - d, t1 - d), w.side(P, 1, s0, s1 - d, t0 + d)]) {
+    F.M.use(LAYER.STUCCO, '#d3d8da').rect(0, F.len, h0, top, 0);
+    fins(F.M.use(LAYER.PLAIN, TONE.white), 0, F.len, z, top, 0, 0.26, { step: 2.7, w: 0.28 });
+    for (const h of [35, 37.7, top - 0.3]) F.M.use(LAYER.PLAIN, TONE.white).box(0, F.len, h, h + 0.3, 0, 0.26, BACK | LEFT | RIGHT);
+  }
+  G(LAYER.PLAIN, TONE.slab).box(s1 - d, s1 + 0.14, top, top + 0.12, t0 - 0.14, t1 + 0.14, BOTTOM);
+  for (const [a, b] of [[t0 - 0.14, t0 + d], [t1 - d, t1 + 0.14]]) G(LAYER.PLAIN, TONE.slab).box(s0 - 0.05, s1 - d, top, top + 0.12, a, b, BOTTOM).box(s0 - 0.05, s0, h0, top, a + 0.1, b - 0.1, RIGHT);
+  shell(w, P, [s0, s0 + 4.5, t0, t0 + 3.4], top + 0.02, { ribs: 0, floor: 2.4, base: h0 });
+  // deck with a white balustrade over a dark glazed room
+  const a = s0 - 1.4, t2 = t0 + 3.4;
+  G(LAYER.SCREED, TONE.roof).box(a, s1 - d, z - 0.02, z, t2, t1 - d, BOTTOM | FRONT | BACK | LEFT | RIGHT);
+  G(LAYER.PLAIN, TONE.white).box(a, s1 - d, z - 0.55, z - 0.02, t2, t1 - d, 0).box(a, a + 0.12, z, z + 0.95, t2, t1 - d - 3.6, BOTTOM);
+  G(LAYER.PLAIN, '#dfe4e6').box(a + 0.02, a + 0.08, z + 1.08, z + 1.14, t2, t1 - d - 3.6, 0);
+  const R = w.across(P, -1, s0 + 0.4, t2, t1 - d);
+  R.M.use(LAYER.PLAIN, '#3f4b55').rect(0, R.len, h0, z - 0.55, 0); fins(R.M.use(LAYER.PLAIN, '#8f999f'), 0, R.len, h0, z - 0.55, 0, 0.1, { step: 1.4, w: 0.06 });
+  R.M.use(LAYER.PLAIN, '#dfe3e4').box(R.len * 0.3, R.len * 0.3 + 1.1, h0, h0 + 2.2, 0, 0.12, BACK | BOTTOM);
+  // two flights along the deck: up to a landing, back up to the deck
+  const m = (h0 + z) / 2, q0 = t1 - d - 0.3, q1 = q0 - 4.4, F = w.plan(P), step = (c, za, zb, ta, tb) => { const n = 16; for (let i = 0; i < n; i++) { const u = ta + ((tb - ta) * i) / n, v = ta + ((tb - ta) * (i + 1)) / n, h = za + ((zb - za) * (i + 1)) / n; F.M.use(LAYER.CONCRETE, '#d2d5d5').box(c, c + 1.05, h - 0.24, h, Math.min(u, v), Math.max(u, v), 0); } for (const x of [c, c + 1.02]) F.M.use(LAYER.PLAIN, TONE.white).quad([x, za, ta], [x, zb, tb], [x, zb + 1.05, tb], [x, za + 1.05, ta]).quad([x, zb, tb], [x, za, ta], [x, za + 1.05, ta], [x, zb + 1.05, tb]); };
+  step(a - 2.3, h0, m, q0, q1); step(a - 1.15, m, z, q1, q0);
+  F.M.use(LAYER.CONCRETE, '#d2d5d5').box(a - 2.3, a - 0.1, m - 0.24, m, q1 - 1.2, q1, 0).box(a - 1.15, a, z - 0.3, z, q0, q0 + 0.3, 0);
+}
+
+/**
+ * Open fire stair in front of the core: short flights that turn every 1.25 m, so that every half storey a flight with a
+ * solid white balustrade shows at the front, all of them rising the same way.
+ */
+function openStair(w, P, [s0, s1, t0, t1], top) {
+  const F = w.across(P, 1, s1, t0, t1), L = F.len, D = s1 - s0, mid = -D / 2, z0 = LEVEL.first, R = 1.25;
+  const flip = w.sides.find((q) => q.kind === 'A' || q.side > 0).side > 0; // the long landing lies towards the balconies
+  const X = (x) => (flip ? L - x : x), lo = 1.15, hi = L * 0.52; // short landing 0..lo, flight, long landing hi..L
+  F.M.use(LAYER.STUCCO, '#8f979b').rect(0, L, z0, top + 1.4, -D + 0.06);
+  const slab = (M, a, za, b, zb, u0, u1, th) => { // sloping plate between two points, seen from above, below and the front
+    const [l, zl, q, zq] = X(a) < X(b) ? [X(a), za, X(b), zb] : [X(b), zb, X(a), za];
+    M.quad([l, zl, u1], [q, zq, u1], [q, zq, u0], [l, zl, u0]).quad([l, zl - th, u0], [q, zq - th, u0], [q, zq - th, u1], [l, zl - th, u1]).quad([l, zl - th, u1], [q, zq - th, u1], [q, zq, u1], [l, zl, u1]).quad([q, zq - th, u0], [l, zl - th, u0], [l, zl, u0], [q, zq, u0]);
+  };
+  for (let z = z0 + 2 * R; z < top; z += 2 * R) { // z: level of the long landing
+    const low = z - R, tone = '#d2d5d5';
+    slab(F.M.use(LAYER.CONCRETE, tone), lo, low, hi, z, mid, -0.12, 0.2); // front flight
+    slab(F.M, 0, low, lo, low, -D + 0.1, -0.12, 0.2); slab(F.M, hi, z, L, z, -D + 0.1, -0.12, 0.2); // landings
+    slab(F.M, lo, low, hi, z - 2 * R, -D + 0.1, mid - 0.1, 0.2); // back flight
+    // white balustrade along landing, flight, landing, with a rail on top
+    const P1 = [[0, low], [lo, low], [hi, z], [L, z]];
+    for (let i = 1; i < 4; i++) {
+      const [a, za] = P1[i - 1], [b, zb] = P1[i];
+      slab(F.M.use(LAYER.PLAIN, TONE.white), a, za + 0.95, b, zb + 0.95, -0.12, 0, 1.3);
+      slab(F.M.use(LAYER.PLAIN, '#dfe4e6'), a, za + 1.14, b, zb + 1.14, -0.1, -0.04, 0.05);
+    }
+  }
+}
+
+/** Stacked balconies: white bands and dark glass along a path that steps back round the corner. */
+function balconies(P, path, w) {
+  const M = P.M, Bz = [LEVEL.first, ...Z];
+  Bz.forEach((z, i) => {
+    const h0 = i ? z + 1.0 : LEVEL.first, h1 = i < Bz.length - 1 ? Bz[i + 1] - 1.15 : w.top - 1.9;
+    P.G.use(0, '#7f8d92').roomType(roomAttr(ROOM.OFFICE, 4, S, 6, i + 2)).sweep(path, [[-0.75, h0], [-0.75, h1]]);
+    if (i) {
+      M.use(LAYER.PANEL, TONE.white).sweep(path, [[-0.9, z - 1.15], [0.05, z - 1.15], [0.05, z + 0.72], [-0.2, z + 0.72], [-0.2, z + 1.0], [-0.9, z + 1.0]], { caps: true });
+      M.use(LAYER.PLAIN, '#e6eaeb').sweep(path, [[0.02, z + 1.06], [0.02, z + 1.12], [-0.05, z + 1.12], [-0.05, z + 1.06], [0.02, z + 1.06]], { caps: true });
+    }
+    M.use(LAYER.PLAIN, TONE.frame);
+    for (const p of along(path, 1.4)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.03, 0.03, h0, h1, -0.75, -0.6, BACK | TOP | BOTTOM);
+    M.sweep(path, [[-0.7, h1 - 0.9], [-0.66, h1 - 0.9], [-0.66, h1 - 0.83], [-0.7, h1 - 0.83]]);
+  });
+  M.use(LAYER.PANEL, TONE.white).sweep(path, [[-0.9, w.top - 1.9], [0.05, w.top - 1.9], [0.05, w.top - 0.1], [-0.4, w.top - 0.1], [-0.4, w.roof]], { caps: true });
+  M.use(LAYER.PLAIN, TONE.slab).sweep(path, [[0.1, w.top - 0.1], [0.1, w.top], [-0.45, w.top], [-0.45, w.top - 0.1]], { caps: true });
+  for (let i = 1; i < path.length - 1; i++) { // white posts at the corners
+    const [a, p, b] = [path[i - 1], path[i], path[i + 1]], u = Math.hypot(p[0] - a[0], p[1] - a[1]), v = Math.hypot(b[0] - p[0], b[1] - p[1]), nx = (p[1] - a[1]) / u + (b[1] - p[1]) / v, ny = -(p[0] - a[0]) / u - (b[0] - p[0]) / v, k = 0.66 / Math.max(0.6, Math.hypot(nx, ny) ** 2 / 2);
+    M.use(LAYER.PLAIN, TONE.white).cyl(p[0] - nx * k, p[1] - ny * k, LEVEL.first, w.top - 1.9, 0.07, 0.07, 8, { top: false });
+  }
+}
+

@@ -1,0 +1,413 @@
+// One material for every opaque surface of the campus.
+//
+// All patterns (ribbed metal, concrete, paving, asphalt, grass, …) live in the layers of two texture
+// arrays; each vertex carries a tint and the number of its layer, and texture coordinates are plain metres.
+// A whole building is therefore a single mesh and a single draw call, whatever it is made of.
+import * as THREE from 'three';
+import { bakeTexture } from '../render/bake.js';
+import { SHARED, campusLit } from '../render/chunks.js';
+
+// tile: size of one repeat in metres · rough: multiplier · metal · bump: normal strength ·
+// macro: large-scale brightness variation · streak: run-off marks on walls · dry: hue variation · two: second scale mixed in (2: patches of a turned copy)
+const DEFS = [
+  ['PLAIN', { tile: [4, 4], rough: 0.62, bump: 0.5, macro: 0.05, streak: 0.05 }],
+  ['STUCCO', { tile: [4, 4], rough: 1, bump: 1, macro: 0.1, streak: 0.07 }],
+  ['CONCRETE', { tile: [4.8, 4.8], rough: 1, bump: 1, macro: 0.16, streak: 0.2 }],
+  ['RIB', { tile: [1.6, 1.6], rough: 0.72, bump: 1, macro: 0.07, streak: 0.12 }],
+  ['PANEL', { tile: [2.4, 3.6], rough: 0.66, bump: 1, macro: 0.05, streak: 0.1 }],
+  ['SEAM', { tile: [2, 2], rough: 0.62, metal: 0.25, bump: 1, macro: 0.1, streak: 0.05 }],
+  ['LOUVER', { tile: [0.9, 0.9], rough: 0.7, bump: 1, macro: 0.05, streak: 0.06 }],
+  ['TIMBER', { tile: [2.4, 2.4], rough: 0.9, bump: 1, macro: 0.12, two: 0 }],
+  ['ASPHALT', { tile: [4, 4], rough: 1, bump: 1, macro: 0.22, two: 0.5 }],
+  ['SLABS', { tile: [4.8, 4.8], rough: 1, bump: 1, macro: 0.14 }],
+  ['PAVERS', { tile: [3, 3], rough: 1, bump: 1, macro: 0.16 }],
+  ['SETTS', { tile: [2, 2], rough: 1, bump: 1, macro: 0.16 }],
+  ['GRASS', { tile: [5, 5], rough: 1, bump: 1, macro: 0.34, dry: 1, two: 0.5 }],
+  ['SHRUB', { tile: [5, 5], rough: 0.9, bump: 1.2, macro: 0.3, dry: 0.5, two: 0.4 }],
+  ['SOIL', { tile: [10, 10], rough: 1, bump: 1.2, macro: 0.36, dry: 0.4, two: 0.5 }],
+  ['SCREED', { tile: [6, 6], rough: 1, bump: 1, macro: 0.2 }],
+  ['GRAVEL', { tile: [3, 3], rough: 1, bump: 1, macro: 0.14, two: 0.35 }],
+  ['RUBBER', { tile: [3, 3], rough: 1, bump: 0.7, macro: 0.2 }],
+  ['TURF', { tile: [3, 3], rough: 1, bump: 1, macro: 0.1, two: 0.4 }],
+  ['STONE', { tile: [2.4, 3.2], rough: 0.92, bump: 1, macro: 0.08, streak: 0.14 }],
+  ['SKYLIGHT', { tile: [3, 3], rough: 0.3, bump: 0.6, macro: 0.04 }],
+  ['METAL', { tile: [2, 2], rough: 0.75, metal: 0.85, bump: 0.6, macro: 0.08 }],
+  ['GLOW', { tile: [4, 4], rough: 0.5, bump: 0 }], // lamps and lit signs: shines in its own colour after dark
+  ['MEADOW', { tile: [16, 16], rough: 1, bump: 1.2, macro: 0.14, dry: 0.12, two: 2 }], // unmown grass with weeds and clumps
+  ['FIELD', { tile: [9, 9], rough: 1, bump: 1.2, macro: 0.3, dry: 0.5 }], // crops in rows
+  ['GLOSS', { tile: [4, 4], rough: 0.3, bump: 0.1, macro: 0.02 }], // car paint, polished stone
+  ['RUBBLE', { tile: [13, 13], rough: 1, bump: 1.3, macro: 0.2, dry: 0.3, two: 2 }], // building ground: earth strewn with broken stone
+  ['FLECK', { tile: [6, 6], rough: 1, bump: 1, macro: 0.12 }], // granite paving, darker slabs strewn among the pale ones
+  ['WORN', { tile: [8, 8], rough: 1, bump: 1, macro: 0.2, two: 2 }], // old concrete: joints and cracks bled white, chipped
+  ['ROWS', { tile: [4, 4], rough: 1, bump: 1, macro: 0.12 }], // street of narrow granite stones laid in rows, pale and grey mixed
+];
+export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
+export const TILE = DEFS.map(([, d]) => d.tile);
+const N = DEFS.length;
+
+const SURF_GLSL = /* glsl */`
+struct Surf { vec3 a; float h; float r; float o; }; // albedo detail (multiplied by the tint), height in metres, roughness, cavity
+const vec2 TILE[${N}] = vec2[${N}](${TILE.map((t) => `vec2(${t[0].toFixed(3)}, ${t[1].toFixed(3)})`).join(', ')});
+
+float groove(float x, float w, float s) { return smoothstep(w * 0.5 + s, w * 0.5, abs(x)); } // 1 on the line x = 0
+float edgeDist(float x, float p) { float f = mod(x, p); return min(f, p - f); }
+
+Surf surf(int id, vec2 uv) {
+  vec2 p = uv * TILE[id];
+  Surf s; s.a = vec3(0.94); s.h = 0.0; s.r = 0.7; s.o = 1.0;
+  float n1 = fbm(uv * 4.0, ivec2(4), 5, 3), n2 = fbm(uv * 14.0, ivec2(14), 5, 19), n3 = fbm(uv * 60.0, ivec2(60), 3, 29);
+  if (id == ${LAYER.PLAIN} || id == ${LAYER.METAL} || id == ${LAYER.GLOSS}) {
+    s.a *= 1.0 + 0.05 * n1 + 0.04 * n3; s.h = 0.0009 * n3 + 0.002 * n1; s.r = 0.62 + 0.18 * n2;
+  } else if (id == ${LAYER.STUCCO}) {
+    s.a *= 1.0 + 0.10 * n1 + 0.08 * n2 + 0.08 * n3; s.h = 0.004 * n3 + 0.003 * n2; s.r = 0.88 + 0.08 * n2;
+  } else if (id == ${LAYER.CONCRETE}) {
+    float jx = groove(edgeDist(p.x, 2.4), 0.016, 0.008), jy = groove(edgeDist(p.y, 1.2), 0.012, 0.008);
+    vec2 q = vec2(mod(p.x, 1.2) - 0.6, mod(p.y, 1.2) - 0.6);
+    float hole = smoothstep(0.034, 0.022, length(vec2(abs(q.x) - 0.3, q.y)));
+    float pores = smoothstep(0.30, 0.45, n3) * 0.5;
+    vec2 board = floor(p / vec2(2.4, 1.2));
+    float tone = hash1(wrap(ivec2(board), ivec2(2, 4)), 5) - 0.5;
+    s.a *= 1.0 + 0.16 * n1 + 0.10 * n2 + 0.05 * n3 + 0.05 * tone - 0.30 * max(jx, jy) - 0.45 * hole - 0.10 * pores;
+    s.h = -0.006 * max(jx, jy) - 0.012 * hole - 0.002 * pores + 0.0012 * n2 + 0.001 * n3;
+    s.r = 0.86 + 0.1 * n2; s.o = 1.0 - 0.3 * max(jx, jy) - 0.5 * hole;
+  } else if (id == ${LAYER.RIB}) {
+    float t = abs(fract(p.x / 0.4) - 0.5) * 2.0;                 // 0 on the crown, 1 in the groove
+    float k = smoothstep(0.58, 0.80, t);
+    s.h = 0.045 * (1.0 - k) + 0.0008 * n2;
+    s.o = 1.0 - 0.42 * smoothstep(0.62, 0.95, t);
+    s.a *= (1.0 + 0.05 * n1 + 0.03 * n3) * mix(1.0, 0.80, smoothstep(0.62, 0.95, t));
+    s.r = 0.62 + 0.14 * n2;
+  } else if (id == ${LAYER.PANEL}) {
+    float jx = groove(edgeDist(p.x, 1.2), 0.014, 0.007), jy = groove(edgeDist(p.y, 3.6), 0.018, 0.009);
+    float j = max(jx, jy);
+    float tone = hash1(wrap(ivec2(floor(p / vec2(1.2, 3.6))), ivec2(2, 1)), 8) - 0.5;
+    vec2 q = vec2(fract(p.x / 1.2) - 0.5, fract(p.y / 3.6) - 0.5);
+    s.a *= (1.0 + 0.035 * tone + 0.045 * n1 + 0.02 * n3) * (1.0 - 0.55 * j);
+    s.h = -0.012 * j + 0.004 * dot(q, q) + 0.0006 * n2; s.o = 1.0 - 0.6 * j; s.r = 0.58 + 0.12 * n2;
+  } else if (id == ${LAYER.SEAM}) {
+    float e = edgeDist(p.x, 0.5);
+    float k = smoothstep(0.030, 0.010, e);
+    s.h = 0.028 * k + 0.0012 * n1; s.a *= (1.0 + 0.06 * n1 + 0.04 * n2) * (1.0 - 0.22 * smoothstep(0.055, 0.02, e) * (1.0 - k));
+    s.r = 0.55 + 0.16 * n2; s.o = 1.0 - 0.25 * smoothstep(0.06, 0.02, e) * (1.0 - k);
+  } else if (id == ${LAYER.LOUVER}) {
+    float t = fract(p.y / 0.15);
+    s.h = 0.05 * (1.0 - t); s.o = mix(0.25, 1.0, smoothstep(0.98, 0.55, t)) * smoothstep(0.0, 0.10, t);
+    s.a *= s.o * (1.0 + 0.04 * n1); s.r = 0.66;
+  } else if (id == ${LAYER.TIMBER}) {
+    float row = floor(p.y / 0.15); ivec2 pr = ivec2(1, 16);
+    float off = hash1(wrap(ivec2(0, int(row)), pr), 3) * 2.4;
+    float e = edgeDist(p.y, 0.15), ex = edgeDist(p.x + off, 2.4);
+    float gap = max(groove(e, 0.010, 0.006), groove(ex, 0.008, 0.006));
+    float tone = hash1(wrap(ivec2(0, int(row)), pr), 77) - 0.5;
+    float grain = fbm(vec2(uv.x * 6.0 + tone * 40.0, uv.y * 120.0), ivec2(6, 120), 4, 7);
+    s.a *= vec3(1.0 + 0.30 * tone + 0.38 * grain) * mix(vec3(1.0), vec3(1.06, 0.99, 0.9), hash1(wrap(ivec2(0, int(row)), pr), 91));
+    s.a *= 1.0 - 0.75 * gap; s.h = -0.012 * gap + 0.0016 * grain; s.o = 1.0 - 0.7 * gap; s.r = 0.72 + 0.2 * grain;
+  } else if (id == ${LAYER.ASPHALT}) {
+    float g = hash1(ivec2(floor(uv * 512.0)), 9), g2 = vnoise(uv * 200.0, ivec2(200), 15);
+    vec3 w = worley(uv * 170.0, ivec2(170), 33);
+    float stone = smoothstep(0.42, 0.18, w.x);
+    s.a *= 0.92 + 0.10 * n1 + 0.10 * n2 + 0.16 * (g - 0.5) + 0.24 * stone * (w.z - 0.35);
+    float crack = smoothstep(0.012, 0.0, abs(fbm(uv * 3.0 + 0.3 * vec2(n1, n2), ivec2(3), 5, 61))) * smoothstep(0.05, 0.25, n1);
+    s.a *= 1.0 - 0.35 * crack; s.h = 0.004 * stone + 0.002 * g2 - 0.004 * crack; s.r = 0.9 + 0.08 * n2;
+  } else if (id == ${LAYER.SLABS}) {
+    // random ashlar: rows of 0.6 m, slabs of 0.6 and 1.2 m
+    float row = floor(p.y / 0.6);
+    float x = p.x + 0.3 * mod(row, 2.0) + 0.6 * floor(3.0 * hash1(wrap(ivec2(1, int(row)), ivec2(8)), 2));
+    float ix = floor(x / 0.6), pair = floor(ix / 2.0);
+    bool big = hash1(wrap(ivec2(int(pair), int(row)), ivec2(4, 8)), 4) > 0.42;
+    float id0 = big ? pair * 2.0 : ix;
+    float ex = big ? edgeDist(x, 1.2) : edgeDist(x, 0.6), ey = edgeDist(p.y, 0.6);
+    float j = max(groove(ex, 0.012, 0.007), groove(ey, 0.012, 0.007));
+    ivec2 c = wrap(ivec2(int(id0), int(row)), ivec2(8));
+    float t = hash1(c, 6), tone = t < 0.14 ? -0.075 : t < 0.42 ? -0.025 : t < 0.84 ? 0.01 : 0.05;
+    float grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
+    s.a *= (0.96 + tone + 0.05 * n1 + 0.10 * n2 + 0.10 * grit) * (1.0 - 0.45 * j);
+    s.h = -0.005 * j + 0.0012 * n3 + 0.003 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.35 * j; s.r = 0.82 + 0.1 * n2;
+  } else if (id == ${LAYER.PAVERS}) {
+    float row = floor(p.y / 0.3); float x = p.x + 0.3 * mod(row, 2.0);
+    float j = max(groove(edgeDist(x, 0.6), 0.011, 0.007), groove(edgeDist(p.y, 0.3), 0.011, 0.007));
+    ivec2 c = wrap(ivec2(int(floor(x / 0.6)), int(row)), ivec2(5, 10));
+    float tone = hash1(c, 6) - 0.5, grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
+    s.a *= (0.98 + 0.16 * tone + 0.06 * n1 + 0.08 * n2 + 0.10 * grit) * (1.0 - 0.42 * j);
+    s.h = -0.005 * j + 0.0014 * n3 + 0.003 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.35 * j; s.r = 0.86 + 0.08 * n2;
+  } else if (id == ${LAYER.FLECK}) {
+    float row = floor(p.y / 0.25); float x = p.x + 0.25 * mod(row, 2.0);
+    float j = max(groove(edgeDist(x, 0.5), 0.008, 0.007), groove(edgeDist(p.y, 0.25), 0.008, 0.007));
+    ivec2 c = wrap(ivec2(int(floor(x / 0.5)), int(row)), ivec2(12, 24));
+    float t = hash1(c, 6), u = hash1(c, 16), tone = t < 0.12 ? mix(0.42, 0.68, u) : t < 0.20 ? 1.14 : mix(0.96, 1.05, u), grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
+    s.a *= tone * (1.0 + 0.04 * n1 + 0.06 * n2 + 0.10 * grit) * (1.0 - 0.30 * j);
+    s.h = -0.004 * j + 0.0008 * n3 + 0.002 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.3 * j; s.r = 0.78 + 0.1 * n2;
+  } else if (id == ${LAYER.WORN}) {
+    float n4 = fbm(uv * 26.0, ivec2(26), 5, 67), n5 = fbm(uv * 96.0, ivec2(96), 3, 69), fray = 0.09 * n2 + 0.05 * n4 + 0.03 * n5;
+    float jx = edgeDist(p.x + 0.4 * fray, 4.0), jy = edgeDist(p.y + 0.4 * fray, 4.0), joint = min(jx, jy);
+    vec3 w = worley(uv * 5.0 + 0.24 * vec2(n2, n4), ivec2(5), 5);
+    float zone = smoothstep(-0.12, 0.22, fbm(uv * 2.0 + 0.2 * n2, ivec2(2), 4, 71)), curl = fbm(uv * 15.0 + 0.7 * vec2(n2, n1), ivec2(15), 5, 73);
+    float gap = smoothstep(0.018, 0.006, joint), bleed = smoothstep(0.10, 0.02, joint + 0.5 * n4) * smoothstep(-0.15, 0.15, n2), line = smoothstep(0.022, 0.004, w.y - w.x) * smoothstep(-0.3, 0.1, n2);
+    float chip = smoothstep(0.10, 0.16, curl + 0.35 * n5) * zone, vein = smoothstep(0.030, 0.008, abs(curl + 0.1 * n5)) * zone * smoothstep(-0.05, 0.2, n2);
+    float lime = clamp(max(max(0.7 * bleed, 0.8 * line), max(chip, 0.8 * vein)), 0.0, 1.0) * (0.75 + 0.9 * n5);
+    s.a = mix(vec3(0.76) * (1.0 + 0.26 * n1 + 0.26 * n2 + 0.16 * n4 + 0.14 * n5), vec3(1.16), clamp(lime, 0.0, 0.92)) * (1.0 - 0.45 * gap) * (1.0 + 0.06 * n3);
+    s.h = 0.002 * n2 + 0.0015 * n5 - 0.003 * chip - 0.006 * gap; s.r = 0.88 + 0.08 * n2; s.o = 1.0 - 0.3 * gap;
+  } else if (id == ${LAYER.SETTS}) {
+    float row = floor(p.y / 0.1); float x = p.x + 0.1 * mod(row, 2.0);
+    float j = max(groove(edgeDist(x, 0.2), 0.009, 0.006), groove(edgeDist(p.y, 0.1), 0.009, 0.006));
+    ivec2 c = wrap(ivec2(int(floor(x / 0.2)), int(row)), ivec2(10, 20));
+    float tone = hash1(c, 6) - 0.5;
+    s.a *= (0.98 + 0.26 * tone + 0.06 * n1 + 0.08 * n2) * (1.0 - 0.40 * j);
+    s.h = -0.004 * j + 0.002 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.3 * j; s.r = 0.88;
+  } else if (id == ${LAYER.ROWS}) {
+    float row = floor(p.y / 0.125), slip = hash1(wrap(ivec2(3, int(row)), ivec2(32)), 41), x = p.x + 0.5 * slip;
+    float j = max(groove(edgeDist(x, 0.5), 0.007, 0.007), groove(edgeDist(p.y, 0.125), 0.008, 0.007));
+    ivec2 c = wrap(ivec2(int(floor(x / 0.5)), int(row)), ivec2(8, 32));
+    float t = hash1(c, 6), u = hash1(c, 16), grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
+    float tone = t < 0.09 ? mix(0.60, 0.76, u) : t < 0.32 ? mix(0.82, 0.91, u) : t < 0.86 ? mix(0.94, 1.02, u) : 1.10;
+    s.a *= tone * (0.97 + 0.06 * hash1(wrap(ivec2(9, int(row)), ivec2(32)), 9)) * (1.0 + 0.05 * n1 + 0.07 * n2 + 0.10 * grit) * (1.0 - 0.38 * j);
+    s.h = -0.004 * j + 0.001 * n3 + 0.002 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.3 * j; s.r = 0.84 + 0.08 * n2;
+  } else if (id == ${LAYER.GRASS}) {
+    float cl = fbm(uv * 22.0, ivec2(22), 4, 41), bl = fbm(vec2(uv.x * 150.0, uv.y * 90.0), ivec2(150, 90), 3, 43), b2 = fbm(vec2(uv.x * 80.0, uv.y * 160.0), ivec2(80, 160), 3, 47);
+    float v = 0.5 * n1 + 0.55 * cl + 0.55 * bl + 0.45 * b2;
+    s.a = mix(vec3(0.62, 0.70, 0.62), vec3(1.28, 1.22, 1.16), clamp(0.5 + v, 0.0, 1.0));
+    float dry = smoothstep(0.18, 0.42, fbm(uv * 9.0, ivec2(9), 4, 53));
+    s.a *= mix(vec3(1.0), vec3(1.24, 1.12, 0.94), dry * 0.35);
+    s.h = 0.030 * (bl + b2) + 0.03 * cl; s.r = 0.92; s.o = clamp(0.78 + 0.6 * (bl + b2), 0.5, 1.0);
+  } else if (id == ${LAYER.MEADOW}) {                           // a mat of moss and straw with darker tussocks, here close together, there far apart
+    float mid = fbm(uv * 23.0 + 0.3, ivec2(23), 4, 41), lump = fbm(uv * 9.0 + 0.10 * vec2(n2, n3), ivec2(9), 3, 53);
+    float bl = fbm(vec2(uv.x * 250.0, uv.y * 130.0), ivec2(250, 130), 2, 43), b2 = fbm(vec2(uv.x * 120.0, uv.y * 256.0), ivec2(120, 256), 2, 47);
+    vec3 w = worley(uv * 36.0 + 0.22 * vec2(n2, n3), ivec2(36), 23), w2 = worley(uv * 15.0 + 0.30 * vec2(n3, n2), ivec2(15), 27);
+    float dens = clamp(0.42 + 0.9 * lump + 0.7 * mid, 0.0, 1.0), r1 = 0.16 + 0.44 * w.z * w.z, r2 = 0.12 + 0.36 * w2.z;
+    float t1 = smoothstep(r1, r1 * 0.3, w.x + 0.30 * bl) * smoothstep(0.15, 0.75, dens), t2 = smoothstep(r2, r2 * 0.4, w2.x + 0.34 * mid) * step(0.55, w2.z) * smoothstep(0.35, 0.80, dens), t = max(t1, t2);
+    float straw = smoothstep(-0.34, 0.34, 0.8 * mid - 0.9 * lump + 0.5 * bl + 0.4 * b2);
+    s.a = mix(vec3(0.76, 0.84, 0.76), vec3(1.32, 1.20, 1.28), straw) * (1.0 + 0.62 * bl + 0.55 * b2);
+    s.a = mix(s.a, vec3(0.52, 0.62, 0.50) * (0.85 + 0.9 * bl + 0.7 * b2), 0.80 * t) * vec3(1.0);
+    s.h = 0.10 * t1 + 0.15 * t2 + 0.05 * mid + 0.035 * (bl + b2); s.o = clamp(0.84 - 0.22 * t + 0.6 * (bl + b2), 0.4, 1.0); s.r = 0.95;
+  } else if (id == ${LAYER.FIELD}) {
+    float r = abs(fract(p.y / 0.9 + 0.05 * n2) - 0.5) * 2.0, crop = smoothstep(0.75, 0.35, r + 0.35 * fbm(uv * 40.0, ivec2(40), 3, 71));
+    vec3 w = worley(uv * 60.0, ivec2(60), 13);
+    s.a = mix(vec3(1.10, 0.86, 0.66) * (0.80 + 0.3 * n2), mix(vec3(0.78, 0.86, 0.72), vec3(1.22, 1.20, 0.96), w.z), crop) * (1.0 + 0.2 * n1);
+    s.h = 0.12 * crop * (1.0 - 0.5 * w.x) + 0.03 * n2; s.o = mix(0.6, 1.0, crop); s.r = 0.95;
+  } else if (id == ${LAYER.SHRUB}) {
+    vec3 w = worley(uv * 34.0 + 0.25 * vec2(n2, n3), ivec2(34), 13), w2 = worley(uv * 78.0, ivec2(78), 17);
+    float dome = clamp(1.0 - w.x * 1.15, 0.0, 1.0), d2 = clamp(1.0 - w2.x * 1.2, 0.0, 1.0);
+    s.h = 0.10 * dome + 0.03 * d2 + 0.05 * n1; s.o = clamp(0.30 + 0.75 * dome + 0.25 * d2, 0.0, 1.0);
+    s.a = mix(vec3(0.72, 0.84, 0.66), vec3(1.24, 1.18, 0.92), w.z) * (0.62 + 0.62 * dome * (0.6 + 0.6 * d2));
+    s.r = 0.72;
+  } else if (id == ${LAYER.SOIL}) {
+    vec3 w = worley(uv * 60.0, ivec2(60), 13);
+    float clod = smoothstep(0.55, 0.1, w.x) * step(0.55, w.z);
+    float tr = fbm(vec2(uv.x * 3.0 + 0.6 * n1, uv.y * 40.0), ivec2(3, 40), 3, 83);
+    s.a = mix(vec3(0.80, 0.78, 0.76), vec3(1.18, 1.10, 1.02), clamp(0.5 + 0.8 * n1 + 0.6 * n2 + 0.3 * n3, 0.0, 1.0)) * (1.0 + 0.16 * clod + 0.12 * tr);
+    s.h = 0.05 * n2 + 0.03 * clod + 0.03 * tr + 0.02 * n3; s.r = 0.96; s.o = 1.0;
+  } else if (id == ${LAYER.RUBBLE}) {
+    // angular pieces: cells of a warped Voronoi pattern, few on trodden earth, packed in drifts
+    vec3 b = worley(uv * 27.0 + 0.5 * vec2(n2, n3), ivec2(27), 13), c = worley(uv * 63.0 + 0.6 * vec2(n3, n2), ivec2(63), 17), d = worley(uv * 150.0, ivec2(150), 23);
+    float drift = smoothstep(0.0, 0.2, fbm(uv * 5.0 + 0.4 * vec2(n2), ivec2(5), 5, 101) + 0.12 * n2);
+    float sb = step(0.965 - 0.3 * drift, b.z) * smoothstep(0.08, 0.2, b.y - b.x) * smoothstep(0.62, 0.5, b.x), sc = step(0.95 - 0.62 * drift, c.z) * smoothstep(0.08, 0.24, c.y - c.x) * smoothstep(0.66, 0.5, c.x) * (1.0 - sb), sd = step(0.8 - 0.66 * drift, d.z) * smoothstep(0.08, 0.3, d.y - d.x) * (1.0 - sb) * (1.0 - sc);
+    float gap = drift * (1.0 - max(max(sb, sc), sd)); // shade between the pieces
+    // drag marks and wheel ruts, here along x, there along y; clods
+    float sx = fbm(vec2(uv.x * 5.0 + 0.6 * n1, uv.y * 74.0), ivec2(5, 74), 4, 83), sy = fbm(vec2(uv.x * 68.0, uv.y * 5.0 + 0.6 * n1), ivec2(68, 5), 4, 89), drag = mix(sx, sy, smoothstep(-0.05, 0.05, fbm(uv * 3.0, ivec2(3), 3, 97)));
+    float clod = smoothstep(0.05, 0.3, fbm(uv * 90.0, ivec2(90), 3, 107)), rut = smoothstep(0.10, 0.34, drag) * (1.0 - drift);
+    s.a = mix(vec3(0.44, 0.41, 0.39), vec3(1.20, 1.15, 1.10), clamp(0.55 + 0.5 * n1 + 0.9 * n2 + 0.95 * drag + 0.75 * n3 + 1.1 * fbm(uv * 8.0, ivec2(8), 3, 113), 0.0, 1.0)) * (1.0 - 0.62 * gap) * (1.0 - 0.3 * rut) * (1.0 - 0.3 * clod * (1.0 - drift));
+    s.a = mix(s.a, mix(vec3(0.70, 0.72, 0.73), vec3(1.32, 1.38, 1.39), fract(b.z * 91.0)), sb);
+    s.a = mix(s.a, mix(vec3(0.58, 0.59, 0.60), vec3(1.34, 1.38, 1.39), fract(c.z * 91.0)), sc);
+    s.a = mix(s.a, mix(vec3(0.46, 0.46, 0.46), vec3(1.38, 1.39, 1.39), fract(d.z * 91.0)), 0.95 * sd);
+    s.a = clamp(mix(vec3(0.8), s.a, 1.3), 0.16, 1.39);
+    s.h = sb * (0.07 + 0.05 * fract(b.z * 53.0)) + sc * (0.03 + 0.03 * fract(c.z * 53.0)) + 0.018 * sd + 0.05 * n2 + 0.05 * drag + 0.012 * n3 - 0.02 * rut; s.o = clamp(1.0 - 0.45 * gap + 0.3 * n2, 0.4, 1.0); s.r = 0.96;
+  } else if (id == ${LAYER.SCREED}) {
+    float j = max(groove(edgeDist(p.x, 3.0), 0.020, 0.012), groove(edgeDist(p.y, 3.0), 0.020, 0.012));
+    float stain = smoothstep(0.05, 0.45, fbm(uv * 3.0 + 0.4 * n2, ivec2(3), 5, 37));
+    s.a *= (1.0 + 0.12 * n1 + 0.10 * n2 + 0.05 * n3 - 0.20 * stain) * (1.0 - 0.22 * j);
+    s.h = -0.004 * j + 0.002 * n2; s.o = 1.0 - 0.15 * j; s.r = 0.9 + 0.08 * n2;
+  } else if (id == ${LAYER.GRAVEL}) {
+    vec3 w = worley(uv * 70.0, ivec2(70), 13);
+    float d = clamp(1.0 - w.x * 1.25, 0.0, 1.0);
+    s.a *= (0.55 + 0.5 * d) * (0.82 + 0.4 * w.z); s.h = 0.018 * d; s.o = 0.45 + 0.55 * d; s.r = 0.9;
+  } else if (id == ${LAYER.RUBBER}) {
+    float g = hash1(ivec2(floor(uv * 512.0)), 9), g2 = vnoise(uv * 220.0, ivec2(220), 15);
+    s.a *= 0.98 + 0.05 * n1 + 0.14 * (g - 0.5) + 0.12 * (g2 - 0.5); s.h = 0.0016 * g2; s.r = 0.84 + 0.08 * n2;
+  } else if (id == ${LAYER.TURF}) {
+    float bl = fbm(vec2(uv.x * 160.0, uv.y * 60.0), ivec2(160, 60), 3, 43), b2 = fbm(vec2(uv.x * 70.0, uv.y * 170.0), ivec2(70, 170), 3, 47);
+    s.a *= 1.0 + 0.10 * n1 + 0.42 * bl + 0.36 * b2; s.h = 0.012 * (bl + b2); s.r = 0.9; s.o = clamp(0.8 + 0.5 * (bl + b2), 0.5, 1.0);
+  } else if (id == ${LAYER.STONE}) {
+    float jx = groove(edgeDist(p.x, 1.2), 0.012, 0.007), jy = groove(edgeDist(p.y, 0.8), 0.012, 0.007), j = max(jx, jy);
+    float tone = hash1(wrap(ivec2(floor(p / vec2(1.2, 0.8))), ivec2(2, 4)), 8) - 0.5;
+    s.a *= (1.0 + 0.07 * tone + 0.05 * n1 + 0.06 * n2 + 0.05 * n3) * (1.0 - 0.34 * j);
+    s.h = -0.006 * j + 0.0008 * n3; s.o = 1.0 - 0.35 * j; s.r = 0.8 + 0.08 * n2;
+  } else if (id == ${LAYER.SKYLIGHT}) {
+    float j = max(groove(edgeDist(p.x, 1.0), 0.07, 0.01), groove(edgeDist(p.y, 1.5), 0.06, 0.01));
+    float tone = hash1(wrap(ivec2(floor(p / vec2(1.0, 1.5))), ivec2(3, 2)), 8) - 0.5;
+    s.a = mix(vec3(0.80 + 0.10 * tone + 0.12 * n1), vec3(1.35), j); s.h = 0.02 * j; s.r = mix(0.28, 1.6, j);
+  }
+  return s;
+}
+`;
+
+const ALBEDO_GLSL = `${SURF_GLSL}
+vec4 texel(vec2 uv) { Surf s = surf(uLayer, uv); return vec4(clamp(s.a * 0.72, 0.0, 1.0), s.o); }`; // ×0.72: headroom for values above 1
+
+const NORMAL_GLSL = `${SURF_GLSL}
+uniform float uSize;
+vec4 texel(vec2 uv) {
+  float e = 1.0 / uSize; vec2 t = TILE[uLayer];
+  Surf s = surf(uLayer, uv);
+  float hx = surf(uLayer, fract(uv + vec2(e, 0.0))).h - surf(uLayer, fract(uv - vec2(e, 0.0) + 1.0)).h;
+  float hy = surf(uLayer, fract(uv + vec2(0.0, e))).h - surf(uLayer, fract(uv - vec2(0.0, e) + 1.0)).h;
+  vec3 n = normalize(vec3(-hx / (2.0 * e * t.x), -hy / (2.0 * e * t.y), 1.0));
+  return vec4(n.xy * 0.5 + 0.5, clamp(s.r, 0.04, 1.0), s.o);
+}`;
+
+const uniforms = {
+  uSurfA: { value: null }, uSurfN: { value: null },
+  uSurfP: { value: DEFS.map(([, d]) => new THREE.Vector4(1 / d.tile[0], 1 / d.tile[1], d.rough ?? 1, d.metal ?? 0)) },
+  uSurfQ: { value: DEFS.map(([, d]) => new THREE.Vector4(d.bump ?? 1, d.macro ?? 0, d.streak ?? 0, d.dry ?? 0)) },
+  uSurfR: { value: DEFS.map(([, d]) => d.two ?? 0) },
+};
+
+export function bakeSurfaces(renderer, { size = 512, aniso = 8 } = {}) {
+  uniforms.uSurfA.value = bakeTexture(renderer, ALBEDO_GLSL, { size, layers: N, srgb: true, aniso });
+  uniforms.uSurfN.value = bakeTexture(renderer, NORMAL_GLSL, { size, layers: N, aniso, uniforms: { uSize: { value: size } } });
+}
+
+const VERT_DECL = /* glsl */`
+attribute vec4 aSurf;
+varying vec2 vMuv;
+varying vec3 vTint;
+flat varying int vLayer;
+`;
+const VERT_BODY = /* glsl */`
+  vMuv = uv;
+  vTint = aSurf.rgb * aSurf.rgb;
+  #ifdef USE_INSTANCING_COLOR
+    vTint *= instanceColor.rgb;
+  #endif
+  vLayer = int(aSurf.a * 255.0 + 0.5);
+`;
+const FRAG_DECL = /* glsl */`
+uniform mediump sampler2DArray uSurfA;
+uniform mediump sampler2DArray uSurfN;
+uniform sampler2D uNoise;
+uniform sampler2D uTurf;
+uniform vec4 uTurfRect;
+uniform vec4 uSurfP[${N}];
+uniform vec4 uSurfQ[${N}];
+uniform float uSurfR[${N}];
+uniform vec3 uHighlight;
+uniform float uNight;
+uniform vec4 uBlades;
+varying vec2 vMuv;
+varying vec3 vTint;
+flat varying int vLayer;
+mat3 campusTangentFrame(vec3 eye, vec3 N, vec2 st) {
+  vec3 q0 = dFdx(eye), q1 = dFdy(eye);
+  vec2 s0 = dFdx(st), s1 = dFdy(st);
+  vec3 q1p = cross(q1, N), q0p = cross(N, q0);
+  vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y;
+  float det = max(dot(T, T), dot(B, B));
+  float k = det == 0.0 ? 0.0 : inversesqrt(det);
+  return mat3(T * k, B * k, N);
+}
+`;
+/** Pattern of a layer at a place: sA albedo, sN normal, roughness and cavity; m1, m2 large-scale noise. */
+const PATTERN = /* glsl */`
+  vec4 sP = uSurfP[vLayer], sQ = uSurfQ[vLayer];
+  vec2 sUv = vMuv * sP.xy;
+  vec4 sA = texture(uSurfA, vec3(sUv, float(vLayer)));
+  vec4 sN = texture(uSurfN, vec3(sUv, float(vLayer)));
+  float sTwo = uSurfR[vLayer];
+  vec2 sMp = sWp.xz + sWp.y * vec2(0.71, 0.37);
+  if (sTwo > 0.0) { // a second, turned copy hides the repeat of natural surfaces: mixed in at a larger scale, or (values above 1) taking turns in patches
+    const mat2 R2 = mat2(0.7986, 0.6018, -0.6018, 0.7986);
+    bool patches = sTwo > 1.0; vec2 u2 = R2 * sUv * (patches ? 0.87 : 0.413) + 0.37;
+    float k = patches ? smoothstep(0.46, 0.54, texture(uNoise, sMp * 0.037).x) : sTwo;
+    vec4 a2 = texture(uSurfA, vec3(u2, float(vLayer))), n2 = texture(uSurfN, vec3(u2, float(vLayer)));
+    n2.xy = ((n2.xy * 2.0 - 1.0) * R2) * 0.5 + 0.5;
+    sA = mix(sA, a2, k); sN = mix(sN, n2, patches ? k : k * 0.7);
+  }
+  vec4 m1 = texture(uNoise, sMp * 0.0137), m2 = texture(uNoise, sMp * 0.079 + 0.31);
+`;
+/** From tint and pattern to colour: measured tone of the unmown grass, large-scale variation, dry patches. */
+const TONE = /* glsl */`
+  float sMac = (m1.x - 0.5) * 1.3 + (m2.z - 0.5) * 0.9;
+  vec3 sTint = vTint;
+  if (vLayer == ${LAYER.MEADOW}) { // measured tone; its three-metre cells are stirred by the noise
+    vec4 g = textureLod(uTurf, (vec2(sWp.x, -sWp.z) - uTurfRect.xy + (vec2(m2.y, m2.w) - 0.5) * 5.0 + (vec2(sN.x, sN.y) - 0.5) * 5.0) * uTurfRect.zw, 0.0);
+    sTint = mix(sTint, g.rgb, g.a);
+  }
+  vec3 sCol = sTint * sA.rgb * (1.0 / 0.72);
+  sCol *= max(1.0 + sMac * sQ.y, 0.2);
+  sCol *= mix(vec3(1.0), vec3(1.24, 1.02, 0.80), smoothstep(0.50, 0.80, m1.z * 0.7 + m2.x * 0.3) * 0.65 * sQ.w);
+`;
+const FRAG_COLOR = /* glsl */`
+  vec3 sWp = campusWorldPos(-vViewPosition);
+${PATTERN}${TONE}
+  if (uBlades.w > 0.0 && (vLayer == ${LAYER.GRASS} || vLayer == ${LAYER.MEADOW} || vLayer == ${LAYER.TURF} || vLayer == ${LAYER.SHRUB})) sCol *= mix(0.78, 1.0, smoothstep(2.0, uBlades.w, distance(sWp, uBlades.xyz))); // in the shade of the blades that stand on it
+  float sWall = 1.0 - smoothstep(0.15, 0.5, abs(campusWorldDir(normalize(vNormal)).y));
+  float sStr = texture(uNoise, vec2(vMuv.x * 0.31, vMuv.y * 0.017 + 0.2)).z * 0.6 + texture(uNoise, vec2(vMuv.x * 1.07, vMuv.y * 0.035)).x * 0.4;
+  sCol *= 1.0 - sQ.z * sWall * smoothstep(0.42, 0.86, sStr) * 1.5;
+  diffuseColor.rgb = sCol;
+`;
+const FRAG_NORMAL = /* glsl */`
+  {
+    vec3 nT = vec3((sN.xy * 2.0 - 1.0) * sQ.x, 0.0);
+    nT.z = sqrt(max(1.0 - dot(nT.xy, nT.xy), 0.05));
+    #ifdef DOUBLE_SIDED
+      normal = normalize(campusTangentFrame(-vViewPosition, normal, vMuv) * nT);
+    #else
+      normal = normalize(campusTangentFrame(-vViewPosition, normal, vMuv) * nT);
+    #endif
+  }
+`;
+
+/**
+ * Picture of the ground from above for the blades of grass (render/blades.js): colour, and in alpha
+ * 1000 × kind (1 mown, 2 unmown, 3 synthetic, 4 shrubs, 0 anything else) + 100 × how much of a tussock (0-9) + height + 20.
+ */
+export function probeMaterial() {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { ...uniforms, uNoise: SHARED.uNoise, uTurf: SHARED.uTurf, uTurfRect: SHARED.uTurfRect },
+    vertexShader: 'attribute vec4 aSurf;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nvarying vec3 sWp;\nflat varying int vLayer;\nvoid main() { vec4 w = modelMatrix * vec4(position, 1.0); sWp = w.xyz; vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vLayer = int(aSurf.a * 255.0 + 0.5); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */`
+uniform mediump sampler2DArray uSurfA;
+uniform mediump sampler2DArray uSurfN;
+uniform sampler2D uNoise;
+uniform sampler2D uTurf;
+uniform vec4 uTurfRect;
+uniform vec4 uSurfP[${N}];
+uniform vec4 uSurfQ[${N}];
+uniform float uSurfR[${N}];
+varying vec2 vMuv;
+varying vec3 vTint;
+varying vec3 sWp;
+flat varying int vLayer;
+void main() {
+  float kind = vLayer == ${LAYER.GRASS} ? 1.0 : vLayer == ${LAYER.MEADOW} ? 2.0 : vLayer == ${LAYER.TURF} ? 3.0 : vLayer == ${LAYER.SHRUB} ? 4.0 : 0.0;
+${PATTERN}${TONE}
+  float dark = dot(sA.rgb, vec3(0.3, 0.6, 0.1)) / 0.70; // against the mean of the unmown grass
+  gl_FragColor = vec4(sCol, 1000.0 * kind + 100.0 * floor(9.99 * smoothstep(1.0, 0.62, dark)) + clamp(sWp.y, -19.0, 70.0) + 20.0);
+}`,
+  });
+}
+
+/** Every caller gets its own highlight colour but shares one compiled program. */
+export function surfaceMaterial({ side = THREE.FrontSide, emissive = null, interior = 0 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 1 });
+  const hl = { value: new THREE.Color(0, 0, 0) };
+  m.userData.highlight = hl;
+  if (emissive) m.emissive.set(emissive);
+  campusLit(m, {
+    key: interior ? 'surface-in' : 'surface', interior,
+    patch(shader) {
+      Object.assign(shader.uniforms, uniforms, { uNoise: SHARED.uNoise, uTurf: SHARED.uTurf, uTurfRect: SHARED.uTurfRect, uNight: SHARED.uNight, uBlades: SHARED.uBlades, uHighlight: hl });
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n${VERT_DECL}`)
+        .replace('#include <uv_vertex>', `#include <uv_vertex>\n${VERT_BODY}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${FRAG_DECL}`)
+        .replace('#include <color_fragment>', FRAG_COLOR)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness * sN.b * sP.z * (1.0 + (m2.x - 0.5) * 0.25), 0.05, 1.0);')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * sP.w;')
+        .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
+        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;\n  if (vLayer == ${LAYER.GLOW}) totalEmissiveRadiance += vTint * ${interior ? '1.6' : 'uNight * 5.0'};`)
+        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, sA.a, 0.8); reflectedLight.indirectSpecular *= sA.a; reflectedLight.directDiffuse *= mix(1.0, sA.a, 0.35);');
+    },
+  });
+  return m;
+}

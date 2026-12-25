@@ -1,0 +1,204 @@
+// The campus: owns the scene graph, the registry the user interface works with, and the build order.
+// Each kind of thing (ground, wings, library, trees, …) lives in its own module and receives this object.
+//
+// What a module does with it
+//   C.part(key)            mesh writers of one map feature: .M opaque surfaces, .G glazing with rooms behind it,
+//                          .T clear glass (balustrades, canopies); meshes are made at the end
+//   C.solid(key, ring, …)  the simplified volume behind the detail: hover picking, walk-mode collision,
+//                          label occlusion and the sky-visibility bake all use these prisms, never the detailed meshes
+import * as THREE from 'three';
+import { Mesher } from '../build/mesher.js';
+import { surfaceMaterial } from '../materials/surfaces.js';
+import { glassMaterial, clearMaterial } from '../materials/glass.js';
+import { SpatialGrid, bbox, pointInRing, ringArea } from '../geo-utils.js';
+import { SHARED } from '../render/chunks.js';
+import { Lettering } from '../build/letters.js';
+
+export const ccw = (r) => (ringArea(r) < 0 ? r.slice().reverse() : r);
+export const cw = (r) => (ringArea(r) > 0 ? r.slice().reverse() : r);
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+export class Campus {
+  constructor(scene, GEO, FEATURES, CATEGORIES, { detail = 1 } = {}) {
+    this.scene = scene;
+    this.GEO = GEO;
+    this.FEATURES = FEATURES;
+    this.CATEGORIES = CATEGORIES;
+    this.detail = detail; // 0: phones, 1: full
+    this.buildingById = new Map(GEO.buildings.map((b) => [b.id, b]));
+    this.keyOf = new Map(); // OSM id -> feature key
+    for (const f of FEATURES) for (const id of f.osm || []) this.keyOf.set(id, f.key);
+    this.featureByKey = new Map(FEATURES.map((f) => [f.key, f]));
+
+    this.featureObjects = new Map(); // key -> [mesh]: highlight
+    this.pickables = []; // simplified volumes, not part of the scene
+    this.anchors = new Map(); // key -> {x, y, h}: label positions
+    this.bounds = new Map(); // key -> THREE.Box3 (world)
+    this.footprints = new Map(); // key -> [ring]: selection halo
+    this.blocks = []; // every simplified volume {ring, holes, b, key, h0, top}: label occlusion
+    this.walkBlockers = new SpatialGrid(40);
+    this.treeGrid = new SpatialGrid(20);
+    this.walkItems = new Map(); // key -> walk-mode footprint item (interiors cut holes into it)
+    this.noTrees = new SpatialGrid(40); // areas measured trees must not stand in
+    this.interiors = []; // walkable interiors: {key, contains(x, y), floorAt(x, y, z)}
+    this.walkSpawns = new Map();
+    this.views = new Map();
+    this.cutaway = []; // hidden while an interior is shown cut open
+    this.cutOnly = []; // visible only then
+    this.cutawayOn = false;
+    this.tickers = []; // functions called every drawn frame
+    this.nightHooks = []; // (windows, lamps) => void
+    this.grass = new SpatialGrid(20); // lawns: a tree in one needs no planting square
+    this.crowns = []; // tree crowns for the sky-visibility bake
+    this.lampSpots = []; // {x, y, h, r, color, power}: street lamps, bollards, entrance lights
+    this.farTrees = []; this.deckTrees = []; // deckTrees: [x, y, h, r, kind, level] on terraces
+    this.tufts = []; // [x, y, h, size, kind, upper, height, tone]: bushes and hanging plants on planters and hedges, drawn with the vegetation; `upper`: hidden in the cutaway view
+    this.lettering = new Lettering(this); // text on buildings and grounds, made into one mesh at the end
+    this.occluder = new Mesher();
+    this.parts = new Map();
+    this.groups = {};
+    for (const g of ['ground', 'buildings', 'water', 'trees', 'details', 'lamps']) { this.groups[g] = new THREE.Group(); this.groups[g].matrixAutoUpdate = false; scene.add(this.groups[g]); }
+    this.pickMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  }
+
+  // ------------------------------------------------------------------ mesh parts
+  /** Writers for one feature. `slot` separates pieces that are shown or hidden on their own (cutaway storeys). */
+  part(key, slot = '') {
+    const id = `${key}|${slot}`;
+    let p = this.parts.get(id);
+    if (!p) {
+      p = { key, slot, M: new Mesher(), G: new Mesher({ rooms: true }), T: new Mesher({ cap: 256 }), group: 'buildings', meshes: [] };
+      p.M.onLawn = (ring) => this.addGrass(ring);
+      this.parts.set(id, p);
+    }
+    return p;
+  }
+
+  materialsFor(key) {
+    this._mats ||= new Map();
+    if (!this._mats.has(key)) this._mats.set(key, { surface: surfaceMaterial(), glass: glassMaterial(), clear: clearMaterial() });
+    return this._mats.get(key);
+  }
+
+  /** Turn the writers of a part into meshes and add them to the scene. */
+  flush(p) {
+    const mats = this.materialsFor(p.key);
+    for (const [w, mat] of [[p.M, mats.surface], [p.G, mats.glass], [p.T, mats.clear]]) {
+      if (w.empty) continue;
+      const m = w.mesh(mat, { cast: w !== p.T && p.cast !== false, name: `${p.key || 'site'}${p.slot ? `:${p.slot}` : ''}` });
+      this.groups[p.group].add(m);
+      p.meshes.push(m);
+      if (p.key) this.register(p.key, m, { bounds: p.bounds !== false });
+    }
+    p.M = null; p.G = null; p.T = null;
+    p.onMeshes?.(p.meshes);
+    return p.meshes;
+  }
+
+  flushAll() {
+    for (const p of this.parts.values()) if (p.M) this.flush(p);
+    this.lettering?.build();
+  }
+
+  // ------------------------------------------------------------------ registry
+  register(key, obj, { bounds = true } = {}) {
+    if (!key) return;
+    if (!this.featureObjects.has(key)) this.featureObjects.set(key, []);
+    this.featureObjects.get(key).push(obj);
+    obj.userData.key = key;
+    if (!bounds || !obj.geometry) return;
+    obj.updateWorldMatrix(true, false);
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+    this.growBounds(key, obj.geometry.boundingBox.clone().applyMatrix4(obj.matrixWorld));
+  }
+
+  growBounds(key, box) {
+    if (!this.bounds.has(key)) this.bounds.set(key, box.clone()); else this.bounds.get(key).union(box);
+  }
+
+  addFootprint(key, ring) {
+    if (!this.footprints.has(key)) this.footprints.set(key, []);
+    this.footprints.get(key).push(ring);
+  }
+
+  /** Invisible volume used to pick a feature with the pointer. */
+  pickGeometry(key, geometry) {
+    const m = new THREE.Mesh(geometry, this.pickMat);
+    m.userData.key = key;
+    m.updateMatrixWorld();
+    geometry.computeBoundingSphere();
+    this.pickables.push(m);
+    return m;
+  }
+
+  /**
+   * Register the simplified volume of a building part: prism over `ring` from h0 to h1.
+   * walk: blocks the walker · pick: selectable with the pointer · sky: blocks ambient light
+   */
+  solid(key, ring, h0, h1, { holes = [], walk = true, pick = true, sky = true } = {}) {
+    const r = ccw(ring), hs = holes.map(cw);
+    if (sky) {
+      this.occluder.walls(r, h0, h1).cap(r, hs, h1);
+      for (const q of hs) this.occluder.walls(q, h0, h1);
+      if (h0 > 1.5) this.occluder.cap(r, hs, h0, { up: false });
+    }
+    if (pick && key) {
+      const m = new Mesher({ cap: 64 });
+      m.walls(r, h0, h1).cap(r, hs, h1);
+      for (const q of hs) m.walls(q, h0, h1);
+      this.pickGeometry(key, m.geometry());
+    }
+    if (pick) this.blocks.push({ ring: r, holes: hs, b: bbox(r), key, h0, top: h1 });
+    if (walk && h0 < 2) return this.addBlocker(ring, 0, this.walkBlockers, holes, { key, top: h1 });
+    return null;
+  }
+
+  addBlocker(ring, pad, grid = this.walkBlockers, holes = [], meta = null) {
+    const b = bbox(ring);
+    const item = { ring, holes, pad, b, key: meta?.key || null, top: meta?.top ?? 3 };
+    grid.insertBox(b.minX - pad, b.minY - pad, b.maxX + pad, b.maxY + pad, item);
+    return item;
+  }
+
+  addGrass(ring, holes = []) { const b = bbox(ring); this.grass.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring, holes }); }
+
+  /** Is the ground planted here? Outside the two paved zones everything is grass unless a path or forecourt covers it. */
+  onGrass(x, y) {
+    if (this.inZone && !this.inZone(x, y)) return !this.inPaving(x, y);
+    return this.grass.query(x, y).some((g) => pointInRing(x, y, g.ring) && !g.holes.some((h) => pointInRing(x, y, h)));
+  }
+
+  // ------------------------------------------------------------------ hooks used by the app
+  setNight(windows, lamps) {
+    SHARED.uNight.value = windows;
+    SHARED.uLamps.value = lamps;
+    for (const fn of this.nightHooks) fn(windows, lamps);
+  }
+
+  setCutaway(on) {
+    if (on === this.cutawayOn || !this.cutaway.length) return false;
+    this.cutawayOn = on;
+    for (const o of this.cutaway) o.visible = !on;
+    for (const o of this.cutOnly) o.visible = on;
+    return true;
+  }
+
+  animate(t) { for (const fn of this.tickers) fn(t); }
+
+  /** Run the build stages, giving the browser a frame between them. `stages`: [[label, fn], …] */
+  async build(stages, progress) {
+    this.stageMs = {};
+    let total = 0;
+    for (let i = 0; i < stages.length; i++) {
+      const [text, fn] = stages[i];
+      progress?.(i / stages.length, text);
+      await nextFrame();
+      const t = performance.now();
+      fn(this);
+      const ms = performance.now() - t;
+      this.stageMs[text] = Math.round(ms);
+      total += ms;
+    }
+    this.computeMs = total;
+  }
+}

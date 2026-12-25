@@ -4,15 +4,22 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { GEO } from './data/campus-geo.js';
 import { FEATURES, CATEGORIES } from './data/campus-info.js';
-import { CampusBuilder } from './builders.js';
+import { Campus } from './campus/campus.js';
+import { STAGES } from './campus/index.js';
+import { bakeSurfaces } from './materials/surfaces.js';
 import { LabelManager } from './labels.js';
 import { UI } from './ui.js';
 import { WalkControls } from './walk.js';
-import { setMaxAnisotropy } from './textures.js';
-import { pointInPolygon, distToRing } from './geo-utils.js';
-import { SkyLighting } from './lighting.js';
-import { SHARED, highlightUniform } from './materials.js';
+import { pointInPolygon, pointInRing, distToRing } from './geo-utils.js';
 import { GroundHalo } from './effects.js';
+import { SHARED, installChunks } from './render/chunks.js';
+import { bakeNoise } from './render/bake.js';
+import { bakeLamps } from './render/lamps.js';
+import { Blades } from './render/blades.js';
+import { Pipeline, DirectPipeline } from './render/pipeline.js';
+import { SkyLighting } from './render/sky.js';
+import { SkyVisibility } from './render/skyvis.js';
+import { CampusSun } from './render/sun.js';
 
 const DEFAULT_VIEW = { target: new THREE.Vector3(175, 0, 105), position: new THREE.Vector3(-305, 760, 935) };
 const INTRO_FROM = { target: new THREE.Vector3(150, 0, 60), position: new THREE.Vector3(-1150, 1500, 1650) };
@@ -20,24 +27,32 @@ const featureByKey = new Map(FEATURES.map((f) => [f.key, f]));
 const media = (q) => window.matchMedia?.(q).matches ?? false;
 const REDUCED_MOTION = media('(prefers-reduced-motion: reduce)');
 const COARSE = media('(pointer: coarse)');
+// What the graphics hardware is asked for. `budget`: pixels drawn per frame at most; `samples`: frames averaged once the view is still.
+const QUALITY = {
+  high: { detail: 1, surface: 512, shadow: 2048, msaa: 4, ao: 'high', budget: 3.8e6, samples: 32, near: 210, mid: 640, blades: true },
+  low: { detail: 0, surface: 256, shadow: 1024, msaa: 4, ao: 'low', budget: 1.5e6, samples: 14, near: 90, mid: 330 },
+};
+const SKY_RECT = { minX: -420, minZ: -480, maxX: 680, maxZ: 660 }; // world metres covered by the sky-visibility volume: the campus
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
 class CampusApp {
   constructor() {
     const host = document.getElementById('viewport');
     this.host = host;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.maxDpr = Math.min(window.devicePixelRatio || 1, COARSE ? 2 : 2);
-    this.dpr = this.maxDpr;
-    renderer.setPixelRatio(this.dpr);
-    renderer.setSize(host.clientWidth, host.clientHeight);
+    const want = new URLSearchParams(location.search).get('q');
+    this.quality = QUALITY[want] || (COARSE ? QUALITY.low : QUALITY.high);
+    installChunks(); // before the first material compiles
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); // the pipeline has its own multisampled target
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false; // static scene: shadows re-render only when the sun or the shadow frustum moves
-    renderer.toneMapping = THREE.NeutralToneMapping;
     host.appendChild(renderer.domElement);
     this.renderer = renderer;
-    setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
+    const float = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+    const q = this.quality;
+    this.pipe = float ? new Pipeline(renderer, { samples: q.msaa, ao: q.ao, maxSamples: q.samples }) : new DirectPipeline(renderer);
+    this.scale = 1; // resolution while the view moves, as a share of the full one
+    this.resize();
 
     const labelRenderer = new CSS2DRenderer();
     labelRenderer.setSize(host.clientWidth, host.clientHeight);
@@ -47,7 +62,7 @@ class CampusApp {
 
     const scene = new THREE.Scene();
     this.scene = scene;
-    const camera = new THREE.PerspectiveCamera(40, host.clientWidth / host.clientHeight, 1, 14000);
+    const camera = new THREE.PerspectiveCamera(38, host.clientWidth / host.clientHeight, 1, 14000);
     camera.position.copy(DEFAULT_VIEW.position);
     this.camera = camera;
 
@@ -56,7 +71,7 @@ class CampusApp {
     controls.enableDamping = true;
     controls.dampingFactor = 0.075;
     controls.screenSpacePanning = false;
-    controls.minDistance = 25;
+    controls.minDistance = 14;
     controls.maxDistance = 3200;
     controls.maxPolarAngle = THREE.MathUtils.degToRad(85);
     controls.zoomToCursor = true;
@@ -64,7 +79,9 @@ class CampusApp {
     this.controls = controls;
 
     this.addLights();
-    this.lighting = new SkyLighting(renderer, scene, { sun: this.sun, hemi: this.hemi });
+    SHARED.uNoise.value = bakeNoise(renderer);
+    bakeSurfaces(renderer, { size: q.surface, aniso: q.detail ? 8 : 4 });
+    this.lighting = new SkyLighting(renderer, scene, { sun: this.sun });
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -74,16 +91,23 @@ class CampusApp {
     this.flight = null;
     this.activeUntil = 0;
     this.needsFrame = true;
-    this.shadowKey = '';
+    this.shadowDirty = true;
+    this.lastActive = 0;
     this.frameTimes = [];
+    this.governor = { floor: 0.5, plain: false, from: 0, before: 1, retry: 0, wait: 4000 };
   }
 
   async init(progress) {
+    this.builder = new Campus(this.scene, GEO, FEATURES, CATEGORIES, { detail: this.quality.detail });
+    await this.builder.build(STAGES, (f, text) => progress(0.06 + f * 0.8, text));
     const t0 = performance.now();
-    this.builder = new CampusBuilder(this.scene, GEO, FEATURES, CATEGORIES);
-    const setupMs = performance.now() - t0; // procedural textures and materials
-    await this.builder.buildAllAsync((f, text) => progress(0.08 + f * 0.8, text));
-    this.buildMs = Math.round(setupMs + this.builder.computeMs); // pure generation time, without progress frames
+    this.builder.flushAll();
+    this.occluders = this.builder.occluder.geometry();
+    this.skyVis = new SkyVisibility(this.renderer, SKY_RECT, this.quality.detail ? { cell: 2, dirs: 96 } : { cell: 2.6, dirs: 64, depthSize: 1024 });
+    this.bakeSky(true);
+    bakeLamps(this.renderer, this.builder.lampSpots);
+    if (this.quality.blades) this.blades = new Blades(this.renderer, this.scene);
+    this.buildMs = Math.round(this.builder.computeMs + performance.now() - t0); // pure generation time, without progress frames
 
     this.labels = new LabelManager(this.scene, this.camera, FEATURES, CATEGORIES, this.builder.anchors, {
       onClick: (key) => this.select(key, { fly: true }),
@@ -101,7 +125,8 @@ class CampusApp {
 
     this.lighting.onChange((L) => {
       this.builder.setNight(L.windows, L.lamps);
-      this.shadowKey = ''; // sun moved: refit and re-render the shadow map
+      this.pipe.exposure = L.exposure;
+      this.shadowDirty = true; // sun moved: refit and re-render the shadow map
       this.invalidate(150);
       this.ui?.syncLight?.();
     });
@@ -113,13 +138,13 @@ class CampusApp {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.invalidate(300); });
 
     progress(0.92, '编译着色器');
-    this.fitShadow(true);
-    try { await this.renderer.compileAsync(this.scene, this.camera); } catch { /* older drivers: compile on first frame */ }
+    this.prepareView();
+    try { await this.pipe.compile(this.scene, this.camera); } catch { /* older drivers: compile on first frame */ }
     progress(1, '准备就绪');
 
     this.last = performance.now();
     this.renderer.setAnimationLoop(() => this.frame());
-    this.ui.doneLoading(`${this.builder.featureObjects.size} 个要素 · ${GEO.buildings.length} 栋建筑轮廓 · ${this.builder.treeCount} 棵示意树木 · ${this.builder.lampCount || 0} 盏路灯 · 生成用时 ${this.buildMs} ms`);
+    this.ui.doneLoading(`${this.builder.featureObjects.size} 个要素 · ${GEO.buildings.length} 栋建筑轮廓 · ${this.builder.treeCount} 棵实测树木 · ${this.builder.lampCount || 0} 盏路灯 · 生成用时 ${this.buildMs} ms`);
     window.__campusReady = true;
 
     const fromHash = this.keyFromHash();
@@ -137,18 +162,23 @@ class CampusApp {
     });
   }
 
+  /** One light: the sun (at night the moon). The sky lights everything else through the environment map. */
   addLights() {
-    this.hemi = new THREE.HemisphereLight('#e3edf8', '#878270', 0.75);
-    this.scene.add(this.hemi);
-    const sun = new THREE.DirectionalLight('#fff3e2', 2.6);
+    const sun = new CampusSun('#ffffff', 3);
     sun.castShadow = true;
-    const size = COARSE ? 2048 : 4096;
-    sun.shadow.mapSize.set(size, size);
-    sun.shadow.radius = 2.6;
-    sun.shadow.bias = -0.00025;
-    sun.shadow.normalBias = 0.6;
-    this.scene.add(sun, sun.target);
+    sun.shadow.mapSize.setScalar(this.quality.shadow);
+    sun.shadow.radius = 1.6;
+    sun.shadow.bias = -0.00008;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.camera.far = 6000;
+    this.scene.add(sun);
     this.sun = sun;
+  }
+
+  /** Bake how much sky every place sees, from the simplified buildings and the tree crowns. */
+  bakeSky(trees) {
+    this.skyVis.setOccluders(this.occluders, trees ? this.builder.crowns : []);
+    while (this.skyVis.step(8));
   }
 
   /** Keep rendering for at least `ms` milliseconds (camera moves, hover, UI changes ...). */
@@ -194,11 +224,12 @@ class CampusApp {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.builder.pickables, false);
-    for (const h of hits) {
-      if (!h.object.visible) continue; // storeys hidden by the cutaway view
-      if (h.object.userData.key && featureByKey.has(h.object.userData.key)) return h.object.userData.key;
-    }
+    return this.hitKey();
+  }
+
+  /** Feature under the ray, skipping volumes that are hidden (storeys taken away by the cutaway view). */
+  hitKey() {
+    for (const h of this.raycaster.intersectObjects(this.builder.pickables, false)) if (h.object.visible && featureByKey.has(h.object.userData.key)) return h.object.userData.key;
     return null;
   }
 
@@ -222,21 +253,8 @@ class CampusApp {
     if (!objs) return;
     const f = featureByKey.get(key);
     const color = new THREE.Color(CATEGORIES[f?.cat]?.color || '#ffcc00');
-    const k = level === 2 ? 0.3 : level === 1 ? 0.16 : 0;
-    for (const obj of objs) {
-      obj.traverse((o) => {
-        if (!o.material) return;
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-          if (!m) continue;
-          const u = highlightUniform(m);
-          if (u) { u.value.copy(color).multiplyScalar(k); continue; }
-          if (!m.emissive) continue;
-          if (!m.userData.baseEmissive) m.userData.baseEmissive = m.emissive.clone();
-          if (level === 0) m.emissive.copy(m.userData.baseEmissive);
-          else m.emissive.copy(color).multiplyScalar(k * 1.1);
-        }
-      });
-    }
+    const k = (level === 2 ? 0.15 : level === 1 ? 0.11 : 0) / Math.max(0.4, this.pipe.exposure);
+    for (const o of objs) o.material?.userData.highlight?.value.copy(color).multiplyScalar(k);
   }
 
   select(key, { fly = false, instant = false } = {}) {
@@ -264,7 +282,7 @@ class CampusApp {
   applyCutaway() {
     const f = this.selected ? featureByKey.get(this.selected) : null;
     if (this.builder.setCutaway(!!(f?.cutaway && !this.walk.enabled))) {
-      this.shadowKey = '';
+      this.shadowDirty = true;
       this.invalidate(150);
     }
   }
@@ -381,6 +399,7 @@ class CampusApp {
       for (const [ox, oy] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]])
         if (pointInPolygon(x + ox, y + oy, it.ring, it.holes)) return true;
     }
+    if (this.builder.groundAt(x, y) < -0.35 && !this.builder.nearRoad(x, y, 0)) return true; // water and its banks, except on a bridge
     if (this.builder.groups.trees.visible) {
       for (const t of this.builder.treeGrid.query(x, y)) if (Math.hypot(t.x - x, t.y - y) < t.r + 0.3) return true;
     }
@@ -423,11 +442,12 @@ class CampusApp {
     return true;
   }
 
-  // Fly-to puts the orbit target inside the building. Walk mode needs open ground
+  // Fly-to puts the orbit target inside the building. Walk mode needs open ground outside the building sites,
   // far enough back that the facade does not fill the whole view, and no tree right in front of the eye.
   findWalkSpawn(tx, ty, yaw) {
     const minClear = 22;
-    const open = (x, y) => !this.isWalkBlocked(x, y) && this.treeClear(x, y) && this.buildingClearance(x, y) >= minClear;
+    const bad = (x, y) => this.isWalkBlocked(x, y) || this.builder.bare.some((r) => pointInRing(x, y, r));
+    const open = (x, y) => !bad(x, y) && this.treeClear(x, y) && this.buildingClearance(x, y) >= minClear;
     if (open(tx, ty)) return { x: tx, y: ty, yaw, moved: false };
 
     const dirs = [yaw + Math.PI];
@@ -440,7 +460,7 @@ class CampusApp {
       let local = null;
       for (let d = 4; d <= 170; d += 3) {
         const x = tx + sx * d, y = ty + sy * d;
-        if (this.isWalkBlocked(x, y) || !this.treeClear(x, y) || !this.viewClear(x, y, tx, ty)) continue;
+        if (bad(x, y) || !this.treeClear(x, y) || !this.viewClear(x, y, tx, ty)) continue;
         const c = this.buildingClearance(x, y);
         if (!local || c > local.c) local = { x, y, c, d };
         if (c >= 46) { local = { x, y, c, d }; break; }
@@ -463,26 +483,27 @@ class CampusApp {
     return { x: best.x, y: best.y, yaw: Math.atan2(tx - best.x, ty - best.y), moved: true };
   }
 
+  /** Is a building in the way between the camera and a label? */
   labelOccluded(it) {
-    const cam = this.camera.position;
-    const target = it.obj.position;
-    const x0 = cam.x, y0 = -cam.z, h0 = cam.y;
-    const x1 = target.x, y1 = -target.z, h1 = target.y;
-    const minX = Math.min(x0, x1), maxX = Math.max(x0, x1), minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
-    const steps = 28;
-    for (const b of this.walkBlockerItems()) {
+    const cam = this.camera.position, target = it.obj.position;
+    const x0 = cam.x, y0 = -cam.z, h0 = cam.y, x1 = target.x, y1 = -target.z, h1 = target.y;
+    const minX = Math.min(x0, x1), maxX = Math.max(x0, x1), minY = Math.min(y0, y1), maxY = Math.max(y0, y1), low = Math.min(h0, h1);
+    for (const b of this.builder.blocks) {
       if (b.key && (b.key === it.f.key || b.key === it.f.host)) continue; // an interior's label stands at its host
-      if (b.b.maxX < minX || b.b.minX > maxX || b.b.maxY < minY || b.b.minY > maxY) continue; // segment misses the box
-      if (x1 >= b.b.minX && x1 <= b.b.maxX && y1 >= b.b.minY && y1 <= b.b.maxY && pointInPolygon(x1, y1, b.ring, b.holes)) {
-        // The label itself stands inside another building's footprint, such as a canal under the library.
-        if (h1 < (b.top || 12) - 0.4) return true;
-      }
-      for (let i = 1; i < steps; i++) {
-        const t = i / steps;
-        const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, h = h0 + (h1 - h0) * t;
-        if (x < b.b.minX || x > b.b.maxX || y < b.b.minY || y > b.b.maxY) continue;
-        if (h >= (b.top || 12) - 0.3) continue;
-        if (pointInPolygon(x, y, b.ring, b.holes)) return true;
+      if (b.top - 0.4 <= low || b.b.maxX < minX || b.b.minX > maxX || b.b.maxY < minY || b.b.minY > maxY) continue;
+      // the part of the line below the roof (and above the underside), clipped to the bounding box
+      let t0 = 0, t1 = 1;
+      const clip = (a, d, lo, hi) => {
+        if (Math.abs(d) < 1e-6) { if (a < lo || a > hi) t1 = -1; return; }
+        const u = (lo - a) / d, v = (hi - a) / d;
+        t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+      };
+      clip(h0, h1 - h0, b.h0, b.top - 0.4); clip(x0, x1 - x0, b.b.minX, b.b.maxX); clip(y0, y1 - y0, b.b.minY, b.b.maxY);
+      if (t0 >= t1) continue;
+      const len = Math.hypot(x1 - x0, y1 - y0) * (t1 - t0), n = Math.min(40, Math.max(1, Math.ceil(len / 3)));
+      for (let i = 0; i <= n; i++) {
+        const t = t0 + ((t1 - t0) * (i + 0.5)) / (n + 1);
+        if (pointInPolygon(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, b.ring, b.holes)) return true;
       }
     }
     return false;
@@ -544,8 +565,6 @@ class CampusApp {
         this.walk.pitch = spawn.pitch;
         this.walk.apply();
       }
-      this.camera.near = 0.2;
-      this.camera.updateProjectionMatrix();
       this.labels.walkMode = true;
       this.setHover(null);
       this.ui.showTooltip(null);
@@ -559,7 +578,7 @@ class CampusApp {
       this.controls.update();
     }
     this.labels.lastUpdate = 0;
-    this.shadowKey = '';
+    this.shadowDirty = true;
     this.applyCutaway();
     this.ui.setWalkUI(on);
     this.invalidate(200);
@@ -580,82 +599,80 @@ class CampusApp {
 
   setTreesVisible(on) {
     this.builder.groups.trees.visible = on;
-    SHARED.uTreeAo.value = on ? 1 : 0;
-    this.shadowKey = '';
+    this.bakeSky(on);
+    this.shadowDirty = true;
     this.invalidate(60);
   }
 
   setShadows(on) {
-    this.sun.castShadow = on;
-    this.shadowKey = '';
+    this.shadowsOff = !on;
+    this.lighting.shadows = on ? 1 : 0;
+    this.sun.shadow.intensity = on ? 1 : 0; // keeps the compiled programs
+    this.shadowDirty = true;
     this.invalidate(60);
   }
 
-  // ------------------------------------------------------------------ shadows
-  // The shadow camera covers only the area around the view target, sized to the viewing distance,
-  // so close-ups get crisp shadows. It is refitted (and the shadow map re-rendered) only when the
-  // target moves noticeably, the zoom level changes a step, or the sun moves.
-  fitShadow(force = false) {
-    const sun = this.sun;
-    if (!sun.castShadow) return;
-    let cx, cz, half;
-    if (this.walk?.enabled) {
-      const p = this.walk.pos, f = this.walk.forward();
-      cx = p.x + f.x * 110; cz = -(p.y + f.y * 110); half = 240;
-    } else {
-      const t = this.controls.target;
-      const dist = this.camera.position.distanceTo(t);
-      const polar = this.controls.getPolarAngle();
-      const k = 0.85 + 1.25 * THREE.MathUtils.smoothstep(polar, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(84));
-      half = THREE.MathUtils.clamp(dist * k, 140, 1050);
-      half = Math.pow(1.18, Math.ceil(Math.log(half) / Math.log(1.18))); // quantised: fewer refits while zooming
-      const snap = half * 0.18;
-      cx = Math.round(t.x / snap) * snap;
-      cz = Math.round(t.z / snap) * snap;
+  // ------------------------------------------------------------------ frame loop
+  /** Size of the canvas and of the render targets. `scale` lowers the resolution of moving frames on slow devices. */
+  resize(scale = 1) {
+    const w = this.host.clientWidth, h = this.host.clientHeight, dpr = window.devicePixelRatio || 1;
+    const full = Math.min(dpr, 2, Math.sqrt(this.quality.budget / Math.max(1, w * h)));
+    if (this.renderer.getPixelRatio() !== full || this.sizeW !== w || this.sizeH !== h) {
+      this.renderer.setPixelRatio(full);
+      this.renderer.setSize(w, h);
+      this.sizeW = w; this.sizeH = h;
     }
-    const key = `${cx.toFixed(1)}|${cz.toFixed(1)}|${half.toFixed(1)}|${this.walk?.enabled ? 1 : 0}`;
-    if (!force && key === this.shadowKey) return;
-    this.shadowKey = key;
-    const L = this.lighting.lightDir;
-    const far = 2600;
-    sun.target.position.set(cx, 0, cz);
-    sun.position.set(cx + L.x * 1400, L.y * 1400, cz + L.z * 1400);
-    sun.target.updateMatrixWorld();
-    sun.updateMatrixWorld();
-    const cam = sun.shadow.camera;
-    cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half;
-    cam.near = 50; cam.far = far;
-    cam.updateProjectionMatrix();
-    const texel = (2 * half) / sun.shadow.mapSize.x;
-    sun.shadow.normalBias = THREE.MathUtils.clamp(texel * 1.6, 0.08, 1.2);
-    this.renderer.shadowMap.needsUpdate = true;
+    this.drawScale = scale;
+    this.pipe.setSize(w * full * scale, h * full * scale);
   }
 
-  // ------------------------------------------------------------------ frame loop
   onResize() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
+    this.resize(this.drawScale);
     this.labelRenderer.setSize(w, h);
     this.invalidate(100);
   }
 
-  /** Lower the resolution on devices that cannot keep up; raise it again when there is headroom. */
-  governDpr(dt) {
-    this.frameTimes.push(dt);
-    if (this.frameTimes.length < 45) return;
-    const sorted = this.frameTimes.slice().sort((a, b) => a - b);
-    const med = sorted[sorted.length >> 1];
-    this.frameTimes.length = 0;
-    let next = this.dpr;
-    if (med > 0.027 && this.dpr > 1) next = Math.max(1, this.dpr - 0.25);
-    else if (med < 0.0145 && this.dpr < this.maxDpr) next = Math.min(this.maxDpr, this.dpr + 0.25);
-    if (next !== this.dpr) {
-      this.dpr = next;
-      this.renderer.setPixelRatio(next);
-      this.renderer.setSize(this.host.clientWidth, this.host.clientHeight);
+  /**
+   * Keep moving views smooth on slow devices: first the panels lose their blurred glass, then the walker sees fewer blades
+   * of grass, then moving frames get a lower resolution. A step that does not help (the browser itself may be the bottleneck) is taken back; now and then a
+   * higher resolution is tried again.
+   */
+  governScale(dt) {
+    const g = this.governor, T = this.frameTimes;
+    T.push(dt);
+    if (T.length < 24) return;
+    const med = T.sort((a, b) => a - b)[T.length >> 1], now = performance.now();
+    T.length = 0;
+    if (g.from) { // judge the last change
+      const { from, before } = g;
+      g.from = 0;
+      if (this.scale < before && med > from * 0.9) { this.scale = before; g.floor = before; return; }
+      if (this.scale > before && med > 0.024) { this.scale = before; g.wait *= 2; g.retry = now + g.wait; return; }
     }
+    if (med > 0.024) {
+      if (!g.plain) { g.plain = true; document.body.classList.add('plain-ui'); }
+      else if (this.walk.enabled && this.blades?.share > 0.45) this.blades.share = 0.45;
+      else if (this.scale > g.floor) { g.from = med; g.before = this.scale; this.scale = Math.max(g.floor, this.scale - 0.25); g.retry = now + g.wait; }
+    } else if (this.scale < 1 && (med < 0.0125 || now > g.retry)) { g.from = med; g.before = this.scale; this.scale = Math.min(1, this.scale + 0.25); }
+  }
+
+  /** Everything that follows the camera: depth range, sky dome, tree detail, shadow cascades. */
+  prepareView() {
+    const cam = this.camera, walking = this.walk.enabled, dist = walking ? 60 : cam.position.distanceTo(this.controls.target);
+    // adapt the depth range to the viewing distance for crisp layering of flat surfaces
+    const near = walking ? 0.22 : THREE.MathUtils.clamp(Math.min(Math.max(2, cam.position.y), dist) * 0.05, 0.4, 120);
+    if (Math.abs(near - cam.near) / cam.near > (walking ? 0 : 0.15)) { cam.near = near; cam.updateProjectionMatrix(); }
+    cam.updateMatrixWorld();
+    this.lighting.follow(cam);
+    this.pipe.adapt = walking ? 1 : 0;
+    this.blades?.update(cam, cam.position.y < 16, walking ? cam.position.y - this.walk.eye : 0);
+    const { near: close, mid } = this.quality, margin = this.shadowsOff ? 10 : THREE.MathUtils.clamp(8 / Math.max(0.03, this.lighting.lightDir.y), 18, 170); // about the length of a tree's shadow
+    if (this.builder.updateTrees(cam, { near: close, mid, margin })) this.shadowDirty = true;
+    if (this.shadowDirty || this.sun.shadow.needsFit(cam)) { this.renderer.shadowMap.needsUpdate = !this.shadowsOff || this.shadowDirty; this.shadowDirty = false; }
+    return dist;
   }
 
   frame() {
@@ -694,41 +711,55 @@ class CampusApp {
       if (!this.walk.enabled && !this.flight) {
         cam.updateMatrixWorld();
         this.raycaster.setFromCamera(this.pointer, cam);
-        const hits = this.raycaster.intersectObjects(this.builder.pickables, false);
-        const key = hits.find((h) => featureByKey.has(h.object.userData.key))?.object.userData.key || null;
+        const key = this.hitKey();
         this.setHover(key);
         if (this.mouseClient) this.ui.showTooltip(key ? featureByKey.get(key) : null, this.mouseClient.x, this.mouseClient.y);
       }
     }
 
-    const active = moving || selAnim || hoverAnim || now < this.activeUntil;
-    if (!active && !this.needsFrame) return; // idle: nothing changed, keep the last frame
+    const active = moving || selAnim || hoverAnim || now < this.activeUntil || this.needsFrame;
+    if (!active) { this.refine(now); return; }
     this.needsFrame = false;
-    if (moving) this.governDpr(dt);
-
-    const dist = this.walk.enabled ? 300 : cam.position.distanceTo(this.controls.target);
-    if (!this.walk.enabled) {
-      // adapt the depth range to the viewing distance for crisp layering of flat surfaces
-      const h = Math.max(2, cam.position.y);
-      const near = THREE.MathUtils.clamp(Math.min(h, dist) * 0.06, 0.5, 40);
-      if (Math.abs(near - cam.near) / cam.near > 0.15) { cam.near = near; cam.updateProjectionMatrix(); }
+    this.lastActive = now;
+    if (moving) {
+      this.governScale(dt);
+      if (this.drawScale !== this.scale) this.resize(this.scale);
     }
-    this.scene.fog.near = this.walk.enabled ? 420 : Math.max(1300, dist * 1.5);
-    this.scene.fog.far = this.walk.enabled ? 2800 : Math.max(5200, dist * 4.6);
-    this.lighting.follow(cam);
-    this.lighting.update(now);
-    this.fitShadow();
-    this.builder.setEdgeFade(dist);
 
+    const dist = this.prepareView();
+    this.lighting.update(now);
     this.builder.animate(now / 1000);
     const w = this.host.clientWidth, hgt = this.host.clientHeight;
     this.labels.update(now, w, hgt);
     this.ui.setCompass(this.walk.enabled ? -this.walk.yaw : this.controls.getAzimuthalAngle());
     const mpp = (2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))) / hgt;
     this.ui.setScale(mpp, !this.walk.enabled);
-    this.renderer.render(this.scene, cam);
+    this.sun.shadow.disc.set(0, 0);
+    this.pipe.restart();
+    this.pipe.render(this.scene, cam, { refine: true });
     this.labelRenderer.render(this.scene, cam);
     this.labels.raise();
+  }
+
+  /**
+   * Nothing moves: draw the same view again and again with the camera shifted by fractions of a pixel and the light
+   * coming from another point of the sun's disc, average the pictures, then stop until something changes.
+   */
+  refine(now) {
+    if (this.pipe.converged || now - this.lastActive < 60) return;
+    if (this.drawScale !== 1) { this.resize(1); this.prepareView(); }
+    if (this.lighting.update(now)) this.pipe.restart();
+    const n = this.pipe.maxSamples, disc = this.sun.shadow.disc;
+    this.pipe.render(this.scene, this.camera, {
+      refine: true,
+      beforeSample: (k) => {
+        if (this.shadowsOff || !k) return;
+        const a = k * 2.399963, r = Math.sqrt((k + 0.5) / n) * 0.006; // the sun is half a degree wide; a little more reads as haze
+        disc.set(Math.cos(a) * r, Math.sin(a) * r);
+        this.renderer.shadowMap.needsUpdate = true;
+      },
+    });
+    if (this.pipe.converged) { disc.set(0, 0); this.shadowDirty = true; }
   }
 }
 

@@ -1,0 +1,136 @@
+// The garden between the wings: lawns and beds in the pale paving, the water channel with its planted footbridges,
+// timber benches along the water, white mushroom canopies, the small round amphitheatre. Traced: data/core-plan.js.
+import * as THREE from 'three';
+import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM, hedge } from '../build/facade.js';
+import { spline, ellipse, shift, scatter } from '../build/shape.js';
+import { waterMaterial } from '../materials/water.js';
+import { ccw, cw } from './campus.js';
+import { pointInRing } from '../geo-utils.js';
+import { lawn, seating } from './hub.js';
+import * as PLAN from '../data/core-plan.js';
+
+const WL = PLAN.LEVEL.water, GREEN = '#75894f', WHITE = '#f1f2f1', TIMBER = '#6a5650';
+export const channelRing = () => ccw(spline(PLAN.CHANNEL, { closed: true, step: 1.6, straight: 12 }));
+
+/** Area where the hand-traced plan replaces the lawns of the automatic classification. */
+export const GARDEN = [[-90, -52], [-92, -98], [-62, -103], [-30, -104], [-8, -96], [12, -68], [30, -60], [44, -30], [58, -8], [64, 22], [60, 50], [90, 62], [98, 80], [84, 100], [62, 122], [20, 134], [-6, 116], [-18, 96], [-36, 70], [-62, 44], [-76, 16], [-84, -20]];
+
+export function buildGarden(C) {
+  const P = C.part('', 'garden'), M = P.M;
+  P.group = 'ground';
+  const ring = channelRing();
+
+  // ---- water with a granite coping and dark walls
+  const W = new THREE.ShapeGeometry(new THREE.Shape(ring.map((p) => new THREE.Vector2(p[0], p[1]))));
+  W.rotateX(-Math.PI / 2); W.translate(0, WL, 0);
+  const water = new THREE.Mesh(W, waterMaterial({ color: '#40583f', deep: '#24392e', scale: 1.4 }));
+  water.receiveShadow = true; water.matrixAutoUpdate = false;
+  C.groups.water.add(water);
+  if (C.featureByKey.has('CANAL')) { C.register('CANAL', water); C.addFootprint('CANAL', ring); C.pickGeometry('CANAL', W); C.anchors.set('CANAL', { x: -53, y: -62, h: 3 }); }
+  M.use(LAYER.CONCRETE, '#d3d3cf').sweep(ring, [[0.42, -0.05], [0.42, 0.08], [0, 0.08]], { closed: true });
+  M.use(LAYER.STONE, '#7d8079').sweep(ring, [[0, 0.08], [0, WL - 0.3]], { closed: true });
+  C.addBlocker(ring, 0, C.walkBlockers, [], { top: 0.5 });
+  C.channel = ring;
+
+  // planted boxes standing in the pool
+  for (const b of PLAN.WATER_BEDS) {
+    const r = ccw(b);
+    M.use(LAYER.PLAIN, WHITE).sweep(r, [[0.09, WL - 0.1], [0.09, WL + 0.3], [-0.09, WL + 0.3], [-0.09, WL + 0.1]], { closed: true });
+    M.use(LAYER.SOIL, '#5c5340').cap(r, [], WL + 0.12);
+    for (const [x, y] of scatter(r, 0.75, () => M.rand(), { gap: 0.55 })) C.tufts.push([x, y, WL + 0.15, 0.32 + 0.3 * M.rand(), M.rand() < 0.3 ? 3 : 0]);
+  }
+
+  // ---- lawns
+  for (const l of PLAN.LAWNS) lawn(M, spline(l, { closed: true, step: 1.2, straight: 14 }), -0.02, { tone: GREEN, kerb: 0.14, rise: 0.1, edge: '#e2e2dd' });
+  // grass strips between the channel and the paving, bed round the northern basin
+  lawn(M, [[44.4, 111.6], [50, 124], [63.2, 117.4], [57.8, 105.6]].map((p) => p), -0.02, { tone: GREEN, holes: [cw(shift(ring, 0.4, { closed: true }).filter((p) => p[1] > 104 && p[0] > 45))].filter((h) => h.length > 4), kerb: 0.12 });
+  for (const [side, from, to] of [[0.5, [18.4, 66.4], [30.4, 86]], [0.5, [43, 83.6], [29.6, 67.4]], [0.5, [12.4, 46], [14.4, 53.6]]]) {
+    const part = pick(ring, from, to);
+    hedge(C, P, part, 0, 0.42, side, side + 1.3, { tufts: 0.9, size: 0.45 });
+  }
+  for (const s of PLAN.SETTS) M.use(LAYER.SETTS, '#6b6c6c').cap(spline(s, { closed: true, step: 1.2 }), [], 0.0);
+  for (const t of PLAN.TIMBER_PATHS) {
+    const r = ccw(t), a = Math.atan2(t[t[0][1] > t[3][1] ? 2 : 3][1] - t[0][1], t[2][0] - t[0][0]);
+    M.use(LAYER.TIMBER, '#8a7570').cap(r, [], 0.12, { ang: a + Math.PI / 2 }).sweep(r, [[0, -0.02], [0, 0.12]], { closed: true });
+  }
+
+  // ---- small amphitheatre: granite circle, timber steps round its northern half
+  const [gx, gy, ga, gb] = PLAN.ROUND_STAGE;
+  M.use(LAYER.SETTS, '#7b7c7c').cap(ellipse(gx, gy, ga, gb, 0, 56), [], 0.012);
+  M.use(LAYER.TIMBER, '#8a7570').cap(ellipse(gx, gy + 0.6, ga * 0.62, gb * 0.5, 0, 40, 0, 180), [], 0.03, { ang: 0.4 });
+  seating(C, P, { front: ellipse(gx, gy + 0.6, ga * 0.62, gb * 0.5, 0, 20, 2, 178), back: ellipse(gx, gy + 0.6, ga, gb * 0.94, 0, 20, 2, 178), top: 1.15 }, 0, { rows: 3, reach: 0.62, tone: '#6d5a55', n: 24, guard: false });
+
+  // ---- footbridges with planted edges
+  for (const [ax, ay, bx, by, w] of PLAN.FOOTBRIDGES) {
+    const F = Face.between(P, [ax, ay], [bx, by]), L = F.len, h = w / 2;
+    F.M.use(LAYER.SLABS, '#cfcfcc').box(-0.6, L + 0.6, -0.42, 0.1, -h, h, BOTTOM);
+    F.M.use(LAYER.PLAIN, WHITE).box(-0.6, L + 0.6, -0.45, 0.02, h, h + 0.08, BACK).box(-0.6, L + 0.6, -0.45, 0.02, -h - 0.08, -h, 0);
+    for (const t of [-h + 0.22, h - 0.22]) {
+      for (let s = 0.2; s < L; s += 0.92) F.M.use(LAYER.PLAIN, WHITE).box(s, s + 0.5, 0.1, 0.56, t - 0.17, t + 0.17, BOTTOM);
+      F.M.use(LAYER.SHRUB, '#64833f').box(0.1, L - 0.1, 0.1, 0.46, t - 0.13, t + 0.13, BOTTOM);
+      for (let s = 0.9; s < L; s += 0.92) { const q = F.pt(s, t); C.tufts.push([q[0], q[1], 0.4, 0.26 + 0.12 * M.rand(), 0]); }
+    }
+    C.bridgesOver = [...(C.bridgesOver || []), ccw([F.pt(-0.6, h), F.pt(L + 0.6, h), F.pt(L + 0.6, -h), F.pt(-0.6, -h)])];
+  }
+
+  // ---- timber benches in two steps along the water
+  for (const [l, w, h] of PLAN.BENCHES) {
+    const path = spline(l, { step: 1.4, straight: 30 });
+    M.use(LAYER.TIMBER, TIMBER).sweep(path, [[w / 2, 0], [w / 2, h], [-w / 2, h], [-w / 2, 0]], { caps: true });
+    M.use(LAYER.TIMBER, '#7b655d').sweep(shift(path, -w * 0.28), [[w * 0.2, h], [w * 0.2, h + 0.3], [-w * 0.2, h + 0.3], [-w * 0.2, h]], { caps: true });
+  }
+
+  // ---- white canopies
+  for (const [i, m] of PLAN.MUSHROOMS.entries()) mushroom(C, P, m, i);
+  { // ring canopy
+    const [x, y, r1, r0] = PLAN.RING_BENCH, m = (r1 + r0) / 2, w = (r1 - r0) / 2;
+    M.use(LAYER.PLAIN, WHITE).sweep(ellipse(x, y, m, m, 0, 44), [[w - 0.1, 3.26], [w, 3.32], [w, 3.42], [w - 0.06, 3.46], [-w + 0.06, 3.46], [-w, 3.42], [-w, 3.32], [-w + 0.1, 3.26], [w - 0.1, 3.26]], { closed: true, smooth: true });
+    for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2 + 0.3; M.use(LAYER.PLAIN, WHITE).cyl(x + Math.cos(a) * m, y + Math.sin(a) * m, 0, 3.3, 0.06, 0.06, 10, { top: false }); }
+    M.use(LAYER.PLAIN, WHITE).sweep(ellipse(x, y, m, m, 0, 40, 20, 300), [[0.24, 0.4], [0.24, 0.46], [-0.24, 0.46], [-0.24, 0.4], [0.24, 0.4]], { smooth: true, caps: true });
+    for (let k = 0; k < 9; k++) { const a = ((20 + k * 35) * Math.PI) / 180; M.cyl(x + Math.cos(a) * m, y + Math.sin(a) * m, 0, 0.42, 0.05, 0.05, 8, { top: false }); }
+  }
+  // roof lights of the basement: white collars with a glass box
+  for (const [x, y, r] of PLAN.SKYLIGHTS) {
+    M.use(LAYER.PLAIN, WHITE).sweep(ellipse(x, y, r, r, 0, 36), [[0.12, 0], [0.12, 1.05], [-0.14, 1.05], [-0.14, 0]], { closed: true, smooth: true });
+    M.use(LAYER.GRAVEL, '#6d6e6c').cap(ellipse(x, y, r - 0.1, r - 0.1, 0, 30), [], 0.3);
+    M.at(x, y, 0.9, 0.44, 0).use(LAYER.SKYLIGHT, '#c9dada').box(-r * 0.42, r * 0.42, 0.3, 1.35, -r * 0.3, r * 0.3, BOTTOM);
+    C.addBlocker(ellipse(x, y, r, r, 0, 12), 0, C.walkBlockers, [], { top: 1.1 });
+  }
+
+  // ---- planted beds in front of the garden ends of the wings
+  for (const w of Object.values(C.wings || {})) for (const [s0, s1, t0, t1] of w.beds) {
+    const r = w.rect(s0, s1, t0, t1);
+    if (r.some((p) => pointInRing(p[0], p[1], ring))) continue;
+    lawn(M, r, -0.02, { tone: '#6b7f4a', kerb: 0.12 });
+    for (const [x, y] of scatter(r, 1.5, () => M.rand(), { gap: 0.8 })) C.tufts.push([x, y, 0.08, 0.38 + 0.4 * M.rand(), M.rand() < 0.35 ? 3 : 0]);
+  }
+}
+
+/** White elliptical roof on slim posts, some with a kiosk or a striped deck underneath. */
+function mushroom(C, P, [x, y, a, b, rot, h], i) {
+  const M = P.M, e = ellipse(x, y, a, b, rot, 44);
+  M.use(LAYER.PLAIN, WHITE).sweep(e, [[-0.9, h - 0.26], [-0.2, h - 0.2], [0, h - 0.1], [0, h], [-0.25, h + 0.07]], { closed: true, smooth: true });
+  M.use(LAYER.PLAIN, '#f7f7f5').cap(shift(e, -0.25, { closed: true }), [], h + 0.07);
+  M.use(LAYER.PLAIN, '#e4e6e5').cap(shift(e, -0.9, { closed: true }), [], h - 0.26, { up: false });
+  const r = (rot * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r), at = (u, v) => [x + u * a * c - v * b * s, y + u * a * s + v * b * c];
+  for (const [u, v] of [[0.62, 0.32], [0.62, -0.32], [-0.62, 0.32], [-0.62, -0.32], [0, 0.66], [0, -0.66]]) { const [px, py] = at(u, v); M.use(LAYER.PLAIN, WHITE).cyl(px, py, 0, h - 0.2, 0.075, 0.075, 12, { top: false }); }
+  const f = new Face(P, x, y, c, s);
+  if (i === 4 || i === 5) { // striped timber-and-stone deck
+    for (let k = -a - 1.2; k < a + 1.2; k += 0.62) f.M.use(LAYER.PLAIN, '#dcdcd6').box(k, k + 0.36, 0, 0.14, -b - 1.5, b + 1.2, BOTTOM);
+  } else M.use(LAYER.PAVERS, '#c4c2bc').cap(ellipse(x, y, a + 0.3, b + 0.3, rot, 36), [], 0.11);
+  if (i % 3 !== 1) { f.M.use(LAYER.PANEL, WHITE).box(-a * 0.36, a * 0.28, 0, 2.7, -0.75, 0.75, BOTTOM); f.G.use(0, TONE.glass).roomType([40, 60, 40, ROOM.SHOP]).rect(-a * 0.3, a * 0.22, 0.9, 2.3, 0.77); }
+  f.M.use(LAYER.TIMBER, TIMBER).box(-a * 0.5, a * 0.5, 0.38, 0.46, -b * 0.62, -b * 0.62 + 0.45, 0).box(-a * 0.42, -a * 0.42 + 0.1, 0, 0.38, -b * 0.6, -b * 0.6 + 0.4, BOTTOM | TOP).box(a * 0.42 - 0.1, a * 0.42, 0, 0.38, -b * 0.6, -b * 0.6 + 0.4, BOTTOM | TOP);
+  C.lampSpots.push({ x, y, h: h - 0.4, r: 7, color: '#ffe3bd', power: 0.9 });
+  C.solid('', e, h - 0.3, h, { pick: false, walk: false });
+}
+
+/** Stretch of the channel's edge between the points nearest to a and b, in ring order. */
+function pick(ring, a, b) {
+  const near = (p) => ring.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1];
+  let i = near(a), j = near(b);
+  const n = ring.length, fwd = (j - i + n) % n;
+  if (fwd > n / 2) [i, j] = [j, i];
+  const out = [];
+  for (let k = i; ; k = (k + 1) % n) { out.push(ring[k]); if (k === j) break; }
+  return out;
+}

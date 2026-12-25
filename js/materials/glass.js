@@ -1,0 +1,199 @@
+// Glazing with rooms behind it. The rooms are not geometry: for every pixel the view ray is traced into a
+// box the size of one room (interior mapping), which gives real parallax for a few instructions. Each room has its
+// own wall tone, furniture, blinds and lights, chosen by a hash of its position, so no two windows look the same
+// and the façades come alive at night. Reflections come from the sky environment, dimmed where other buildings
+// stand in the way (chunks.js).
+//
+// Texture coordinates are metres along the façade and metres above the building's base; the `aRoom` attribute
+// holds room width (dm), storey height (5 cm), room depth (dm) and kind + 16 × seed.
+import * as THREE from 'three';
+import { SHARED, campusLit } from '../render/chunks.js';
+
+export const ROOM = { OFFICE: 0, CURTAIN: 1, DORM: 2, LIBRARY: 3, LOBBY: 4, STAIR: 5, HALL: 6, SHOP: 7 };
+
+/** Pack room parameters for the vertex attribute. */
+export const roomAttr = (kind, w = 5, h = 4.2, d = 7, seed = 0) => [
+  Math.round(Math.min(25.5, w) * 10), Math.round(Math.min(12.75, h) * 20), Math.round(Math.min(25.5, d) * 10), kind + 16 * (seed & 15)];
+
+const DECL = /* glsl */`
+uniform float uNight;
+uniform vec3 uHighlight;
+uniform sampler2D uNoise;
+varying vec2 vMuv;
+varying vec3 vTint;
+flat varying vec4 vRoom;
+float gh(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+
+// albedo of what the ray hits, light emitted there, and how much daylight reaches it
+void room(vec2 uvm, vec4 rp, vec3 rd, out vec3 alb, out vec3 emi, out float day) {
+  float W = rp.x * 0.1, H = rp.y * 0.05, D = rp.z * 0.1;
+  int kind = int(mod(rp.w, 16.0) + 0.5);
+  float seed = floor(rp.w / 16.0 + 0.001);
+  vec2 c = vec2(uvm.x / W, uvm.y / H), id = floor(c), f = fract(c) * vec2(W, H);
+  float h0 = gh(id + seed * 17.3), h1 = gh(id * 1.7 + 41.0 + seed), h2 = gh(id * 2.3 + 87.0 - seed), h3 = gh(id * 3.1 + 11.0 + seed * 3.0);
+  float lit = kind == ${ROOM.LIBRARY} ? 0.94 : kind == ${ROOM.LOBBY} || kind == ${ROOM.HALL} || kind == ${ROOM.SHOP} ? 0.9 : kind == ${ROOM.STAIR} ? 1.0 : kind == ${ROOM.DORM} ? 0.62 : 0.46;
+  float on = step(h0, lit);
+  vec3 lamp = kind == ${ROOM.DORM} ? mix(vec3(1.0, 0.74, 0.46), vec3(1.0, 0.92, 0.80), step(0.45, h1)) : kind == ${ROOM.SHOP} ? vec3(1.0, 0.78, 0.52) : mix(vec3(1.0, 0.84, 0.64), vec3(0.94, 0.97, 1.0), step(0.6, h1));
+  vec3 wall = kind == ${ROOM.DORM} ? mix(vec3(0.72, 0.68, 0.60), vec3(0.62, 0.64, 0.66), h2) : kind == ${ROOM.LIBRARY} ? vec3(0.60, 0.52, 0.42) : mix(vec3(0.66, 0.66, 0.64), vec3(0.50, 0.53, 0.56), h2);
+  float slab = kind == ${ROOM.CURTAIN} || kind == ${ROOM.LIBRARY} || kind == ${ROOM.STAIR} ? 0.62 : 0.30;
+  vec3 inv = 1.0 / (rd + vec3(1e-5));
+  float tx = (rd.x > 0.0 ? W - f.x : -f.x) * inv.x;
+  float ty = (rd.y > 0.0 ? H - slab - f.y : -f.y) * inv.y;
+  float tz = D * inv.z;
+  float t = min(tx, min(ty, tz));
+  vec3 q = vec3(f, 0.0) + rd * t;
+  float depth = q.z / D;
+  emi = vec3(0.0);
+  float glow = 0.55 + 0.45 * smoothstep(0.0, H, q.y); // brighter near the ceiling lamps
+  if (f.y > H - slab) { // floor slab and ceiling void behind the glass
+    alb = vec3(0.16, 0.17, 0.18); day = 0.5; emi = vec3(0.0); return;
+  }
+  if (tz <= tx && tz <= ty) {
+    alb = wall;
+    if (kind == ${ROOM.LIBRARY} || (kind == ${ROOM.OFFICE} && h3 > 0.72)) { // book shelves
+      float sy = fract(q.y / 0.38), sx = gh(vec2(floor(q.x / 0.05), floor(q.y / 0.38)) + id);
+      float inS = step(0.1, sy) * step(sy, 0.55 + 0.4 * sx) * step(q.y, 2.35);
+      alb = mix(alb * 0.55, vec3(0.30 + 0.5 * sx, 0.28 + 0.3 * fract(sx * 7.0), 0.22 + 0.35 * fract(sx * 13.0)), inS * 0.8);
+    } else {
+      float door = step(abs(q.x - W * (0.2 + 0.6 * h1)), 0.48) * step(q.y, 2.15);
+      alb = mix(alb, vec3(0.34, 0.24, 0.17), door * 0.8);
+      float board = step(abs(q.x - W * (0.75 - 0.5 * h1)), 0.9) * step(abs(q.y - 1.65), 0.55) * step(0.35, h3);
+      alb = mix(alb, vec3(0.82), board);
+    }
+  } else if (ty <= tx) {
+    if (rd.y > 0.0) {
+      alb = vec3(0.74);
+      vec2 g = kind == ${ROOM.LIBRARY} || kind == ${ROOM.LOBBY} ? vec2(W / 3.0, 40.0) : vec2(W / 2.0, 2.4);
+      vec2 l = abs(fract(vec2(q.x / g.x, q.z / g.y)) - 0.5) * g;
+      float pn = kind == ${ROOM.DORM} ? step(length(vec2(q.x - W * 0.5, q.z - D * 0.45)), 0.26) : step(l.x, 0.16) * step(l.y, g.y * 0.5 - 0.35);
+      emi = lamp * pn * 7.0;
+    } else {
+      alb = kind == ${ROOM.DORM} ? vec3(0.44, 0.38, 0.31) : kind == ${ROOM.LIBRARY} ? vec3(0.40, 0.33, 0.25) : vec3(0.36, 0.37, 0.38);
+    }
+  } else alb = wall * 0.86;
+  day = exp(-q.z * 0.36);
+  // furniture and people as two cut-out planes at different depths
+  for (int k = 0; k < 2; k++) {
+    float z = k == 0 ? 0.7 + 0.5 * h1 : D * (0.42 + 0.2 * h2);
+    float tk = z * inv.z;
+    if (tk < t && kind != ${ROOM.STAIR}) {
+      vec2 p = f + rd.xy * tk;
+      float cw = kind == ${ROOM.DORM} ? 1.5 : 1.35;
+      vec2 ci = vec2(floor(p.x / cw), id.y * 7.0 + id.x * 3.0 + float(k) * 19.0);
+      float a = gh(ci + seed), b = gh(ci * 1.9 + 7.0), x = fract(p.x / cw) * cw - cw * 0.5;
+      float s = 0.0; vec3 col = vec3(0.30, 0.27, 0.24);
+      if (a > 0.25) { // desk or bed with something on it
+        s = step(abs(p.y - 0.72), 0.03) * step(abs(x), 0.62) + step(p.y, 0.72) * step(0.56, abs(x)) * step(abs(x), 0.60);
+        float m = step(abs(x - 0.12), 0.27) * step(abs(p.y - 1.03), 0.18); // monitor
+        if (m > 0.5 && b > 0.35) { s = 1.0; col = vec3(0.08); emi = mix(emi, vec3(0.35, 0.5, 0.75) * 0.5 * on, step(0.6, b)); }
+      }
+      if (a > 0.80) { // someone standing or sitting
+        float py = b > 0.5 ? 1.62 : 1.22;
+        float body = step(length(vec2((x + 0.2) / 0.23, (p.y - py + 0.55) / 0.52)), 1.0), head = step(length(vec2(x + 0.2, p.y - py - 0.02)), 0.12);
+        if (body + head > 0.5) { s = 1.0; col = head > 0.5 ? vec3(0.42, 0.30, 0.23) : 0.15 + 0.6 * vec3(gh(ci + 3.0), gh(ci + 5.0), gh(ci + 9.0)); }
+      }
+      if (s > 0.5) { alb = col; day = exp(-z * 0.36); t = tk; emi *= step(0.5, step(length(col), 0.15)); q.y = p.y; break; }
+    }
+  }
+  emi += alb * lamp * (kind == ${ROOM.LIBRARY} || kind == ${ROOM.LOBBY} ? 1.15 : 0.85) * (0.6 + 0.6 * h3) * glow;
+  emi *= on;
+  // roller blinds in the offices, curtains in the residences
+  if (kind == ${ROOM.OFFICE}) {
+    float bw = W / max(1.0, floor(W / 1.6 + 0.5)); vec2 p = f + rd.xy * (0.12 * inv.z);
+    float hb = gh(vec2(floor(p.x / bw) + id.x * 9.0, id.y + 3.0) + seed);
+    float drop = hb > 0.62 ? (hb - 0.62) * 2.3 : 0.0;
+    if (p.y > (H - slab) - drop * (H - slab - 0.9)) { alb = vec3(0.70, 0.71, 0.70); day = 0.95; emi = lamp * on * 0.30; }
+  } else if (kind == ${ROOM.DORM}) {
+    vec2 p = f + rd.xy * (0.10 * inv.z);
+    float open = h3 > 0.8 ? 0.0 : 0.22 + 0.5 * h2;
+    float fold = 0.82 + 0.18 * sin(p.x * 46.0);
+    if (abs(p.x - W * 0.5) > open * W) { alb = mix(vec3(0.62, 0.60, 0.55), vec3(0.42, 0.50, 0.58), step(0.6, h1)) * fold; day = 0.9; emi = alb * lamp * on * 0.42; }
+  }
+}
+`;
+
+const COLOR = /* glsl */`
+  diffuseColor.rgb = vec3(0.0);
+`;
+
+const NORMAL = /* glsl */`
+  vec3 gN0 = normal;
+  {
+    // every pane sits a fraction of a degree differently in its frame, which breaks up the mirror image
+    vec2 pane = vec2(floor(vMuv.x / 1.45), floor(vMuv.y / 1.4));
+    float g1 = gh(pane + 3.7), g2 = gh(pane * 1.3 + 9.1);
+    vec2 wob = texture2D(uNoise, vMuv * 0.043).xz - 0.5;
+    vec3 gU = normalize(cross(vec3(viewMatrix[1].xyz), normal) + vec3(1e-5));
+    vec3 gV = cross(normal, gU);
+    float gA = 1.0 - smoothstep(120.0, 700.0, vViewPosition.z);
+    normal = normalize(normal + (gU * ((g1 - 0.5) * 0.020 + wob.x * 0.010) + gV * ((g2 - 0.5) * 0.014 + wob.y * 0.008)) * gA);
+  }
+`;
+
+const ROOMS = /* glsl */`
+  {
+    vec3 wn = campusWorldDir(gN0), wv = normalize(campusWorldDir(-vViewPosition));
+    vec3 along = normalize(cross(vec3(0.0, 1.0, 0.0), wn) + vec3(1e-5, 0.0, 0.0));
+    vec3 up = cross(wn, along);
+    vec3 rd = vec3(dot(wv, along), dot(wv, up), max(-dot(wv, wn), 0.03));
+    vec3 rAlb, rEmi; float rDay;
+    room(vMuv, vRoom, rd, rAlb, rEmi, rDay);
+    // far away, single rooms are smaller than a pixel: fade to their mean
+    vec2 fw = fwidth(vMuv) / vec2(vRoom.x * 0.1, vRoom.y * 0.05);
+    float far = smoothstep(0.30, 1.1, max(fw.x, fw.y));
+    rAlb = mix(rAlb, vec3(0.42, 0.42, 0.41), far); rEmi = mix(rEmi, vec3(0.34, 0.29, 0.22), far); rDay = mix(rDay, 0.36, far);
+    float gF = GLASS_F0 * 0.7 + (1.0 - GLASS_F0 * 0.7) * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 5.0);
+    vec3 inside = rAlb * irradiance * RECIPROCAL_PI * (0.10 + 0.62 * rDay) + rEmi * mix(vec3(0.05), vec3(1.76, 1.62, 1.36), uNight);
+    // coated glass is never clear: a thin blue-grey veil scatters some of the light that falls on it
+    vec3 veil = irradiance * RECIPROCAL_PI * vec3(0.060, 0.070, 0.088) + reflectedLight.directDiffuse;
+    totalEmissiveRadiance += inside * mix(vTint, sqrt(vTint), uNight) * (1.0 - gF) + veil + uHighlight * HIGHLIGHT_RIM;
+  }
+`;
+
+export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0.05 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ side, roughness, metalness: 0, color: '#ffffff' });
+  const hl = { value: new THREE.Color(0, 0, 0) };
+  m.userData.highlight = hl;
+  m.defines = { GLASS_F0: f0.toFixed(3) };
+  campusLit(m, {
+    key: `glass-${f0}`,
+    lamps: false,
+    patch(shader) {
+      Object.assign(shader.uniforms, { uNight: SHARED.uNight, uNoise: SHARED.uNoise, uHighlight: hl });
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nattribute vec4 aRoom;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nflat varying vec4 vRoom;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vRoom = aRoom;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${DECL}`)
+        .replace('#include <color_fragment>', COLOR)
+        .replace('#include <normal_fragment_maps>', NORMAL)
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.specularColor = vec3(GLASS_F0); material.specularColorBlended = vec3(GLASS_F0);')
+        .replace('#include <aomap_fragment>', ROOMS);
+    },
+  });
+  return m;
+}
+
+/** Clear glass for balustrades, canopies and shop fronts one can look through. The layer byte is the opacity (0: usual clear glass), for nets and screens. */
+export function clearMaterial() {
+  const m = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, color: '#ffffff' });
+  const hl = { value: new THREE.Color(0, 0, 0) };
+  m.userData.highlight = hl;
+  campusLit(m, {
+    key: 'clear',
+    lamps: false,
+    patch(shader) {
+      shader.uniforms.uHighlight = hl;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nvarying vec3 vTint;\nvarying float vOpa;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vTint = aSurf.rgb * aSurf.rgb; vOpa = aSurf.a;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform vec3 uHighlight;\nvarying vec3 vTint;\nvarying float vOpa;')
+        .replace('#include <color_fragment>', 'diffuseColor.rgb = vTint; if (vOpa > 0.002) diffuseColor.a = vOpa;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;')
+        // the more edge-on the view, the more it mirrors and the less it lets through
+        .replace('#include <opaque_fragment>', '{ float cF = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 4.0); diffuseColor.a = mix(diffuseColor.a, 0.75, cF * step(vOpa, 0.002)); }\n#include <opaque_fragment>');
+    },
+  });
+  return m;
+}

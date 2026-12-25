@@ -2,6 +2,7 @@
 // a crisp rim at the outline, a soft glow falling off outwards and, right after selection, an expanding ripple.
 import * as THREE from 'three';
 import { tidyRing, offsetRing, ringArea } from './geo-utils.js';
+import { OUT_DECL } from './render/chunks.js';
 
 const VERT = /* glsl */`
 attribute float aT;
@@ -12,6 +13,7 @@ void main() {
 }`;
 
 const FRAG = /* glsl */`
+${OUT_DECL}
 uniform vec3 uColor;
 uniform float uOpacity;
 uniform float uRipple;
@@ -22,7 +24,8 @@ void main() {
   float glow = pow(1.0 - vT, 2.4) * 0.5;
   float rp = (1.0 - smoothstep(0.0, 0.07, abs(vT - uPhase))) * (1.0 - uPhase) * uRipple;
   float a = clamp((rim * 0.95 + glow + rp * 0.85) * uOpacity, 0.0, 1.0);
-  gl_FragColor = vec4(uColor, a);
+  gl_FragColor = vec4(uColor * 1.15, a); // tone mapping follows in the pipeline
+  gAmbient = vec4(0.0, 0.0, 0.0, a);
   #include <colorspace_fragment>
 }`;
 

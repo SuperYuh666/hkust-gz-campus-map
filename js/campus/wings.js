@@ -1,0 +1,240 @@
+// The eight academic wings W1-W4 and E1-E4, the glazed blocks that join them and what lies between them.
+//
+// Everything follows the measured plan in data/wing-plan.js. A wing consists of the garden end (wing-ends.js), two long
+// sides above a glazed storey and a planted podium (wing-bays.js), the outer end with tower, stair and balconies
+// (wing-ends.js) and a roof full of plant (wing-roofs.js). The courts have their own module (courts.js).
+import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, railing } from '../build/facade.js';
+import { ccw } from './campus.js';
+import { LEVEL, BAYS, WINGS, LINKS, COURTS } from '../data/wing-plan.js';
+import { sideA, sideB, recess, podium, blank, curtain } from './wing-bays.js';
+import { gardenEnd, hubSide, outerEnd } from './wing-ends.js';
+import { roofs } from './wing-roofs.js';
+import { buildCourts, facing } from './courts.js';
+
+const Z1 = LEVEL.first, WALL = LEVEL.soffit, END = LEVEL.end;
+const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+const box4 = (r) => [Math.min(...r.map((p) => p[0])), Math.min(...r.map((p) => p[1])), Math.max(...r.map((p) => p[0])), Math.max(...r.map((p) => p[1]))];
+
+/** Window rows and sun blades: the usual ones, those of the lower wing W4 and those of the laboratories in E4. */
+const ROWS = {
+  std: { rows: LEVEL.floors.map((z) => [z + 0.9, z + 3.6]), blades: LEVEL.floors.map((z) => z + 3.6) },
+  low: { rows: [[11.9, 14.5], [16.9, 19.4], [21.9, 24.4]], blades: [14.6, 19.6, 24.6] },
+  labM: { rows: [[11.9, 14.5], [16.8, 18.4], [23.2, 24.6]], blades: [14.6, 18.5, 24.6] },
+  labP: { rows: [[11.9, 14.6], [16.6, 18.7], [23, 24.7]], blades: [14.6, 21.2, 24.7] },
+};
+
+export class Wing {
+  constructor(C, key, plan) {
+    Object.assign(this, plan);
+    this.C = C; this.key = key; this.seed = hash(key) % 97;
+    const l = Math.hypot(...plan.dir);
+    [this.x0, this.y0] = plan.at; this.ux = plan.dir[0] / l; this.uy = plan.dir[1] / l;
+    this.roof = LEVEL.roof; this.top = LEVEL.parapet;
+    this.bar = Object.fromEntries(plan.sides.map((q) => [q.side, q.t]));
+    this.open = key === 'W1'; // its ground floor holds the High Bay (highbay.js)
+    this.hallBack = 26.6;
+    this.pods = Object.fromEntries(plan.sides.map((q) => [q.side, q.pod]));
+  }
+
+  // ---- frame
+  pt(s, t) { return [this.x0 + this.ux * s + this.uy * t, this.y0 + this.uy * s - this.ux * t]; }
+  st(p) { const x = p[0] - this.x0, y = p[1] - this.y0; return [x * this.ux + y * this.uy, x * this.uy - y * this.ux]; }
+  rect(s0, s1, t0, t1) { return ccw([this.pt(s0, t0), this.pt(s1, t0), this.pt(s1, t1), this.pt(s0, t1)]); }
+  /** Wall along the wing facing +t or -t. */
+  side(P, sg, s0, s1, t) { return sg > 0 ? Face.between(P, this.pt(s0, t), this.pt(s1, t)) : Face.between(P, this.pt(s1, t), this.pt(s0, t)); }
+  /** Wall across the wing facing outwards (dir 1) or the garden (-1). */
+  across(P, dir, s, t0, t1) { return dir > 0 ? Face.between(P, this.pt(s, t1), this.pt(s, t0)) : Face.between(P, this.pt(s, t0), this.pt(s, t1)); }
+  /** Plan of the wing as a face: s along it, t across, h up. */
+  plan(P) { return new Face(P, this.x0, this.y0, this.ux, this.uy); }
+  sideOf(sg) { return this.sides.filter((q) => q.side === sg)[0]; }
+  linkOf(sg) { return this.link[0] === sg ? this.link : this.link2 && this.link2[0] === sg ? this.link2 : null; }
+
+  /** Garden front of storey k at t. */
+  frontAt(k, t) {
+    const { s, bend, even, odd } = this.front, T = t < 0 ? Math.min(even[0], odd[0]) : Math.max(even[1], odd[1]);
+    return s[k] + bend[t < 0 ? 0 : 1] * (t / T) ** 2;
+  }
+
+  /** t-range of the glazed storeys under the garden boxes. */
+  baseRange() {
+    const { odd } = this.front, g = this.hub?.gap[2];
+    return [this.hub?.side < 0 ? g + 1.05 : odd[0] + 0.7, this.hub?.side > 0 ? g - 1.3 : odd[1] - 0.7];
+  }
+
+  /** Outline of the ground floor with the podium: garden glass, both sides, outer end. */
+  outline() {
+    const { front, hub, end } = this, [a, b] = this.baseRange(), d = front.ledge - front.s[0] + 2.5, o = [];
+    for (let i = 0; i <= 8; i++) { const t = a + ((b - a) * i) / 8; o.push([this.frontAt(0, t) + d, t]); }
+    const line = (sg) => {
+      const q = this.sideOf(sg), t = sg > 0 ? b : a, r = [], pod = this.pods[sg];
+      if (hub?.side === sg) { const [p0, p1, pt] = hub.pier; r.push([front.s[0] + 7.2, t], [front.s[0] + 7.2, hub.gap[2]], [p0, hub.gap[2]], [p0, pt], [p1, pt], [p1, q.pre ? q.pre[2] : q.t]); } else { const s = this.linkOf(sg)[1]; r.push([s, t], [s, q.t]); }
+      r.push([pod, q.pre && pod < q.pre[1] ? q.pre[2] : q.t], [pod, q.edge], [end.edge, q.edge]);
+      return r;
+    };
+    return ccw([...o, ...line(1), ...line(-1).reverse()].filter((p, i, r) => !i || Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) > 0.05).map(([s, t]) => this.pt(s, t)));
+  }
+
+  /** Outline of the upper storeys from `from` to the outer end, round the stacked balconies. */
+  body(from) {
+    const { end } = this, outer = (q) => (end.path && this.sides.find((x) => x.kind === 'A') === q ? end.path : [[q.s[1], q.t]]);
+    const M = outer(this.sideOf(-1)), N = outer(this.sideOf(1)), e = Math.max(...M.map((x) => x[0]), ...N.map((x) => x[0]));
+    return ccw([[from, M[0][1]], ...M, [e, M[M.length - 1][1]], [e, N[N.length - 1][1]], ...N.slice().reverse(), [from, N[0][1]]].map(([s, t]) => this.pt(s, t)));
+  }
+
+  /** Roof areas as [outline, level]. The part over the garden boxes belongs to them. */
+  roofRings() {
+    const { hub, low } = this, [m, p] = [this.sideOf(-1), this.sideOf(1)], s0 = this.front.s[3] + 6.5, out = [];
+    if (low) out.push([this.rect(s0, low.from, m.t, p.pre ? p.pre[2] : p.t), this.roof], [this.body(low.from), low.roof]); else out.push([this.body(s0), this.roof]);
+    if (hub) { const b = hub.side > 0 ? (p.pre ? p.pre[2] : p.t) : m.t; out.push([this.rect(s0, hub.pier[0] + 0.2, Math.min(b, hub.gap[2]), Math.max(b, hub.gap[2])), this.roof + 0.003]); }
+    return out;
+  }
+
+  build() {
+    const { C, key, open, hub, low: step, end } = this, low = C.part(key), up = open ? C.part(key, 'upper') : low;
+    const main = Object.assign(Object.create(this), { roof: step ? step.roof : LEVEL.roof, top: step ? step.top : LEVEL.parapet }, key === 'W4' ? ROWS.low : key === 'E4' ? ROWS.labM : ROWS.std);
+    const [m, p] = [this.sideOf(-1), this.sideOf(1)], hall = open ? this.hallBack : 0;
+
+    // dark lining behind all glass, so that no gap ever shows the sky
+    const inner = (a, b) => this.rect(a, b, Math.max(m.t, this.front.even[0]) + 4, Math.min(p.t, this.front.even[1]) - 4), s0 = this.front.s[3] + 9, s1 = Math.min(end.tower[0] + 1, (end.path?.[0][0] ?? 1e3) - 1);
+    up.M.use(LAYER.PLAIN, TONE.core).walls(inner(s0, s1), open ? WALL : 0.05, main.roof - 0.2);
+    if (step) up.M.walls(inner(s0, step.from - 1), main.roof - 0.3, this.roof - 0.2);
+    if (open) {
+      low.M.use(LAYER.PLAIN, TONE.core).walls(inner(hall, s1), 0.05, WALL);
+      low.M.use(LAYER.PLAIN, '#c9ced0').cap(this.body(hall), [], WALL - 0.02); // cut face, seen only in the cutaway view
+    }
+
+    gardenEnd(C, this, up, low);
+    if (hub) hubSide(C, this, up, low);
+
+    for (const q of this.sides) {
+      const { side: sg, t, s: [a, b] } = q, F = this.side(up, sg, a, b, t), w = key === 'E4' ? Object.assign(Object.create(main), sg > 0 ? ROWS.labP : ROWS.labM) : main;
+      const place = (x, y) => (sg > 0 ? [x - a, y - a] : [b - y, b - x]);
+      if (q.kind === 'A') {
+        const bays = BAYS.slice(0, -1), k = (b - a) / bays.reduce((x, r) => x + r[1], 0); // the last narrow bay belongs to the stacked balconies
+        sideA(F, place, a, bays.map(([n, l]) => [n, l * k]), w);
+      } else sideB(F, sg < 0 ? q.corner || 0 : 0, F.len - (sg > 0 ? q.corner || 0 : 0), w, { flip: sg < 0, line: key === 'E4' ? 0.5 : 0.24 });
+      const from = open && sg > 0 ? Math.max(a, hall) : a;
+      const r = this.side(low, sg, from, b, t); recess(r, 0, r.len, { seed: this.seed % 9 });
+      if (q.pre) { // short recessed stretch before the long one
+        const [c, d, u] = q.pre, f = this.side(up, sg, c, d, u), g = this.across(up, -1, d, Math.min(u, t), Math.max(u, t));
+        blank(f, 0, f.len, WALL, w.top, { step: 0.9, d: 1 }); blank(g, 0, g.len, WALL, w.top, { step: 0.9, d: 1 }); const e = this.side(low, sg, c, d, u); recess(e, 0, e.len, { depth: 1.4 });
+      }
+      this.beside(up, low, q, w);
+    }
+    if (step) { // wall between the two roof levels
+      const f = this.across(up, 1, step.from, m.t, p.pre ? p.pre[2] : p.t);
+      f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, step.roof, END, 0).use(LAYER.PLAIN, TONE.slab).box(0, f.len, END, END + 0.12, -0.35, 0.06, 0);
+      railing(up, [f.pt(0.2, -0.2), f.pt(f.len - 0.2, -0.2)], END + 0.1, { glass: false, height: 0.9, post: 2.2 });
+    }
+    outerEnd(C, main, up);
+    this.podiums(low);
+    roofs(C, this, up);
+    this.volumes(main);
+  }
+
+  /** White wall between the glazed block and the first bay of a side. */
+  beside(up, low, q, w) {
+    const L = this.linkOf(q.side), [a] = q.s;
+    if (!L || a - L[2] < 0.15) return;
+    const A = q.kind === 'A', from = L[2], f = this.side(up, q.side, from, a, q.t), g = this.side(low, q.side, from, a, q.t), h = A ? 34.1 : Math.max(w.top, this.low && from < this.low.from ? END : 0), out = q.shaft || 0.02;
+    f.M.use(LAYER.PANEL, TONE.pier).box(0, f.len, q.shaft ? Z1 : WALL - 0.1, h, -3.2, out, BACK);
+    if (f.len > 1.2) fins(f.M.use(LAYER.PLAIN, TONE.white), 0, f.len, q.shaft ? Z1 : WALL - 0.1, h - 0.1, out, out + 0.1, { step: 0.62, w: 0.08, ends: true });
+    f.M.use(LAYER.PLAIN, TONE.slab).box(-0.04, f.len + 0.04, h, h + 0.1, -3.24, out + 0.12, BOTTOM);
+    if (!q.shaft) recess(g, 0, g.len, {});
+  }
+
+  podiums(P) {
+    const { C, end } = this, [m, p] = [this.sideOf(-1), this.sideOf(1)], e = end.edge;
+    for (const q of [m, p]) {
+      const sg = q.side, a = this.pods[sg], F = this.side(P, sg, a, e, q.edge), t = q.pre && a < q.pre[1] ? q.pre[2] : q.t;
+      podium(C, F, 0, F.len, { seed: this.seed + 3 * sg + 4, depth: Math.abs(q.edge - t), plants: Math.min(0.95, Math.abs(q.edge - t) * 0.4), list: q.base?.map(([k, x, y]) => [k, Math.max(0, sg > 0 ? x - a : e - y), Math.min(F.len, sg > 0 ? y - a : e - x)]) });
+      const r = this.across(P, -1, a, Math.min(t - sg * 2.6, q.edge), Math.max(t - sg * 2.6, q.edge)); // short return towards the garden
+      r.M.use(LAYER.RIB, TONE.rib).rect(0, r.len, 0, LEVEL.podium - 0.08, 0).use(LAYER.PLAIN, TONE.slab).box(0, r.len, LEVEL.podium - 0.08, LEVEL.podium, -0.35, 0.06, 0).use(LAYER.STUCCO, TONE.white).box(0, r.len, Z1, LEVEL.podium - 0.08, -0.35, -0.3, FRONT | LEFT | RIGHT | TOP | BOTTOM);
+      C.solid(this.key, this.rect(a, e, Math.min(t - sg, q.edge), Math.max(t - sg, q.edge)), 0, LEVEL.podium, { walk: false });
+      const b = this.rect(a, e, Math.min(0, q.edge), Math.max(0, q.edge)); C.noTrees.insertBox(...box4(b), { ring: b });
+    }
+    const F = this.across(P, 1, e, m.edge, p.edge), [, , f0, f1] = end.flights || [0, 0, end.tower[3] + 1.2, end.tower[3] + 4.6];
+    podium(C, F, 0, F.len, { seed: this.seed + 9, closed: true, depth: 0, gap: end.base ? null : [p.edge - f1, p.edge - f0], list: end.base?.map(([k, a, b]) => [k, Math.max(0, p.edge - b), Math.min(F.len, p.edge - a)]) });
+    P.M.use(LAYER.SLABS, TONE.deck).cap(this.rect(end.tower[0] - 6, e - 0.4, m.edge + 0.4, p.edge - 0.4), [], Z1 - 0.004, { ang: Math.atan2(this.uy, this.ux) });
+    C.solid(this.key, this.rect(end.tower[0], e, m.edge, p.edge), 0, LEVEL.podium, { walk: false });
+  }
+
+  /** Simplified volumes for picking, walking, labels and the light in the courts. */
+  volumes(main) {
+    const { C, key, hub, front, end } = this, [m, p] = [this.sideOf(-1), this.sideOf(1)], f = front.s[1];
+    this.ring = this.outline();
+    C.walkItems.set(key, C.solid(key, this.ring, 0, Z1));
+    C.addFootprint(key, this.ring);
+    const split = this.low ? this.low.from : 0, tp = p.pre ? p.pre[2] : p.t;
+    C.solid(key, this.rect(f, split || f + 9, Math.min(front.even[0], front.odd[0]) + 1, Math.max(front.even[1], front.odd[1]) - 1), WALL, END, { walk: false });
+    if (split) C.solid(key, this.rect(f + 8, split, m.t, tp), WALL, END, { walk: false });
+    C.solid(key, this.rect(f + 8, Math.min(m.s[1], p.s[1]), m.t, p.t), WALL, main.top, { walk: false });
+    if (hub) { const [a, b, t] = hub.rear, g = hub.gap[2]; C.solid(key, this.rect(a, b, Math.min(t, g), Math.max(t, g)), WALL + 5, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 4, hub.pier[1], Math.min(hub.pier[2], 0), Math.max(hub.pier[2], 0)), 0, END, { walk: false }); }
+    C.solid(key, this.rect(...end.tower), main.roof, LEVEL.tower, { walk: false });
+    C.solid(key, this.rect(end.tower[0], end.tower[1], Math.min(end.tower[2], ...(end.shafts || []).map((q) => q[2])), Math.max(end.tower[3], ...(end.shafts || []).map((q) => q[3]))), Z1, main.top, { walk: false });
+    const c = this.pt((this.front.s[0] + end.edge) * 0.5, (m.t + p.t) / 2);
+    C.anchors.set(key, { x: c[0], y: c[1], h: 40 });
+  }
+}
+
+// ------------------------------------------------------------------ glazed blocks between the wings
+function link(C, key, [q0, q1, o = {}]) {
+  const [a, b] = q0[1] > 0 ? [q0, q1] : [q1, q0], A = C.wings[a[0]], B = C.wings[b[0]], P = C.part(key), M = P.M; // A lies on the -t side
+  const a0 = A.pt(a[2], A.bar[1]), a1 = A.pt(a[3], A.bar[1]), b0 = B.pt(b[2], B.bar[-1]), b1 = B.pt(b[3], B.bar[-1]), w = { roof: LEVEL.roof, top: END };
+  const [f0, f1] = o.face ? [A.pt(o.face[0], o.face[1]), A.pt(o.face[2], o.face[3])] : [a1, b1], [n0, n1] = o.back || [], tB = o.back && facing(A, B, B.bar[-1]);
+  const G = Face.between(P, a0, b0), H = Face.between(P, f1, f0), full = ccw([a0, a1, b1, b0]), ring = o.back ? ccw([a0, A.pt(n0, A.bar[1]), A.pt(n0, o.face[1]), f0, f1, A.pt(n1, o.face[3]), A.pt(n1, tB(n1)), b0]) : full, mid = [(a0[0] + b1[0]) / 2, (a0[1] + b1[1]) / 2];
+  // towards the garden: dark glass between white uprights and strong rails, with a door to the terrace of the hub's arm
+  const g = G.len, foot = o.door ? 11.5 : WALL + 1.6, n = Math.max(4, Math.round(g / 2.1)), d = g / n;
+  G.glass(0, g, foot, END - 0.12, 0, { room: ROOM.CURTAIN, w: 4.4, sh: 5, d: 9, base: 11, tint: '#74878c', seed: 3 });
+  fins(G.M.use(LAYER.PLAIN, TONE.white), 0, g, foot, END - 0.12, 0, 0.24, { step: d, w: 0.1, ends: true });
+  fins(G.M.use(LAYER.PLAIN, '#9aa5a9'), d / 2, g - d / 2, foot, END - 0.12, 0, 0.07, { step: d, w: 0.04, ends: true });
+  for (const z of [16.3, 21.3, 26]) G.M.use(LAYER.PLAIN, TONE.white).box(0, g, z - 0.12, z + 0.12, 0, 0.2, BACK);
+  G.M.use(LAYER.PANEL, TONE.white).box(0, g, WALL - 0.3, foot, -0.3, 0.06, BACK);
+  if (o.door) {
+    const x = Math.floor((o.door * g) / d) * d + 0.05, y = x + d - 0.1, m = (x + y) / 2;
+    G.glass(x, y, 11.5, 13.9, 0.05, { room: ROOM.LOBBY, w: 5.2, sh: 5, d: 10, base: 11.45, tint: '#b3c1c2', seed: 2 });
+    G.M.use(LAYER.PLAIN, TONE.white).box(x, y, 13.9, 14.05, 0, 0.3, BACK).box(m - 0.03, m + 0.03, 11.5, 13.9, 0.05, 0.12, BACK | TOP | BOTTOM);
+    for (const q of [m - 0.12, m + 0.12]) G.M.use(LAYER.PLAIN, '#7d878b').box(q - 0.015, q + 0.015, 12.2, 13, 0.1, 0.14, BACK);
+    const l = G.pt(m, 1.5); C.lampSpots.push({ x: l[0], y: l[1], h: 14, r: 6, color: '#ffe4bd', power: 0.6 });
+  }
+  G.glass(0, g, Z1, WALL - 0.3, -1.6, { room: ROOM.LOBBY, w: 5, sh: 4.4, d: 9, base: Z1, tint: '#a9b8b8', seed: 8 });
+  G.M.use(LAYER.PANEL, TONE.white).box(0, g, 4.4, Z1, -2, 0.06, BACK);
+  G.glass(0, g, 0.05, 4.4, -2.6, { room: ROOM.LOBBY, w: 5, sh: 5, d: 11, base: 0, tint: '#a9b8b8', seed: 4 });
+  fins(G.M.use(LAYER.PLAIN, TONE.frame), 0, g, 0, 4.4, -2.6, -2.44, { step: 1.5, w: 0.06 });
+  // towards the court: green glass in a strong white grid
+  const h = H.len;
+  curtain(H, 0, h, w, { base: Z1, seed: 6, step: h / Math.max(3, Math.round(h / 1.55)), grid: 0.1, coping: false });
+  for (const z of [13.4, 18.4, 23.4, 28.4]) H.M.use(LAYER.PLAIN, TONE.slab).box(0, h, z, z + 0.1, -0.3, 0, BACK);
+  for (const F of [G, H]) F.M.use(LAYER.PLAIN, TONE.slab).box(-0.02, F.len + 0.02, END - 0.12, END + 0.1, -0.45, 0.26, 0);
+  for (const F of [G, H]) railing(P, [F.pt(0.1, -0.6), F.pt(F.len - 0.1, -0.6)], LEVEL.roof, { glass: false, height: 1.2, post: 2.2 });
+  if (o.back) { // notches on both sides of the glass, with their floor
+    for (const f of [A.across(P, 1, n0, A.bar[1], o.face[1]), A.across(P, 1, n1, o.face[3], tB(n1)), A.side(P, -1, n0, o.face[0], o.face[1]), A.side(P, 1, n1, o.face[2], o.face[3])]) {
+      f.M.use(LAYER.PANEL, TONE.panel).rect(0, f.len, Z1, END, 0).use(LAYER.PLAIN, TONE.slab).box(-0.02, f.len + 0.02, END, END + 0.12, -0.4, 0.06, 0);
+      for (const z of [LEVEL.floors[1], LEVEL.floors[2], LEVEL.floors[3]]) f.M.use(LAYER.PLAIN, '#b4bcc0').box(0, f.len, z, z + 0.05, 0, 0.02, BACK | LEFT | RIGHT);
+    }
+    for (const x of [0, h - 0.5]) H.M.use(LAYER.PANEL, TONE.white).box(x, x + 0.5, Z1, END, -0.6, 0.2, BACK | TOP | BOTTOM);
+    M.use(LAYER.SLABS, TONE.deck).cap(full, [], Z1 + 0.094);
+  }
+  const well = o.well && A.rect(...o.well);
+  if (well) { // light well with planting
+    const lo = LEVEL.roof - 4.4;
+    M.use(LAYER.PANEL, TONE.white).walls(well.slice().reverse(), lo, LEVEL.roof + 0.3).use(LAYER.PLAIN, TONE.slab).sweep(well, [[0.3, LEVEL.roof], [0.3, LEVEL.roof + 0.45], [-0.02, LEVEL.roof + 0.45], [-0.02, LEVEL.roof + 0.2]], { closed: true });
+    M.use(LAYER.SHRUB, '#5d7440').cap(well, [], lo); for (let i = 0; i < 16; i++) C.tufts.push([...A.pt(o.well[0] + 0.5 + M.rand() * 4, o.well[2] + 0.5 + M.rand() * 6.9), lo + 0.1, 0.6 + 0.7 * M.rand(), M.rand() < 0.3 ? 3 : 0]);
+  }
+  M.use(LAYER.SCREED, TONE.roof).cap(ring, well ? [well] : [], LEVEL.roof + 0.004, { ang: Math.atan2(A.uy, A.ux) });
+  C.walkItems.set(key, C.solid(key, ring, 0, END));
+  C.addFootprint(key, ring);
+  C.anchors.set(key, { x: mid[0], y: mid[1], h: 36 });
+}
+
+export function buildWings(C) {
+  C.hub = C.buildingById.get(C.featureByKey.get('HUB').osm[0]).c || [-7, -2];
+  C.wings = {};
+  for (const [key, plan] of Object.entries(WINGS)) C.wings[key] = new Wing(C, key, plan);
+  // a podium begins where the end wall of the court beside it meets it
+  for (const c of COURTS) if (c.end) { const w = C.wings[c.of], v = C.wings[c.to]; w.pods[1] = c.end[1]; v.pods[-1] = v.st(w.pt(c.end[1], facing(w, v, v.sideOf(-1).edge)(c.end[1])))[0]; }
+  for (const w of Object.values(C.wings)) w.build();
+  for (const [key, q] of Object.entries(LINKS)) if (C.featureByKey.has(key)) link(C, key, q);
+  buildCourts(C);
+  for (const p of C.parts.values()) if (p.slot === 'upper' && p.key === 'W1') p.onMeshes = (m) => C.cutaway.push(...m);
+}

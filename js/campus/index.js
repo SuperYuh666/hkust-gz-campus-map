@@ -1,0 +1,50 @@
+// Build order of the campus. Every stage is a function that receives the Campus object (campus.js).
+import { buildGround } from './ground.js';
+import { buildWater } from './water.js';
+import { buildSite } from './site.js';
+import { buildWorks } from './works.js';
+import { buildYards } from './yards.js';
+import { buildWings } from './wings.js';
+import { buildHighBay } from './highbay.js';
+import { buildHub } from './hub.js';
+import { buildGarden } from './garden.js';
+import { buildLibrary } from './library.js';
+import { buildBridges } from './bridges.js';
+import { buildAdmin } from './admin.js';
+import { buildUAC } from './uac.js';
+import { buildPlaza } from './plaza.js';
+import { buildDorms } from './dorms.js';
+import { buildStreet } from './street.js';
+import { buildPlay } from './play.js';
+import { buildSports } from './sports.js';
+import { buildFaculty } from './faculty.js';
+import { buildServices } from './services.js';
+import { buildSurroundings } from './surroundings.js';
+import { buildProps } from './props.js';
+import { buildTrees } from './trees.js';
+
+export const STAGES = [
+  ['铺装、草地与道路…', buildGround],
+  ['河道与桥…', buildWater],
+  ['园路与小品…', buildSite],
+  ['周边工地…', buildWorks],
+  ['教学科研楼…', buildWings],
+  ['院子与车库坡道…', buildYards],
+  ['嗨呗天地…', buildHighBay],
+  ['中心平台…', buildHub],
+  ['花园与水道…', buildGarden],
+  ['图书馆…', buildLibrary],
+  ['连廊…', buildBridges],
+  ['行政楼…', buildAdmin],
+  ['大学活动中心…', buildUAC],
+  ['红鸟广场…', buildPlaza],
+  ['学生宿舍…', buildDorms],
+  ['内八路…', buildStreet],
+  ['儿童活动场…', buildPlay],
+  ['体育馆与运动场…', buildSports],
+  ['教师公寓…', buildFaculty],
+  ['配套楼…', buildServices],
+  ['周边环境…', buildSurroundings],
+  ['路灯、车辆与校门…', buildProps],
+  ['树木与灌木…', buildTrees],
+];
