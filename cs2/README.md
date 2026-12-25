@@ -28,7 +28,7 @@ FBX 是 ASCII 7.4 格式，坐标轴和 Blender 默认导出的一样（Y 轴朝
 
 ## 在浏览器里预览
 
-在仓库根目录运行 `python3 -m http.server 8000`，打开 <http://localhost:8000/cs2/>。可以看剖切和平面视角，也能在页面上重新下载上面这些文件。改了生成代码以后，从这里下载就是新的版本。
+在仓库根目录运行 `python3 -m http.server 8000`（Windows 上是 `py -m http.server 8000`），打开 <http://localhost:8000/cs2/>。可以看剖切和平面视角，也能在页面上重新下载上面这些文件。改了生成代码以后，从这里下载就是新的版本。
 
 ## 导入 CS2（在 Windows 上）
 
@@ -108,3 +108,8 @@ FBX 是 ASCII 7.4 格式，坐标轴和 Blender 默认导出的一样（Y 轴朝
 - `js/mesh.js`：几何基础件。
 - `js/writers.js`：FBX 和 OBJ 写出。
 - `js/app.js` + `index.html`：预览和下载页面。
+- `../tools/cs2/`：在无头浏览器里导出和检查。第一次用先在该目录运行 `npm install` 和 `npx playwright install chromium`。之后：
+  - `npm run export`：写出 `export/`；
+  - `npm run walk`：沿玩家路线检查能不能走通；
+  - `npm run fbx`：用 three.js 的 FBX 读取器读回导出文件；
+  - `npm run shots`：截图。

@@ -62,14 +62,17 @@ function fbxArray(lines, tabs, name, values) {
   lines.push(`${tabs}} `);
 }
 
-export function writeFBX(scene, { creator = 'HKUST(GZ) campus map, CS2 export', date = new Date() } = {}) {
+// a fixed creation time (the OSM snapshot the geometry comes from) keeps the exports byte-for-byte reproducible
+const STAMP = new Date(Date.UTC(2026, 11, 21, 7, 30, 51));
+
+export function writeFBX(scene, { creator = 'HKUST(GZ) campus map, CS2 export', date = STAMP } = {}) {
   const nodes = [...scene.nodes.values()].filter((n) => n.polys.length);
   const slots = [...new Set(nodes.map((n) => n.slot))];
   const L = [];
   L.push('; FBX 7.4.0 project file', '; ' + creator, '; ----------------------------------------------------', '');
   L.push('FBXHeaderExtension:  {', '\tFBXHeaderVersion: 1003', '\tFBXVersion: 7400', '\tCreationTimeStamp:  {', '\t\tVersion: 1000',
-    `\t\tYear: ${date.getFullYear()}`, `\t\tMonth: ${date.getMonth() + 1}`, `\t\tDay: ${date.getDate()}`, `\t\tHour: ${date.getHours()}`,
-    `\t\tMinute: ${date.getMinutes()}`, `\t\tSecond: ${date.getSeconds()}`, '\t\tMillisecond: 0', '\t}', `\tCreator: "${creator}"`, '}');
+    `\t\tYear: ${date.getUTCFullYear()}`, `\t\tMonth: ${date.getUTCMonth() + 1}`, `\t\tDay: ${date.getUTCDate()}`, `\t\tHour: ${date.getUTCHours()}`,
+    `\t\tMinute: ${date.getUTCMinutes()}`, `\t\tSecond: ${date.getUTCSeconds()}`, '\t\tMillisecond: 0', '\t}', `\tCreator: "${creator}"`, '}');
   // Y up, Z front (toward the viewer), X right: the axes Blender writes by default. Units: inches (2.54 cm).
   L.push('GlobalSettings:  {', '\tVersion: 1000', '\tProperties70:  {',
     '\t\tP: "UpAxis", "int", "Integer", "",1', '\t\tP: "UpAxisSign", "int", "Integer", "",1',

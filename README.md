@@ -70,6 +70,8 @@ js/data/campus-info.js     人工整理的建筑信息、分类与参考来源�
 js/data/massing.js         按 3DGS 实景模型量得的建筑分段高度（用半平面把 OSM 轮廓切成高度不同的几段）
 js/data/bridges.js         按 3DGS 实景模型量得的架空连廊（中枢二层连廊、图书馆与行政楼的连廊、翼楼之间的连桥）
 cs2/                       教学区的 CS2（Hammer）白模：生成、预览与 FBX / OBJ 导出，说明见 cs2/README.md
+tools/cs2/                 CS2 白模的无头导出与检查脚本（npm run export / walk / fbx / shots）
+AGENTS.md, CLAUDE.md       给编程 agent 的工作说明（CLAUDE.md 只是引用 AGENTS.md）
 tools/overpass_query.overpassql   获取 OSM 数据所用的 Overpass 查询
 tools/extract_osm.py       将 Overpass JSON 转换为 js/data/campus-geo.js
 vendor/three/              three.js r188（MIT，未修改，含 VERSION.txt 校验信息）

@@ -1,0 +1,17 @@
+{
+  "name": "hkust-gz-cs2-tools",
+  "private": true,
+  "type": "module",
+  "description": "Headless export and checks for the CS2 blockout in cs2/: write cs2/export, walk the player routes, read the FBX back, take screenshots.",
+  "scripts": {
+    "export": "node export.mjs",
+    "walk": "node walktest.mjs",
+    "fbx": "node fbxcheck.mjs",
+    "shots": "node shots.mjs",
+    "check": "node export.mjs && node walktest.mjs && node fbxcheck.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "three": "0.188.0"
+  }
+}

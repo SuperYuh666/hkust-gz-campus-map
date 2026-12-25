@@ -99,7 +99,7 @@ const VIEWS = (F) => {
   };
 };
 
-function startView(built) {
+function startView(built, meshes) {
   const host = document.getElementById('viewport');
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -118,7 +118,6 @@ function startView(built) {
   sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.3;
   scene.add(sun);
-  const meshes = sceneMeshes(built.S);
   scene.add(meshes);
   const views = VIEWS(built.F);
   const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6);
@@ -143,7 +142,7 @@ function startView(built) {
     camera.position.set(p[0], eye[2], -p[1]); controls.target.set(t[0], tgt[2], -t[1]); controls.update(); camera.lookAt(t[0], tgt[2], -t[1]);
     camera.fov = fov; camera.updateProjectionMatrix(); setCut(cut);
   };
-  return { setView, setCut, look, views, meshes, render: () => renderer.render(scene, camera) };
+  return { setView, setCut, look, views, render: () => renderer.render(scene, camera) };
 }
 
 // ---------------------------------------------------------------- files
@@ -168,12 +167,17 @@ function report(built) {
 // ---------------------------------------------------------------- page
 const built = buildAll();
 const rep = report(built);
-const view = startView(built);
-status(`${rep.nodes} 个网格 · ${rep.polys.toLocaleString()} 个面`);
+const meshes = sceneMeshes(built.S); // also used without a view, by the walk test in tools/cs2
+meshes.updateMatrixWorld(true);
+let view = null;
+try { view = startView(built, meshes); } catch (e) { console.warn('no 3D view:', e.message); }
+status(`${rep.nodes} 个网格 · ${rep.polys.toLocaleString()} 个面${view ? '' : ' · 浏览器不支持 WebGL，无法预览，仍可下载'}`);
 const download = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })); a.download = name; a.click(); };
 let cache = null;
 const getFiles = () => (cache ??= files(built));
 document.querySelectorAll('[data-file]').forEach((el) => el.addEventListener('click', () => { const f = getFiles(); for (const n of el.dataset.file.split(' ')) download(n, f[n]); }));
-document.querySelectorAll('[data-view]').forEach((el) => el.addEventListener('click', () => view.setView(el.dataset.view)));
-window.__cs2 = { report: rep, files: getFiles, setView: view.setView, setCut: view.setCut, look: view.look, render: view.render, frame: built.F, meshes: view.meshes, layout: built.S.layout, THREE };
+document.querySelectorAll('[data-view]').forEach((el) => el.addEventListener('click', () => view?.setView(el.dataset.view)));
+// hooks for the headless tools in tools/cs2 (export, walk test, screenshots)
+window.__cs2 = { report: rep, files: getFiles, frame: built.F, meshes, layout: built.S.layout, THREE, view: !!view,
+  setView: (v) => view?.setView(v), setCut: (h) => view?.setCut(h), look: (...a) => view?.look(...a), render: () => view?.render() };
 window.__cs2Ready = true;
