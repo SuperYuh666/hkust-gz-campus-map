@@ -163,9 +163,9 @@ export const CATEGORIES = {
 };
 
 // `approx` texts shared by several entries.
-const WING_APPROX = '按 3DGS 实景模型测绘（轮廓约 ±0.3 m，标高约 ±0.2 m）：首层裙楼上有约 5.4 m 高的平台，约 11 m 处是白色大挑板，其上每层 5 m，屋面约 31 m（中新网：单体最高约 31.5 m），女儿墙约 32.6 m，外端的楼梯塔高约 40 m；屋面以上还有机房、冷却塔与风管，所以“建模高度”比屋面高。“6 层”来自 OSM，与实景一致；OSM 的轮廓比实景偏东约 6.5 m，这里按实景放置。相邻翼楼之间（W1–W2、W2–W3、E1–E2、E2–E3）的露天白色连桥在四层楼面高度（约 16 m）。屋顶的大件设备按实景摆放；小件设备、窗后的房间与夜间灯光为示意；W2、W3、E1–E3 裙楼上被树木和平台挡住的门窗为推断。材料依 KPF 照片：白色烤漆金属与板材、银灰色铝窗棂、悬挑玻璃盒底面的方格板、扁钢栏杆、白色遮阳格栅，通高玻璃隔间里有青绿色的背漆玻璃；色调从照片估计。';
+const WING_APPROX = '按 3DGS 实景模型测绘（轮廓约 ±0.3 m，标高约 ±0.2 m）：首层裙楼上有约 5.4 m 高的平台，约 11 m 处是白色大挑板，其上每层 5 m，屋面约 31 m（中新网：单体最高约 31.5 m），女儿墙约 32.6 m，外端的楼梯塔高约 40 m；屋面以上还有机房、冷却塔与风管，所以“建模高度”比屋面高。“6 层”来自 OSM，与实景一致；OSM 的轮廓比实景偏东约 6.5 m，这里按实景放置。相邻翼楼之间（W1–W2、W2–W3、E1–E2、E2–E3）的露天白色连桥在四层楼面高度（约 16 m）。屋顶的大件设备按实景摆放；小件设备、窗后的房间与夜间灯光为示意；W2、W3、E1–E3 裙楼上被树木和平台挡住的门窗为推断。材料依 KPF 照片：白色烤漆金属与板材、银灰色铝窗棂、悬挑玻璃盒底面的方格板、扁钢栏杆、白色遮阳格栅，通高玻璃隔间里有青绿色的背漆玻璃；色调从照片估计。天黑后东翼裙房檐口下的灯带、外端楼梯里的灯光见于 KPF 的傍晚照片（灯带只拍到 E1、E2，E3、E4 照样推断；西翼的楼梯灯光也是推断），亮度为示意。';
 const LINK_APPROX = '按 3DGS 实景模型测绘（约 ±0.3 m）：玻璃体，屋面与女儿墙和翼楼同高（约 32 m），两侧平台与庭院也按实景描绘；OSM 的轮廓比实景偏东约 6.5 m。玻璃分格的细部与室内为示意。';
-const DORM_APPROX = '轮廓、各段屋面高度、屋顶设备与立面上每根墙垛、每组阳台的位置，都按 3DGS 实景模型测绘（轮廓约 ±0.3 m，高度约 ±0.5 m，立面约 ±0.2 m）；层数按实景立面上的楼层线数出；名称来自 OSM。阳台门、空调外机、屋顶阀门与小风管为示意，首层店铺的招牌留空。“建模高度”算到屋顶楼梯塔或设备间的顶面。';
+const DORM_APPROX = '轮廓、各段屋面高度、屋顶设备与立面上每根墙垛、每组阳台的位置，都按 3DGS 实景模型测绘（轮廓约 ±0.3 m，高度约 ±0.5 m，立面约 ±0.2 m）；层数按实景立面上的楼层线数出；名称来自 OSM。窗框、窗台外的深色挑板、棕色竖格栅与各部分的颜色依 KPF 照片（近处拍到 1A 栋，远处拍到东面几栋），其余各栋照此推断。阳台门、空调外机、屋顶阀门与小风管为示意，首层店铺的招牌留空。“建模高度”算到屋顶楼梯塔或设备间的顶面。';
 const DORM_BLURRED = `${DORM_APPROX}南端在实景中较模糊，那里的立面节奏把握较小。`;
 const FAC_APPROX = '轮廓、楼层线、白色外框与立面分格按 3DGS 实景模型测绘（约 ±0.3 m），被树木或邻楼挡住的墙面按相邻墙面的节奏补全；层数按实景的楼层线数出，不含屋顶露台外围的空框架。OSM 给七栋楼都写了 13 层，与实景不符。实景中这一带地面比校园低约 1 m，地图按平地表示，首层因此略高。';
 
@@ -272,14 +272,14 @@ export const FEATURES = [
     zh: '行政大楼', en: 'Administration Building',
     desc: '位于主入口礼仪广场（红鸟广场）东北侧的弧形建筑，环抱广场中央的红鸟日晷雕塑（官网：“半圆形建筑环绕中央的红色日晷雕塑”）。KPF：建筑面积约 1.66 万 m²，弧形设计，首层南段为访客中心，另一端为咖啡厅，顶部为校董会会议厅；立面采用竹子意象的纹理板材与玻璃窗。维基百科图片说明称其为“C-1 行政大楼”。西北端有一条二层有顶连廊向北通往 W1，东端另有一条短连廊通往大学活动中心（3DGS 实景模型）。',
     facts: ['层数：7 层（OSM，与实景一致）', '屋面约 35 m，屋顶设备间最高约 41 m（3DGS 实景模型）；OSM 记为约 25 m，与实景不符', '二层连廊：通往 W1 的一条长约 52 m、宽约 5 m，顶面约 10.7 m；通往活动中心的一条长约 15 m（3DGS 实景模型）'],
-    src: ['osm', 'hkgz_topping', 'kpf', 'kpf_admin', 'kpf_photos', 'wiki_zh', 'archdaily', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：楼面依次在 0、6.8、11.2、15.6、20.1、24.6、28.9 m，屋面约 35 m；正对礼仪广场中轴的门洞贯通下面五层，朝广场一侧宽约 19 m，朝花园一侧放宽到约 31 m；顶层玻璃体向两侧挑出；西端逐层退台并有种植，东南端接低层体量。墙垛的疏密为示意。材料依 KPF 照片：米白色墙垛带竖向凹槽（KPF 所述竹意象的板材），楼板外沿米白，挑檐底面是古铜色板，花池为灰色；凹槽的宽度从照片估计。',
+    src: ['osm', 'hkgz_topping', 'kpf', 'kpf_admin', 'kpf_photos', 'wiki_zh', 'archdaily', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：楼面依次在 0、6.8、11.2、15.6、20.1、24.6、28.9 m，屋面约 35 m；正对礼仪广场中轴的门洞贯通下面五层，朝广场一侧宽约 19 m，朝花园一侧放宽到约 31 m；顶层玻璃体向两侧挑出；西端逐层退台并有种植，东南端接低层体量。墙垛的疏密为示意。材料依 KPF 照片：米白色墙垛带竖向凹槽（KPF 所述竹意象的板材），楼板外沿米白，挑檐底面是古铜色板，花池为灰色；凹槽的宽度从照片估计。天黑后各层檐口下的灯带见于 KPF 的傍晚照片（只拍到东南一端），亮度为示意。',
   },
   {
     key: 'UAC', osm: [1098450388], code: 'C2', cat: 'admin', type: 'uac', levels: 3, height: 17, label: 1,
     zh: '大学活动中心（C2）', en: 'University Activity Center (UAC)',
     desc: 'KPF：连接中央校区与住宿区“高街”，以绿化屋顶和流线形体为特征；中庭形成“室内街道”，包含校园公共空间、多功能礼堂和学生服务；立面瓷砖与细长玻璃窗模仿竹子的色彩与形态；建筑面积约 9,000 m²。学生指南：C2-206~211 为音乐室（24 小时开放）。',
     facts: ['OSM 名称：C2 活动中心，3 层', '证件照自助机位于 C2 一层（学生指南）', '外墙：金属型材，喷涂工艺为项目专门研发，层层叠出细微的色差（Global Design News）', '二层连廊：东北侧通往 E1，长约 13 m；西侧通往行政大楼，长约 15 m（3DGS 实景模型）'],
-    src: ['osm', 'kpf_uac', 'gdn_uac', 'kpf_photos', 'facilities', 'campusmap', 'archdaily', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：叶片状的屋顶一半是草坪，向南缓降到地面；另一半是铺装，从北端约 12 m 升到南端约 15.7 m，两者之间是一道玻璃墙；北端圆头下是玻璃门厅，外面围着白色竖肋。层数来自 OSM。外墙依 KPF 照片：一根根竖向金属型材，竹黄到橄榄褐，每根在不同高度变色；照片拍于傍晚，颜色偏金，日间的 3DGS 实景偏灰绿，这里取两者之间；型材宽约 0.19 m 从照片估计，变色的位置是随机的，长玻璃墙的分格照片只拍到南段。室内为示意。',
+    src: ['osm', 'kpf_uac', 'gdn_uac', 'kpf_photos', 'facilities', 'campusmap', 'archdaily', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：叶片状的屋顶一半是草坪，向南缓降到地面；另一半是铺装，从北端约 12 m 升到南端约 15.7 m，两者之间是一道玻璃墙；北端圆头下是玻璃门厅，外面围着白色竖肋。层数来自 OSM。外墙依 KPF 照片：一根根竖向金属型材，竹黄到橄榄褐，每根在不同高度变色；照片拍于傍晚，颜色偏金，日间的 3DGS 实景偏灰绿，这里取两者之间；型材宽约 0.19 m 从照片估计，变色的位置是随机的，长玻璃墙的分格照片只拍到南段。天黑后屋檐下的灯带和照亮外墙的灯光见于 KPF 的傍晚照片（只拍到朝东的一侧，朝花园的一侧没有加），亮度为示意。室内为示意。',
   },
   {
     key: 'CLINIC', osm: [1526136009], code: '', cat: 'admin', type: 'small', height: 8, label: 2,
@@ -292,49 +292,49 @@ export const FEATURES = [
   { key: 'D1A', osm: [1098450403], code: '1A', cat: 'residence', type: 'dorm', levels: 8, floors: 8, label: 2,
     zh: '宿舍 1A 栋', en: 'Residence Block 1A',
     desc: '东南片区“高街”宿舍区最西北的一栋，靠近门诊部。学生指南：1 层设银行网点（ATM 24 小时）；OSM 亦在此标注工商银行 ATM。',
-    facts: ['主楼 8 层，屋面约 28 m；东南端翼段 6 层（3DGS 实景模型，与 OSM 的 8 层一致）'], src: ['osm', 'facilities', 'kpf', 'gs_tour'], approx: DORM_APPROX },
+    facts: ['主楼 8 层，屋面约 28 m；东南端翼段 6 层（3DGS 实景模型，与 OSM 的 8 层一致）'], src: ['osm', 'facilities', 'kpf', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D1B', osm: [1526136018], code: '1B', cat: 'residence', type: 'dorm', levels: 13, floors: 13, label: 2,
     zh: '宿舍 1B 栋', en: 'Residence Block 1B',
     desc: '由 13 层塔楼与 6 层翼段组成。KPF：高街住宅为 5–17 层，各楼围合庭院、底层架空有顶。',
-    facts: ['塔楼 13 层，屋面约 45 m；南侧翼段 6 层（3DGS 实景模型）', 'OSM 记为塔楼 14 层、裙楼 6 层'], src: ['osm', 'kpf', 'gs_tour'], approx: DORM_APPROX },
+    facts: ['塔楼 13 层，屋面约 45 m；南侧翼段 6 层（3DGS 实景模型）', 'OSM 记为塔楼 14 层、裙楼 6 层'], src: ['osm', 'kpf', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D2A', osm: [1098450437], code: '2A', cat: 'residence', type: 'dorm', levels: 8, floors: 7, label: 2,
     zh: '宿舍 2A 栋', en: 'Residence Block 2A',
-    desc: '高街宿舍区西端，临近笃学路 2 号门。', facts: ['主楼 7 层，屋面约 25 m；翼段 6 层（3DGS 实景模型）', 'OSM 记为 8 层'], src: ['osm', 'gs_tour'], approx: DORM_APPROX },
+    desc: '高街宿舍区西端，临近笃学路 2 号门。', facts: ['主楼 7 层，屋面约 25 m；翼段 6 层（3DGS 实景模型）', 'OSM 记为 8 层'], src: ['osm', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D2B', osm: [1098450438], code: '2B', cat: 'residence', type: 'dorm', levels: 15, floors: 15, label: 2,
     zh: '宿舍 2B 栋', en: 'Residence Block 2B',
     desc: '中段 15 层，墙上有竖排的校名大字。学生指南：1 层有“校园优选”商店。',
-    facts: ['中段 15 层，屋面约 52 m；两侧 13 层，约 45 m；楼梯塔约 58 m（3DGS 实景模型，与 OSM 的 15 层、约 58 m 一致）'], src: ['osm', 'facilities', 'gs_tour'], approx: DORM_APPROX },
+    facts: ['中段 15 层，屋面约 52 m；两侧 13 层，约 45 m；楼梯塔约 58 m（3DGS 实景模型，与 OSM 的 15 层、约 58 m 一致）'], src: ['osm', 'facilities', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D3', osm: [1526136017], code: '3', cat: 'residence', type: 'dorm', levels: 13, floors: 15, label: 2,
     zh: '宿舍 3 栋', en: 'Residence Block 3',
     desc: '由 15 层塔楼与 6 层翼段等部分组成，位于体育馆西南侧。',
-    facts: ['塔楼 15 层，屋面约 52 m；翼段 6 层（3DGS 实景模型）', 'OSM 记为塔楼 14 层、裙楼 6 层'], src: ['osm', 'gs_tour'], approx: DORM_APPROX },
+    facts: ['塔楼 15 层，屋面约 52 m；翼段 6 层（3DGS 实景模型）', 'OSM 记为塔楼 14 层、裙楼 6 层'], src: ['osm', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D4A', osm: [1098450439], code: '4A', cat: 'residence', type: 'dorm', levels: 13, floors: 13, label: 2,
     zh: '宿舍 4A 栋', en: 'Residence Block 4A',
-    desc: '学生指南：1 层有理发店。', facts: ['主楼 13 层，屋面约 45 m；两段翼楼 8 层与 6 层（3DGS 实景模型，主楼与 OSM 一致）'], src: ['osm', 'facilities', 'gs_tour'], approx: DORM_APPROX },
+    desc: '学生指南：1 层有理发店。', facts: ['主楼 13 层，屋面约 45 m；两段翼楼 8 层与 6 层（3DGS 实景模型，主楼与 OSM 一致）'], src: ['osm', 'facilities', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D4B', osm: [1098450440], code: '4B', cat: 'residence', type: 'dorm', levels: 13, floors: 9, label: 2,
-    zh: '宿舍 4B 栋', en: 'Residence Block 4B', desc: '高街宿舍区南排。', facts: ['9 层，屋面约 32 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'gs_tour'], approx: DORM_BLURRED },
+    zh: '宿舍 4B 栋', en: 'Residence Block 4B', desc: '高街宿舍区南排。', facts: ['9 层，屋面约 32 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'gs_tour', 'kpf_photos'], approx: DORM_BLURRED },
   { key: 'D5A', osm: [1098450434], code: '5A', cat: 'residence', type: 'dorm', levels: 6, floors: 6, label: 2,
     zh: '宿舍 5A 栋', en: 'Residence Block 5A', desc: '高街宿舍区东部的低层宿舍，东侧是儿童游乐场。',
-    facts: ['6 层，屋面约 22 m（3DGS 实景模型）；OSM 未提供层数'], src: ['osm', 'gs_tour'], approx: DORM_APPROX },
+    facts: ['6 层，屋面约 22 m（3DGS 实景模型）；OSM 未提供层数'], src: ['osm', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D5B', osm: [1098450435], code: '5B', cat: 'residence', type: 'dorm', levels: 13, floors: 17, label: 2,
-    zh: '宿舍 5B 栋', en: 'Residence Block 5B', desc: '高街宿舍区东北部，邻近体育馆。', facts: ['17 层，屋面约 59 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'gs_tour'], approx: DORM_APPROX },
+    zh: '宿舍 5B 栋', en: 'Residence Block 5B', desc: '高街宿舍区东北部，邻近体育馆。', facts: ['17 层，屋面约 59 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D5C', osm: [1098450436], code: '5C', cat: 'residence', type: 'dorm', levels: 13, floors: 13, label: 2,
     zh: '宿舍 5C 栋', en: 'Residence Block 5C',
-    desc: '先进材料学域页面将 5C、6C 列为访客公寓（guest houses）。', facts: ['主楼 13 层，屋面约 46 m；翼段 9 层，约 33 m（3DGS 实景模型，主楼与 OSM 一致）'], src: ['osm', 'amat', 'gs_tour'], approx: DORM_APPROX },
+    desc: '先进材料学域页面将 5C、6C 列为访客公寓（guest houses）。', facts: ['主楼 13 层，屋面约 46 m；翼段 9 层，约 33 m（3DGS 实景模型，主楼与 OSM 一致）'], src: ['osm', 'amat', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D6A', osm: [1098450441], code: '6A', cat: 'residence', type: 'dorm', levels: 13, floors: 10, label: 2,
     zh: '宿舍 6A 栋', en: 'Residence Block 6A',
-    desc: '学生指南：1 层有屈臣氏水店与菜鸟驿站。', facts: ['10 层，屋面约 36 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'facilities', 'gs_tour'], approx: DORM_APPROX },
+    desc: '学生指南：1 层有屈臣氏水店与菜鸟驿站。', facts: ['10 层，屋面约 36 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'facilities', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'D6B', osm: [1098450442], code: '6B', cat: 'residence', type: 'dorm', levels: 13, floors: 12, label: 2,
-    zh: '宿舍 6B 栋', en: 'Residence Block 6B', desc: '高街宿舍区南端。', facts: ['主楼 12 层，屋面约 43 m；翼段 6 层（3DGS 实景模型）', 'OSM 记为 13 层，也没有画出这段翼楼'], src: ['osm', 'gs_tour'], approx: DORM_BLURRED },
+    zh: '宿舍 6B 栋', en: 'Residence Block 6B', desc: '高街宿舍区南端。', facts: ['主楼 12 层，屋面约 43 m；翼段 6 层（3DGS 实景模型）', 'OSM 记为 13 层，也没有画出这段翼楼'], src: ['osm', 'gs_tour', 'kpf_photos'], approx: DORM_BLURRED },
   { key: 'D6C', osm: [1098450443], code: '6C', cat: 'residence', type: 'dorm', levels: 13, floors: 18, label: 2,
     zh: '宿舍 6C 栋', en: 'Residence Block 6C',
-    desc: '学生指南：1 层有华润万家超市。先进材料学域页面将 5C、6C 列为访客公寓。', facts: ['塔楼 18 层，屋面约 63 m，是校内最高的建筑；翼段 11 层，约 39 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'facilities', 'amat', 'gs_tour'], approx: DORM_BLURRED },
+    desc: '学生指南：1 层有华润万家超市。先进材料学域页面将 5C、6C 列为访客公寓。', facts: ['塔楼 18 层，屋面约 63 m，是校内最高的建筑；翼段 11 层，约 39 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'facilities', 'amat', 'gs_tour', 'kpf_photos'], approx: DORM_BLURRED },
   { key: 'DX1', osm: [1098450407], code: '', cat: 'residence', type: 'dorm', levels: 13, floors: 8, label: 3,
-    zh: '宿舍区建筑（名称未知）', en: 'Residential building (unnamed)', desc: '在宿舍 3 栋南面、5A 栋西面；OSM 没有给出名称。', facts: ['8 层，屋面约 29 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'gs_tour'], approx: DORM_APPROX },
+    zh: '宿舍区建筑（名称未知）', en: 'Residential building (unnamed)', desc: '在宿舍 3 栋南面、5A 栋西面；OSM 没有给出名称。', facts: ['8 层，屋面约 29 m（3DGS 实景模型）', 'OSM 记为 13 层，与实景不符'], src: ['osm', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
   { key: 'DX2', osm: [1526136008], code: '', cat: 'residence', type: 'small', height: 6, label: 0,
     zh: '宿舍区配套用房（名称未知）', en: 'Amenity building (unnamed)', desc: 'OSM 中无名称与层数的低层建筑。', src: ['osm', 'gs_tour'], approx: '轮廓与高度（约 5.9 m）按 3DGS 实景模型测绘。' },
   { key: 'DX3', osm: [1526136016], code: '', cat: 'residence', type: 'small', floors: 6, height: 23, label: 0,
-    zh: '宿舍区建筑（名称未知）', en: 'Residential-area building (unnamed)', desc: 'OSM 中无名称与层数的建筑。', facts: ['6 层，屋面约 22 m（3DGS 实景模型）'], src: ['osm', 'gs_tour'], approx: DORM_APPROX },
+    zh: '宿舍区建筑（名称未知）', en: 'Residential-area building (unnamed)', desc: 'OSM 中无名称与层数的建筑。', facts: ['6 层，屋面约 22 m（3DGS 实景模型）'], src: ['osm', 'gs_tour', 'kpf_photos'], approx: DORM_APPROX },
 
   // ---------------------------------------------------------------- faculty housing (north)
   ...[1098450450, 1098450451, 1098450456, 1098450452, 1098450455, 1098450454, 1098450453].map((id, i) => ({

@@ -35,8 +35,8 @@ export class Face {
   into(P) { const f = new Face(P, this.x, this.y, this.ux, this.uy, this.len); f.u0 = this.u0; return f; }
 
   /** Glazing with rooms behind it. `base` is the floor the rooms stand on, `sh` the storey height. */
-  glass(s0, s1, h0, h1, t, { room = ROOM.OFFICE, w = 4.2, sh = null, d = 7, base = h0, tint = TONE.glass, seed = 0 } = {}) {
-    this.G.use(0, tint).roomType(roomAttr(room, w, sh ?? h1 - base, d, seed)).rect(s0, s1, h0, h1, t, this.u0 * w, -base);
+  glass(s0, s1, h0, h1, t, { room = ROOM.OFFICE, w = 4.2, sh = null, d = 7, base = h0, tint = TONE.glass, seed = 0, deep = 0 } = {}) {
+    this.G.use(deep, tint).roomType(roomAttr(room, w, sh ?? h1 - base, d, seed)).rect(s0, s1, h0, h1, t, this.u0 * w, -base);
     return this;
   }
 }

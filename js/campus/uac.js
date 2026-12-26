@@ -2,9 +2,9 @@
 // paved blade that rises above it. The walls are metal sections in the colours of bamboo, painted in several tones, with
 // tall bays of glass between them. The round north end hangs over a glazed foyer behind white ribs that reach lower
 // towards the west; a stair under a sloping canopy leads down from the walkway along the east side. Outlines, heights,
-// doors and paths are traced (data/south-plan.js); the bays of the long glass wall follow the architects' photographs, the
-// small windows are strewn at random.
-import { LAYER, ROOM, BACK, TOP, BOTTOM, Face, along, stairs, railing } from '../build/facade.js';
+// doors and paths are traced (data/south-plan.js); the bays of the long glass wall and the small windows of the west wall follow the
+// architects' photographs, the small windows of the other sides are strewn at random.
+import { LAYER, ROOM, FRONT, BACK, TOP, BOTTOM, Face, along, stairs, railing } from '../build/facade.js';
 import { spline, ellipse, shift, scatter, cut, pathLength, resample, place, meet } from '../build/shape.js';
 import { roomAttr } from '../materials/glass.js';
 import { ccw } from './campus.js';
@@ -31,6 +31,11 @@ export function buildUAC(C) {
   const key = 'UAC', P = C.part(key), M = P.M;
   const west = spline(U.west, { step: 2 }), split = shift(spline(U.split, { step: 2.2 }), -0.38), head = inwards(spline(U.head, { step: 1 })), se = inwards(spline(U.se, { step: 1.6 })), [a0, E1] = inwards(U.east);
   const E0 = meet(se[se.length - 2], se[se.length - 1], a0, E1), east = [E0, E1]; se[se.length - 1] = E0; // shared corner in the south-east
+  // near the southern tip the lines cross: both rims end there, and a solid nose fills what is left between their outer edges
+  const outer = [spline(U.split, { step: 0.5 }), spline(U.se, { step: 0.5 })]; let yT = split[split.length - 1][1], xT;
+  { const e = se.slice().reverse(); while ((xT = table(split, yT, 0, 1)) > table(e, yT, 0, 1)) yT += 0.02; }
+  split.splice(split.findIndex((p) => p[1] <= yT), Infinity, [xT, yT]);
+  const lost = place(se, [xT, yT]); se.splice(0, se.findIndex((p) => p[1] > yT), [xT, yT]);
   const xW = (y) => table(west, y, 0, 1), xS = (y) => table(split, y, 0, 1), hW = (y) => table(west, y, 2, 1), hS = (y) => table(U.lawn, y);
   const seN = se.slice().reverse(), xR = (y) => (y > E0[1] ? E1[0] + ((y - E1[1]) * (E0[0] - E1[0])) / (E0[1] - E1[1]) : table(seN, y, 0, 1));
   const lawnH = (x, y) => { const v = Math.min(1, Math.max(0, (x - xW(y)) / (xS(y) - xW(y) || 1))), k = Math.min(1, (y + 245) / 40); return lerp(hW(y) - 0.3, hS(y), v) + 0.9 * k * Math.sin(Math.PI * v) ** 0.8; };
@@ -45,11 +50,11 @@ export function buildUAC(C) {
   };
   for (const [w, tone, line] of U.paths) { M.use(w > 0.9 ? LAYER.PAVERS : LAYER.CONCRETE, tone); ribbon(spline(line, { step: 1 }), w, 0.05); }
   M.use(LAYER.SLABS, '#9b9d98'); ribbon(cut(shift(west.map((p) => [p[0], p[1]]), -0.85), 3, 118), 1.05, 0.045);
-  for (const [x, y] of scatter(ccw([...west.map((p) => [p[0] + 1.6, p[1]]), ...split.slice().reverse()]), 9, () => M.rand(), { gap: 1.6 })) C.tufts.push([x, y, lawnH(x, y), 0.26 + 0.26 * M.rand(), 0]);
+  for (const [x, y] of scatter(ccw([...west.map((p) => [p[0] + 1.6, p[1]]), ...split.slice().reverse()]), 20, () => M.rand(), { gap: 1.6 })) C.tufts.push([x, y, lawnH(x, y), 0.2 + 0.2 * M.rand(), 0]);
 
-  // ---- paved blade: panels with dark joints and rows of small drains
-  M.use(LAYER.SCREED, '#c3c4c2').at(0, 0, 1, 0, 0);
-  const N = 46, row = (i) => { const y = lerp(-131, -244.6, i / N); return [[xS(y), y], [xR(y), y]]; };
+  // ---- paved blade: stained concrete with faint joints and rows of small drains
+  M.use(LAYER.POUR, '#cecbc8').at(0, 0, 1, 0, 0);
+  const N = 46, row = (i) => { const y = lerp(-131, yT, i / N); return [[xS(y), y], [xR(y), y]]; };
   for (let i = 0; i < N; i++) {
     const [a, b] = row(i), [d, c] = row(i + 1), v0 = i * 2.47, v1 = v0 + 2.47;
     for (let k = 0; k < 4; k++) {
@@ -57,7 +62,7 @@ export function buildUAC(C) {
       M.quad(...q.map(([x, y]) => [x, bladeH(y), -y]), [[q[0][0], -v1], [q[1][0], -v1], [q[2][0], -v0], [q[3][0], -v0]]);
     }
   }
-  M.use(LAYER.SCREED, '#c3c4c2').cap(ccw([...head.map((p) => [p[0], p[1]]), [xR(-131), -131], E1]), [], (x, y) => bladeH(y));
+  M.use(LAYER.POUR, '#cecbc8').cap(ccw([...head.map((p) => [p[0], p[1]]), [xR(-131), -131], E1]), [], (x, y) => bladeH(y));
   const seam = spline(U.gravel, { step: 1.2 }), near = (ring, p) => ring.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1];
   M.use(LAYER.GRAVEL, '#a5a5a4').cap(ccw([...head.slice(near(head, seam[0])).map((p) => [p[0], p[1]]), split[near(split, seam[seam.length - 1])], ...seam.slice().reverse()]), [], (x, y) => bladeH(y) + 0.012);
   const ul = pathLength(east), ax = (E0[0] - E1[0]) / ul, ay = (E0[1] - E1[1]) / ul; // along the east edge, southwards
@@ -65,8 +70,8 @@ export function buildUAC(C) {
   const lay = (s, t) => [E1[0] + ax * s + ay * t, E1[1] + ay * s - ax * t]; // t > 0: west of the edge
   for (let s = 4; s < 140; s += 6.1) { let run = null; for (let t = 0; t <= 46; t += 0.5) { const q = lay(s, t), ok = inBlade(...q); if (ok && !run) run = q; if ((!ok || t === 46) && run) { const e = lay(s, t - 0.5); joint(M, run, e); run = null; } } }
   for (let t = 5.6; t < 46; t += 5.6) { let run = null; for (let s = 0; s <= 140; s += 1.5) { const q = lay(s, t), ok = inBlade(...q); if (ok && run) joint(M, run, q); run = ok ? q : null; } }
-  M.use(LAYER.POWDER, '#4d5255');
-  for (let s = 5.5; s < 140; s += 3.05) for (let t = 1.4; t < 46; t += 1.4) { const q = lay(s, t); if (inBlade(...q)) M.cyl(q[0], q[1], bladeH(q[1]), bladeH(q[1]) + 0.07, 0.11, 0.09, 6); }
+  M.use(LAYER.POWDER, '#6d7274');
+  for (let s = 5.5; s < 140; s += 3.05) for (let t = 1.4; t < 46; t += 2.8) { const q = lay(s, t); if (inBlade(...q)) M.cyl(q[0], q[1], bladeH(q[1]), bladeH(q[1]) + 0.05, 0.085, 0.07, 6); }
 
   // ---- white edges: a bright lip on top, a recessed band, a thin line below
   const rim = [[0.1, -1.32], [0.52, -1.32], [0.62, -1.24], [0.62, -1.1], [0.5, -1.04], [0.5, 0.04], [RIM, 0.12], [RIM, 0.42], [0.36, 0.42], [0.36, -0.02]];
@@ -74,10 +79,10 @@ export function buildUAC(C) {
   M.sweep(west, [[0.1, -1.3], [0.56, -1.3], [0.66, -1.22], [0.66, -1.08], [0.54, -1.02], [0.54, -0.22], [0.76, -0.14], [0.76, 0.12], [0.3, 0.12], [0.24, -0.85]], {});
   M.sweep(split.map(lift), [[-0.2, -0.95], [0.3, -0.92], [0.36, -0.8], [0.3, -0.62], [0.3, 0], [0.38, 0.06], [0.38, 0.36], [0, 0.36], [0, -0.02]], {});
 
-  // ---- walls: metal sections, five to a group of 0.96 m with a dark slot between the groups; bays of glass, small dark windows
-  const CANE = '#b0ac92', POST = '#a29e84', BRONZE = '#48463c';
-  const wall = (path, top, { from = () => 0, seed, bays = '', vents = 0.16 } = {}) => {
-    const L = pathLength(path), n = Math.max(1, Math.round(L / 0.96)), w = L / n;
+  // ---- walls: metal sections, five to a group with a dark slot between the groups; bays of glass, small dark windows. `unit`: width of a group
+  const CANE = '#afada0', POST = '#a19f90', BRONZE = '#48463c';
+  const wall = (path, top, { from = () => 0, seed, bays = '', vents = 0.16, windows = [], unit = 1 } = {}) => {
+    const L = pathLength(path), n = Math.max(1, Math.round(L / unit)), w = L / n, small = new Map(windows.map(([x, y, z0, z1]) => [Math.min(n - 1, Math.floor(place(path, [x, y]) / w)), [z0, z1]]));
     for (let i = 0; i < n; i++) {
       const c = cut(path, i * w, (i + 1) * w), m = c.length - 1, mid = [(c[0][0] + c[m][0]) / 2, (c[0][1] + c[m][1]) / 2], hi = top(mid), lo = from(mid), l = Math.hypot(c[m][0] - c[0][0], c[m][1] - c[0][1]) || 1;
       if (hi - lo < 0.15) continue;
@@ -92,29 +97,44 @@ export function buildUAC(C) {
         }
       };
       const F = () => M.at(c[0][0], c[0][1], ux, uy, 0), G = P.G.at(c[0][0], c[0][1], ux, uy, 0);
-      const pane = (h0, h1, t) => { // set back between its reveals
-        F().use(LAYER.POWDER, BRONZE).quad([0, h0, 0], [0, h0, t], [0, h1, t], [0, h1, 0]).quad([l, h0, t], [l, h0, 0], [l, h1, 0], [l, h1, t]).quad([0, h1, t], [l, h1, t], [l, h1, 0], [0, h1, 0]).quad([0, h0, 0], [l, h0, 0], [l, h0, t], [0, h0, t]);
-        G.use(0, '#8b9997').roomType(roomAttr(ROOM.HALL, 7, 5.2, 13, seed)).rect(0, l, h0, h1, t, i * w);
+      const pane = (h0, h1, t, e = 0) => { // set back between its reveals; `e`: what is left of the metal at each side, so that the slots run on beside it
+        const a = e, b = l - e;
+        F().use(LAYER.POWDER, BRONZE).quad([a, h0, 0], [a, h0, t], [a, h1, t], [a, h1, 0]).quad([b, h0, t], [b, h0, 0], [b, h1, 0], [b, h1, t]).quad([a, h1, t], [b, h1, t], [b, h1, 0], [a, h1, 0]).quad([a, h0, 0], [b, h0, 0], [b, h0, t], [a, h0, t]);
+        G.use(e ? 90 : 0, '#7d9793').roomType(roomAttr(ROOM.HALL, 7, 5.2, 13, seed)).rect(a, b, h0, h1, t, i * w);
+        if (e) for (const [p, q] of [[0, a], [b, l]]) { const v = [u0 + (p / l) * 0.96, u0 + (q / l) * 0.96]; F().use(LAYER.CANE, CANE).quad([p, h0, 0], [q, h0, 0], [q, h1, 0], [p, h1, 0], [[v[0], h0 + dv], [v[1], h0 + dv], [v[1], h1 + dv], [v[0], h1 + dv]]); }
       };
       if (bays[bays.length - 1 - ((n - 1 - i) % bays.length)] === 'g' && hi - lo > 2) {
         const h0 = Math.max(lo + 0.12, from(c[0]), from(c[m])) + 0.05, h1 = Math.min(top(c[0]), top(c[m])) - 0.42;
         pane(h0, h1, -0.16); clad((q) => Math.min(h1, top(q)), top); if (h0 - lo > 0.04) clad(from, () => h0);
         F().use(LAYER.POWDER, BRONZE); for (let h = h1 - 0.5; h > h0 + 0.5; h -= 2.35) M.box(0, l, h - 0.02, h + 0.02, -0.16, -0.12, BACK);
         F().use(LAYER.POWDER, POST, 0.1).box(-0.06, 0.06, Math.min(h0, h1), h1 + 0.1, -0.16, 0.05, BACK | TOP | BOTTOM);
-      } else if (hi - lo > 5 && M.rand() < vents) {
-        const h0 = Math.min(hi - 3, lo + (hi - lo) * (0.3 + 0.42 * M.rand())), h1 = h0 + 2.05; clad(from, () => h0); clad(() => h1, top); pane(h0, h1, -0.14);
+      } else if (small.has(i) || (hi - lo > 5 && M.rand() < vents)) {
+        const [h0, h1] = small.get(i) || ((h) => [h, h + 2.05])(Math.min(hi - 3, lo + (hi - lo) * (0.3 + 0.42 * M.rand()))); clad(from, () => h0); clad(() => h1, top); pane(h0, h1, -0.24, 0.1 * l);
       } else clad(from, top);
     }
+    M.use(LAYER.POWDER, '#b3965f').sweep(path.map((p) => [p[0], p[1], top(p)]), [[0, -0.2], [0.09, -0.2], [0.09, -0.02], [0, -0.02]], {}); // brass-coloured strip below the soffit
   };
   const westLine = west.map((p) => [p[0], p[1]]), under = (q) => bladeH(q[1]) - 1.25, onLawn = (q) => lawnH(q[0] - 0.1, q[1]) - 0.1;
-  wall(westLine, (q) => table(west, q[1], 2, 1) - 1.15, { seed: 3 });
+  wall(westLine, (q) => table(west, q[1], 2, 1) - 1.15, { seed: 3, vents: 0, windows: U.windows, unit: 1.155 });
   wall(cut(east, 0, ul - 13), under, { seed: 6, vents: 0.1 });
   const g0 = place(se, U.recess[0]), g1 = place(se, U.recess[1]), mouth = cut(se, g0, g1), back = shift(mouth, -U.recess[2]), [aw0, aw1] = U.awningH;
-  wall(cut(se, U.tip, g0), under, { seed: 8, vents: 0.16 }); wall(mouth, under, { seed: 8, vents: 0.3, from: () => aw0 }); wall(cut(se, g1, pathLength(se)), under, { seed: 8, vents: 0.1 });
-  const root = cut(se, U.tip, U.tip + 0.1)[0], keel = split.filter((p) => p[1] > root[1]), heel = [xS(root[1]), root[1]];
+  const tip = U.tip - lost;
+  wall(cut(se, tip, g0), under, { seed: 8, vents: 0.16 }); wall(mouth, under, { seed: 8, vents: 0.3, from: () => aw0 }); wall(cut(se, g1, pathLength(se)), under, { seed: 8, vents: 0.1 });
+  const root = cut(se, tip, tip + 0.1)[0], keel = split.filter((p) => p[1] > root[1]), heel = [xS(root[1]), root[1]];
   wall([heel, [root[0], root[1]]], under, { seed: 8, vents: 0, from: (q) => Math.max(0, onLawn(q)) }); // narrow end wall below the overhanging tip
-  M.use(LAYER.PANEL, '#cfd0cc').cap(ccw([heel, [root[0], root[1]], ...cut(se, 0, U.tip).reverse().slice(1).map((p) => [p[0], p[1]]), ...split.filter((p) => p[1] <= root[1]).reverse()]), [], bladeH(root[1]) - 1.2, { up: false });
-  wall([...keel, heel], (q) => bladeH(q[1]) - 0.85, { from: onLawn, seed: 4, vents: 0, bays: '..g..gg.gggg..g...ggg..g..gg...ggg.g..ggg...g..gg..ggg.g..gggggg.g..' });
+  M.use(LAYER.PANEL, '#cfd0cc').cap(ccw([heel, [root[0], root[1]], ...shift(cut(se, 0, tip), 0.14).reverse().map((p) => [p[0], p[1]]), ...shift(split.filter((p) => p[1] <= root[1]), 0.3).reverse()]), [], bladeH(root[1]) - 1.31, { up: false });
+  { // the nose, and below the band towards the lawn the edge of the soffit
+    const z = bladeH(yT), nose = ccw([...outer[0].filter((p) => p[1] < yT + 0.4), ...outer[1].filter((p) => p[1] < yT + 0.4)].map((p) => [p[0], p[1]]));
+    M.use(LAYER.GRC, WHITE).walls(nose, z - 1.32, z + 0.4); M.cap(nose, [], z + 0.4); M.cap(nose, [], z - 1.32, { up: false });
+    drape(M, shift(split.filter((p) => p[1] <= root[1] + 2), 0.28), (p) => bladeH(p[1]) - 1.3, (p) => bladeH(p[1]) - 0.9);
+  }
+  // after dark lamps under the roof edge draw a bright line round the outer side and wash the metal from above
+  const lit = (path, top) => {
+    const p = shift(path, 0.12), at = (d, least = 0) => p.map((q) => [q[0], q[1], Math.max(least, top(q) - d)]);
+    C.shine.line(at(0.12), () => [0, 0, 1], 0.18, '#fff2d2', 2.6).fall(at(0.06), at(11, 0.05), '#ffe0a0', 0.9);
+  };
+  for (const p of [cut(east, 0, ul - 13), cut(se, tip, g0), mouth, cut(se, g1, pathLength(se))]) lit(p, under);
+  wall([...keel, heel], (q) => bladeH(q[1]) - 0.85, { from: onLawn, seed: 4, vents: 0, bays: '..g..gg.gggg..g...ggg..g..gg...ggg.gg......gg...g..ggg.g..gggggg.g..' });
 
   // ---- canopy along the east side: white and sloping over the stair, then glass round the south-east corner
   const rimE = [U.east[1], U.east[0]], edge = (s, t = 0) => [rimE[0][0] + ax * s - ay * t, rimE[0][1] + ay * s + ax * t]; // s southwards, t outwards
@@ -146,12 +166,14 @@ export function buildUAC(C) {
 
   // white portals of the garden side
   for (const [x, y, w] of U.doors) {
-    const s = near(westLine, [x, y]), a = westLine[Math.max(0, s - 1)], b = westLine[Math.min(westLine.length - 1, s + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, d = (x - a[0]) * ux + (y - a[1]) * uy;
-    const F = new Face(P, a[0] + ux * (d - w / 2), a[1] + uy * (d - w / 2), ux, uy, w), out = 0.9;
-    F.M.use(LAYER.POWDER, '#c3c6c6').box(-0.14, 0, 0, 2.62, 0, out, BACK | BOTTOM).box(w, w + 0.14, 0, 2.62, 0, out, BACK | BOTTOM).box(-0.14, w + 0.14, 2.6, 2.78, 0, out, BACK);
-    F.glass(0, w, 0.05, 2.6, 0.2, { room: ROOM.LOBBY, w: 4, sh: 3.6, d: 9, base: 0, tint: '#b3c2bd' });
-    const n = Math.max(2, Math.round(w / 1.2)); for (let i = 1; i < n; i++) F.M.use(LAYER.ALU, '#a9aeb0').box((i * w) / n - 0.025, (i * w) / n + 0.025, 0, 2.6, 0.2, 0.27, BACK | TOP | BOTTOM);
-    const q = F.pt(w / 2, 1.6); C.lampSpots.push({ x: q[0], y: q[1], h: 2.6, r: 7, color: '#ffe3bd', power: 0.9 });
+    const m = place(westLine, [x, y]), q = cut(westLine, m - w / 2, m + w / 2), a = q[0], b = q[q.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+    const t = 0.14 + Math.max(0, ...q.map((p) => (p[0] - a[0]) * uy - (p[1] - a[1]) * ux)); // the glass stands in front of the bulge of the wall
+    const F = new Face(P, (a[0] + b[0] - ux * w) / 2, (a[1] + b[1] - uy * w) / 2, ux, uy, w), out = 1.3, H = 2.95;
+    F.M.use(LAYER.POWDER, '#dcdedd').box(-0.16, 0, 0, H - 0.16, 0, out, BACK | BOTTOM).box(w, w + 0.16, 0, H - 0.16, 0, out, BACK | BOTTOM).box(-0.16, w + 0.16, H - 0.16, H, 0, out, BACK);
+    F.M.use(LAYER.POWDER, '#8d9294').box(-0.165, w + 0.165, 1, 1.02, 0.02, out - 0.06, FRONT | BACK | TOP | BOTTOM); // joint in the cheeks
+    F.glass(0, w, 0.05, H - 0.16, t, { room: ROOM.LOBBY, w: 4, sh: 3.6, d: 9, base: 0, tint: '#b3c2bd' });
+    const n = Math.max(2, Math.round(w / 1.2)); for (let i = 1; i < n; i++) F.M.use(LAYER.ALU, '#a9aeb0').box((i * w) / n - 0.025, (i * w) / n + 0.025, 0, H - 0.16, t, t + 0.07, BACK | TOP | BOTTOM);
+    const o = F.pt(w / 2, 1.6); C.lampSpots.push({ x: o[0], y: o[1], h: 2.6, r: 7, color: '#ffe3bd', power: 0.9 });
   }
 
   // ---- north end: white ribs over a recessed foyer; their feet sink towards the west
@@ -187,17 +209,17 @@ export function buildUAC(C) {
 
   // ---- simplified volumes
   const slice = (y0, y1) => ccw([[xW(y0), y0], [xS(y0), y0], [xS(y1), y1], [xW(y1), y1]]);
-  C.solid(key, ccw([...head.map((p) => [p[0], p[1]]), ...split.slice(1), ...se, E1]), 4.9, 13.2, { walk: false });
-  C.solid(key, ccw([...keel, heel, ...cut(se, U.tip, g0), ...back, ...cut(se, g1, pathLength(se)), edge(14, -RIM), [-24, -128]].map((p) => [p[0], p[1]])), 0, 13, { pick: false, sky: false });
+  C.solid(key, ccw([...head.map((p) => [p[0], p[1]]), ...split.slice(1, -1), ...se, E1]), 4.9, 13.2, { walk: false });
+  C.solid(key, ccw([...keel, heel, ...cut(se, tip, g0), ...back, ...cut(se, g1, pathLength(se)), edge(14, -RIM), [-24, -128]].map((p) => [p[0], p[1]])), 0, 13, { pick: false, sky: false });
   for (let y = -131; y > -244; y -= 14) { const y1 = Math.max(-244.4, y - 14); C.solid(key, slice(y, y1), 0, Math.max(0.6, (hW(y) + hS(y1)) / 2 - 0.5)); }
   C.solid(key, ellipse(lx, ly, lr, lr, 0, 16), z, z + 2.2, { walk: false });
   C.addFootprint(key, ccw([...head.map((p) => [p[0], p[1]]), ...westLine, ...se, E1]));
   C.anchors.set(key, { x: 8, y: -170, h: 22 });
 }
-/** Thin dark joint on the blade, in short pieces so that it follows the curved surface. */
+/** Thin joint on the blade, in short pieces so that it follows the curved surface; dirt has filled it unevenly. */
 function joint(M, a, b) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.4) return;
-  const nx = ((b[1] - a[1]) / l) * 0.045, ny = (-(b[0] - a[0]) / l) * 0.045, n = Math.ceil(l / 2), p = (f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], h = (y) => bladeH(y) + 0.025;
-  M.use(LAYER.POWDER, '#54585a').at(0, 0, 1, 0, 0);
-  for (let i = 0; i < n; i++) { const [q, r] = [p(i / n), p((i + 1) / n)]; M.quad([q[0] - nx, h(q[1]), -(q[1] - ny)], [q[0] + nx, h(q[1]), -(q[1] + ny)], [r[0] + nx, h(r[1]), -(r[1] + ny)], [r[0] - nx, h(r[1]), -(r[1] - ny)]); }
+  const nx = ((b[1] - a[1]) / l) * 0.035, ny = (-(b[0] - a[0]) / l) * 0.035, n = Math.ceil(l / 2), p = (f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], h = (y) => bladeH(y) + 0.025;
+  M.at(0, 0, 1, 0, 0);
+  for (let i = 0; i < n; i++) { const [q, r] = [p(i / n), p((i + 1) / n)], f = M.rand(); if (f < 0.12) continue; M.use(LAYER.MARK, f < 0.4 ? '#a9a7a4' : f < 0.8 ? '#94938f' : '#7d7c79').quad([q[0] - nx, h(q[1]), -(q[1] - ny)], [q[0] + nx, h(q[1]), -(q[1] + ny)], [r[0] + nx, h(r[1]), -(r[1] + ny)], [r[0] - nx, h(r[1]), -(r[1] - ny)]); }
 }

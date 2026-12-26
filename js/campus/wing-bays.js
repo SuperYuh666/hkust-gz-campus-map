@@ -143,9 +143,10 @@ export function recess(F, a, b, { depth = 2.6, z0 = Z1, seed = 2 } = {}) {
 
 /**
  * Podium front: ribbed band with planting on top, garage openings, fin screens and doors below. F lies in its outer face.
- * `gap`: a range without band (the stair and the passage at the outer end); `list`: measured openings [kind, from, to].
+ * `gap`: a range without band (the stair and the passage at the outer end); `list`: measured openings [kind, from, to]; `glow`: a line of
+ * lamps under the coping lights the band after dark.
  */
-export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap = null, list = null, depth = 3.4, plants = 0.95 } = {}) {
+export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap = null, list = null, depth = 3.4, plants = 0.95, glow = false } = {}) {
   const P = F.P, OPEN = 4.0, H = LEVEL.podium;
   let k = seed * 9301 + 49297;
   const R = () => { k = (k * 16807) % 2147483647; return k / 2147483647; };
@@ -154,6 +155,7 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
     fins(F.M.use(LAYER.POWDER, TONE.pier), p, q, OPEN, H - 0.1, 0, 0.07, { step: 0.8, w: 0.1 });
     F.M.use(LAYER.POWDER, TONE.slab).box(p, q, H - 0.08, H, -0.4, 0.09, 0);
     F.M.use(LAYER.STUCCO, TONE.white).box(p, q, Z1, H - 0.08, -0.4, -0.35, FRONT | TOP | LEFT | RIGHT | BOTTOM);
+    if (glow) { const at = (h, t) => [p, q].map((x) => [...F.pt(x, t), h]); C.shine.line(at(H - 0.2, 0.11), () => [0, 0, 1], 0.2, '#fff6e2', 3).wash(at(H - 0.12, 0.1), at(OPEN, 0.1), '#fff0d2', 1.1); }
     const line = [F.pt(p + 0.1), F.pt(q - 0.1)];
     hedge(C, P, line, Z1 + 0.42, Z1 + 1.02, -0.36 - plants, -0.36, { size: 0.42, tufts: 1.3 });
     F.M.use(LAYER.STUCCO, TONE.white).box(p, q, Z1, Z1 + 0.55, -0.5 - plants, -0.36 - plants, FRONT | BOTTOM);

@@ -5,6 +5,7 @@
 // Everything is written in the frame of the building: `R.box(s0, s1, t0, t1, h0, h1)` with t to the left of the s axis.
 import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along } from '../build/facade.js';
 import { rectUnion, scatter } from '../build/shape.js';
+import { OPEN } from '../materials/glass.js';
 import { pieces, storeys, panels, shaft, GREY } from './dorm-fronts.js';
 
 const DROP = 0.45, HIGH = 24.5; // roof surface below the parapet; the low roofs carry gravel and planting
@@ -42,8 +43,9 @@ function cover(P, ring, h, ang) {
   M.use(LAYER.POWDER, high ? '#e3e6e8' : '#d3d3cf').sweep(ring, [[0.03, h - 0.1], [0.03, h], [-0.26, h], [-0.26, z]], { closed: true });
   if (!high) return;
   M.use(LAYER.POWDER, '#c9cdd0').sweep(ring, [[-0.86, z], [-0.86, z + 0.14], [-1.02, z + 0.14], [-1.02, z]], { closed: true }); // cable duct along the parapet
-  M.use(LAYER.GALV, '#aeb5b9').sweep(ring, [[-0.1, h + 0.15], [-0.1, h + 0.185], [-0.135, h + 0.185], [-0.135, h + 0.15], [-0.1, h + 0.15]], { closed: true }); // lightning conductor on short pins
-  for (const p of along(ring, 1.6, { closed: true })) M.at(p[0], p[1], p[2], p[3], 0).box(-0.012, 0.012, h, h + 0.16, -0.13, -0.105, TOP | BOTTOM);
+  // railing of dark upright rods on the parapet
+  M.use(LAYER.POWDER, '#4a525a').sweep(ring, [[-0.09, h + 0.48], [-0.09, h + 0.52], [-0.14, h + 0.52], [-0.14, h + 0.48], [-0.09, h + 0.48]], { closed: true });
+  P.T.use(OPEN.RODS, '#4a525a').sweep(ring, [[-0.115, h], [-0.115, h + 0.48]], { closed: true });
 }
 
 /** White fan on a base; a silver duct joins it to the channel at (s, t2) or (s2, t). */

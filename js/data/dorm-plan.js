@@ -3,15 +3,16 @@
 // Outlines, heights and roof equipment: read off north-up views and the top-down height map of the HKUST(GZ) 3D Gaussian
 // Splatting tour, turned into the frame of each building (about 0.3 m; heights about 0.5 m). Façades: the position of
 // every pier, bay and louvre was measured on straight-on orthographic views of the same capture (about 0.2 m); the south
-// ends of D4B, D6B and D6C are blurred there, their rhythm is less certain. Used as a reference only: nothing from the
-// capture is embedded.
+// ends of D4B, D6B and D6C are blurred there, their rhythm is less certain. What a window, a ledge or a louvre looks like
+// close up, and the tones, come from published photographs (source `kpf_photos`, D1A and from afar the eastern blocks).
+// Used as a reference only: nothing from the capture or the photographs is embedded.
 //
 // Every building has its own frame: `o` origin (map metres), `dir` direction of the s axis in degrees from east; the
 // t axis points to the left of it. Boxes are [s0, s1, t0, t1, height].
 //   bars   r: box; S = side towards -t, E = towards +s, N = towards +t, W = towards -s, each walked counter-clockwise
 //          (S from west to east, E from south to north, …) and written as pieces with the metre at which they end:
-//            w frame · W white pier · A pale pier · b balconies, with a line between the two rooms: i brown pipe,
-//            k dark pipe, o broad gold fin · r brown panel, d ledges between two of them, n = r d r in one
+//            w frame · W white pier · A pale pier · b windows of two rooms over a panel, with dark ledges (balconies in
+//            the younger blocks and the low wings), and a line between the rooms: i slim brown fin, k dark one, o broad gold fin · r brown panel, d ledges between two of them, n = r d r in one
 //            B deep balcony stack · q open balconies · G gold portal · x stair slot, open to the sky
 //            P white panels · T grey plaster · s window slot · z strip of dark glass · R brown panel · f dark shaft with fins
 //            p plaster pier of a low wing · V deep balconies with waving parapets
@@ -25,7 +26,7 @@
 //   fans   [s, t] · beds: planting [s0, s1, t0, t1, turn] · signs: upright lettering {side, at, size, dark, text: [[sign, height]]}
 export const DORMS = {
   D1A: { o: [115.6, -243.6], dir: -50.6, bars: [
-    { r: [-33.3, 23.9, -21.9, -5.4, 28.3], bands: [2, 4], E: 'P0.7 R3.8 P16.5', W: '-7 s9.3 P16.5',
+    { r: [-33.3, 23.9, -21.9, -5.4, 28.3], bands: [2, 4], E: 'P0.7 R3.8 P16.5', W: '-7 s9.3 P11.4 s12 P16.5',
       S: 'w1.1 i4 W5.8 b8.8 r10.2 d13 r14.5 b17.3 W19.1 i22 A24 i27 W29 b31.8 r33.2 d36 r37.5 b40.3 W42 i45 A47 o50 A52 o55 w57.2',
       N: '-11 w12.1 o17.2 A18.7 o23.4 w24.8 x29.2 w30.4 i33 W35 b38 n43.5 b46.3 W48.2 i51 w52.4 -57.2' },
     { r: [23.9, 28.8, -17, -5.3, 28.6], S: 'f', E: 'f', N: 'T', W: 'T' }, { r: [22.2, 33.6, -12.8, 13.6, 21.7], N: 'P', S: 'P',

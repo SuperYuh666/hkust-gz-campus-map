@@ -31,6 +31,7 @@ uniform vec3 uHighlight;
 uniform sampler2D uNoise;
 varying vec2 vMuv;
 varying vec3 vTint;
+varying float vDeep;
 flat varying vec4 vRoom;
 float gh(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
@@ -157,9 +158,10 @@ const ROOMS = /* glsl */`
     float far = smoothstep(0.30, 1.1, max(fw.x, fw.y));
     rAlb = mix(rAlb, vec3(0.42, 0.42, 0.41), far); rEmi = mix(rEmi, vec3(0.34, 0.29, 0.22) * (int(mod(vRoom.w, 16.0) + 0.5) == ${ROOM.LIBRARY} ? LIBRARY_LIGHT : vec3(1.0)), far); rDay = mix(rDay, 0.36, far);
     float gF = GLASS_F0 * 0.7 + (1.0 - GLASS_F0 * 0.7) * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 5.0);
-    vec3 inside = rAlb * irradiance * RECIPROCAL_PI * (0.10 + 0.62 * rDay) + rEmi * mix(vec3(0.05), vec3(1.76, 1.62, 1.36), uNight);
+    vec3 inside = rAlb * irradiance * RECIPROCAL_PI * (0.10 + 0.62 * rDay) * (1.0 - 0.75 * vDeep) + rEmi * mix(vec3(0.05), vec3(1.76, 1.62, 1.36), uNight);
     // coated glass is never clear: a thin blue-grey veil scatters some of the light that falls on it
-    vec3 veil = irradiance * RECIPROCAL_PI * vec3(0.060, 0.070, 0.088) + reflectedLight.directDiffuse;
+    vec3 veil = irradiance * RECIPROCAL_PI * vec3(0.060, 0.070, 0.088) * (1.0 - 0.75 * vDeep) + reflectedLight.directDiffuse;
+    reflectedLight.indirectSpecular *= 1.0 - 0.9 * vDeep; // a pane at the back of a balcony mirrors its walls, not the sky
     totalEmissiveRadiance += inside * mix(vTint, sqrt(vTint), uNight) * (1.0 - gF) + veil + uHighlight * HIGHLIGHT_RIM;
   }
 `;
@@ -173,8 +175,8 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0
     patch(shader) {
       Object.assign(shader.uniforms, { uNight: SHARED.uNight, uNoise: SHARED.uNoise, uHighlight: hl });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nattribute vec4 aRoom;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nflat varying vec4 vRoom;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vRoom = aRoom;');
+        .replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nattribute vec4 aRoom;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nvarying float vDeep;\nflat varying vec4 vRoom;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vDeep = aSurf.a; vRoom = aRoom;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${DECL}`)
         .replace('#include <color_fragment>', COLOR)

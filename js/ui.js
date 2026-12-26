@@ -47,7 +47,9 @@ export class UI {
   static loadingFailed(err) {
     $('#loading')?.classList.add('done');
     const box = $('#fallback');
-    if (box) { box.hidden = false; box.querySelector('.err').textContent = String(err && err.message ? err.message : err); }
+    if (!box) return;
+    box.hidden = false; box.querySelector('.err').textContent = String(err && err.message ? err.message : err);
+    if (typeof err === 'string') { box.querySelector('h2').textContent = '画面中断了'; box.querySelector('p').hidden = true; } // it had been running
   }
 
   constructor(app) {

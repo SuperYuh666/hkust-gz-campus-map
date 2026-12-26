@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { SHARED, OUT_DECL } from '../render/chunks.js';
 import { Mesher } from '../build/mesher.js';
 
-const WASH = 0, LINE = 1, CONE = 2, POOL = 3, BARS = 4, PANE = 5, HALO = 8; // HALO: reach of the soft light round a line, in half widths
+const WASH = 0, LINE = 1, CONE = 2, POOL = 3, BARS = 4, PANE = 5, FALL = 6, HALO = 8; // HALO: reach of the soft light round a line, in half widths
 
 /**
  * Writer of the cards. The colour of a card is that of the lamp on the lit surface, `power` its brightness between 1/16 and
@@ -30,6 +30,9 @@ export class Shine extends Mesher {
 
   /** A wall lit by a row of lamps along its foot, up to the line `head`. */
   wash(foot, head, color, power) { return this.lamp(WASH, color, power).between(foot, head); }
+
+  /** A wall lit from its upper edge down; nothing is left of the light at the line `foot`. */
+  fall(head, foot, color, power) { return this.lamp(FALL, color, power).between(head, foot); }
 
   /** Glowing line `w` metres wide with a soft halo; `across(point, i)`: unit vector across it. */
   line(pts, across, w, color, power) {
@@ -74,10 +77,11 @@ varying vec2 vAt; varying vec3 vTint; flat varying int vCode;
 void main() {
   int kind = vCode >> 5;
   float x = vAt.x, y = vAt.y, l = 1.0;
-  if (kind == ${WASH}) {
+  if (kind == ${WASH} || kind == ${FALL}) {
     // single lamps show at the foot, higher up their light has run together; the sheets of a wall shine unevenly
     float a = texture2D(uNoise, vec2(x * 0.137, 0.37)).x, b = texture2D(uNoise, vec2(x * 0.61, 0.71)).y;
     l = (0.26 + 0.74 * exp(-y * 2.6)) * (0.84 + 0.32 * b) + exp(-y * 6.0) * smoothstep(0.38, 0.66, a) * 1.1;
+    if (kind == ${FALL}) l *= (1.0 - y) * (1.0 - y);
   } else if (kind == ${LINE}) {
     float v = abs(y), e = 1.0 - v / ${HALO.toFixed(1)};
     l = smoothstep(1.5, 0.6, v) + 0.09 * e * e / (1.0 + v * v * 0.25);

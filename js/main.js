@@ -21,6 +21,7 @@ import { SkyVisibility } from './render/skyvis.js';
 import { Relief } from './render/relief.js';
 import { RoomLight } from './render/room.js';
 import { CampusSun } from './render/sun.js';
+import { keptView, watchContext } from './render/context.js';
 
 const DEFAULT_VIEW = { target: new THREE.Vector3(175, 0, 105), position: new THREE.Vector3(-305, 760, 935) };
 const INTRO_FROM = { target: new THREE.Vector3(150, 0, 60), position: new THREE.Vector3(-1150, 1500, 1650) };
@@ -44,7 +45,8 @@ class CampusApp {
     const host = document.getElementById('viewport');
     this.host = host;
     const want = new URLSearchParams(location.search).get('q');
-    this.quality = QUALITY[want] || (COARSE ? QUALITY.low : QUALITY.high);
+    this.kept = keptView();
+    this.quality = QUALITY[want] || (COARSE || this.kept.simple ? QUALITY.low : QUALITY.high);
     installChunks(); // before the first material compiles
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); // the pipeline smooths the edges itself
     renderer.shadowMap.enabled = true;
@@ -144,6 +146,7 @@ class CampusApp {
     this.lighting.update(performance.now(), true);
 
     this.bindEvents();
+    watchContext(this.renderer.domElement, { view: () => this.viewState(), stop: () => this.renderer.setAnimationLoop(null), fail: (text) => UI.loadingFailed(text) });
     window.addEventListener('resize', () => this.onResize());
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.invalidate(300); });
 
@@ -158,7 +161,9 @@ class CampusApp {
     window.__campusReady = true;
 
     const fromHash = this.keyFromHash();
-    if (fromHash) {
+    if (this.kept.view) {
+      this.returnTo(this.kept.view);
+    } else if (fromHash) {
       this.select(fromHash, { fly: true, instant: REDUCED_MOTION });
     } else if (!REDUCED_MOTION) {
       this.camera.position.copy(INTRO_FROM.position);
@@ -283,6 +288,27 @@ class CampusApp {
       this.flyTo(key, instant);
     }
     this.invalidate(60);
+  }
+
+  /** What a visitor sees at the moment, in a form that survives a reload (render/context.js). */
+  viewState() {
+    const { walk, camera, controls } = this, orbit = walk.enabled ? this.savedView : { position: camera.position, target: controls.target };
+    return {
+      hours: this.lighting.hours, key: this.selected, eye: orbit.position.toArray(), target: orbit.target.toArray(),
+      walk: walk.enabled ? { x: walk.pos.x, y: walk.pos.y, yaw: walk.yaw, pitch: walk.pitch, floor: walk.floor } : null,
+    };
+  }
+
+  returnTo({ hours, key, eye, target, walk }) {
+    this.lighting.setTime(hours);
+    this.select(key);
+    this.camera.position.fromArray(eye);
+    this.controls.target.fromArray(target);
+    this.controls.update();
+    if (!walk) return;
+    this.toggleWalk(true, null, walk);
+    Object.assign(this.walk, { pitch: walk.pitch, floor: walk.floor, floorShown: walk.floor });
+    this.walk.apply();
   }
 
   /** An interior (W1's High Bay) is shown cut open while it is selected, except in walk mode. */

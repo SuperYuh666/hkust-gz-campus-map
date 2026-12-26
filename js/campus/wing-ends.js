@@ -188,7 +188,7 @@ export function outerEnd(C, w, P) {
   const last = (e.shafts || []).reduce((a, q) => (!a || Math.abs(q[2] - t0) > Math.abs(a[2] - t0) ? q : a), null);
   for (const q of e.shafts || []) shell(w, P, q, core, { ribs: 2.2, tone: core < top ? '#cfc8bc' : tone, floor: core < top ? 0.12 : PIT, windows: q === last && e.shafts.length > 1 });
   crown(w, P, e, top);
-  if (e.flights) openStair(w, P, e.flights, e.landing ?? LEVEL.roof - 0.6, core);
+  if (e.flights) openStair(C, w, P, e.flights, e.landing ?? LEVEL.roof - 0.6, core);
   if (e.path) {
     const sg = A.side, [ps] = e.path[e.path.length - 1], near = sg > 0 ? Math.max(...e.shafts.map((q) => q[3])) : Math.min(...e.shafts.map((q) => q[2])), path = [...e.path, [ps, near]].map(([s, t]) => w.pt(s, t));
     balconies(P, sg < 0 ? path.reverse() : path, w);
@@ -269,11 +269,12 @@ function openTower(w, P, e, top) {
  * Open fire stair in front of the core, free at the front and at one end: short flights that turn every 1.25 m, so that every
  * half storey a flight with a white edge and a grey railing shows at the front, all of them rising the same way.
  */
-function openStair(w, P, [s0, s1, t0, t1], last, core) {
+function openStair(C, w, P, [s0, s1, t0, t1], last, core) {
   const F = w.across(P, 1, s1, t0, t1), L = F.len, D = s1 - s0, mid = -D / 2, z0 = LEVEL.first, R = (last - z0) / Math.round((last - z0) / 2.5) / 2;
   const flip = w.sides.find((q) => q.kind === 'A' || q.side > 0).side > 0; // the long landing lies towards the balconies
   const X = (x) => (flip ? L - x : x), lo = 1.15, hi = L * 0.52; // short landing 0..lo, flight, long landing hi..L
   F.M.use(LAYER.STUCCO, '#8d8c89').rect(0, L, z0, Math.min(last + 1, core), -D + 0.06);
+  { const at = (h) => [[...F.pt(0, 0.1 - D), h], [...F.pt(L, 0.1 - D), h]]; C.shine.pane(at(z0), at(last), ...(w.key === 'E2' ? ['#ff9c45', 0.7] : ['#ffeed2', 0.4])); } // lit after dark
   F.M.use(LAYER.STUCCO, '#cbcccb').box(X(hi) - 0.14, X(hi) + 0.14, z0, last, mid - 0.14, mid + 0.14, TOP | BOTTOM);
   const slab = (M, a, za, b, zb, u0, u1, th) => { // sloping plate between two points, seen from above, below and the front
     const [l, zl, q, zq] = X(a) < X(b) ? [X(a), za, X(b), zb] : [X(b), zb, X(a), za];

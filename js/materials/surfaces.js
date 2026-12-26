@@ -43,7 +43,7 @@ const DEFS = [
   ['RUBBLE', { tile: [13, 13], rough: 1, bump: 1.3, macro: 0.2, dry: 0.3, hex: 0.5, fine: [FINE.EARTH, 1] }], // building ground: earth strewn with broken stone
   ['FLECK', { tile: [6, 6], rough: 1, bump: 1, macro: 0.12, cell: [0.5, 0.25, 0.25, 0.08, 0.015], fine: [FINE.STONE, 1] }], // granite paving, darker slabs strewn among the pale ones
   ['WORN', { tile: [8, 8], rough: 1, bump: 1, macro: 0.2, hex: 2, fine: [FINE.CEMENT, 1] }], // old concrete: joints and cracks bled white, chipped
-  ['ROWS', { tile: [4, 4], rough: 1, bump: 1, macro: 0.12, fine: [FINE.STONE, 1] }], // street of narrow granite stones laid in rows, pale and grey mixed
+  ['ROWS', { tile: [6, 2.7], rough: 1, bump: 1, macro: 0.12, cell: [0.75, 0.3, 0, 0.035, 0.008], fine: [FINE.STONE, 1] }], // streets of granite slabs: two narrow courses with runs of grey ones, then a deeper one that is all pale
   ['POUR', { tile: [6, 6], rough: 1, bump: 1, macro: 0.18, hex: 0.02, fine: [FINE.CEMENT, 1] }], // poured concrete paving: broomed, stained, hair cracks
   ['STREWN', { tile: [9, 9], rough: 1, bump: 1, macro: 0.14, fine: [FINE.STONE, 1] }], // grey granite paving, narrow white stones strewn in
   ['COURT', { tile: [3, 3], rough: 0.9, bump: 0.6, macro: 0.2, fine: [FINE.CHIPS, 0.5] }], // acrylic paint of ball courts: deep from above, pale at a flat angle
@@ -66,13 +66,23 @@ export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
 export const TILE = DEFS.map(([, d]) => d.tile);
 const N = DEFS.length;
 
+/**
+ * Courses of the slabs of ROWS at the height v, 0.25, 0.25 and 0.4 m deep in turn: number of the course, distance to its nearer
+ * edge, how far it is pushed along (in slabs of 0.75 m). The pattern and the tones of the slabs must agree on it.
+ */
+const COURSES = /* glsl */`
+vec3 courses(float v) {
+  float k = floor(v / 0.9), r = v - 0.9 * k, i = step(0.25, r) + step(0.5, r), row = 3.0 * k + i;
+  return vec3(row, min(r - 0.25 * i, (i > 1.5 ? 0.9 : 0.25 * i + 0.25) - r), fract(mod(row, 9.0) * 0.44444));
+}
+`;
 const SURF_GLSL = /* glsl */`
 struct Surf { vec3 a; float h; float r; float o; }; // albedo detail (multiplied by the tint), height in metres, roughness, cavity
 const vec2 TILE[${N}] = vec2[${N}](${TILE.map((t) => `vec2(${t[0].toFixed(3)}, ${t[1].toFixed(3)})`).join(', ')});
 
 float groove(float x, float w, float s) { return smoothstep(w * 0.5 + s, w * 0.5, abs(x)); } // 1 on the line x = 0
 float edgeDist(float x, float p) { float f = mod(x, p); return min(f, p - f); }
-
+${COURSES}
 Surf surf(int id, vec2 uv) {
   vec2 p = uv * TILE[id];
   Surf s; s.a = vec3(0.94); s.h = 0.0; s.r = 0.7; s.o = 1.0;
@@ -185,13 +195,12 @@ Surf surf(int id, vec2 uv) {
     s.a *= (0.98 + 0.26 * tone + 0.06 * n1 + 0.08 * n2) * (1.0 - 0.40 * j);
     s.h = -0.004 * j + 0.002 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.3 * j; s.r = 0.88;
   } else if (id == ${LAYER.ROWS}) {
-    float row = floor(p.y / 0.125), slip = hash1(wrap(ivec2(3, int(row)), ivec2(32)), 41), x = p.x + 0.5 * slip;
-    float j = max(groove(edgeDist(x, 0.5), 0.007, 0.007), groove(edgeDist(p.y, 0.125), 0.008, 0.007));
-    ivec2 c = wrap(ivec2(int(floor(x / 0.5)), int(row)), ivec2(8, 32));
-    float t = hash1(c, 6), u = hash1(c, 16), grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
-    float tone = t < 0.09 ? mix(0.60, 0.76, u) : t < 0.32 ? mix(0.82, 0.91, u) : t < 0.86 ? mix(0.94, 1.02, u) : 1.10;
-    s.a *= tone * (0.97 + 0.06 * hash1(wrap(ivec2(9, int(row)), ivec2(32)), 9)) * (1.0 + 0.05 * n1 + 0.07 * n2 + 0.10 * grit) * (1.0 - 0.38 * j);
-    s.h = -0.004 * j + 0.001 * n3 + 0.002 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.3 * j; s.r = 0.84 + 0.08 * n2;
+    vec3 row = courses(p.y); float x = p.x + 0.75 * row.z;
+    float j = max(groove(edgeDist(x, 0.75), 0.005, 0.010), groove(row.y, 0.004, 0.006));
+    ivec2 c = wrap(ivec2(int(floor(x / 0.75)), int(row.x)), ivec2(8, 9));
+    float grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
+    s.a *= (1.0 + 0.05 * n1 + 0.07 * n2 + 0.10 * grit) * (1.0 - 0.36 * j);
+    s.h = -0.003 * j + 0.001 * n3 + 0.0015 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.3 * j; s.r = 0.84 + 0.08 * n2;
   } else if (id == ${LAYER.GRASS}) {
     float cl = fbm(uv * 22.0, ivec2(22), 4, 41), bl = fbm(vec2(uv.x * 150.0, uv.y * 90.0), ivec2(150, 90), 3, 43), b2 = fbm(vec2(uv.x * 80.0, uv.y * 160.0), ivec2(80, 160), 3, 47);
     float v = 0.5 * n1 + 0.55 * cl + 0.55 * bl + 0.45 * b2;
@@ -294,12 +303,12 @@ Surf surf(int id, vec2 uv) {
     s.h = 0.017 * smoothstep(0.0, 0.34, e) + 0.0006 * n3; s.o = mix(0.42, 1.0, smoothstep(0.02, 0.26, e));
     s.a *= (1.0 + 0.03 * n1 + 0.04 * n2 + 0.05 * (hash1(c, 31) - 0.5)) * mix(0.80, 1.0, smoothstep(0.02, 0.18, e)); s.r = 0.80 + 0.07 * n2;
   } else if (id == ${LAYER.CANE}) {
-    // ten ridged sections of 192 mm, a dark slot after every fifth; each changes its tone at heights of its own, mostly darker downwards
-    float k = floor(p.x / 0.192), t = fract(p.x / 0.192), e = min(t, 1.0 - t), down = 15.36 - p.y;
+    // half-round sections, five to a group of 0.96 m and a dark slot; each changes its tone at heights of its own, mostly darker downwards
+    float g = floor(p.x / 0.96), q = p.x - 0.96 * g - 0.10, k = 5.0 * g + clamp(floor(q / 0.152), 0.0, 4.0), t = clamp(q / 0.152 - (k - 5.0 * g), 0.0, 1.0), e = min(t, 1.0 - t), down = 15.36 - p.y;
     float at = down * 0.36 + 2.4 * hash1(ivec2(int(k), 0), 3) - 0.6; at += 0.35 * sin(at * 2.6 + k);
     float own = hash1(wrap(ivec2(int(k), int(floor(at))), ivec2(10, 32)), 17) - 0.5, tone = mix(1.39, 0.52, clamp(floor(at) * 0.25 + 0.40 * own + 0.06, 0.0, 1.0));
-    float slot = groove(edgeDist(p.x, 0.96), 0.100, 0.010), brush = fbm(vec2(uv.x * 220.0, uv.y * 7.0), ivec2(220, 7), 2, 141);
-    s.a = vec3(tone) * (1.0 + 0.05 * brush + 0.03 * n1) * (1.0 - 0.80 * slot) * mix(0.72, 1.0, smoothstep(0.02, 0.14, e));
+    float slot = groove(edgeDist(p.x, 0.96), 0.190, 0.010), brush = fbm(vec2(uv.x * 220.0, uv.y * 7.0), ivec2(220, 7), 2, 141);
+    s.a = vec3(tone) * (1.0 + 0.05 * brush + 0.03 * n1) * (1.0 - 0.80 * slot) * mix(0.72, 1.0, smoothstep(0.02, 0.16, e));
     s.h = 0.040 * smoothstep(0.0, 0.5, e) - 0.03 * slot; s.r = 0.46 + 0.08 * own + 0.05 * brush; s.o = (1.0 - 0.6 * slot) * mix(0.55, 1.0, smoothstep(0.0, 0.22, e));
   } else if (id == ${LAYER.ALU}) {
     float b = fbm(vec2(uv.x * 200.0, uv.y * 3.0), ivec2(200, 3), 2, 143);
@@ -453,7 +462,7 @@ uniform vec4 uBlades;
 varying vec2 vMuv;
 varying vec3 vTint;
 flat varying int vLayer;
-${HEX}
+${COURSES}${HEX}
 mat3 campusTangentFrame(vec3 eye, vec3 N, vec2 st) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye);
   vec2 s0 = dFdx(st), s1 = dFdy(st);
@@ -509,8 +518,15 @@ ${PATTERN}
   sR.w = fract(sC.w) * 1.0101; sC.w = floor(sC.w) * 0.001;
   if (sC.w > 0.0) { // no two slabs or sheets have quite the same tone, or lie quite in one plane
     vec2 u = vec2(vMuv.x + sC.z * mod(floor(vMuv.y / sC.y), 2.0), vMuv.y) / sC.xy, fw = fwidth(vMuv) / sC.xy;
+    if (vLayer == ${LAYER.ROWS}) { vec3 row = courses(vMuv.y); u = vec2(u.x + row.z, row.x); }
     vec3 h = (hash32(floor(u) + float(vLayer) * 7.0) - 0.5) * (1.0 - smoothstep(0.3, 1.1, max(fw.x, fw.y)));
     sA.rgb *= 1.0 + 2.0 * sC.w * h.x; sTilt = 2.0 * sR.w * h.yz;
+    if (vLayer == ${LAYER.ROWS}) { // of every seven slabs of a narrow course two to five in a row are grey
+      float n = floor(floor(u.x) / 7.0), i = floor(u.x) - 7.0 * n; vec3 g = hash32(vec2(n, u.y) + 0.5);
+      float l = 2.0 + floor(4.0 * g.x), at = floor(g.y * (8.0 - l));
+      bool grey = mod(u.y, 3.0) < 1.5 && i >= at && i < at + l;
+      sA.rgb *= mix(grey ? mix(0.58, 0.74, g.z) : 1.04, 0.935, smoothstep(0.5, 1.6, max(fw.x * 0.3, fw.y)));
+    }
   }
   float sFine = sR.z * (1.0 - smoothstep(4.0, 14.0, sEye));
   if (sFine > 0.0) {

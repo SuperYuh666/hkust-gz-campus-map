@@ -82,7 +82,7 @@ js/campus/                 校园的几何，每个地方一个模块；index.js
 
 js/build/                  几何工具：mesher（写网格）、divide（大网格按区域与构件粗细分块）、shape（曲线与轮廓）、facade（立面构件）、letters（文字）、tree（树形）
 js/materials/              材质：surfaces（所有不透明表面）、glass（玻璃与窗后的房间）、water、foliage（树叶）、shine（夜里照亮墙面与地面的灯光）
-js/render/                 渲染：pipeline（一帧的流程、时间抗锯齿）、sun（阴影图）、sky（天空与环境光）、skyvis（天空可见度）、relief（玻璃倒影）、room（嗨呗天地的室内光照）、lamps、blades（草叶）、bake（纹样计算）、chunks（共用着色器）
+js/render/                 渲染：pipeline（一帧的流程、时间抗锯齿）、sun（阴影图）、sky（天空与环境光）、skyvis（天空可见度）、relief（玻璃倒影）、room（嗨呗天地的室内光照）、lamps、blades（草叶）、bake（纹样计算）、chunks（共用着色器）、context（显卡资源被收回后恢复原来的画面）
 
 js/data/campus-info.js     人工整理的建筑信息、分类与参考来源（每条信息注明出处）
 js/data/campus-geo.js      由 OSM 导出生成的几何数据（ODbL 派生数据库，勿手改）

@@ -3,7 +3,7 @@
 // lower storeys. The architects call the piers "textured, bamboo-inspired panels"; their photographs show the materials.
 // Plan, storey heights and terraces are traced (data/south-plan.js); the rhythm of piers and windows is made up.
 import { LAYER, TONE, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along, railing } from '../build/facade.js';
-import { arc, cut, ellipse, pathLength, scatter, spline, strip } from '../build/shape.js';
+import { arc, cut, ellipse, pathLength, scatter, shift, spline, strip } from '../build/shape.js';
 import { roomAttr } from '../materials/glass.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw } from './campus.js';
@@ -105,6 +105,8 @@ function facade(C, P, path, z0, z1, { seed = 1, tall = false } = {}) {
   const M = P.M, L = pathLength(path), mid = (s) => { const c = cut(path, Math.max(0, s - 0.3), Math.min(L, s + 0.3)), a = c[0], b = c[c.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   if (L < 1) return;
   P.G.use(0, GLASS).roomType(roomAttr(tall && z0 < 1 ? ROOM.LOBBY : ROOM.OFFICE, 5.4, Math.min(12, z1 - z0 + 0.7), 8, seed)).sweep(path, [[-0.12, z0], [-0.12, z1]], { smooth: true, u0: seed * 13 });
+  // after dark lamps behind the lip of the slab above draw a line round the storey and light the heads of the piers
+  if (z0 > 1) { const at = (h) => shift(path, 0.17).map(([x, y]) => [x, y, h]); C.shine.line(at(z1 - 0.17), () => [0, 0, 1], 0.16, '#ffdf9a', 1.7).fall(at(z1 - 0.1), at(z1 - 3.6), '#ffd58c', 0.55); }
   let s = 0;
   const pier = (w) => { const [x, y, ux, uy] = mid(s + w / 2); M.at(x, y, ux, uy, 0).use(LAYER.FLUTE, STONE, 0.05).box(-w / 2, w / 2, z0 - 0.1, z1 + 0.05, -0.14, 0.14, BACK | TOP | BOTTOM); s += w; };
   while (s < L - 0.2) {
