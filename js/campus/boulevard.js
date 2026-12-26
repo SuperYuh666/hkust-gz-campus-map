@@ -132,14 +132,14 @@ export function verge(C, P, l, w, h, tint) {
 function planting(C, r) {
   const P = C.part('', 'verges'); P.group = 'ground';
   for (const [k, w, h, tint, pts] of B.VERGES) verge(C, P, run(k, pts, 2.5), w, h, tint);
-  const triples = (v, f) => { for (let i = 0; i < v.length; i += 3) f(v[i], v[i + 1], v[i + 2]); };
-  triples(B.TREES.lime, (x, y, q) => C.deckTrees.push([x, y, 5.4 + 1.5 * r(), q * 1.05, r() < 0.6 ? 'round' : 'open', null, LIME]));
-  triples(B.TREES.green, (x, y, q) => C.deckTrees.push([x, y, Math.min(7.5, 3.4 + q * 0.9 + 0.8 * r()), q * 1.02, r() < 0.45 ? 'round' : r() < 0.6 ? 'dense' : 'umbrella', null, GREEN]));
+  const rows = (v, n, f) => { for (let i = 0; i < v.length; i += n) f(...v.slice(i, i + n)); };
+  rows(B.TREES.lime, 4, (x, y, q, h) => C.deckTrees.push([x, y, h, q * 1.05, r() < 0.6 ? 'round' : 'open', null, LIME]));
+  rows(B.TREES.green, 4, (x, y, q, h) => C.deckTrees.push([x, y, h, q * 1.02, r() < 0.45 ? 'round' : r() < 0.6 ? 'dense' : 'umbrella', null, GREEN]));
   for (const [x, y, q, kind] of B.TREES.grove) {
     const t = { dark: DARK_GREEN, green: GREEN, lime: LIME, pale: PALE, rust: RUST }[kind];
     if (q < 1.5 || kind === 'rust') C.tufts.push([x, y, 0.05, q * 1.05, 2, false, q * 1.4, t]); else C.deckTrees.push([x, y, Math.min(9.4, 1.4 + q * 2.05), q * 1.04, kind === 'pale' ? 'open' : kind === 'dark' ? 'dense' : 'round', null, t]);
   }
-  triples(B.TREES.hedge, (s, t, q) => { const p = onRoad('A', s, t); C.deckTrees.push([p[0], p[1], 5.6 + 1.2 * r(), q * 1.05, r() < 0.5 ? 'open' : 'round', null, GREEN]); });
+  rows(B.TREES.hedge, 3, (s, t, q) => { const p = onRoad('A', s, t); C.deckTrees.push([p[0], p[1], 5.6 + 1.2 * r(), q * 1.05, r() < 0.5 ? 'open' : 'round', null, GREEN]); });
   // far side: slender trees in the clipped hedges and behind the hoarding (a row is visible, their places are not measured)
   const row = (k, s0, s1, t, step) => { for (let s = s0; s <= s1; s += step * (0.85 + 0.3 * r())) { const p = onRoad(k, s, t(s)); C.deckTrees.push([p[0], p[1], 6.2 + 1.3 * r(), 1.55 + 0.6 * r(), r() < 0.6 ? 'open' : 'round', null, GREEN]); } };
   for (const [k, , , , pts] of B.VERGES) { const n = pts.length - 1; if (pts[0][1] > 0 && pts[n][0] - pts[0][0] > 15 && k !== 'B1') row(k, pts[0][0] + 2, pts[n][0] - 1, (s) => { let i = 1; while (i < n && pts[i][0] < s) i++; const [a, b] = [pts[i - 1], pts[i]]; return a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0]); }, k === 'A' ? 6.2 : 9); }

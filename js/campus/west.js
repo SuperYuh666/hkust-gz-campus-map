@@ -31,9 +31,9 @@ export function buildWest(C) {
     if (wall) C.solid('', ring, 0, h, { pick: false }); else C.paved.push({ ring, holes: [] });
   }
   verge(C, P, spline(W.VERGE, { step: 2.5, straight: 1e9 }), 1.1, 0.7, '#5a7434');
-  for (const [x, y] of W.VERGE_TREES) C.deckTrees.push([x, y, 4 + 0.9 * r(), 1.05 + 0.3 * r(), 'round', null, GREEN]);
-  for (const [x, y, q] of W.CREAM) C.deckTrees.push([x, y, 6.9 + 1.3 * r(), q * 1.04, 'round', null, CREAM]);
-  for (const [x, y, q] of W.YELLOW) C.deckTrees.push([x, y, 3.9 + 1.1 * r(), q * 1.05, r() < 0.5 ? 'umbrella' : 'round', null, YELLOW]);
+  for (const [x, y, q, h] of W.VERGE_TREES) C.deckTrees.push([x, y, h, q, 'open', null, GREEN]);
+  for (const [x, y, q, h] of W.CREAM) C.deckTrees.push([x, y, h, q * 1.04, 'round', null, CREAM]);
+  for (const [x, y, q, h] of W.YELLOW) C.deckTrees.push([x, y, h, q * 1.05, r() < 0.5 ? 'umbrella' : 'round', null, YELLOW]);
 }
 
 /** Ring of concrete slabs with planks along the river, on a wall in the bank. */

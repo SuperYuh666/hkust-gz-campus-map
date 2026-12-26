@@ -401,6 +401,7 @@ const MAKE = {
   truck(M, F, C, { p: [a, b, tint, bed = tint] }) {
     const h = a > 6 ? 2.5 : 1.35, cab = a > 6 ? 1.9 : a * 0.42;
     F.use(LAYER.GLOSS, bed).box(-a / 2, a / 2 - cab, 0.5, bed === tint ? h : 1.3, -b / 2, b / 2, BOTTOM).use(LAYER.GLOSS, tint).box(a / 2 - cab - 0.05, a / 2, 0.45, a > 6 ? 2.3 : 0.95, -b / 2, b / 2, BOTTOM).use(LAYER.PLAIN, '#22292d').box(a / 2 - cab * 0.95, a / 2 - 0.12, a > 6 ? 1.3 : 0.95, a > 6 ? 2.15 : 1.4, -b / 2 - 0.02, b / 2 + 0.02, BOTTOM);
+    if (a <= 6) F.use(LAYER.GLOSS, tint).box(a / 2 - cab * 0.92, a / 2 - 0.5, 1.4, 1.46, -b / 2 + 0.03, b / 2 - 0.03, BOTTOM);
     for (const s of [-a * 0.32, a * 0.32]) F.box(s - 0.34, s + 0.34, 0, 0.62, -b / 2 - 0.03, b / 2 + 0.03, BOTTOM | TOP);
   },
   /** Tank lying on a chassis, with a round vessel at its end. */

@@ -26,14 +26,14 @@ export function buildEast(C) {
     M.use(LAYER.SOIL, '#5b4a3c').sweep(l, [[e, 0.06], [-e, 0.06]]);
     if (e > 0.4) hedge(C, P, l, 0.05, 0.42, -e + 0.14, e - 0.14, { color: '#5d7031', tufts: 0.8, size: 0.4, skipKerb: true });
   }
-  for (const [x, y] of E.TREES) C.deckTrees.push([x, y, 4.6 + 1.6 * r(), 1.85 + 0.55 * r(), r() < 0.4 ? 'round' : r() < 0.5 ? 'open' : 'umbrella', null, LEAF[Math.floor(r() * 3)]]);
+  for (const [x, y, h, q] of E.TREES) C.deckTrees.push([x, y, h, q, q < 1.7 ? 'open' : r() < 0.4 ? 'round' : r() < 0.5 ? 'open' : 'umbrella', null, LEAF[Math.floor(r() * 3)]]);
   for (const [x, y, q, kind] of E.BUSHES) C.tufts.push([x, y, 0.05, q * 1.05, 2, false, q * (kind === 'dark' ? 1.5 : 1.2), BUSH[kind]]);
   for (const [x, y, h, q = h * 0.62, kind = 'date', tint] of E.PALMS) C.deckTrees.push([x, y, h, q, kind, null, tint ? new THREE.Color(tint) : LEAF[2]]);
   for (const [x, y, h, q, kind, tint] of E.PAVED_TREES) C.deckTrees.push([x, y, h, q, kind, null, new THREE.Color(tint)]);
-  for (const [x, y, q] of E.CREAM) C.deckTrees.push([x, y, 5.4 + 1.1 * r(), q * 1.04, 'round', null, CREAM]);
-  for (const [x, y] of E.SLIM) C.deckTrees.push([x, y, 5 + 1.2 * r(), 1.5 + 0.3 * r(), 'open', null, LEAF[Math.floor(r() * 3)]]);
+  for (const [x, y, q, h] of E.CREAM) C.deckTrees.push([x, y, h, q * 1.04, 'round', null, CREAM]);
+  for (const [x, y, h, q] of E.SLIM) C.deckTrees.push([x, y, h, q, 'open', null, LEAF[Math.floor(r() * 3)]]);
   for (const [x, y, size, tint] of E.ROCKS) { const a = 6.28 * r(); boulder(M.use(LAYER.STUCCO, tint, 0.06).at(x, y, Math.cos(a), Math.sin(a), 0), size * 0.62, size * 0.5, size * (0.42 + 0.2 * r()) + 0.1); }
-  for (const [x, y] of E.BOLLARDS) M.use(LAYER.PLAIN, '#e6e8e8').cyl(x, y, 0, 0.8, 0.09, 0.09, 10).use(LAYER.PLAIN, '#a5473f').cyl(x, y, 0.6, 0.68, 0.094, 0.094, 10, { top: false });
+  for (const [x, y, dark] of E.BOLLARDS) if (dark) M.use(LAYER.PLAIN, '#2f2f30').cyl(x, y, 0, 0.72, 0.11, 0.11, 10); else M.use(LAYER.PLAIN, '#e6e8e8').cyl(x, y, 0, 0.8, 0.09, 0.09, 10).use(LAYER.PLAIN, '#a5473f').cyl(x, y, 0.6, 0.68, 0.094, 0.094, 10, { top: false });
   for (const [x, y, h] of E.MASTS) M.use(LAYER.PLAIN, '#8f989c').cyl(x, y, 0, h, 0.12, 0.06, 9).at(x, y, 1, 0, 0).use(LAYER.PANEL, '#a4abae').box(-0.2, 0.2, 2.3, 3, 0.1, 0.36, 0);
   riverside(C, M, r);
   playgrounds(C, M);
