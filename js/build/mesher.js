@@ -6,6 +6,7 @@
 // Texture coordinates are metres, so patterns keep their real size on everything (materials/surfaces.js).
 import * as THREE from 'three';
 import { LAYER } from '../materials/surfaces.js';
+import { divide } from './divide.js';
 
 const tmpColor = new THREE.Color();
 const colorCache = new Map();
@@ -406,12 +407,15 @@ export class Mesher {
     return g;
   }
 
-  mesh(material, { cast = true, receive = true, name = '' } = {}) {
-    const m = new THREE.Mesh(this.geometry(), material);
+  mesh(material, { cast = true, receive = true, name = '', geometry = this.geometry() } = {}) {
+    const m = new THREE.Mesh(geometry, material);
     m.castShadow = cast; m.receiveShadow = receive; m.name = name;
     m.matrixAutoUpdate = false;
     return m;
   }
+
+  /** The same, a large mesh in several pieces (divide.js). */
+  meshes(material, options) { return divide(this.geometry()).map((geometry) => this.mesh(material, { ...options, geometry })); }
 }
 
 export { LAYER };

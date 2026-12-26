@@ -34,6 +34,7 @@ const QUALITY = {
   high: { detail: 1, surface: 512, shadow: 2048, msaa: 4, ao: 'high', budget: 3.8e6, samples: 32, near: 210, mid: 640, blades: true, relief: 1536 },
   low: { detail: 0, surface: 256, shadow: 1024, msaa: 4, ao: 'low', budget: 1.5e6, samples: 14, near: 90, mid: 330, relief: 0 },
 };
+const FINE = 0; // while the view moves, triangles narrower than this share of a pixel are left out (0: none)
 const SKY_RECT = { minX: -420, minZ: -480, maxX: 680, maxZ: 660 }; // world metres covered by the sky-visibility volume: the campus
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
@@ -110,6 +111,7 @@ class CampusApp {
     bakeLamps(this.renderer, this.builder.lampSpots);
     if (this.quality.relief && this.pipe instanceof Pipeline) this.relief = new Relief(this.renderer, SKY_RECT, { size: this.quality.relief });
     this.reliefDirty = true; this.lastRelief = -1e9;
+    this.fine = FINE; // what is left out while the view moves
     if (this.quality.blades) this.blades = new Blades(this.renderer, this.scene);
     this.buildMs = Math.round(this.builder.computeMs + performance.now() - t0); // pure generation time, without progress frames
 
@@ -687,6 +689,7 @@ class CampusApp {
     this.lighting.follow(cam);
     this.pipe.adapt = walking ? 1 : 0;
     this.blades?.update(cam, cam.position.y < 16, walking ? cam.position.y - this.walk.eye : 0);
+    this.builder.thin(this.fine, cam, this.pipe.h || this.host.clientHeight);
     const { near: close, mid } = this.quality, margin = this.shadowsOff ? 10 : THREE.MathUtils.clamp(8 / Math.max(0.03, this.lighting.lightDir.y), 18, 170); // about the length of a tree's shadow
     if (this.builder.updateTrees(cam, { near: close, mid, margin })) this.shadowDirty = true;
     if (this.shadowDirty || this.sun.shadow.needsFit(cam)) { this.renderer.shadowMap.needsUpdate = !this.shadowsOff || this.shadowDirty; this.shadowDirty = false; }
@@ -739,6 +742,7 @@ class CampusApp {
     if (!active) { this.refine(now); return; }
     this.needsFrame = false;
     this.lastActive = now;
+    this.fine = FINE;
     if (moving) {
       this.governScale(dt);
       if (this.drawScale !== this.scale) this.resize(this.scale);
@@ -767,7 +771,7 @@ class CampusApp {
   refine(now) {
     if (this.pipe.converged || now - this.lastActive < 60) return;
     if (this.relief && this.reliefDirty) { if (now - this.lastRelief >= 300) this.invalidate(); return; }
-    if (this.drawScale !== 1) { this.resize(1); this.prepareView(); }
+    if (this.drawScale !== 1 || this.fine) { this.fine = 0; this.resize(1); this.prepareView(); } // from here on everything is drawn
     if (this.lighting.update(now)) this.pipe.restart();
     const n = this.pipe.maxSamples, disc = this.sun.shadow.disc;
     this.pipe.render(this.scene, this.camera, {

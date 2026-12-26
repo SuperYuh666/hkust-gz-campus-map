@@ -4,13 +4,12 @@
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
+import { CASCADES, SHARED } from './chunks.js';
 
 const FADE = 0.12;
 // Near the ground the frustum turns with every glance and reaches to the horizon. There the cascades are discs round the
 // eye instead: turning the head needs no new map, and what stands close by gets fine shadows. Metres.
 const LOW = 14, DISCS = [24, 92, 400];
-/** Shadow cascades; three.js has two in its shader (see CASCADES in chunks.js). */
-export const CASCADES = 3;
 
 class SlabShadow extends SunLightShadow {
   constructor() {
@@ -105,7 +104,9 @@ class SlabShadow extends SunLightShadow {
     // The projection is sheared rather than rotated when the light moves on the sun's disc: the maps keep their
     // fit, and every refinement frame sees the scene from a slightly different point of the sun.
     const inv = rot.clone().transpose();
-    const edges = [n, split(0), split(1), f];
+    const edges = [n, split(0), split(1), f], { x: sx, y: sy } = this.disc, e = inv.elements, [across, over, along] = SHARED.uSunRow.value; // for the shader: chunks.js
+    along.set(e[2], e[6], e[10]);
+    across.set(e[0], e[4], e[8]).addScaledVector(along, sx); over.set(e[1], e[5], e[9]).addScaledVector(along, sy);
     this.fit = { edges, inv, box: [], low, eye: cam.position.clone(), fov: cam.fov };
     for (let i = 0; i < CASCADES; i++) {
       const a = edges[i], b = edges[i + 1], fade = b - FADE * (b - a), last = i === CASCADES - 1;
@@ -138,14 +139,18 @@ class SlabShadow extends SunLightShadow {
       c._reversedDepth = this.camera.reversedDepth;
       c.updateProjectionMatrix();
       c.updateMatrixWorld();
-      if (this.disc.x || this.disc.y) {
+      let zc = 0;
+      if (sx || sy) {
         const S = new THREE.Matrix4(); // shear about the depth of the slice centre
-        let zc = 0; for (const p of pts) zc += v.copy(p).applyMatrix4(c.matrixWorldInverse).z; zc /= pts.length;
-        S.set(1, 0, this.disc.x, -this.disc.x * zc, 0, 1, this.disc.y, -this.disc.y * zc, 0, 0, 1, 0, 0, 0, 0, 1);
+        for (const p of pts) zc += v.copy(p).applyMatrix4(c.matrixWorldInverse).z; zc /= pts.length;
+        S.set(1, 0, sx, -sx * zc, 0, 1, sy, -sy * zc, 0, 0, 1, 0, 0, 0, 0, 1);
         c.projectionMatrix.multiply(S);
         c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
       }
       this._updateMatrix(c, this._matrices[i], this._frustums[i], this._viewports[i]);
+      const top = z1 + 5, deep = 1 / (c.far - c.near);
+      SHARED.uSunBox.value[i].set(-cx - sx * (top + zc), -cy - sy * (top + zc), 1 / half, 0);
+      SHARED.uSunMap.value[i].set((0.5 - inset) / CASCADES, (i + 0.5) / CASCADES, (top - c.near) * deep + this.bias, deep);
       this.texel = i === 0 ? texel : this.texel;
     }
   }

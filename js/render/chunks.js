@@ -10,7 +10,9 @@
 // Standard materials additionally get large-scale occlusion from the sky-visibility volume
 // (skyvis.js) and the light pools of the street lamps at night. `campusLit(material)` wires both.
 import * as THREE from 'three';
-import { CASCADES } from './sun.js';
+
+/** Shadow maps of the sun, side by side in one texture; three.js has two in its shader. */
+export const CASCADES = 3;
 
 export const SHARED = {
   uSplit: { value: 1 }, // 1: ambient light goes to target 1; 0: single-target rendering (reflections, thumbnails)
@@ -24,6 +26,9 @@ export const SHARED = {
   uTime: { value: 0 },
   uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
   uSunLit: { value: new THREE.Color(1, 1, 1) }, // direct light colour × intensity
+  uSunRow: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, // axes of the sunlight in the world: across, up, against it (sun.js)
+  uSunBox: { value: Array.from({ length: CASCADES }, () => new THREE.Vector4(0, 0, 0, 0)) }, // of every shadow map: shift across and up, 1 / half its width
+  uSunMap: { value: Array.from({ length: CASCADES }, () => new THREE.Vector4()) }, // its scale and place in the texture, offset and scale of its depth
   uBounce: { value: 0.05 }, // extra sunlight bounced off the ground close by; the general share is in the environment map
   uNoise: { value: null }, // tileable noise, four independent channels
   uTurf: { value: null }, // measured tone of the grass, alpha = measured (campus/turf.js)
@@ -158,6 +163,46 @@ const LIGHT_END = /* glsl */`
 #endif
 `;
 
+/**
+ * The shadow of the sun. All maps look along the same direction (sun.js), so one turn into the axes of the light serves them all.
+ * The finest map that holds the place is read; towards its border it gives way to the next one. Four bilinear reads weigh the
+ * neighbourhood like a tent three texels wide, without noise: I. Castaño, "Shadow Mapping Summary", 2013, as in Filament's
+ * ShadowSample_PCF_Low (Apache 2.0). Faces turned away from the sun need no look at all (leaves do: they let light through).
+ */
+const SUN_SHADOW = /* glsl */`
+uniform vec3 uSunRow[3];
+uniform vec4 uSunBox[${CASCADES}];
+uniform vec4 uSunMap[${CASCADES}];
+float sunTent(sampler2DShadow map, vec2 q, vec4 M, float along) {
+  vec2 size = vec2(textureSize(map, 0)), px = 1.0 / size, uv = vec2(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5) * size + 0.5, base = (floor(uv) - 0.5) * px, st = fract(uv);
+  float z = M.z - along * M.w;
+  vec2 uw = vec2(3.0 - 2.0 * st.x, 1.0 + 2.0 * st.x), vw = vec2(3.0 - 2.0 * st.y, 1.0 + 2.0 * st.y);
+  vec2 u = vec2((2.0 - st.x) / uw.x - 1.0, st.x / uw.y + 1.0) * px.x, v = vec2((2.0 - st.y) / vw.x - 1.0, st.y / vw.y + 1.0) * px.y;
+  return (vw.x * (uw.x * texture(map, vec3(base + vec2(u.x, v.x), z)) + uw.y * texture(map, vec3(base + vec2(u.y, v.x), z)))
+        + vw.y * (uw.x * texture(map, vec3(base + vec2(u.x, v.y), z)) + uw.y * texture(map, vec3(base + vec2(u.y, v.y), z)))) * 0.0625;
+}
+float getSunShadow(sampler2DShadow map, SunLightShadow s, int index) {
+  #ifdef FLAT_SHADED
+    vec3 N = campusWorldDir(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))));
+  #else
+    vec3 N = campusWorldDir(normalize(vNormal));
+  #endif
+  #if ! defined( DOUBLE_SIDED ) && ! defined( CAMPUS_THIN )
+    if (dot(N, uSunDirW) < 0.0) return 1.0 - s.shadowIntensity;
+  #endif
+  vec3 P = campusWorldPos(-vViewPosition) + N * s.shadowNormalBias, L = vec3(dot(uSunRow[0], P), dot(uSunRow[1], P), dot(uSunRow[2], P));
+  vec2 a = (L.xy + uSunBox[0].xy) * uSunBox[0].z, b = (L.xy + uSunBox[1].xy) * uSunBox[1].z, c = (L.xy + uSunBox[2].xy) * uSunBox[2].z;
+  float ea = max(abs(a.x), abs(a.y)), eb = max(abs(b.x), abs(b.y)), ec = max(abs(c.x), abs(c.y)), lit = 1.0, k;
+  if (ea < 1.0) {
+    lit = sunTent(map, a, uSunMap[0], L.z); k = smoothstep(0.90, 0.98, ea);
+    if (k > 0.0) { if (eb < 1.0) lit = mix(lit, sunTent(map, b, uSunMap[1], L.z), k); else if (ec < 1.0) lit = mix(lit, sunTent(map, c, uSunMap[2], L.z), k); }
+  } else if (eb < 1.0) {
+    lit = sunTent(map, b, uSunMap[1], L.z); k = smoothstep(0.90, 0.98, eb);
+    if (k > 0.0 && ec < 1.0) lit = mix(lit, sunTent(map, c, uSunMap[2], L.z), k);
+  } else if (ec < 1.0) lit = sunTent(map, c, uSunMap[2], L.z);
+  return mix(1.0, lit, s.shadowIntensity);
+}`;
+
 let installed = false;
 
 /** Patch the three.js shader chunks. Must run before the first material compiles. */
@@ -200,7 +245,6 @@ gAmbient = vec4( campusAmb, diffuseColor.a );
 /**
  * Millions of small triangles: what each corner hands on to the pixels costs as much as the pixels themselves. The shadow and fog
  * code of three.js passes position, normal and depth on again although the lighting has them already; here they are derived from those.
- * Faces turned away from the sun do not look into the shadow map (leaves do: they let light through).
  */
 function thinVaryings(C) {
   const swap = (chunk, a, b) => { if (!C[chunk].includes(a)) throw new Error(`three.js ${THREE.REVISION}: ${chunk} has changed`); C[chunk] = C[chunk].replace(a, b); };
@@ -211,25 +255,14 @@ function thinVaryings(C) {
   }
   swap('shadowmap_vertex', 'vSunShadowWorldPosition = vec4( worldPosition.xyz, - mvPosition.z );', other('vSunShadowWorldPosition = vec4( worldPosition.xyz, - mvPosition.z );'));
   swap('shadowmap_vertex', 'vSunShadowWorldNormal = shadowWorldNormal;', other('vSunShadowWorldNormal = shadowWorldNormal;'));
-  swap('shadowmap_pars_fragment', 'vec4 shadowWorldPosition = vec4( vSunShadowWorldPosition.xyz', /* glsl */`
-#ifdef CAMPUS_LIT
-  vec4 vSunShadowWorldPosition = vec4( campusWorldPos( - vViewPosition ), vViewPosition.z );
-  #ifdef FLAT_SHADED
-    vec3 vSunShadowWorldNormal = campusWorldDir( normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ) );
-  #else
-    vec3 vSunShadowWorldNormal = campusWorldDir( normalize( vNormal ) );
-  #endif
-  #if ! defined( DOUBLE_SIDED ) && ! defined( CAMPUS_THIN )
-    if ( dot( vSunShadowWorldNormal, uSunDirW ) < 0.0 ) return 1.0 - sunLightShadow.shadowIntensity;
-  #endif
-#endif
-vec4 shadowWorldPosition = vec4( vSunShadowWorldPosition.xyz`);
+  swap('shadowmap_pars_fragment', '\t\tfloat getSunShadow(', `#ifdef CAMPUS_LIT\n${SUN_SHADOW}\n#else\n\t\tfloat getSunShadow(`);
+  swap('shadowmap_pars_fragment', '\t\t\treturn shadow;\n\t\t}\n\t#endif\n\t#if NUM_POINT_LIGHT_SHADOWS > 0', '\t\t\treturn shadow;\n\t\t}\n#endif\n\t#endif\n\t#if NUM_POINT_LIGHT_SHADOWS > 0');
   for (const chunk of ['fog_pars_vertex', 'fog_pars_fragment']) swap(chunk, 'varying float vFogDepth;', other('varying float vFogDepth;'));
   swap('fog_vertex', 'vFogDepth = - mvPosition.z;', other('vFogDepth = - mvPosition.z;'));
   C.fog_fragment = `#if defined( USE_FOG ) && defined( CAMPUS_LIT )\nfloat vFogDepth = vViewPosition.z;\n#endif\n${C.fog_fragment}`;
 }
 
-const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uBounce', 'uFold'];
+const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uFold'];
 const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn'];
 
 /**

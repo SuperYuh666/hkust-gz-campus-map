@@ -8,6 +8,7 @@
 //                          label occlusion and the sky-visibility bake all use these prisms, never the detailed meshes
 import * as THREE from 'three';
 import { Mesher } from '../build/mesher.js';
+import { thinOut } from '../build/divide.js';
 import { surfaceMaterial } from '../materials/surfaces.js';
 import { glassMaterial, clearMaterial } from '../materials/glass.js';
 import { SpatialGrid, bbox, pointInRing, ringArea } from '../geo-utils.js';
@@ -56,6 +57,7 @@ export class Campus {
     this.lettering = new Lettering(this); // text on buildings and grounds, made into one mesh at the end
     this.occluder = new Mesher();
     this.parts = new Map();
+    this.pieces = []; // every mesh made from them
     this.groups = {};
     for (const g of ['ground', 'buildings', 'water', 'trees', 'details', 'lamps']) { this.groups[g] = new THREE.Group(); this.groups[g].matrixAutoUpdate = false; scene.add(this.groups[g]); }
     this.pickMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -85,10 +87,11 @@ export class Campus {
     const mats = this.materialsFor(p.key);
     for (const [w, mat] of [[p.M, mats.surface], [p.G, mats.glass], [p.T, mats.clear]]) {
       if (w.empty) continue;
-      const m = w.mesh(mat, { cast: w !== p.T && p.cast !== false, name: `${p.key || 'site'}${p.slot ? `:${p.slot}` : ''}` });
-      this.groups[p.group].add(m);
-      p.meshes.push(m);
-      if (p.key) this.register(p.key, m, { bounds: p.bounds !== false });
+      for (const m of w.meshes(mat, { cast: w !== p.T && p.cast !== false, name: `${p.key || 'site'}${p.slot ? `:${p.slot}` : ''}` })) {
+        this.groups[p.group].add(m);
+        p.meshes.push(m); this.pieces.push(m);
+        if (p.key) this.register(p.key, m, { bounds: p.bounds !== false });
+      }
     }
     p.M = null; p.G = null; p.T = null;
     p.onMeshes?.(p.meshes);
@@ -98,6 +101,15 @@ export class Campus {
   flushAll() {
     for (const p of this.parts.values()) if (p.M) this.flush(p);
     this.lettering?.build();
+  }
+
+  /**
+   * Leave out what is finer than `share` of a pixel in this view, or (without a camera) finer than `share` metres.
+   * `px`: height of the picture in pixels.
+   */
+  thin(share, cam = null, px = 1) {
+    const k = cam ? (share * 2 * Math.tan((cam.fov * Math.PI) / 360)) / px : 0;
+    for (const { geometry: g } of this.pieces) thinOut(g, cam ? k * Math.max(0, g.boundingSphere.center.distanceTo(cam.position) - g.boundingSphere.radius) : share);
   }
 
   // ------------------------------------------------------------------ registry
