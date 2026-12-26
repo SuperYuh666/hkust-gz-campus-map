@@ -94,6 +94,7 @@ js/data/grass-map.js、road-tones.js、soil-map.js、track-map.js   草地、沥
 cs2/                       教学区的 CS2（Hammer）白模：生成、预览与 FBX / OBJ 导出，说明见 cs2/README.md
 tools/cs2/                 CS2 白模的无头导出与检查脚本（npm run export / walk / fbx / shots）
 AGENTS.md, CLAUDE.md       给编程 agent 的工作说明（CLAUDE.md 只是引用 AGENTS.md）
+tools/preload.mjs          把所有模块写进 index.html 的预加载清单（加、删或移动模块后运行一次）
 tools/overpass_query.overpassql   获取 OSM 数据所用的 Overpass 查询
 tools/extract_osm.py       将 Overpass JSON 转换为 js/data/campus-geo.js
 vendor/three/              three.js r188（MIT，未修改，含 VERSION.txt 校验信息）

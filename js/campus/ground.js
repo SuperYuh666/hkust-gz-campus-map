@@ -442,7 +442,7 @@ function greenness(C, x, y) {
   return d === null ? t : t + 0.2;
 }
 
-export function buildGround(C) {
+export function* buildGround(C) {
   const P = C.part('', 'ground'), M = P.M, R = riverGround(C);
   P.group = 'ground';
   grassTexture();
@@ -480,18 +480,7 @@ export function buildGround(C) {
   const channel = cw(channelRing());
   M.use(LAYER.STREWN, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE)], H.plaza, { ang: -0.45 });
   M.use(LAYER.PAVERS, GROUND.paving).cap(COURTS, [cw(DESCENT_HOLE)], H.plaza, { ang: -0.52 });
-  lawns(C, M);
-  yard(C, M);
-  meadow(C, M);
-  worksGround(C, M);
-  paving(C, M);
-  roads(C, M);
-  streets(C, M);
-  forecourts(C, M);
-  concreteRoads(C, M);
-  yards(C, M);
-  boulevard(C, M, H);
-  publicMarkings(C, M);
+  for (const part of [lawns, yard, meadow, worksGround, paving, roads, streets, forecourts, concreteRoads, yards, boulevard, publicMarkings]) { yield; part(C, M, H); }
   C.bays = []; // where cars may stand
   for (const b of BAYS) { bays(M, spline(b.line, { step: 3, straight: 99 }), b.d, b.w, '#e8e8e2', b.both); C.bays.push({ line: shiftLine(b.line, b.d / 2), w: b.d }); }
   { const own = YARD_ZONES.map(zone); for (const r of [...LANDSCAPE.hatching.map(([q]) => decodeRing(q)), ...HATCH]) if (!covered(r, own, 0.4)) hatching(M, r); }

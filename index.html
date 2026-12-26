@@ -9,9 +9,6 @@
   <meta name="color-scheme" content="light">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232a6fb8'/%3E%3Cstop offset='1' stop-color='%23174b86'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Crect x='12' y='31' width='11' height='21' rx='1.5' fill='%23fff'/%3E%3Crect x='26.5' y='18' width='11' height='34' rx='1.5' fill='%23fff'/%3E%3Crect x='41' y='26' width='11' height='26' rx='1.5' fill='%23fff' opacity='.85'/%3E%3Ccircle cx='47' cy='14' r='5.5' fill='%23f0b54a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="modulepreload" href="vendor/three/build/three.core.js">
-  <link rel="modulepreload" href="vendor/three/build/three.module.js">
-  <link rel="modulepreload" href="js/data/campus-geo.js">
   <script type="importmap">
     {
       "imports": {
@@ -20,6 +17,116 @@
       }
     }
   </script>
+  <!-- every module of the map, written by tools/preload.mjs -->
+  <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="vendor/three/build/three.module.js">
+  <link rel="modulepreload" href="vendor/three/addons/controls/OrbitControls.js">
+  <link rel="modulepreload" href="js/data/campus-geo.js">
+  <link rel="modulepreload" href="js/data/campus-info.js">
+  <link rel="modulepreload" href="js/campus/campus.js">
+  <link rel="modulepreload" href="js/campus/index.js">
+  <link rel="modulepreload" href="js/materials/surfaces.js">
+  <link rel="modulepreload" href="js/labels.js">
+  <link rel="modulepreload" href="js/ui.js">
+  <link rel="modulepreload" href="js/walk.js">
+  <link rel="modulepreload" href="js/geo-utils.js">
+  <link rel="modulepreload" href="js/effects.js">
+  <link rel="modulepreload" href="js/render/chunks.js">
+  <link rel="modulepreload" href="js/render/bake.js">
+  <link rel="modulepreload" href="js/render/lamps.js">
+  <link rel="modulepreload" href="js/render/blades.js">
+  <link rel="modulepreload" href="js/render/pipeline.js">
+  <link rel="modulepreload" href="js/render/sky.js">
+  <link rel="modulepreload" href="js/render/skyvis.js">
+  <link rel="modulepreload" href="js/render/relief.js">
+  <link rel="modulepreload" href="js/render/room.js">
+  <link rel="modulepreload" href="js/render/sun.js">
+  <link rel="modulepreload" href="js/render/warm.js">
+  <link rel="modulepreload" href="js/render/context.js">
+  <link rel="modulepreload" href="vendor/three/build/three.core.js">
+  <link rel="modulepreload" href="js/build/mesher.js">
+  <link rel="modulepreload" href="js/build/divide.js">
+  <link rel="modulepreload" href="js/materials/glass.js">
+  <link rel="modulepreload" href="js/materials/shine.js">
+  <link rel="modulepreload" href="js/build/letters.js">
+  <link rel="modulepreload" href="js/campus/ground.js">
+  <link rel="modulepreload" href="js/campus/water.js">
+  <link rel="modulepreload" href="js/campus/site.js">
+  <link rel="modulepreload" href="js/campus/works.js">
+  <link rel="modulepreload" href="js/campus/yards.js">
+  <link rel="modulepreload" href="js/campus/wings.js">
+  <link rel="modulepreload" href="js/campus/highbay.js">
+  <link rel="modulepreload" href="js/campus/hub.js">
+  <link rel="modulepreload" href="js/campus/garden.js">
+  <link rel="modulepreload" href="js/campus/library.js">
+  <link rel="modulepreload" href="js/campus/bridges.js">
+  <link rel="modulepreload" href="js/campus/admin.js">
+  <link rel="modulepreload" href="js/campus/uac.js">
+  <link rel="modulepreload" href="js/campus/plaza.js">
+  <link rel="modulepreload" href="js/campus/dorms.js">
+  <link rel="modulepreload" href="js/campus/street.js">
+  <link rel="modulepreload" href="js/campus/boulevard.js">
+  <link rel="modulepreload" href="js/campus/east.js">
+  <link rel="modulepreload" href="js/campus/bend.js">
+  <link rel="modulepreload" href="js/campus/west.js">
+  <link rel="modulepreload" href="js/campus/play.js">
+  <link rel="modulepreload" href="js/campus/sports.js">
+  <link rel="modulepreload" href="js/campus/faculty.js">
+  <link rel="modulepreload" href="js/campus/services.js">
+  <link rel="modulepreload" href="js/campus/surroundings.js">
+  <link rel="modulepreload" href="js/campus/props.js">
+  <link rel="modulepreload" href="js/campus/trees.js">
+  <link rel="modulepreload" href="js/materials/water.js">
+  <link rel="modulepreload" href="vendor/three/addons/lights/SunLight.js">
+  <link rel="modulepreload" href="vendor/three/addons/lights/SunLightShadow.js">
+  <link rel="modulepreload" href="js/materials/foliage.js">
+  <link rel="modulepreload" href="js/build/shape.js">
+  <link rel="modulepreload" href="js/campus/asphalt.js">
+  <link rel="modulepreload" href="js/data/landscape.js">
+  <link rel="modulepreload" href="js/data/park-plan.js">
+  <link rel="modulepreload" href="js/data/site-plan.js">
+  <link rel="modulepreload" href="js/campus/tones.js">
+  <link rel="modulepreload" href="js/campus/avenues.js">
+  <link rel="modulepreload" href="js/campus/turf.js">
+  <link rel="modulepreload" href="js/campus/garage.js">
+  <link rel="modulepreload" href="js/campus/ramps.js">
+  <link rel="modulepreload" href="js/data/yard-plan.js">
+  <link rel="modulepreload" href="js/data/court-plan.js">
+  <link rel="modulepreload" href="js/data/boulevard-plan.js">
+  <link rel="modulepreload" href="js/data/south-plan.js">
+  <link rel="modulepreload" href="js/data/wing-plan.js">
+  <link rel="modulepreload" href="js/data/bend-plan.js">
+  <link rel="modulepreload" href="js/campus/terrace.js">
+  <link rel="modulepreload" href="js/build/facade.js">
+  <link rel="modulepreload" href="js/data/east-plan.js">
+  <link rel="modulepreload" href="js/data/river-plan.js">
+  <link rel="modulepreload" href="js/data/west-plan.js">
+  <link rel="modulepreload" href="js/data/sports-plan.js">
+  <link rel="modulepreload" href="js/data/soil-map.js">
+  <link rel="modulepreload" href="js/data/track-map.js">
+  <link rel="modulepreload" href="js/data/works-plan.js">
+  <link rel="modulepreload" href="js/campus/wing-bays.js">
+  <link rel="modulepreload" href="js/campus/wing-ends.js">
+  <link rel="modulepreload" href="js/campus/wing-roofs.js">
+  <link rel="modulepreload" href="js/campus/courts.js">
+  <link rel="modulepreload" href="js/data/core-plan.js">
+  <link rel="modulepreload" href="js/data/walk-plan.js">
+  <link rel="modulepreload" href="js/campus/dorm-fronts.js">
+  <link rel="modulepreload" href="js/campus/dorm-roofs.js">
+  <link rel="modulepreload" href="js/data/dorm-plan.js">
+  <link rel="modulepreload" href="js/data/street-plan.js">
+  <link rel="modulepreload" href="js/data/play-plan.js">
+  <link rel="modulepreload" href="js/campus/gym.js">
+  <link rel="modulepreload" href="js/campus/plant.js">
+  <link rel="modulepreload" href="js/campus/faculty-fronts.js">
+  <link rel="modulepreload" href="js/campus/villas.js">
+  <link rel="modulepreload" href="js/data/faculty-plan.js">
+  <link rel="modulepreload" href="js/data/lamp-plan.js">
+  <link rel="modulepreload" href="js/build/tree.js">
+  <link rel="modulepreload" href="js/data/road-tones.js">
+  <link rel="modulepreload" href="js/data/grass-map.js">
+  <link rel="modulepreload" href="js/data/villa-plan.js">
+  <!-- /modules -->
 </head>
 <body class="loading">
   <!-- icon sprite (original line icons, 24 x 24) -->

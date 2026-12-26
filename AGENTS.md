@@ -19,6 +19,7 @@
   - CS2 里为游戏设计的部分（没有平面图的室内、加的门、调过的高度），写进 `cs2/README.md` 的“哪些是实测，哪些是为游戏设计的”。
 - **不要嵌入照片、卫星图或 3DGS 实景截图。** 几何和纹理全部程序生成。保留 OpenStreetMap 的 ODbL 署名。
 - `js/data/campus-geo.js` 由 `tools/extract_osm.py` 生成，不要手改。
+- 在 `js/` 里加、删或移动模块后，运行 `node tools/preload.mjs`，更新 `index.html` 里的预加载清单（漏了也能打开，只是慢一些）。
 - 网页地图的形状和位置以 3DGS 实景模型为准，数据在 `js/data/*-plan.js`、`landscape.js` 等文件里，开头写着方法、单位和精度；可以直接改。改完要和实景从同一角度对照着看。
 - `js/data/campus-info.js` 里的 `levels`、`height`、`type`、`osm` 会进入 CS2 白模，改了要重新导出；实景数出的层数写在 `floors`。
 - **查资料时：**

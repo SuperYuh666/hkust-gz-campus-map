@@ -4,7 +4,7 @@
 // arrays; each vertex carries a tint and the number of its layer, and texture coordinates are plain metres.
 // A whole building is therefore a single mesh and a single draw call, whatever it is made of.
 import * as THREE from 'three';
-import { bakeTexture } from '../render/bake.js';
+import { bakeSurf, bakeTexture } from '../render/bake.js';
 import { SHARED, campusLit, glow } from '../render/chunks.js';
 
 // tile: size of one repeat in metres · rough: multiplier · metal · bump: normal strength · macro: large-scale brightness variation ·
@@ -335,20 +335,6 @@ Surf surf(int id, vec2 uv) {
 }
 `;
 
-const ALBEDO_GLSL = `${SURF_GLSL}
-vec4 texel(vec2 uv) { Surf s = surf(uLayer, uv); return vec4(clamp(s.a * 0.72, 0.0, 1.0), s.o); }`; // ×0.72: headroom for values above 1
-
-const NORMAL_GLSL = `${SURF_GLSL}
-uniform float uSize;
-vec4 texel(vec2 uv) {
-  float e = 1.0 / uSize; vec2 t = TILE[uLayer];
-  Surf s = surf(uLayer, uv);
-  float hx = surf(uLayer, fract(uv + vec2(e, 0.0))).h - surf(uLayer, fract(uv - vec2(e, 0.0) + 1.0)).h;
-  float hy = surf(uLayer, fract(uv + vec2(0.0, e))).h - surf(uLayer, fract(uv - vec2(0.0, e) + 1.0)).h;
-  vec3 n = normalize(vec3(-hx / (2.0 * e * t.x), -hy / (2.0 * e * t.y), 1.0));
-  return vec4(n.xy * 0.5 + 0.5, clamp(s.r, 0.04, 1.0), n.z); // all three parts: in the smaller mip levels the mean normal is shorter where the relief is rougher
-}`;
-
 // What the eye sees from a few metres away: half a millimetre per texel's worth of grain, laid over the pattern close by.
 const FINE_GLSL = /* glsl */`
 uniform float uSize;
@@ -392,8 +378,8 @@ const uniforms = {
 };
 
 export function bakeSurfaces(renderer, { size = 512, aniso = 8 } = {}) {
-  uniforms.uSurfA.value = bakeTexture(renderer, ALBEDO_GLSL, { size, layers: N, srgb: true, aniso });
-  uniforms.uSurfN.value = bakeTexture(renderer, NORMAL_GLSL, { size, layers: N, aniso, uniforms: { uSize: { value: size } } });
+  const { colour, normal } = bakeSurf(renderer, SURF_GLSL, { size, tiles: TILE, aniso });
+  uniforms.uSurfA.value = colour; uniforms.uSurfN.value = normal;
   uniforms.uSurfF.value = bakeTexture(renderer, FINE_GLSL, { size, layers: Object.keys(FINE).length, aniso: 4, uniforms: { uSize: { value: size } } });
 }
 

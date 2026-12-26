@@ -221,16 +221,22 @@ export class Campus {
 
   animate(t) { for (const fn of this.tickers) fn(t); }
 
-  /** Run the build stages, giving the browser a frame now and then. `stages`: [[label, fn], …], `between`: called at these pauses. */
+  /**
+   * Run the build stages, giving the browser a frame now and then: most stages are far shorter than one, the long ones are generators that stop
+   * between their parts. `stages`: [[label, fn], …], `between`: called at these pauses.
+   */
   async build(stages, progress, between = null) {
     this.stageMs = {};
     let total = 0, shown = -1e9;
     for (let i = 0; i < stages.length; i++) {
       const [text, fn] = stages[i];
-      if (performance.now() - shown > 50) { progress?.(i / stages.length, text); await nextFrame(); between?.(); shown = performance.now(); } // most stages are far shorter than a frame
-      const t = performance.now();
-      fn(this);
-      const ms = performance.now() - t;
+      let ms = 0;
+      for (let parts = null, done = false; !done;) {
+        if (performance.now() - shown > 50) { progress?.(i / stages.length, text); await nextFrame(); between?.(); shown = performance.now(); }
+        const t = performance.now();
+        if (!parts) { parts = fn(this); done = !parts?.next; } else done = parts.next().done;
+        ms += performance.now() - t;
+      }
       this.stageMs[text] = Math.round(ms);
       total += ms;
     }
