@@ -181,9 +181,44 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0
   return m;
 }
 
+/** Layer bytes of see-through metalwork drawn on single sheets by the clear glass material: rows of bars (see BARS_GLSL). */
+export const OPEN = { BARS: 240, GRATE: 241, MESH: 242, RODS: 243 };
+
+// Bars far thinner than a pixel, without a triangle for any of them: a sheet through the middle of the railing asks how much of the
+// pixel its bars hide. Seen at a slant a flat bar shows its broad side, so it covers width + depth × slope; that stripe pattern is
+// integrated over the pixel exactly, which keeps it calm at every distance. Each kind has a row across u and one across v:
+// period, width and depth of the bars in metres.
+const BARS_GLSL = /* glsl */`
+const vec3 ROW[8] = vec3[8](
+  vec3(0.11, 0.012, 0.05), vec3(0.0),                    // balustrade of upright flat bars
+  vec3(0.10, 0.008, 0.012), vec3(0.05, 0.005, 0.03),     // grating
+  vec3(0.06, 0.004, 0.004), vec3(0.06, 0.004, 0.004),    // wire mesh
+  vec3(0.12, 0.018, 0.018), vec3(0.0));                  // round rods
+float rowOf(float x, float w, vec3 b, float slope) {
+  if (b.x == 0.0) return 0.0;
+  float L = min((b.y + b.z * slope) / b.x, 1.0);
+  vec2 q = (x + vec2(-0.5, 0.5) * w) / b.x + 0.5 * L, i = floor(q) * L + min(q - floor(q), L);
+  return (i.y - i.x) * b.x / w;
+}
+`;
+const BARS = /* glsl */`
+  vec4 bD = vec4(dFdx(vMuv), dFdy(vMuv)); vec3 bX = dFdx(vViewPosition), bY = dFdy(vViewPosition);
+  if (vOpa > 0.935) {
+    int bK = 2 * (int(vOpa * 255.0 + 0.5) - ${OPEN.BARS});
+    vec3 bV = normalize(vViewPosition), p2 = cross(bY, normal), p1 = cross(normal, bX);
+    vec3 bU = normalize(p2 * bD.x + p1 * bD.z), bW = normalize(p2 * bD.y + p1 * bD.w); // directions of u and v in the sheet
+    float bN = max(dot(bV, normal), 0.02), sU = dot(bV, bU) / bN, sW = dot(bV, bW) / bN;
+    float cU = rowOf(vMuv.x, length(bD.xz), ROW[bK], abs(sU)), cW = rowOf(vMuv.y, length(bD.yw), ROW[bK + 1], abs(sW));
+    diffuseColor = vec4(vTint, 1.0 - (1.0 - cU) * (1.0 - cW));
+    vec3 side = (cU >= cW ? bU * ROW[bK].z * sU / ROW[bK].y : bW * ROW[bK + 1].z * sW / max(ROW[bK + 1].y, 1e-4));
+    normal = normalize(normal + side); roughnessFactor = 0.5; // between the front edge and the broad side, as much as one sees of each
+  }
+`;
+
 /**
  * Clear glass for balustrades, canopies and shop fronts one can look through. The layer byte is the opacity (0: usual clear glass), for nets
- * and screens. `coated`: the front of a hall, blue-grey and mirroring from outside, hardly tinted from inside. `interior`: glass inside the hall.
+ * and screens, or a kind of open metalwork (OPEN). `coated`: the front of a hall, blue-grey and mirroring from outside, hardly tinted from
+ * inside. `interior`: glass inside the hall.
  */
 export function clearMaterial({ coated = false, interior = false } = {}) {
   // both faces in one go: three.js would otherwise draw every pane twice and look for its program again each time
@@ -194,11 +229,12 @@ export function clearMaterial({ coated = false, interior = false } = {}) {
     patch(shader) {
       shader.uniforms.uHighlight = hl;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nvarying vec3 vTint;\nvarying float vOpa;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vTint = aSurf.rgb * aSurf.rgb; vOpa = aSurf.a;');
+        .replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nvarying float vOpa;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vOpa = aSurf.a;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform vec3 uHighlight;\nvarying vec3 vTint;\nvarying float vOpa;')
+        .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\nuniform vec3 uHighlight;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nvarying float vOpa;\n${coated ? '' : BARS_GLSL}`)
         .replace('#include <color_fragment>', coated ? 'diffuseColor = gl_FrontFacing ? vec4(vec3(0.05, 0.065, 0.075), 0.5) : vec4(vec3(0.0), 0.1);' : 'diffuseColor.rgb = vTint; if (vOpa > 0.002) diffuseColor.a = vOpa;')
+        .replace('#include <normal_fragment_maps>', coated ? '' : BARS)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;');
       if (coated) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.specularColor = material.specularColorBlended = vec3(gl_FrontFacing ? 0.13 : 0.06);');
       // what glass mirrors is added in full to what it lets through

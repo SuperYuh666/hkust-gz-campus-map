@@ -17,7 +17,7 @@ export function buildWest(C) {
   for (const ring of W.PLATFORMS) { // planks in a frame, on posts in the bank, open towards the path
     const z = 0.12, [a, b, c, d] = ring, l = Math.hypot(c[0] - b[0], c[1] - b[1]);
     M.use(LAYER.TIMBER, '#8f7f7a').cap(ccw(ring), [], z, { ang: Math.atan2(b[1] - a[1], b[0] - a[0]) });
-    M.use(LAYER.PLAIN, '#cdbfae').sweep(ccw(ring), [[0.05, -0.22], [0.05, z + 0.05], [-0.13, z + 0.05], [-0.13, z - 0.02]], { closed: true });
+    M.use(LAYER.POWDER, '#cdbfae').sweep(ccw(ring), [[0.05, -0.22], [0.05, z + 0.05], [-0.13, z + 0.05], [-0.13, z - 0.02]], { closed: true });
     for (const p of along([a, b, c, d], 2.4, { inset: 0.3 })) M.use(LAYER.CONCRETE, '#a5a39b').cyl(p[0], p[1], C.groundAt(p[0], p[1]) - 0.4, -0.1, 0.13, 0.13, 10, { top: false });
     railing(P, [a, b, c, d], z + 0.05, { height: 1.05, color: '#c9bba6', post: l / Math.round(l / 1.6) });
     C.paved.push({ ring: ccw(ring), holes: [] });
@@ -25,7 +25,7 @@ export function buildWest(C) {
   for (const [p, q] of W.STEPS) for (const s of along([p, q], 0.62, { inset: 0.2 })) M.at(s[0], s[1], s[2], s[3], 0).use(LAYER.STONE, '#dedcd4', 0.06).box(-0.2, 0.2, -0.05, 0.05, -0.55, 0.55, BOTTOM);
   for (const [x, y, l, w, deg, h, wall, roof] of W.HUTS) {
     const F = M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), 0), a = l / 2, b = w / 2, o = h > 2 ? 0.12 : 0.03;
-    if (wall) F.use(LAYER.STUCCO, wall).box(-a, a, 0, h - 0.12, -b, b, TOP | BOTTOM); else for (const s of [-1, 1]) for (const t of [-1, 1]) F.use(LAYER.PLAIN, '#cfd2d0').box(s * (a - 0.2) - 0.07, s * (a - 0.2) + 0.07, 0, h - 0.12, t * (b - 0.2) - 0.07, t * (b - 0.2) + 0.07, TOP | BOTTOM);
+    if (wall) F.use(LAYER.STUCCO, wall).box(-a, a, 0, h - 0.12, -b, b, TOP | BOTTOM); else for (const s of [-1, 1]) for (const t of [-1, 1]) F.use(LAYER.POWDER, '#cfd2d0').box(s * (a - 0.2) - 0.07, s * (a - 0.2) + 0.07, 0, h - 0.12, t * (b - 0.2) - 0.07, t * (b - 0.2) + 0.07, TOP | BOTTOM);
     F.use(LAYER.SEAM, roof).box(-a - o, a + o, h - 0.14, h, -b - o, b + o);
     const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R), ring = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
     if (wall) C.solid('', ring, 0, h, { pick: false }); else C.paved.push({ ring, holes: [] });
@@ -39,16 +39,16 @@ export function buildWest(C) {
 /** Closed hall: metal cladding over a set-back base, boxes and an open slot with beams on the roof; long low roofs beside its yard and thin arcs in the lawn. */
 function hall(C, P) {
   const M = P.M, { ring, base, roof, top, foot, boxes, slot, sheds, arcs } = W.HALL, D = '#3f484d', [S, E, N, Q] = ring.map((p, i) => Face.between(P, p, ring[(i + 1) % 4]));
-  M.use(LAYER.CONCRETE, '#98a1a5').walls(base, -0.1, foot).use(LAYER.PLAIN, '#737b7f').cap(ring, [], foot, { up: false });
-  M.use(LAYER.SEAM, '#b7c2c9').walls(ring, foot, top - 0.3).use(LAYER.PLAIN, '#cad2d6').sweep(ring, [[0.05, top - 0.3], [0.05, top], [-0.35, top], [-0.35, roof]], { closed: true }).use(LAYER.SCREED, '#cbc9c4').cap(ring, [], roof);
+  M.use(LAYER.CONCRETE, '#98a1a5').walls(base, -0.1, foot).use(LAYER.POWDER, '#737b7f').cap(ring, [], foot, { up: false });
+  M.use(LAYER.SEAM, '#b7c2c9').walls(ring, foot, top - 0.3).use(LAYER.POWDER, '#cad2d6').sweep(ring, [[0.05, top - 0.3], [0.05, top], [-0.35, top], [-0.35, roof]], { closed: true }).use(LAYER.SCREED, '#cbc9c4').cap(ring, [], roof);
   Q.M.use(LAYER.SEAM, '#8d9fac').box(0, Q.len, -0.1, 10, -0.1, 0.06, BACK | BOTTOM); // the west side is closed down to the ground, its lower part darker
-  S.M.use(LAYER.PLAIN, D).box(35.6, 36.5, foot, top - 0.3, 0, 0.03, BACK).use(LAYER.PLAIN, '#a9b4bb').box(34.5, 40.6, 11, 12.3, 0, 1.3, BACK).use(LAYER.PLAIN, D).box(35, 36.4, 12.3, 14.4, 0, 0.05, BACK);
-  E.M.use(LAYER.PLAIN, D).box(24.2, 25, foot, top - 0.3, 0, 0.03, BACK); N.M.box(32.6, 33.4, foot, top - 0.3, 0, 0.03, BACK).box(6, 18, 1.2, 5, -1, -0.9, BACK).use(LAYER.CONCRETE, '#a9aeaf').box(5, 19, -0.1, 1.2, -1, 2.6, BACK | BOTTOM).use(LAYER.PLAIN, '#c5cdd2').box(5, 19, 5.2, 5.6, 0, 3, BACK);
-  M.use(LAYER.PLAIN, '#6f7b83').cap(slot, [], roof + 0.02); const F = Face.between(P, slot[1], slot[2]);
-  F.M.use(LAYER.PLAIN, '#c3cacd').box(0, F.len, roof, roof + 1.1, -0.2, 0.2, BOTTOM).box(0, F.len, roof, roof + 1.1, -6.6, -6.2, BOTTOM); for (let i = 0; i <= 11; i++) { const s = Math.min(F.len - 0.4, (i * F.len) / 11); F.M.box(s, s + 0.4, roof + 0.5, roof + 1.1, -6.2, -0.2, 0); }
-  for (const [x, y, l, w, h] of boxes) M.at(x, y, 0.9983, 0.0576, 0).use(LAYER.PANEL, '#dadbd7').box(-l / 2, l / 2 - 2.4, roof, h, -w / 2, w / 2, BOTTOM).use(LAYER.PLAIN, '#7e888d').box(l / 2 - 2.4, l / 2, roof, h - 0.5, -w / 2 + 0.6, w / 2 - 0.6, BOTTOM);
+  S.M.use(LAYER.POWDER, D).box(35.6, 36.5, foot, top - 0.3, 0, 0.03, BACK).use(LAYER.POWDER, '#a9b4bb').box(34.5, 40.6, 11, 12.3, 0, 1.3, BACK).use(LAYER.POWDER, D).box(35, 36.4, 12.3, 14.4, 0, 0.05, BACK);
+  E.M.use(LAYER.POWDER, D).box(24.2, 25, foot, top - 0.3, 0, 0.03, BACK); N.M.box(32.6, 33.4, foot, top - 0.3, 0, 0.03, BACK).box(6, 18, 1.2, 5, -1, -0.9, BACK).use(LAYER.CONCRETE, '#a9aeaf').box(5, 19, -0.1, 1.2, -1, 2.6, BACK | BOTTOM).use(LAYER.POWDER, '#c5cdd2').box(5, 19, 5.2, 5.6, 0, 3, BACK);
+  M.use(LAYER.POWDER, '#6f7b83').cap(slot, [], roof + 0.02); const F = Face.between(P, slot[1], slot[2]);
+  F.M.use(LAYER.POWDER, '#c3cacd').box(0, F.len, roof, roof + 1.1, -0.2, 0.2, BOTTOM).box(0, F.len, roof, roof + 1.1, -6.6, -6.2, BOTTOM); for (let i = 0; i <= 11; i++) { const s = Math.min(F.len - 0.4, (i * F.len) / 11); F.M.box(s, s + 0.4, roof + 0.5, roof + 1.1, -6.2, -0.2, 0); }
+  for (const [x, y, l, w, h] of boxes) M.at(x, y, 0.9983, 0.0576, 0).use(LAYER.PANEL, '#dadbd7').box(-l / 2, l / 2 - 2.4, roof, h, -w / 2, w / 2, BOTTOM).use(LAYER.POWDER, '#7e888d').box(l / 2 - 2.4, l / 2, roof, h - 0.5, -w / 2 + 0.6, w / 2 - 0.6, BOTTOM);
   C.solid('', ring, 0, top, { pick: false });
-  for (const [a, b, w, h, tone] of sheds) { const G = Face.between(P, a, b); G.M.use(LAYER.PANEL, '#a3afb8').box(0, G.len, -0.1, h - 0.25, -w / 2 + 0.25, w / 2 - 0.25, BOTTOM | TOP).use(LAYER.PLAIN, tone).box(-0.2, G.len + 0.2, h - 0.25, h, -w / 2, w / 2, 0); C.solid('', ccw([G.pt(0, -w / 2), G.pt(G.len, -w / 2), G.pt(G.len, w / 2), G.pt(0, w / 2)]), 0, h, { pick: false }); }
+  for (const [a, b, w, h, tone] of sheds) { const G = Face.between(P, a, b); G.M.use(LAYER.PANEL, '#a3afb8').box(0, G.len, -0.1, h - 0.25, -w / 2 + 0.25, w / 2 - 0.25, BOTTOM | TOP).use(LAYER.POWDER, tone).box(-0.2, G.len + 0.2, h - 0.25, h, -w / 2, w / 2, 0); C.solid('', ccw([G.pt(0, -w / 2), G.pt(G.len, -w / 2), G.pt(G.len, w / 2), G.pt(0, w / 2)]), 0, h, { pick: false }); }
   const [x, y, radii] = arcs; M.use(LAYER.POUR, '#d9d4c8'); for (const q of radii) M.sweep(ellipse(x, y, q, q, 0, 30, 78, 246), [[0.14, 0.02], [0.14, 0.13], [-0.14, 0.13], [-0.14, 0.02]], { caps: true });
 }
 
@@ -56,10 +56,10 @@ function hall(C, P) {
 function pavilion(C, P) {
   const M = P.M, { x, y, R, r, from, to, h, wedges } = W.PAVILION, at = (q, a) => [x + q * Math.cos(a * D2R), y + q * Math.sin(a * D2R)], n = 48, step = (to - from) / n;
   const part = (a, b, q0, q1) => { const l = Array.from({ length: b - a + 1 }, (_, i) => from + (a + i) * step); return [...l.map((g) => at(q1, g)), ...l.reverse().map((g) => at(q0, g))]; }, ring = part(0, n, r, R);
-  M.use(LAYER.PLAIN, '#e4e7e7').walls(ring, -0.1, h).use(LAYER.PLAIN, '#aab1b3').sweep(ring, [[0.02, 2.56], [0.02, 2.66]], { closed: true });
-  M.use(LAYER.STUCCO, '#ecebe6').cap(ring, [], h - 0.12).use(LAYER.PLAIN, '#eef0ef').sweep(ring, [[0.07, h - 0.28], [0.07, h + 0.12], [-0.22, h + 0.12], [-0.22, h - 0.14]], { closed: true });
+  M.use(LAYER.POWDER, '#e4e7e7').walls(ring, -0.1, h).use(LAYER.POWDER, '#aab1b3').sweep(ring, [[0.02, 2.56], [0.02, 2.66]], { closed: true });
+  M.use(LAYER.STUCCO, '#ecebe6').cap(ring, [], h - 0.12).use(LAYER.POWDER, '#eef0ef').sweep(ring, [[0.07, h - 0.28], [0.07, h + 0.12], [-0.22, h + 0.12], [-0.22, h - 0.14]], { closed: true });
   M.use(LAYER.STUCCO, '#bdbdb7').cap(part(0, n / wedges, r + 0.25, R - 0.25), [], h - 0.1); // one wedge is greyer
-  M.use(LAYER.PLAIN, '#b7bbb9'); for (let i = 1; i < wedges; i++) { const a = from + ((to - from) * i) / wedges; M.sweep([at(r + 0.2, a), at(R - 0.2, a)], [[0.07, h - 0.12], [0.07, h - 0.03], [-0.07, h - 0.03], [-0.07, h - 0.12]], {}); }
+  M.use(LAYER.POWDER, '#b7bbb9'); for (let i = 1; i < wedges; i++) { const a = from + ((to - from) * i) / wedges; M.sweep([at(r + 0.2, a), at(R - 0.2, a)], [[0.07, h - 0.12], [0.07, h - 0.03], [-0.07, h - 0.03], [-0.07, h - 0.12]], {}); }
   C.solid('', ring, 0, h, { pick: false });
 }
 

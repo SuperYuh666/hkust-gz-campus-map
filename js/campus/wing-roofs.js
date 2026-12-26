@@ -51,7 +51,7 @@ export function roofs(C, w, P) {
   for (const [wd, deck, ...pts] of R.rust || []) Plant.rustStair(F, wd, deck, pts, under(pts));
   for (const [s, t, top] of R.cabins || []) Plant.cabinet(F, s, t, baseAt(s, t), top);
   for (const [wd, ...pts] of R.racks || []) Plant.pipeRack(F, wd, pts, under(pts));
-  for (const [r, h, c, ...pts] of R.pipes || []) { const b = under(pts); Plant.pipe(F, pts.map(([s, t]) => [s, t, b + h]), r, { color: PIPE[c], layer: c ? LAYER.PLAIN : LAYER.METAL, posts: 3, base: b, seg: r > 0.15 ? 10 : 7 }); }
+  for (const [r, h, c, ...pts] of R.pipes || []) { const b = under(pts); Plant.pipe(F, pts.map(([s, t]) => [s, t, b + h]), r, { color: PIPE[c], layer: c ? LAYER.POWDER : LAYER.GALV, posts: 3, base: b, seg: r > 0.15 ? 10 : 7 }); }
   for (const [a, b, c, d, kind] of R.lines || []) Plant.exhaustLine(F, [a, b], [c, d], baseAt((a + c) / 2, (b + d) / 2), kind);
   for (const pts of R.runs || []) Plant.exhaustRun(F, pts, under(pts));
   for (const r of R.units || []) (r[4] - box(r) > 5 ? Plant.hoods : Plant.chillers)(F, r, box(r));
@@ -61,7 +61,7 @@ export function roofs(C, w, P) {
   for (const [a, b, c, d, h] of R.hatches || []) { const z = box([a, b, c, d]); F.M.use(LAYER.STUCCO, '#cfd0cc').box(a, b, z, z + (h || 0.16), c, d, 0).use(LAYER.SCREED, '#7f817e').box(a + 0.12, b - 0.12, z + (h || 0.16), z + (h || 0.16) + 0.03, c + 0.12, d - 0.12, 0); }
   for (const [a, b, c, d, h, own] of R.boxes || []) {
     const z = box([a, b, c, d]);
-    F.M.use(LAYER.PANEL, own || '#dfe2e3').box(a, b, z + 0.15, z + h, c, d, 0).use(LAYER.PLAIN, '#a4acb1').box(a - 0.05, b + 0.05, z + h, z + h + 0.07, c - 0.05, d + 0.05, 0).use(LAYER.CONCRETE, '#b9b7b1').box(a - 0.1, b + 0.1, z, z + 0.15, c - 0.1, d + 0.1, 0);
+    F.M.use(LAYER.PANEL, own || '#dfe2e3').box(a, b, z + 0.15, z + h, c, d, 0).use(LAYER.ALU, '#a4acb1').box(a - 0.05, b + 0.05, z + h, z + h + 0.07, c - 0.05, d + 0.05, 0).use(LAYER.CONCRETE, '#b9b7b1').box(a - 0.1, b + 0.1, z, z + 0.15, c - 0.1, d + 0.1, 0);
     F.M.use(LAYER.LOUVER, '#8c959b').box(a + 0.2, Math.min(b - 0.2, a + 2.2), z + 0.5, z + h - 0.3, d, d + 0.04, 0);
   }
   for (const [s, t, H] of R.stacks || []) {

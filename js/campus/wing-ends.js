@@ -1,7 +1,7 @@
 // The two ends of the academic wings. Towards the garden: dark glass boxes, one per storey, shifted sideways against each
 // other and stepping back, with planted ledges and sun shades; on the hub side pairs of boxes hanging in front of a tall
 // dark wall. At the outer end: a hollow ribbed tower, the open stair and stacked balconies round the corner.
-import { LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, along, railing, hedge } from '../build/facade.js';
+import { LAYER, TONE, ROOM, OPEN, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, along, railing, hedge } from '../build/facade.js';
 import * as Plant from './plant.js';
 import { roomAttr } from '../materials/glass.js';
 import { LEVEL } from '../data/wing-plan.js';
@@ -9,16 +9,16 @@ import { ccw } from './campus.js';
 import { blank, corner } from './wing-bays.js';
 
 const COPING = 0.72; // width of the white coping round the roof
-const S = LEVEL.storey, DARK = '#687b8e', DARKER = '#5c6d7e', FIN = '#c3cbd2', RIM = '#ccd3d8'; // blue-grey glass, pale uprights and rims
+const S = LEVEL.storey, DARK = '#687b8e', DARKER = '#5c6d7e', FIN = '#bcc2c5', RIM = '#ccd3d8', SOFFIT = '#e2e2dd'; // blue-grey glass, pale uprights and rims
 const Z = LEVEL.floors, END = LEVEL.end, WALL = LEVEL.soffit, SLAB = LEVEL.slab;
 
 /** Straight stretch of dark glass with white uprights, a coping and a sill band. */
 export function pane(F, a, b, z0, z1, { step = 0.95, fin = 0.22, w = 0.06, tint = DARK, seed = 0, base = z0, cap = 0.14, sill = 0.14, t = 0, ends = true, lip = 0.26 } = {}) {
   if (b - a < 0.05) return;
   F.glass(a, b, z0, z1, t, { room: ROOM.CURTAIN, w: 4.4, sh: S, d: 8, base, tint, seed });
-  if (b - a > 0.5) fins(F.M.use(LAYER.PLAIN, FIN), a, b, z0, z1, t, t + fin, { step, w, ends });
-  if (cap) F.M.use(LAYER.PLAIN, TONE.slab).box(a - 0.04, b + 0.04, z1, z1 + cap, t - lip, t + fin + 0.03, 0);
-  if (sill) F.M.use(LAYER.PLAIN, RIM).box(a - 0.04, b + 0.04, z0 - sill, z0, t - 0.3, t + fin + 0.03, BACK);
+  if (b - a > 0.5) fins(F.M.use(LAYER.ALU, FIN), a, b, z0, z1, t, t + fin, { step, w, ends });
+  if (cap) F.M.use(LAYER.POWDER, TONE.slab).box(a - 0.04, b + 0.04, z1, z1 + cap, t - lip, t + fin + 0.03, 0);
+  if (sill) F.M.use(LAYER.POWDER, RIM).box(a - 0.04, b + 0.04, z0 - sill, z0, t - 0.3, t + fin + 0.03, BACK);
 }
 
 /** Glass box [s0, s1] x [t0, t1] standing out from a wall: `faces` names its glazed sides (g garden, o outer end, m -t, p +t). */
@@ -28,7 +28,7 @@ function glassBox(w, P, [s0, s1, t0, t1], z0, z1, faces, { seed = 0, base = z0, 
     pane(F, 0, F.len, z0, z1, { seed: seed + f.charCodeAt(0) % 7, base, step, lip });
   }
   const ring = w.rect(s0, s1, t0, t1);
-  P.M.use(LAYER.PLAIN, '#c9cfd1').cap(ring, [], z0 - 0.13, { up: false });
+  P.M.use(LAYER.PANEL, SOFFIT).cap(ring, [], z0 - 0.13, { up: false });
   P.M.use(LAYER.SCREED, TONE.roof).cap(ring, [], roof ?? z1 - 0.02);
 }
 
@@ -36,7 +36,7 @@ function glassBox(w, P, [s0, s1, t0, t1], z0, z1, faces, { seed = 0, base = z0, 
 function roofRail(w, P, [s0, s1, t0, t1], h, sg, open = '') {
   const o = sg > 0 ? t1 - 0.12 : t0 + 0.12, i = sg > 0 ? t0 : t1, a = s0 + 0.12, b = s1 - 0.12;
   const path = [...(open.includes('g') ? [] : [w.pt(a, i)]), w.pt(a, o), w.pt(b, o), ...(open.includes('o') ? [] : [w.pt(b, i)])];
-  railing(P, sg > 0 ? path.slice().reverse() : path, h, { height: 1.1, post: 1.6 });
+  railing(P, sg > 0 ? path.slice().reverse() : path, h, { height: 1.1, post: 1.6, fill: 'bars' });
 }
 
 // ------------------------------------------------------------------ garden end
@@ -48,26 +48,27 @@ export function gardenEnd(C, w, up, low) {
   Z.forEach((z, k) => {
     const [a, b] = range(k), z0 = z + 0.14, z1 = k < last ? Z[k + 1] + 0.05 : END - 0.14, line = path(k, 0, a, b);
     up.G.use(0, DARK).roomType(roomAttr(ROOM.CURTAIN, 5, S, 8, (k * 5 + w.seed) & 15)).sweep(line, [[0, z0], [0, z1]], { smooth: true, u0: w.seed * 13 });
-    M.use(LAYER.PLAIN, FIN);
+    M.use(LAYER.ALU, FIN);
     for (const p of along(line, 0.92)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.025, 0.025, z0, z1, 0, 0.25, BACK | TOP | BOTTOM);
-    M.use(LAYER.PLAIN, TONE.slab).sweep(line, [[0.27, z1], [0.27, z1 + 0.14], [k < last ? -0.2 : -COPING, z1 + 0.14], [k < last ? -0.2 : -COPING, z1]], { caps: true });
-    M.use(LAYER.PLAIN, RIM).sweep(line, [[-0.3, z0 - 0.14], [0.26, z0 - 0.14], [0.26, z0], [0, z0]], { caps: true });
-    if (k === last) M.use(LAYER.PLAIN, '#77848f').sweep(line, [[0.03, z1 - 1.5], [0.03, z1]]); // edge of the roof slab behind the top panes
-    // sun shade in front of the upper third: translucent white panels on brackets, falling slightly outwards
+    M.use(LAYER.POWDER, TONE.slab).sweep(line, [[0.27, z1], [0.27, z1 + 0.14], [k < last ? -0.2 : -COPING, z1 + 0.14], [k < last ? -0.2 : -COPING, z1]], { caps: true });
+    M.use(LAYER.POWDER, RIM).sweep(line, [[-0.3, z0 - 0.14], [0.26, z0 - 0.14], [0.26, z0], [0, z0]], { caps: true });
+    if (k === last) M.use(LAYER.POWDER, '#77848f').sweep(line, [[0.03, z1 - 1.5], [0.03, z1]]); // edge of the roof slab behind the top panes
+    // sun shade in front of the upper third: white grating between two rails on brackets, falling slightly outwards
     const cut = path(k, 0, a + 1.2, b - 1.2), hs = z + 3.72, from = M.nv;
-    M.use(LAYER.PLAIN, '#f3f8fc').sweep(cut, [[0.42, hs], [2.05, hs - 0.26], [2.05, hs - 0.2], [0.42, hs + 0.06], [0.42, hs]], { caps: true }).lit(from);
-    M.use(LAYER.PLAIN, '#dfe7ec').sweep(cut, [[2.04, hs - 0.34], [2.09, hs - 0.34], [2.09, hs - 0.17], [2.04, hs - 0.17]]).lit(from);
-    for (const p of along(cut, 1.84)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#a9b5bd').quad([-0.03, hs - 0.02, 0.05], [0.03, hs - 0.02, 0.05], [0.03, hs - 0.3, 2.04], [-0.03, hs - 0.3, 2.04]).box(-0.022, 0.022, hs + 0.055, hs + 0.085, 0.42, 0.5, BACK | BOTTOM).quad([-0.02, hs - 0.18, 2.06], [0.02, hs - 0.18, 2.06], [0.02, hs + 0.08, 0.42], [-0.02, hs + 0.08, 0.42]);
+    up.T.use(OPEN.GRATE, '#e6eaec').sweep(cut, [[2.05, hs - 0.23], [0.42, hs + 0.03]], {});
+    M.use(LAYER.POWDER, '#e2e7ea').sweep(cut, [[0.4, hs - 0.02], [0.46, hs - 0.02], [0.46, hs + 0.05], [0.4, hs + 0.05], [0.4, hs - 0.02]], {}).lit(from);
+    M.use(LAYER.POWDER, '#dfe7ec').sweep(cut, [[2.04, hs - 0.34], [2.09, hs - 0.34], [2.09, hs - 0.17], [2.04, hs - 0.17]]).lit(from);
+    for (const p of along(cut, 1.84)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#a9b5bd').quad([-0.03, hs - 0.02, 0.05], [0.03, hs - 0.02, 0.05], [0.03, hs - 0.3, 2.04], [-0.03, hs - 0.3, 2.04]).box(-0.022, 0.022, hs + 0.055, hs + 0.085, 0.42, 0.5, BACK | BOTTOM).quad([-0.02, hs - 0.18, 2.06], [0.02, hs - 0.18, 2.06], [0.02, hs + 0.08, 0.42], [-0.02, hs + 0.08, 0.42]);
     // the storey's floor over what steps back below it, and the ledge in front of the next one
     // (beside the hub the gap between the two pairs of boxes stays open down to the ground)
     const hs0 = hub?.side, hg = hub?.gap[2], deep = (t) => w.pt(w.frontAt(k, hs0 < 0 ? a : b) + 6.5, t);
     const inner = !hub ? path(k, 9.5, a, b).reverse() : hs0 < 0 ? [...path(k, 9.5, hg, b).reverse(), deep(hg), deep(a)] : [deep(b), deep(hg), ...path(k, 9.5, a, hg).reverse()], ring = [...line, ...inner];
-    M.use(LAYER.PLAIN, '#c9cfd1').cap(ring, [], z0 - 0.135, { up: false });
+    M.use(LAYER.PANEL, SOFFIT).cap(ring, [], z0 - 0.135, { up: false });
     if (k < last) {
       M.use(LAYER.SCREED, TONE.deck).cap(ring, [], z1 + 0.02);
       const nx = range(k + 1), a2 = Math.max(a, nx[0] - 0.4) + 0.2, b2 = Math.min(b, nx[1] + 0.4) - 0.2;
       hedge(C, up, path(k, 0, a2, b2), z1 + 0.03, z1 + 0.3, -1.1, -0.24, { size: 0.3, tufts: 2.1, color: '#4d6a38' });
-      for (const [p, q] of [[a, a2], [b2, b]]) if (q - p > 1.5) railing(up, path(k, 0, p + 0.1, q - 0.1), z1 + 0.14, { t: -0.1, height: 1.05, post: 1.5 }); // terrace beside the next storey
+      for (const [p, q] of [[a, a2], [b2, b]]) if (q - p > 1.5) railing(up, path(k, 0, p + 0.1, q - 0.1), z1 + 0.14, { t: -0.1, height: 1.05, post: 1.5, fill: 'bars' }); // terrace beside the next storey
     } else M.use(LAYER.SCREED, TONE.roof).cap(ring, [], w.roof + 0.006);
 
     // ---- sides
@@ -89,7 +90,7 @@ export function gardenEnd(C, w, up, low) {
         if (k < last) roofRail(w, up, box(y, q, e, n), z1 + 0.14, sg);
         const L = (w.link[0] === sg ? w.link : w.link2)[1] + 0.6;
         if (L > q) pane(F(q, L, B), 0, L - q, z0 - 0.14, z1 + 0.14, { seed: k + 6, base: z, cap: 0, sill: 0, step: 1.5 });
-        const e2 = w.across(up, 1, x, Math.min(n, T), Math.max(n, T)); e2.M.use(LAYER.PLAIN, TONE.frame).rect(0, e2.len, z0, z1, 0);
+        const e2 = w.across(up, 1, x, Math.min(n, T), Math.max(n, T)); e2.M.use(LAYER.POWDER, TONE.frame).rect(0, e2.len, z0, z1, 0);
       }
     }
   });
@@ -100,26 +101,26 @@ export function gardenEnd(C, w, up, low) {
       const round = [[f, t], [f, g], [r[0] + d, g], [r[0] + d, u], [r[1] - d, u], [r[1] - d, end - sg]].map(([s, q]) => w.pt(s, q));
       if (sg < 0) rail.unshift(...round.reverse()); else rail.push(...round);
     }
-    railing(up, rail, w.roof, { glass: false, post: 2.2, height: 1.2 });
+    railing(up, rail, w.roof, { fill: 'rails', post: 2.2, height: 1.2 });
   }
 
   // ---- white slab under the boxes: planted trough along its edge
   const [a, b] = front.odd, L0 = front.ledge - front.s[0], edge = (d, p = a - 0.35, q = b + 0.35) => path(0, L0 + d, p, q);
   const back = (sg) => (hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.4);
   const line = [w.pt(back(-1), a - 0.35), ...edge(0), w.pt(back(1), b + 0.35)];
-  up.M.use(LAYER.PANEL, TONE.white).sweep(line, [[0, WALL], [0, SLAB - 0.1]]).use(LAYER.PLAIN, TONE.slab).sweep(line, [[0, SLAB - 0.1], [0.05, SLAB - 0.1], [0.05, SLAB], [-0.2, SLAB], [-0.2, Z[0] - 0.3]]);
-  for (const p of along(edge(0), 1.55)) up.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#c5cacc').box(-0.012, 0.012, WALL, SLAB - 0.1, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
+  up.M.use(LAYER.PANEL, TONE.white).sweep(line, [[0, WALL], [0, SLAB - 0.1]]).use(LAYER.POWDER, TONE.slab).sweep(line, [[0, SLAB - 0.1], [0.05, SLAB - 0.1], [0.05, SLAB], [-0.2, SLAB], [-0.2, Z[0] - 0.3]]);
+  for (const p of along(edge(0), 1.55)) up.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#c5cacc').box(-0.012, 0.012, WALL, SLAB - 0.1, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
   const slabRing = [...line, w.pt(front.s[0] + 7.2, b - 1), w.pt(front.s[0] + 7.2, a + 1)];
-  up.M.use(LAYER.PLAIN, '#e4e7e7').cap(ccw(slabRing), [], WALL, { up: false }).use(LAYER.SCREED, TONE.deck).cap(ccw(slabRing), [], Z[0] - 0.12);
+  up.M.use(LAYER.PANEL, SOFFIT).cap(ccw(slabRing), [], WALL, { up: false }).use(LAYER.SCREED, TONE.deck).cap(ccw(slabRing), [], Z[0] - 0.12);
   hedge(C, up, edge(0, a + 0.6, b - 0.6), Z[0] - 0.1, Z[0] + 0.24, -1.05, -0.24, { size: 0.32, tufts: 1.7, color: '#4d6a38' });
 
   // ---- planted ledge below it
   const mid = front.mid || [front.ledge + 0.1, a + 3, b - 3], dm = mid[0] - front.s[0], ml = path(0, dm, mid[1], mid[2]), deep = L0 + 2.6 - dm;
   const mp = w.open ? up : low;
   mp.M.use(LAYER.PANEL, TONE.white).sweep(ml, [[-deep, 4.45], [0, 4.45], [0, 5.72], [-0.2, 5.72], [-0.2, 5.3], [-deep, 5.3]], { caps: true });
-  for (const p of along(ml, 1.55)) mp.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#c5cacc').box(-0.012, 0.012, 4.45, 5.7, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
+  for (const p of along(ml, 1.55)) mp.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#c5cacc').box(-0.012, 0.012, 4.45, 5.7, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
   hedge(C, mp, path(0, dm, mid[1] + 0.3, mid[2] - 0.3), 5.32, 5.95, -1.1, -0.24, { size: 0.42, tufts: 1.1 });
-  railing(mp, [w.pt(w.frontAt(0, mid[1]) + dm + deep - 0.4, mid[1] + 0.12), ...path(0, dm + 1.35, mid[1] + 0.12, mid[2] - 0.12), w.pt(w.frontAt(0, mid[2]) + dm + deep - 0.4, mid[2] - 0.12)], 5.3, { height: 1.25 });
+  railing(mp, [w.pt(w.frontAt(0, mid[1]) + dm + deep - 0.4, mid[1] + 0.12), ...path(0, dm + 1.35, mid[1] + 0.12, mid[2] - 0.12), w.pt(w.frontAt(0, mid[2]) + dm + deep - 0.4, mid[2] - 0.12)], 5.3, { height: 1.25, fill: 'bars' });
   baseGlass(C, w, low, path, L0);
 }
 
@@ -130,14 +131,14 @@ function baseGlass(C, w, P, path, L0) {
   const g = path(0, d, a, b);
   P.G.use(0, '#b9c8c8').roomType(roomAttr(ROOM.LOBBY, 6.5, 4.6, 12, 3)).sweep(g, [[0, 0.05], [0, 4.5]], { smooth: true });
   P.G.use(0, '#a9b8b9').roomType(roomAttr(ROOM.CURTAIN, 5, 3.8, 9, 7)).sweep(g, [[0, 5.3], [0, WALL]], { smooth: true });
-  M.use(LAYER.PLAIN, TONE.frame);
+  M.use(LAYER.POWDER, TONE.frame);
   for (const p of along(g, 1.5)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, 0, WALL, 0, 0.17, BACK | TOP | BOTTOM);
-  M.use(LAYER.PLAIN, TONE.white).sweep(g, [[-0.1, 4.45], [0.1, 4.45], [0.1, 5.35], [-0.1, 5.35]], {});
+  M.use(LAYER.POWDER, TONE.white).sweep(g, [[-0.1, 4.45], [0.1, 4.45], [0.1, 5.35], [-0.1, 5.35]], {});
   for (const sg of [-1, 1]) {
     const t = sg < 0 ? a : b, s0 = w.frontAt(0, t) + d, s1 = hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.6, F = w.side(P, sg, s0, s1, t);
     F.glass(0, F.len, 0.05, 4.5, 0, { room: ROOM.LOBBY, w: 4, sh: 4.6, d: 9, tint: '#b9c8c8' }); F.glass(0, F.len, 5.3, WALL, 0, { room: ROOM.CURTAIN, w: 4, sh: 3.8, d: 9, tint: '#a9b8b9' });
-    fins(F.M.use(LAYER.PLAIN, TONE.frame), 0, F.len, 0, WALL, 0, 0.15, { step: 1.5, w: 0.06, ends: true });
-    F.M.use(LAYER.PLAIN, TONE.white).box(0, F.len, 4.45, 5.35, -0.1, 0.1, BACK);
+    fins(F.M.use(LAYER.POWDER, TONE.frame), 0, F.len, 0, WALL, 0, 0.15, { step: 1.5, w: 0.06, ends: true });
+    F.M.use(LAYER.POWDER, TONE.white).box(0, F.len, 4.45, 5.35, -0.1, 0.1, BACK);
     if (hub && hub.side === sg) { const G = w.across(P, -1, s1, Math.min(t, hub.gap[2]), Math.max(t, hub.gap[2])); G.glass(0, G.len, 0.05, WALL, 0, { room: ROOM.CURTAIN, w: 4, sh: S, d: 8, base: 0.6, tint: DARKER }); }
   }
   const c = w.pt(front.ledge - 1.5, (a + b) / 2); C.lampSpots.push({ x: c[0], y: c[1], h: 4, r: 9, color: '#ffe4bd', power: 0.7 });
@@ -148,29 +149,29 @@ export function hubSide(C, w, up, low) {
   const { hub, front } = w, sg = hub.side, g = hub.gap[2], [p0, p1, pt] = hub.pier, s0 = front.s[0] + 3.2, s1 = w.open ? w.hallBack : front.s[0] + 7.2, F = (P, a, b, t) => w.side(P, sg, a, b, t);
   // from the ground to the roof; the lower part of W1 belongs to what the cutaway view keeps
   const T = F(up, s0, p0 + 0.3, g), D = F(low, s1, p0 + 0.3, g);
-  if (w.open) up.M.use(LAYER.PLAIN, '#c9cfd1').cap(w.rect(front.s[0] + 7, s1, Math.min(g, 0), Math.max(g, 0)), [], WALL - 0.004, { up: false });
+  if (w.open) up.M.use(LAYER.PANEL, SOFFIT).cap(w.rect(front.s[0] + 7, s1, Math.min(g, 0), Math.max(g, 0)), [], WALL - 0.004, { up: false });
   for (const [f, z0, z1] of [[D, 0.05, WALL], [T, WALL, END - 0.14]]) {
     f.glass(0, f.len, z0, z1, 0, { room: ROOM.CURTAIN, w: 4.5, sh: S, d: 8, base: 1, tint: DARKER, seed: 9 });
-    fins(f.M.use(LAYER.PLAIN, '#a3aeb6'), 0, f.len, z0, z1, 0, 0.12, { step: 1.5, w: 0.05, ends: true });
+    fins(f.M.use(LAYER.POWDER, '#a3aeb6'), 0, f.len, z0, z1, 0, 0.12, { step: 1.5, w: 0.05, ends: true });
   }
-  for (const z of [5.3, ...Z]) (z < WALL ? D : T).M.use(LAYER.PLAIN, '#8d979c').box(0, (z < WALL ? D : T).len, z - 0.04, z + 0.04, 0, 0.06, BACK);
-  for (const [x, y] of [[hub.gap[0] - COPING, hub.gap[1] + COPING], [hub.rear[1] - COPING, p0 + 0.3]]) T.M.use(LAYER.PLAIN, TONE.slab).box(...(sg > 0 ? [x - s0, y - s0] : [p0 + 0.3 - y, p0 + 0.3 - x]), END - 0.14, END, -COPING, 0.25, 0); // coping only where nothing is built in front
+  for (const z of [5.3, ...Z]) (z < WALL ? D : T).M.use(LAYER.POWDER, '#8d979c').box(0, (z < WALL ? D : T).len, z - 0.04, z + 0.04, 0, 0.06, BACK);
+  for (const [x, y] of [[hub.gap[0] - COPING, hub.gap[1] + COPING], [hub.rear[1] - COPING, p0 + 0.3]]) T.M.use(LAYER.POWDER, TONE.slab).box(...(sg > 0 ? [x - s0, y - s0] : [p0 + 0.3 - y, p0 + 0.3 - x]), END - 0.14, END, -COPING, 0.25, 0); // coping only where nothing is built in front
   if (hub.blades) { // shades along the outer side of the rear box
     const [a, b, t0, t1] = hub.blades;
-    for (const z of [14.6, 19.6, 24.6, 29.6]) up.M.use(LAYER.PLAIN, '#e9eef1').at(...w.pt(0, 0), w.ux, w.uy, 0).box(a, b, z, z + 0.09, Math.min(t0, t1), Math.max(t0, t1), 0);
+    for (const z of [14.6, 19.6, 24.6, 29.6]) up.M.use(LAYER.POWDER, '#e9eef1').at(...w.pt(0, 0), w.ux, w.uy, 0).box(a, b, z, z + 0.09, Math.min(t0, t1), Math.max(t0, t1), 0);
   }
   // pier with two strips of louvred slits
   const L = p1 - p0, P = F(up, p0, p1, pt), Q = F(low, p0, p1, pt), slits = [[0.13, 0.27], [0.74, 0.88]].map(([x, y]) => (sg > 0 ? [x * L, y * L] : [(1 - y) * L, (1 - x) * L]));
   for (const [f, z0, z1] of [[Q, 0, WALL], [P, WALL, LEVEL.pier]]) {
     f.M.use(LAYER.PANEL, TONE.pier).box(0, L, z0, z1, -4.5, 0, BOTTOM | (z1 < 12 ? TOP : 0));
-    fins(f.M.use(LAYER.PLAIN, TONE.white), 0, L, z0, z1, 0, 0.1, { step: L / 5, w: 0.09, ends: true });
+    fins(f.M.use(LAYER.POWDER, TONE.white), 0, L, z0, z1, 0, 0.1, { step: L / 5, w: 0.09, ends: true });
     for (const [x, y] of slits) {
-      f.M.use(LAYER.PLAIN, '#59646b').rect(x, y, Math.max(0.3, z0), z1 - (z1 > 12 ? 1.2 : 0), 0.012);
-      const m = f.M.use(LAYER.PLAIN, '#cfd5d8');
+      f.M.use(LAYER.GLOSS, '#4b565d').rect(x, y, Math.max(0.3, z0), z1 - (z1 > 12 ? 1.2 : 0), 0.012);
+      const m = f.M.use(LAYER.POWDER, '#cfd5d8');
       for (let z = Math.max(0.6, z0); z < z1 - 1.4; z += 0.62) m.box(x, y, z, z + 0.1, 0.012, 0.1, BACK | LEFT | RIGHT);
     }
   }
-  P.M.use(LAYER.PLAIN, TONE.slab).box(-0.05, L + 0.05, LEVEL.pier, LEVEL.pier + 0.12, -4.55, 0.12, BOTTOM);
+  P.M.use(LAYER.POWDER, TONE.slab).box(-0.05, L + 0.05, LEVEL.pier, LEVEL.pier + 0.12, -4.55, 0.12, BOTTOM);
 }
 
 // ------------------------------------------------------------------ outer end
@@ -181,7 +182,7 @@ export function outerEnd(C, w, P) {
   for (const [t, z0, z1] of e.panes || []) { // small windows in the outer wall
     const f = w.across(P, 1, e.tower[1], t - 0.85, t + 0.85);
     f.glass(0, f.len, z0, z1, 0.05, { room: ROOM.OFFICE, w: 3, sh: 3.4, d: 4, base: z0 - 0.9, tint: '#8d9aa0' });
-    f.M.use(LAYER.PLAIN, '#dfe4e6').box(-0.07, 0, z0 - 0.07, z1 + 0.07, 0, 0.16, BACK).box(f.len, f.len + 0.07, z0 - 0.07, z1 + 0.07, 0, 0.16, BACK).box(0, f.len, z1, z1 + 0.07, 0, 0.16, BACK).box(0, f.len, z0 - 0.07, z0, 0, 0.16, BACK).box(f.len / 2 - 0.03, f.len / 2 + 0.03, z0, z1, 0.05, 0.12, BACK | TOP | BOTTOM);
+    f.M.use(LAYER.POWDER, '#dfe4e6').box(-0.07, 0, z0 - 0.07, z1 + 0.07, 0, 0.16, BACK).box(f.len, f.len + 0.07, z0 - 0.07, z1 + 0.07, 0, 0.16, BACK).box(0, f.len, z1, z1 + 0.07, 0, 0.16, BACK).box(0, f.len, z0 - 0.07, z0, 0, 0.16, BACK).box(f.len / 2 - 0.03, f.len / 2 + 0.03, z0, z1, 0.05, 0.12, BACK | TOP | BOTTOM);
   }
   // stair core: closed white walls up to the top of the tower, open above the roof; the outer stair stands free in front of it
   const last = (e.shafts || []).reduce((a, q) => (!a || Math.abs(q[2] - t0) > Math.abs(a[2] - t0) ? q : a), null);
@@ -211,14 +212,14 @@ function shell(w, P, [s0, s1, t0, t1], top, { ribs = 1.35, floor = PIT, windows 
     for (const [a, b, h] of [[0, g0, top], [g0, g1, deck], [g1, F.len, top]]) {
       if (b - a < 0.05) continue;
       F.M.use(LAYER.PANEL, TONE.white).rect(a, b, z0, h, 0);
-      if (ribs) fins(F.M.use(LAYER.PLAIN, TONE.pier), a, b, z0, h, 0, 0.13, { step: ribs, w: 0.1, ends: true });
-      if (h === deck) { if (!gap[2]) F.M.use(LAYER.PLAIN, TONE.slab).box(a, b, h - 0.04, h + 0.08, -0.3, 0.1, BOTTOM); continue; }
+      if (ribs) fins(F.M.use(LAYER.POWDER, TONE.pier), a, b, z0, h, 0, 0.13, { step: ribs, w: 0.1, ends: true });
+      if (h === deck) { if (!gap[2]) F.M.use(LAYER.POWDER, TONE.slab).box(a, b, h - 0.04, h + 0.08, -0.3, 0.1, BOTTOM); continue; }
       F.M.use(LAYER.STUCCO, tone).box(a, b, top - floor, top, -0.36, -0.3, FRONT | LEFT | RIGHT | TOP | BOTTOM);
       if (a > 0 || b < F.len) F.M.use(LAYER.STUCCO, TONE.white).box(a, b, deck, top, -0.36, -0.01, FRONT | BACK | TOP | BOTTOM);
-      F.M.use(LAYER.PLAIN, TONE.slab).box(a - 0.03, b + 0.03, top - 0.02, top + 0.1, -0.38, 0.14, BOTTOM);
+      F.M.use(LAYER.POWDER, TONE.slab).box(a - 0.03, b + 0.03, top - 0.02, top + 0.1, -0.38, 0.14, BOTTOM);
     }
-    for (const h of [14, 23, 32]) if (h > z0 && h < top) F.M.use(LAYER.PLAIN, '#aab2b6').box(0, F.len, h, h + 0.04, 0, 0.02, BACK | LEFT | RIGHT);
-    if (windows && dir === 1 && F.len > 2.6) for (const h of [33.4, 36.6]) F.M.use(LAYER.PLAIN, '#a9b3b9').rect(F.len * 0.55, F.len * 0.55 + 1.1, h, h + 1.6, 0.015);
+    for (const h of [14, 23, 32]) if (h > z0 && h < top) F.M.use(LAYER.POWDER, '#aab2b6').box(0, F.len, h, h + 0.04, 0, 0.02, BACK | LEFT | RIGHT);
+    if (windows && dir === 1 && F.len > 2.6) for (const h of [33.4, 36.6]) F.M.use(LAYER.GLOSS, '#8b969d').rect(F.len * 0.55, F.len * 0.55 + 1.1, h, h + 1.6, 0.015);
   }
   P.M.use(LAYER.SCREED, tone).cap(w.rect(s0, s1, t0, t1), [], top - floor);
   if (gap && !gap[2]) P.M.use(LAYER.SCREED, TONE.roof).cap(w.rect(s0, s1 - 0.3, ...gap), [], deck);
@@ -237,29 +238,29 @@ function openTower(w, P, e, top) {
   const [s0, s1, t0, t1] = e.tower, d = 0.36, z = e.open, h0 = w.roof, G = (l, c) => P.M.at(...w.pt(0, 0), w.ux, w.uy, 0).use(l, c);
   for (const F of [w.across(P, 1, s1, t0, t1), w.side(P, 1, s0, s1, t1), w.side(P, -1, s0, s1, t0)]) {
     F.M.use(LAYER.PANEL, TONE.white).rect(0, F.len, LEVEL.first, top, 0);
-    fins(F.M.use(LAYER.PLAIN, TONE.pier), 0, F.len, LEVEL.first, top, 0, 0.13, { step: 1.35, w: 0.1, ends: true });
-    for (const h of [14, 23, 32]) F.M.use(LAYER.PLAIN, '#aab2b6').box(0, F.len, h, h + 0.04, 0, 0.02, BACK | LEFT | RIGHT);
+    fins(F.M.use(LAYER.POWDER, TONE.pier), 0, F.len, LEVEL.first, top, 0, 0.13, { step: 1.35, w: 0.1, ends: true });
+    for (const h of [14, 23, 32]) F.M.use(LAYER.POWDER, '#aab2b6').box(0, F.len, h, h + 0.04, 0, 0.02, BACK | LEFT | RIGHT);
   }
   // inside: plain walls with posts and rails
   for (const F of [w.across(P, -1, s1 - d, t0 + d, t1 - d), w.side(P, -1, s0, s1 - d, t1 - d), w.side(P, 1, s0, s1 - d, t0 + d)]) {
     F.M.use(LAYER.STUCCO, '#d3d8da').rect(0, F.len, h0, top, 0);
-    fins(F.M.use(LAYER.PLAIN, TONE.white), 0, F.len, z, top, 0, 0.26, { step: 2.7, w: 0.28 });
-    for (const h of [35, 37.7, top - 0.3]) F.M.use(LAYER.PLAIN, TONE.white).box(0, F.len, h, h + 0.3, 0, 0.26, BACK | LEFT | RIGHT);
+    fins(F.M.use(LAYER.POWDER, TONE.white), 0, F.len, z, top, 0, 0.26, { step: 2.7, w: 0.28 });
+    for (const h of [35, 37.7, top - 0.3]) F.M.use(LAYER.POWDER, TONE.white).box(0, F.len, h, h + 0.3, 0, 0.26, BACK | LEFT | RIGHT);
   }
-  G(LAYER.PLAIN, TONE.slab).box(s1 - d, s1 + 0.14, top, top + 0.12, t0 - 0.14, t1 + 0.14, BOTTOM);
-  for (const [a, b] of [[t0 - 0.14, t0 + d], [t1 - d, t1 + 0.14]]) G(LAYER.PLAIN, TONE.slab).box(s0 - 0.05, s1 - d, top, top + 0.12, a, b, BOTTOM).box(s0 - 0.05, s0, h0, top, a + 0.1, b - 0.1, RIGHT);
+  G(LAYER.POWDER, TONE.slab).box(s1 - d, s1 + 0.14, top, top + 0.12, t0 - 0.14, t1 + 0.14, BOTTOM);
+  for (const [a, b] of [[t0 - 0.14, t0 + d], [t1 - d, t1 + 0.14]]) G(LAYER.POWDER, TONE.slab).box(s0 - 0.05, s1 - d, top, top + 0.12, a, b, BOTTOM).box(s0 - 0.05, s0, h0, top, a + 0.1, b - 0.1, RIGHT);
   shell(w, P, [s0, s1 - 0.05, t0, t0 + 3.3], top + 0.02, { ribs: 0, base: h0, tone: e.pit });
   G(LAYER.STUCCO, TONE.white).box(s0 + 3.75, s0 + 4.15, top - PIT, top + 0.02, t0 + 0.3, t0 + 3, BOTTOM);
   // deck with a white balustrade over a dark glazed room
   const a = s0 - 1.4, t2 = t0 + 3.4;
   G(LAYER.SCREED, TONE.roof).box(a, s1 - d, z - 0.02, z, t2, t1 - d, BOTTOM | FRONT | BACK | LEFT | RIGHT);
-  G(LAYER.PLAIN, TONE.white).box(a, s1 - d, z - 0.55, z - 0.02, t2, t1 - d, 0).box(a, a + 0.12, z, z + 0.95, t2, t1 - d - 3.6, BOTTOM);
-  G(LAYER.PLAIN, '#dfe4e6').box(a + 0.02, a + 0.08, z + 1.08, z + 1.14, t2, t1 - d - 3.6, 0);
+  G(LAYER.POWDER, TONE.white).box(a, s1 - d, z - 0.55, z - 0.02, t2, t1 - d, 0).box(a, a + 0.12, z, z + 0.95, t2, t1 - d - 3.6, BOTTOM);
+  G(LAYER.POWDER, '#dfe4e6').box(a + 0.02, a + 0.08, z + 1.08, z + 1.14, t2, t1 - d - 3.6, 0);
   const R = w.across(P, -1, s0 + 0.4, t2, t1 - d);
-  R.M.use(LAYER.PLAIN, '#3f4b55').rect(0, R.len, h0, z - 0.55, 0); fins(R.M.use(LAYER.PLAIN, '#8f999f'), 0, R.len, h0, z - 0.55, 0, 0.1, { step: 1.4, w: 0.06 });
-  R.M.use(LAYER.PLAIN, '#dfe3e4').box(R.len * 0.3, R.len * 0.3 + 1.1, h0, h0 + 2.2, 0, 0.12, BACK | BOTTOM);
+  R.M.use(LAYER.GLOSS, '#3f4b55').rect(0, R.len, h0, z - 0.55, 0); fins(R.M.use(LAYER.POWDER, '#8f999f'), 0, R.len, h0, z - 0.55, 0, 0.1, { step: 1.4, w: 0.06 });
+  R.M.use(LAYER.POWDER, '#dfe3e4').box(R.len * 0.3, R.len * 0.3 + 1.1, h0, h0 + 2.2, 0, 0.12, BACK | BOTTOM);
   // two flights along the deck: up to a landing, back up to the deck
-  const m = (h0 + z) / 2, q0 = t1 - d - 0.3, q1 = q0 - 4.4, F = w.plan(P), step = (c, za, zb, ta, tb) => { const n = 16; for (let i = 0; i < n; i++) { const u = ta + ((tb - ta) * i) / n, v = ta + ((tb - ta) * (i + 1)) / n, h = za + ((zb - za) * (i + 1)) / n; F.M.use(LAYER.CONCRETE, '#d2d5d5').box(c, c + 1.05, h - 0.24, h, Math.min(u, v), Math.max(u, v), 0); } for (const x of [c, c + 1.02]) F.M.use(LAYER.PLAIN, TONE.white).quad([x, za, ta], [x, zb, tb], [x, zb + 1.05, tb], [x, za + 1.05, ta]).quad([x, zb, tb], [x, za, ta], [x, za + 1.05, ta], [x, zb + 1.05, tb]); };
+  const m = (h0 + z) / 2, q0 = t1 - d - 0.3, q1 = q0 - 4.4, F = w.plan(P), step = (c, za, zb, ta, tb) => { const n = 16; for (let i = 0; i < n; i++) { const u = ta + ((tb - ta) * i) / n, v = ta + ((tb - ta) * (i + 1)) / n, h = za + ((zb - za) * (i + 1)) / n; F.M.use(LAYER.CONCRETE, '#d2d5d5').box(c, c + 1.05, h - 0.24, h, Math.min(u, v), Math.max(u, v), 0); } for (const x of [c, c + 1.02]) F.M.use(LAYER.POWDER, TONE.white).quad([x, za, ta], [x, zb, tb], [x, zb + 1.05, tb], [x, za + 1.05, ta]).quad([x, zb, tb], [x, za, ta], [x, za + 1.05, ta], [x, zb + 1.05, tb]); };
   step(a - 2.3, h0, m, q0, q1); step(a - 1.15, m, z, q1, q0);
   F.M.use(LAYER.CONCRETE, '#d2d5d5').box(a - 2.3, a - 0.1, m - 0.24, m, q1 - 1.2, q1, 0).box(a - 1.15, a, z - 0.3, z, q0, q0 + 0.3, 0);
 }
@@ -284,7 +285,7 @@ function openStair(w, P, [s0, s1, t0, t1], last, core) {
     slab(F.M, 0, low, lo, low, -D + 0.1, -0.12, 0.2); slab(F.M, hi, z, L, z, -D + 0.1, -0.12, 0.2); // landings
     slab(F.M, lo, low, hi, z - 2 * R, -D + 0.1, mid - 0.1, 0.2); // back flight
     // white edge, grey railing and handrail along landing, flight, landing, and round the free end
-    const P1 = [[0, low], [lo, low], [hi, z], [L, z]], layers = [[LAYER.PLAIN, TONE.white, 0.06, 0.32, 0.14, 0], [LAYER.RIB, '#c9c9c7', 1.02, 0.96, 0.08, 0.04], [LAYER.PLAIN, '#dfe4e6', 1.08, 0.05, 0.1, 0.02]];
+    const P1 = [[0, low], [lo, low], [hi, z], [L, z]], layers = [[LAYER.POWDER, TONE.white, 0.06, 0.32, 0.14, 0], [LAYER.RIB, '#b6b6b4', 1.02, 0.96, 0.08, 0.04], [LAYER.POWDER, '#dfe4e6', 1.08, 0.05, 0.1, 0.02]];
     for (const [layer, tint, h, th, u0, u1] of layers) {
       F.M.use(layer, tint);
       for (let i = 1; i < 4; i++) { const [a, za] = P1[i - 1], [b, zb] = P1[i]; slab(F.M, a, za + h, b, zb + h, -u0, -u1, th); }
@@ -301,17 +302,17 @@ function balconies(P, path, w) {
     P.G.use(0, '#7f8d92').roomType(roomAttr(ROOM.OFFICE, 4, S, 6, i + 2)).sweep(path, [[-0.75, h0], [-0.75, h1]]);
     if (i) {
       M.use(LAYER.PANEL, TONE.white).sweep(path, [[-0.9, z - 1.15], [0.05, z - 1.15], [0.05, z + 0.72], [-0.2, z + 0.72], [-0.2, z + 1.0], [-0.9, z + 1.0]], { caps: true });
-      M.use(LAYER.PLAIN, '#e6eaeb').sweep(path, [[0.02, z + 1.06], [0.02, z + 1.12], [-0.05, z + 1.12], [-0.05, z + 1.06], [0.02, z + 1.06]], { caps: true });
+      M.use(LAYER.POWDER, '#e6eaeb').sweep(path, [[0.02, z + 1.06], [0.02, z + 1.12], [-0.05, z + 1.12], [-0.05, z + 1.06], [0.02, z + 1.06]], { caps: true });
     }
-    M.use(LAYER.PLAIN, TONE.frame);
+    M.use(LAYER.POWDER, TONE.frame);
     for (const p of along(path, 1.4)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.03, 0.03, h0, h1, -0.75, -0.6, BACK | TOP | BOTTOM);
     M.sweep(path, [[-0.7, h1 - 0.9], [-0.66, h1 - 0.9], [-0.66, h1 - 0.83], [-0.7, h1 - 0.83]]);
   });
   M.use(LAYER.PANEL, TONE.white).sweep(path, [[-0.9, w.top - 1.9], [0.05, w.top - 1.9], [0.05, w.top - 0.1], [-0.4, w.top - 0.1], [-0.4, w.roof]], { caps: true });
-  M.use(LAYER.PLAIN, TONE.slab).sweep(path, [[0.1, w.top - 0.1], [0.1, w.top], [-0.45, w.top], [-0.45, w.top - 0.1]], { caps: true });
+  M.use(LAYER.POWDER, TONE.slab).sweep(path, [[0.1, w.top - 0.1], [0.1, w.top], [-0.45, w.top], [-0.45, w.top - 0.1]], { caps: true });
   for (let i = 1; i < path.length - 1; i++) { // white posts at the corners
     const [a, p, b] = [path[i - 1], path[i], path[i + 1]], u = Math.hypot(p[0] - a[0], p[1] - a[1]), v = Math.hypot(b[0] - p[0], b[1] - p[1]), nx = (p[1] - a[1]) / u + (b[1] - p[1]) / v, ny = -(p[0] - a[0]) / u - (b[0] - p[0]) / v, k = 0.66 / Math.max(0.6, Math.hypot(nx, ny) ** 2 / 2);
-    M.use(LAYER.PLAIN, TONE.white).cyl(p[0] - nx * k, p[1] - ny * k, LEVEL.first, w.top - 1.9, 0.07, 0.07, 8, { top: false });
+    M.use(LAYER.POWDER, TONE.white).cyl(p[0] - nx * k, p[1] - ny * k, LEVEL.first, w.top - 1.9, 0.07, 0.07, 8, { top: false });
   }
 }
 

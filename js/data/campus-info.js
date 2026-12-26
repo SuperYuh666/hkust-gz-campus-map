@@ -68,10 +68,25 @@ export const SOURCES = {
     url: 'https://www.kpf.com/project/hkust-university-activity-center',
     note: '连接中央校区与高街；流线形体、绿化屋顶、中庭“室内街道”。',
   },
+  kpf_admin: {
+    title: 'KPF 项目页 · Administration Building',
+    url: 'https://www.kpf.com/project/hkust-administration-building',
+    note: '立面是以竹子为意象、带纹理的板材与玻璃窗。',
+  },
+  gdn_uac: {
+    title: 'Global Design News · HKUST(GZ) University Activity Center / KPF',
+    url: 'https://globaldesignnews.com/kohn-pedersen-fox-associates-have-completed-a-structure-incorporates-sweeping-organic-forms-that-harmonize-with-the-natural-terrain-of-the-campus',
+    note: '活动中心外墙的金属型材用专为项目研发的喷涂工艺，一层层叠出细微的色差。',
+  },
+  aalborg: {
+    title: 'Aalborg White · HKUST(GZ) GRC façade',
+    url: 'https://aalborgwhite.com/projects/hong-kong-university-science-and-technology-guangzhou-campuskpfgrc-facade',
+    note: '校园约 8,000 m² 的玻璃纤维增强混凝土（GRC）外墙板，自然米色、石材质感，部分为曲面；页面没有写明用在哪几栋楼。',
+  },
   arup: {
     title: 'Arup 项目页 · HKUST Guangzhou',
     url: 'https://www.arup.com/projects/hkust-guangzhou/',
-    note: '中央片区的八翼实验楼；24 小时图书馆；能源中心区域供冷与余热回收；三条河涌环绕。',
+    note: '外墙有异形玻璃纤维增强混凝土板、玻璃、铝和钢；中央片区的八翼实验楼；24 小时图书馆；能源中心区域供冷与余热回收；三条河涌环绕。',
   },
   bdc: {
     title: 'Building Design+Construction（2022-10-18）',
@@ -101,7 +116,7 @@ export const SOURCES = {
   kpf_photos: {
     title: 'KPF 项目照片与分期总图（仅作造型参考，未在本应用中使用或分发）',
     url: 'https://www.kpf.com/project/hkustgz',
-    note: '用来辨认翼楼遮阳板、中枢屋顶花园与鼓楼、图书馆立面等造型特征和材料。',
+    note: '用来辨认翼楼遮阳板、中枢屋顶花园与鼓楼、图书馆立面等造型特征，以及外墙、吊顶、栏杆的材料与色调。',
   },
   rbms_openday: {
     title: '中国教育在线（广东）· “红鸟拍档”未来技术学院冬季校园开放日通知（2024-12-17）',
@@ -148,7 +163,7 @@ export const CATEGORIES = {
 };
 
 // `approx` texts shared by several entries.
-const WING_APPROX = '按 3DGS 实景模型测绘（轮廓约 ±0.3 m，标高约 ±0.2 m）：首层裙楼上有约 5.4 m 高的平台，约 11 m 处是白色大挑板，其上每层 5 m，屋面约 31 m（中新网：单体最高约 31.5 m），女儿墙约 32.6 m，外端的楼梯塔高约 40 m；屋面以上还有机房、冷却塔与风管，所以“建模高度”比屋面高。“6 层”来自 OSM，与实景一致；OSM 的轮廓比实景偏东约 6.5 m，这里按实景放置。相邻翼楼之间（W1–W2、W2–W3、E1–E2、E2–E3）的露天白色连桥在四层楼面高度（约 16 m）。屋顶的大件设备按实景摆放；小件设备、窗后的房间与夜间灯光为示意；W2、W3、E1–E3 裙楼上被树木和平台挡住的门窗为推断。';
+const WING_APPROX = '按 3DGS 实景模型测绘（轮廓约 ±0.3 m，标高约 ±0.2 m）：首层裙楼上有约 5.4 m 高的平台，约 11 m 处是白色大挑板，其上每层 5 m，屋面约 31 m（中新网：单体最高约 31.5 m），女儿墙约 32.6 m，外端的楼梯塔高约 40 m；屋面以上还有机房、冷却塔与风管，所以“建模高度”比屋面高。“6 层”来自 OSM，与实景一致；OSM 的轮廓比实景偏东约 6.5 m，这里按实景放置。相邻翼楼之间（W1–W2、W2–W3、E1–E2、E2–E3）的露天白色连桥在四层楼面高度（约 16 m）。屋顶的大件设备按实景摆放；小件设备、窗后的房间与夜间灯光为示意；W2、W3、E1–E3 裙楼上被树木和平台挡住的门窗为推断。材料依 KPF 照片：白色烤漆金属与板材、银灰色铝窗棂、悬挑玻璃盒底面的方格板、扁钢栏杆、白色遮阳格栅，通高玻璃隔间里有青绿色的背漆玻璃；色调从照片估计。';
 const LINK_APPROX = '按 3DGS 实景模型测绘（约 ±0.3 m）：玻璃体，屋面与女儿墙和翼楼同高（约 32 m），两侧平台与庭院也按实景描绘；OSM 的轮廓比实景偏东约 6.5 m。玻璃分格的细部与室内为示意。';
 const DORM_APPROX = '轮廓、各段屋面高度、屋顶设备与立面上每根墙垛、每组阳台的位置，都按 3DGS 实景模型测绘（轮廓约 ±0.3 m，高度约 ±0.5 m，立面约 ±0.2 m）；层数按实景立面上的楼层线数出；名称来自 OSM。阳台门、空调外机、屋顶阀门与小风管为示意，首层店铺的招牌留空。“建模高度”算到屋顶楼梯塔或设备间的顶面。';
 const DORM_BLURRED = `${DORM_APPROX}南端在实景中较模糊，那里的立面节奏把握较小。`;
@@ -165,7 +180,7 @@ export const FEATURES = [
     zh: 'W1 教学科研楼', en: 'Academic Building W1 (West Wing)',
     desc: '学术与科研中枢西侧四座翼楼中最南的一座。中枢由八座科研翼楼、椭圆形展馆与两条学术连廊组成（KPF），翼楼之间以遮阳连廊相连（BD+C）。楼内有未来技术学院的红鸟学创空间：首层是展示厅“嗨呗天地（High Bay）”（另见单独条目），4–6 层是红鸟学创大教室。',
     facts: ['智慧教室：W1-101、W1-102、W1-201、W1-202、W1-222 等（信息技术部通知）', '红鸟学创大教室：W1 4–6F（学院页面）；多媒体工坊：W1-6F 621C/G/H（分布地图）', '层数：6 层（OSM）'],
-    src: ['osm', 'kpf', 'bdc', 'itd', 'rbms_cft', 'rbms_openday', 'chinanews', 'archdaily', 'esri', 'gs_tour'], approx: WING_APPROX,
+    src: ['osm', 'kpf', 'bdc', 'itd', 'rbms_cft', 'rbms_openday', 'chinanews', 'archdaily', 'esri', 'gs_tour', 'kpf_photos'], approx: WING_APPROX,
   },
   {
     key: 'HIGHBAY', host: 'W1', cutaway: true, cat: 'academic', type: 'interior', label: 3, labelText: '嗨呗天地',
@@ -180,49 +195,49 @@ export const FEATURES = [
     zh: 'W2 教学科研楼', en: 'Academic Building W2 (West Wing)',
     desc: '西侧翼楼。据实验室名录：2 层为教学空间（Teaching & Learning），3 层为智能服务机器人研究院（IISR）与先进增材制造实验室（AAM Lab），4 层为 Air Lab，6 层为 BEST Lab（与 W3 共用）。',
     facts: ['智慧教室：W2-101、W2-201、W2-202', '红鸟学创空间工坊：W2 102 精密测量与电气电子工坊，W2 221 计算机工坊（分布地图）', '层数：6 层（OSM）'],
-    src: ['osm', 'labs', 'itd', 'rbms_cft', 'chinanews', 'archdaily', 'esri', 'gs_tour'], approx: WING_APPROX,
+    src: ['osm', 'labs', 'itd', 'rbms_cft', 'chinanews', 'archdaily', 'esri', 'gs_tour', 'kpf_photos'], approx: WING_APPROX,
   },
   {
     key: 'W3', osm: [1098450398], code: 'W3', cat: 'academic', type: 'wing', levels: 6, height: 31.5, label: 1,
     zh: 'W3 教学科研楼', en: 'Academic Building W3 (West Wing)',
     desc: '西侧翼楼。先进材料学域办公室位于 W3-222；4 层有绿色电子材料实验室（GeM）与微系统异构集成与封装中心（CHIP）；6 层有量子科学与技术中心；W3 与 W4 之间设有首层高大空间实验室（High Bay）。',
     facts: ['W3-222：先进材料学域办公室（AMAT 页面）', 'W3–W4 首层 High Bay：跨海工程、先进混合制造实验室（实验室名录）', '红鸟学创空间工坊：W3 101 材料制备工坊（分布地图）'],
-    src: ['osm', 'amat', 'labs', 'rbms_cft', 'chinanews', 'archdaily', 'esri', 'gs_tour'], approx: WING_APPROX,
+    src: ['osm', 'amat', 'labs', 'rbms_cft', 'chinanews', 'archdaily', 'esri', 'gs_tour', 'kpf_photos'], approx: WING_APPROX,
   },
   {
     key: 'W4', osm: [1098450397], code: 'W4', cat: 'academic', type: 'wing', levels: 6, height: 31.5, label: 1,
     zh: 'W4 教学科研楼', en: 'Academic Building W4 (West Wing)',
     desc: '西侧最北的翼楼，紧邻图书馆。图书馆 2 层设有东、西连廊入口；W4（及 E4）二层靠近连廊入口处设有图书馆自助储物柜。与 W3 共用首层高大空间实验室。',
     facts: ['智慧教室：W4-101、W4-102、W4-201、W4-202', '层数：6 层（OSM）'],
-    src: ['osm', 'lib', 'labs', 'itd', 'archdaily', 'esri', 'gs_tour', 'chinanews'], approx: WING_APPROX,
+    src: ['osm', 'lib', 'labs', 'itd', 'archdaily', 'esri', 'gs_tour', 'chinanews', 'kpf_photos'], approx: WING_APPROX,
   },
   {
     key: 'E1', osm: [1098450389], code: 'E1', cat: 'academic', type: 'wing', levels: 6, height: 31.5, label: 1,
     zh: 'E1 教学科研楼', en: 'Academic Building E1 (East Wing)',
     desc: '学术与科研中枢东侧最南的翼楼，靠近大学活动中心。据实验室名录：3 层 AI+ Lab，4 层 DOIT，5 层大数据研究院（广州）（BDI）。首、二层有多间智慧教室。',
     facts: ['智慧教室：E1-101、E1-102、E1-122、E1-134、E1-147、E1-149、E1-150、E1-201、E1-202 等', '层数：6 层（OSM）'],
-    src: ['osm', 'labs', 'itd', 'chinanews', 'archdaily', 'esri', 'gs_tour'], approx: WING_APPROX,
+    src: ['osm', 'labs', 'itd', 'chinanews', 'archdaily', 'esri', 'gs_tour', 'kpf_photos'], approx: WING_APPROX,
   },
   {
     key: 'E2', osm: [1096049211], code: 'E2', cat: 'academic', type: 'wing', levels: 6, height: 31.5, label: 1,
     zh: 'E2 教学科研楼', en: 'Academic Building E2 (East Wing)',
     desc: '东侧翼楼。据实验室名录：3 层为计算媒体与艺术实验室（CMA），5 层有 IIDA Lab、Triple i Institute、MC2，6 层为 ICAC-IoT。',
     facts: ['智慧教室：E2-228', '红鸟学创空间工坊：E2 101 大型机械加工工坊（分布地图）', '层数：6 层（OSM）'],
-    src: ['osm', 'labs', 'itd', 'rbms_cft', 'archdaily', 'esri', 'gs_tour', 'chinanews'], approx: WING_APPROX,
+    src: ['osm', 'labs', 'itd', 'rbms_cft', 'archdaily', 'esri', 'gs_tour', 'chinanews', 'kpf_photos'], approx: WING_APPROX,
   },
   {
     key: 'E3', osm: [1096049213], code: 'E3', cat: 'academic', type: 'wing', levels: 6, height: 31.5, label: 1,
     zh: 'E3 教学科研楼', en: 'Academic Building E3 (East Wing)',
     desc: '东侧翼楼。据实验室名录：1 层为地球与环境系统研究设施（EESRF）及高大空间实验室（High Bay），2 层为教学空间，3–4 层为生物研究实验室。',
     facts: ['智慧教室：E3-105、E3-201、E3-202', '红鸟学创空间工坊：E3 101 木工模型与 3D 打印工坊（分布地图）', '层数：6 层（OSM）'],
-    src: ['osm', 'labs', 'itd', 'rbms_cft', 'archdaily', 'esri', 'gs_tour', 'chinanews'], approx: WING_APPROX,
+    src: ['osm', 'labs', 'itd', 'rbms_cft', 'archdaily', 'esri', 'gs_tour', 'chinanews', 'kpf_photos'], approx: WING_APPROX,
   },
   {
     key: 'E4', osm: [1096049212], code: 'E4', cat: 'academic', type: 'wing', levels: 6, height: 31.5, label: 1,
     zh: 'E4 教学科研楼', en: 'Academic Building E4 (East Wing)',
     desc: '东侧最北的翼楼，紧邻图书馆与中枢食堂。据实验室名录：1 层交通行为与安全实验室，2–3 层脑与智能研究院（BIRI），实验动物设施位于 1/4/5 层。二层靠近图书馆连廊入口处设有图书馆自助储物柜。',
     facts: ['智慧教室：E4-101、E4-102、E4-201、E4-202', '层数：6 层（OSM；OSM 的 20 m 高度值与层数不符，未采用）'],
-    src: ['osm', 'labs', 'lib', 'itd', 'archdaily', 'esri', 'gs_tour', 'chinanews'], approx: WING_APPROX,
+    src: ['osm', 'labs', 'lib', 'itd', 'archdaily', 'esri', 'gs_tour', 'chinanews', 'kpf_photos'], approx: WING_APPROX,
   },
   { key: 'LW1', osm: [1098450395], cat: 'academic', type: 'link', height: 31.5, label: 0, list: false,
     zh: '西侧学术连廊（W1–W2 之间）', en: 'West concourse link', desc: 'W1、W2 两座翼楼内端之间的连接体（OSM 无名称）。3DGS 实景模型显示它与翼楼同高，和两侧翼楼的内端连成一条通高的学术连廊（KPF 称中枢由椭圆形展馆、两条学术连廊与八座科研翼楼组成）。二层与中枢平台伸过来的连廊相接（3DGS 实景模型）。', src: ['osm', 'kpf', 'gs_tour'], approx: LINK_APPROX },
@@ -241,7 +256,7 @@ export const FEATURES = [
     zh: '中枢演讲厅与公共平台', en: 'Central Hub · Lecture Halls',
     desc: 'OSM 将此建筑标注为“演讲厅 Lecture Halls”。KPF 介绍学术与科研中枢“位于校园中心”，由椭圆形展馆、两条学术连廊与八座科研翼楼组成，设有演讲厅（含 600 人报告厅）、创客空间、咖啡厅等；校内通知提及 Lecture Hall A、B、C。OSM 标注中枢食堂（香港科技大学（广州）食堂）与逸林港式茶餐厅位于此。屋面是屋顶花园（KPF 照片、3DGS 实景模型）。二层有五条连廊从平台伸向东西两侧的学术连廊：西侧两条，东侧三条；连廊首层架空，屋面延续平台的屋顶花园与步道，一直通到翼楼。',
     facts: ['建筑面积（学术与科研中枢整体）：约 20.7 万 m²（KPF）', '中央水道从平台下方穿过（3DGS 实景模型）', '二层连廊：5 条，靠翼楼一端放宽成平台，屋面约 11.5 m，与屋顶花园连成一片（3DGS 实景模型）'],
-    src: ['osm', 'kpf', 'itd', 'kpf_photos', 'archdaily', 'esri', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：屋顶花园约 11.5 m，鼓楼约 17 m，中央的白色鳍片圆筒约 21.4 m，张拉膜约 18.6 m，二层楼面约 5.6 m；屋顶的草坪、步道、铺装、圆形看台、天井与树木逐块描绘。五条连廊中，通往 W2–W3 之间和 E2–E3 之间的两条在二层是玻璃廊，其余为开敞的平台。首层玻璃后的房间为示意，演讲厅、食堂等室内没有表达。',
+    src: ['osm', 'kpf', 'arup', 'aalborg', 'itd', 'kpf_photos', 'archdaily', 'esri', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：屋顶花园约 11.5 m，鼓楼约 17 m，中央的白色鳍片圆筒约 21.4 m，张拉膜约 18.6 m，二层楼面约 5.6 m；屋顶的草坪、步道、铺装、圆形看台、天井与树木逐块描绘。五条连廊中，通往 W2–W3 之间和 E2–E3 之间的两条在二层是玻璃廊，其余为开敞的平台。材料依 KPF 照片：楼板外沿是约 3.6 m 一块的米白色板（Arup 与 Aalborg White 都提到校园用了 GRC 板，但没有写明部位，这里按 GRC 表达），栏杆是约 11 cm 一根的扁钢，吊顶为浅灰色板。首层玻璃后的房间为示意，演讲厅、食堂等室内没有表达。',
   },
   {
     key: 'LIB', osm: [1098450394], code: 'C7', cat: 'academic', type: 'library', height: 28, label: 1,
@@ -257,14 +272,14 @@ export const FEATURES = [
     zh: '行政大楼', en: 'Administration Building',
     desc: '位于主入口礼仪广场（红鸟广场）东北侧的弧形建筑，环抱广场中央的红鸟日晷雕塑（官网：“半圆形建筑环绕中央的红色日晷雕塑”）。KPF：建筑面积约 1.66 万 m²，弧形设计，首层南段为访客中心，另一端为咖啡厅，顶部为校董会会议厅；立面采用竹子意象的纹理板材与玻璃窗。维基百科图片说明称其为“C-1 行政大楼”。西北端有一条二层有顶连廊向北通往 W1，东端另有一条短连廊通往大学活动中心（3DGS 实景模型）。',
     facts: ['层数：7 层（OSM，与实景一致）', '屋面约 35 m，屋顶设备间最高约 41 m（3DGS 实景模型）；OSM 记为约 25 m，与实景不符', '二层连廊：通往 W1 的一条长约 52 m、宽约 5 m，顶面约 10.7 m；通往活动中心的一条长约 15 m（3DGS 实景模型）'],
-    src: ['osm', 'hkgz_topping', 'kpf', 'wiki_zh', 'archdaily', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：楼面依次在 0、6.8、11.2、15.6、20.1、24.6、28.9 m，屋面约 35 m；正对礼仪广场中轴的门洞贯通下面五层，朝广场一侧宽约 19 m，朝花园一侧放宽到约 31 m；顶层玻璃体向两侧挑出；西端逐层退台并有种植，东南端接低层体量。石材墙垛的疏密为示意，KPF 所述竹意象的纹理板材没有单独表达。',
+    src: ['osm', 'hkgz_topping', 'kpf', 'kpf_admin', 'kpf_photos', 'wiki_zh', 'archdaily', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：楼面依次在 0、6.8、11.2、15.6、20.1、24.6、28.9 m，屋面约 35 m；正对礼仪广场中轴的门洞贯通下面五层，朝广场一侧宽约 19 m，朝花园一侧放宽到约 31 m；顶层玻璃体向两侧挑出；西端逐层退台并有种植，东南端接低层体量。墙垛的疏密为示意。材料依 KPF 照片：米白色墙垛带竖向凹槽（KPF 所述竹意象的板材），楼板外沿米白，挑檐底面是古铜色板，花池为灰色；凹槽的宽度从照片估计。',
   },
   {
     key: 'UAC', osm: [1098450388], code: 'C2', cat: 'admin', type: 'uac', levels: 3, height: 17, label: 1,
     zh: '大学活动中心（C2）', en: 'University Activity Center (UAC)',
     desc: 'KPF：连接中央校区与住宿区“高街”，以绿化屋顶和流线形体为特征；中庭形成“室内街道”，包含校园公共空间、多功能礼堂和学生服务；立面瓷砖与细长玻璃窗模仿竹子的色彩与形态；建筑面积约 9,000 m²。学生指南：C2-206~211 为音乐室（24 小时开放）。',
-    facts: ['OSM 名称：C2 活动中心，3 层', '证件照自助机位于 C2 一层（学生指南）', '二层连廊：东北侧通往 E1，长约 13 m；西侧通往行政大楼，长约 15 m（3DGS 实景模型）'],
-    src: ['osm', 'kpf_uac', 'facilities', 'campusmap', 'archdaily', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：叶片状的屋顶一半是草坪，向南缓降到地面；另一半是铺装，从北端约 12 m 升到南端约 15.7 m，两者之间是一道玻璃墙；北端圆头下是玻璃门厅，外面围着白色竖肋。层数来自 OSM。玻璃的分格与室内为示意。',
+    facts: ['OSM 名称：C2 活动中心，3 层', '证件照自助机位于 C2 一层（学生指南）', '外墙：金属型材，喷涂工艺为项目专门研发，层层叠出细微的色差（Global Design News）', '二层连廊：东北侧通往 E1，长约 13 m；西侧通往行政大楼，长约 15 m（3DGS 实景模型）'],
+    src: ['osm', 'kpf_uac', 'gdn_uac', 'kpf_photos', 'facilities', 'campusmap', 'archdaily', 'gs_tour'], approx: '按 3DGS 实景模型测绘（约 ±0.5 m）：叶片状的屋顶一半是草坪，向南缓降到地面；另一半是铺装，从北端约 12 m 升到南端约 15.7 m，两者之间是一道玻璃墙；北端圆头下是玻璃门厅，外面围着白色竖肋。层数来自 OSM。外墙依 KPF 照片：一根根竖向金属型材，竹黄到橄榄褐，每根在不同高度变色；照片拍于傍晚，颜色偏金，日间的 3DGS 实景偏灰绿，这里取两者之间；型材宽约 0.19 m 从照片估计，变色的位置是随机的，长玻璃墙的分格照片只拍到南段。室内为示意。',
   },
   {
     key: 'CLINIC', osm: [1526136009], code: '', cat: 'admin', type: 'small', height: 8, label: 2,

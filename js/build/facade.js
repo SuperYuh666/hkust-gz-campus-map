@@ -2,9 +2,9 @@
 // A `Face` is a stretch of wall: s runs along it, h up, t out of it. It wraps the writers of one building part,
 // so a module can put opaque pieces (.M), glazing (.G) and clear glass (.T) into the same place.
 import { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM } from './mesher.js';
-import { ROOM, roomAttr } from '../materials/glass.js';
+import { ROOM, OPEN, roomAttr } from '../materials/glass.js';
 
-export { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, ROOM };
+export { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, ROOM, OPEN };
 
 /** Tints of the recurring materials, read off the reference views and corrected for daylight. */
 export const TONE = {
@@ -79,16 +79,19 @@ export function along(path, step, { closed = false, inset = 0 } = {}) {
 }
 
 /**
- * Guard rail along a path of map points at height h. `glass`: clear panes between the posts, otherwise three thin rails.
+ * Guard rail along a path of map points at height h. `fill`: 'glass' clear panes between the posts, 'bars' upright flat bars (one sheet,
+ * see OPEN), 'rails' three thin rails. A railing of flat bars has flat posts and a flat handrail.
  */
-export function railing(P, path, h, { height = 1.1, t = 0, post = 1.8, closed = false, glass = true, color = TONE.rail, tint = '#dcebee' } = {}) {
-  const M = P.M, w = 0.03, H = h + height;
-  const bar = (y, r) => M.sweep(path, [[t + r, y - r], [t + r, y + r], [t - r, y + r], [t - r, y - r], [t + r, y - r]], { closed });
-  M.use(LAYER.PLAIN, color);
-  bar(H, w);
-  if (!glass) for (const f of [0.3, 0.6]) bar(h + height * f, 0.016);
-  for (const p of along(path, post, { closed })) M.at(p[0], p[1], p[2], p[3], p[5]).box(-0.025, 0.025, h, H, t - 0.03, t + 0.03, TOP | BOTTOM);
-  if (glass) P.T.use(0, tint).sweep(path, [[t, h + 0.06], [t, H - 0.05]], { closed });
+export function railing(P, path, h, { height = 1.1, t = 0, post = 1.8, closed = false, fill = 'glass', color = TONE.rail, tint = '#dcebee' } = {}) {
+  const M = P.M, H = h + height, flat = fill === 'bars', w = flat ? 0.028 : 0.022, e = flat ? 0.007 : 0.022;
+  const bar = (y, r, k = r) => M.sweep(path, [[t + r, y - k], [t + r, y + k], [t - r, y + k], [t - r, y - k], [t + r, y - k]], { closed });
+  M.use(LAYER.POWDER, color);
+  bar(H, w, e);
+  if (flat) bar(h + 0.09, 0.02, 0.006);
+  if (fill === 'rails') for (const f of [0.3, 0.6]) bar(h + height * f, 0.016);
+  for (const p of along(path, post, { closed })) M.at(p[0], p[1], p[2], p[3], p[5]).box(flat ? -0.009 : -0.022, flat ? 0.009 : 0.022, h, H, t - 0.03, t + 0.03, TOP | BOTTOM);
+  if (flat) P.T.use(OPEN.BARS, color).sweep(path, [[t, h + 0.09], [t, H]], { closed });
+  else if (fill === 'glass') P.T.use(0, tint).sweep(path, [[t, h + 0.06], [t, H - 0.05]], { closed });
 }
 
 /** Planting along a path between offsets t0 and t1: a low hedge with an uneven top, plus tufts for the vegetation stage. */
@@ -105,7 +108,7 @@ export function hedge(C, P, path, h0, h1, t0, t1, { closed = false, color = TONE
 /** Parapet along a path: outer face at t, thickness w, from h0 to h1 with a coping. */
 export function parapet(M, path, h0, h1, { t = 0, w = 0.28, closed = true, layer = LAYER.PANEL, color = TONE.white, inner = LAYER.STUCCO, cap = TONE.slab } = {}) {
   M.use(layer, color).sweep(path, [[t, h0], [t, h1 - 0.08]], { closed });
-  M.use(LAYER.PLAIN, cap).sweep(path, [[t, h1 - 0.08], [t + 0.05, h1 - 0.08], [t + 0.05, h1], [t - w - 0.05, h1], [t - w - 0.05, h1 - 0.08], [t - w, h1 - 0.08]], { closed });
+  M.use(LAYER.POWDER, cap).sweep(path, [[t, h1 - 0.08], [t + 0.05, h1 - 0.08], [t + 0.05, h1], [t - w - 0.05, h1], [t - w - 0.05, h1 - 0.08], [t - w, h1 - 0.08]], { closed });
   M.use(inner, color).sweep(path, [[t - w, h1 - 0.08], [t - w, h0]], { closed });
   return M;
 }

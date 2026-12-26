@@ -100,10 +100,10 @@ export class Wing {
 
     // dark lining behind all glass, so that no gap ever shows the sky
     const inner = (a, b) => this.rect(a, b, Math.max(m.t, this.front.even[0]) + 4, Math.min(p.t, this.front.even[1]) - 4), s0 = this.front.s[3] + 9, s1 = Math.min(end.tower[0] + 1, (end.path?.[0][0] ?? 1e3) - 1);
-    up.M.use(LAYER.PLAIN, TONE.core).walls(inner(s0, s1), open ? WALL : 0.05, main.roof - 0.2);
+    up.M.use(LAYER.STUCCO, TONE.core).walls(inner(s0, s1), open ? WALL : 0.05, main.roof - 0.2);
     if (step) up.M.walls(inner(s0, (step.back?.[0] ?? step.from) - 1), main.roof - 0.3, this.roof - 0.2);
     if (open) {
-      low.M.use(LAYER.PLAIN, TONE.core).walls(inner(hall, s1), 0.05, WALL);
+      low.M.use(LAYER.STUCCO, TONE.core).walls(inner(hall, s1), 0.05, WALL);
       const cut = new Mesher({ cap: 256 }).use(0, '#ffffff').cap(this.body(hall), [], WALL - 0.02).mesh(C.cutMaterial, { cast: false, name: `${key}:cut` }); // seen only in the cutaway view
       cut.visible = false; C.groups.buildings.add(cut); C.cutOnly.push(cut);
     }
@@ -128,12 +128,12 @@ export class Wing {
     }
     if (step) { // wall between the two roof levels
       const [b, t1] = step.back || [step.from, m.t], f = this.across(up, 1, step.from, t1, p.pre ? p.pre[2] : p.t);
-      f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, step.roof, END, 0).use(LAYER.PLAIN, TONE.slab).box(0, f.len, END, END + 0.12, -0.35, 0.06, 0);
-      railing(up, [f.pt(0.2, -0.2), f.pt(f.len - 0.2, -0.2)], END + 0.1, { glass: false, height: 0.9, post: 2.2 });
+      f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, step.roof, END, 0).use(LAYER.POWDER, TONE.slab).box(0, f.len, END, END + 0.12, -0.35, 0.06, 0);
+      railing(up, [f.pt(0.2, -0.2), f.pt(f.len - 0.2, -0.2)], END + 0.1, { fill: 'rails', height: 0.9, post: 2.2 });
       if (step.back) { // towards the courtyard the plant rooms stand on the edge: their ribbed metal goes down to the lower roof
         const g = this.across(up, 1, b, m.t, t1);
-        for (const [q, z] of [[g, step.roof], [this.side(up, -1, b, step.from, t1), step.roof], [this.side(up, -1, this.linkOf(-1)[2], b, m.t), step.top]]) q.M.use(LAYER.RIB, TONE.plant, 0.08).rect(0, q.len, z, this.roof + 0.1, 0).use(LAYER.PLAIN, TONE.plantDark).box(0, q.len, this.roof + 0.1, this.roof + 0.24, -0.3, 0.05, 0);
-        for (const [s, w] of [[g.len - 11.8, 1], [g.len - 16.2, 1.7]]) g.M.use(LAYER.PLAIN, '#e2e4e3').box(s, s + w, step.roof, step.roof + 2.2, 0, 0.06, BACK | BOTTOM);
+        for (const [q, z] of [[g, step.roof], [this.side(up, -1, b, step.from, t1), step.roof], [this.side(up, -1, this.linkOf(-1)[2], b, m.t), step.top]]) q.M.use(LAYER.RIB, TONE.plant, 0.08).rect(0, q.len, z, this.roof + 0.1, 0).use(LAYER.POWDER, TONE.plantDark).box(0, q.len, this.roof + 0.1, this.roof + 0.24, -0.3, 0.05, 0);
+        for (const [s, w] of [[g.len - 11.8, 1], [g.len - 16.2, 1.7]]) g.M.use(LAYER.POWDER, '#e2e4e3').box(s, s + w, step.roof, step.roof + 2.2, 0, 0.06, BACK | BOTTOM);
       }
     }
     outerEnd(C, main, up);
@@ -148,8 +148,8 @@ export class Wing {
     if (!L || a - L[2] < 0.15) return;
     const A = q.kind === 'A', from = L[2], f = this.side(up, q.side, from, a, q.t), g = this.side(low, q.side, from, a, q.t), h = A ? 34.1 : Math.max(w.top, this.low && from < this.low.from ? END : 0), out = q.shaft || 0.02;
     f.M.use(LAYER.PANEL, TONE.pier).box(0, f.len, q.shaft ? Z1 : WALL - 0.1, h, -3.2, out, BACK);
-    if (f.len > 1.2) fins(f.M.use(LAYER.PLAIN, TONE.white), 0, f.len, q.shaft ? Z1 : WALL - 0.1, h - 0.1, out, out + 0.1, { step: 0.62, w: 0.08, ends: true });
-    f.M.use(LAYER.PLAIN, TONE.slab).box(-0.04, f.len + 0.04, h, h + 0.1, -3.24, out + 0.12, BOTTOM);
+    if (f.len > 1.2) fins(f.M.use(LAYER.POWDER, TONE.white), 0, f.len, q.shaft ? Z1 : WALL - 0.1, h - 0.1, out, out + 0.1, { step: 0.62, w: 0.08, ends: true });
+    f.M.use(LAYER.POWDER, TONE.slab).box(-0.04, f.len + 0.04, h, h + 0.1, -3.24, out + 0.12, BOTTOM);
     if (!q.shaft) recess(g, 0, g.len, {});
   }
 
@@ -159,7 +159,7 @@ export class Wing {
       const sg = q.side, a = this.pods[sg], F = this.side(P, sg, a, e, q.edge), t = q.pre && a < q.pre[1] ? q.pre[2] : q.t;
       podium(C, F, 0, F.len, { seed: this.seed + 3 * sg + 4, depth: Math.abs(q.edge - t), plants: Math.min(0.95, Math.abs(q.edge - t) * 0.4), list: q.base?.map(([k, x, y]) => [k, Math.max(0, sg > 0 ? x - a : e - y), Math.min(F.len, sg > 0 ? y - a : e - x)]) });
       const r = this.across(P, -1, a, Math.min(t - sg * 2.6, q.edge), Math.max(t - sg * 2.6, q.edge)); // short return towards the garden
-      r.M.use(LAYER.RIB, TONE.rib).rect(0, r.len, 0, LEVEL.podium - 0.08, 0).use(LAYER.PLAIN, TONE.slab).box(0, r.len, LEVEL.podium - 0.08, LEVEL.podium, -0.35, 0.06, 0).use(LAYER.STUCCO, TONE.white).box(0, r.len, Z1, LEVEL.podium - 0.08, -0.35, -0.3, FRONT | LEFT | RIGHT | TOP | BOTTOM);
+      r.M.use(LAYER.RIB, TONE.rib).rect(0, r.len, 0, LEVEL.podium - 0.08, 0).use(LAYER.POWDER, TONE.slab).box(0, r.len, LEVEL.podium - 0.08, LEVEL.podium, -0.35, 0.06, 0).use(LAYER.STUCCO, TONE.white).box(0, r.len, Z1, LEVEL.podium - 0.08, -0.35, -0.3, FRONT | LEFT | RIGHT | TOP | BOTTOM);
       C.solid(this.key, this.rect(a, e, Math.min(t - sg, q.edge), Math.max(t - sg, q.edge)), 0, LEVEL.podium, { walk: false });
       const b = this.rect(a, e, Math.min(0, q.edge), Math.max(0, q.edge)); C.noTrees.insertBox(...box4(b), { ring: b });
     }
@@ -197,32 +197,32 @@ function link(C, key, [q0, q1, o = {}]) {
   // towards the garden: dark glass between white uprights and strong rails, with a door to the terrace of the hub's arm
   const g = G.len, foot = o.door ? 11.5 : WALL + 1.6, n = Math.max(4, Math.round(g / 2.1)), d = g / n;
   G.glass(0, g, foot, END - 0.12, 0, { room: ROOM.CURTAIN, w: 4.4, sh: 5, d: 9, base: 11, tint: '#74878c', seed: 3 });
-  fins(G.M.use(LAYER.PLAIN, TONE.white), 0, g, foot, END - 0.12, 0, 0.24, { step: d, w: 0.1, ends: true });
-  fins(G.M.use(LAYER.PLAIN, '#9aa5a9'), d / 2, g - d / 2, foot, END - 0.12, 0, 0.07, { step: d, w: 0.04, ends: true });
-  for (const z of [16.3, 21.3, 26]) G.M.use(LAYER.PLAIN, TONE.white).box(0, g, z - 0.12, z + 0.12, 0, 0.2, BACK);
+  fins(G.M.use(LAYER.POWDER, TONE.white), 0, g, foot, END - 0.12, 0, 0.24, { step: d, w: 0.1, ends: true });
+  fins(G.M.use(LAYER.POWDER, '#9aa5a9'), d / 2, g - d / 2, foot, END - 0.12, 0, 0.07, { step: d, w: 0.04, ends: true });
+  for (const z of [16.3, 21.3, 26]) G.M.use(LAYER.POWDER, TONE.white).box(0, g, z - 0.12, z + 0.12, 0, 0.2, BACK);
   G.M.use(LAYER.PANEL, TONE.white).box(0, g, WALL - 0.3, foot, -0.3, 0.06, BACK);
   if (o.door) {
     const x = Math.floor((o.door * g) / d) * d + 0.05, y = x + d - 0.1, m = (x + y) / 2;
     G.glass(x, y, 11.5, 13.9, 0.05, { room: ROOM.LOBBY, w: 5.2, sh: 5, d: 10, base: 11.45, tint: '#b3c1c2', seed: 2 });
-    G.M.use(LAYER.PLAIN, TONE.white).box(x, y, 13.9, 14.05, 0, 0.3, BACK).box(m - 0.03, m + 0.03, 11.5, 13.9, 0.05, 0.12, BACK | TOP | BOTTOM);
-    for (const q of [m - 0.12, m + 0.12]) G.M.use(LAYER.PLAIN, '#7d878b').box(q - 0.015, q + 0.015, 12.2, 13, 0.1, 0.14, BACK);
+    G.M.use(LAYER.POWDER, TONE.white).box(x, y, 13.9, 14.05, 0, 0.3, BACK).box(m - 0.03, m + 0.03, 11.5, 13.9, 0.05, 0.12, BACK | TOP | BOTTOM);
+    for (const q of [m - 0.12, m + 0.12]) G.M.use(LAYER.POWDER, '#7d878b').box(q - 0.015, q + 0.015, 12.2, 13, 0.1, 0.14, BACK);
     const l = G.pt(m, 1.5); C.lampSpots.push({ x: l[0], y: l[1], h: 14, r: 6, color: '#ffe4bd', power: 0.6 });
   }
   G.glass(0, g, Z1, WALL - 0.3, -1.6, { room: ROOM.LOBBY, w: 5, sh: 4.4, d: 9, base: Z1, tint: '#a9b8b8', seed: 8 });
   G.M.use(LAYER.PANEL, TONE.white).box(0, g, 4.4, Z1, -2, 0.06, BACK);
   G.glass(0, g, 0.05, 4.4, -2.6, { room: ROOM.LOBBY, w: 5, sh: 5, d: 11, base: 0, tint: '#a9b8b8', seed: 4 });
-  fins(G.M.use(LAYER.PLAIN, TONE.frame), 0, g, 0, 4.4, -2.6, -2.44, { step: 1.5, w: 0.06 });
+  fins(G.M.use(LAYER.POWDER, TONE.frame), 0, g, 0, 4.4, -2.6, -2.44, { step: 1.5, w: 0.06 });
   if (o.deck) gardenDeck(C, P, key, o.deck, [a0, b0]);
   // towards the court: green glass in a strong white grid
   const h = H.len;
   curtain(H, 0, h, w, { base: Z1, seed: 6, step: h / Math.max(3, Math.round(h / 1.55)), grid: 0.1, coping: false });
-  for (const z of [13.4, 18.4, 23.4, 28.4]) H.M.use(LAYER.PLAIN, TONE.slab).box(0, h, z, z + 0.1, -0.3, 0, BACK);
-  for (const F of [G, H]) F.M.use(LAYER.PLAIN, TONE.slab).box(-0.02, F.len + 0.02, END - 0.12, END + 0.1, -0.45, 0.26, 0);
-  for (const F of [G, H]) railing(P, [F.pt(0.1, -0.6), F.pt(F.len - 0.1, -0.6)], LEVEL.roof, { glass: false, height: 1.2, post: 2.2 });
+  for (const z of [13.4, 18.4, 23.4, 28.4]) H.M.use(LAYER.POWDER, TONE.slab).box(0, h, z, z + 0.1, -0.3, 0, BACK);
+  for (const F of [G, H]) F.M.use(LAYER.POWDER, TONE.slab).box(-0.02, F.len + 0.02, END - 0.12, END + 0.1, -0.45, 0.26, 0);
+  for (const F of [G, H]) railing(P, [F.pt(0.1, -0.6), F.pt(F.len - 0.1, -0.6)], LEVEL.roof, { fill: 'rails', height: 1.2, post: 2.2 });
   if (o.back) { // notches on both sides of the glass, with their floor
     for (const f of [A.across(P, 1, n0, A.bar[1], o.face[1]), A.across(P, 1, n1, o.face[3], tB(n1)), A.side(P, -1, n0, o.face[0], o.face[1]), A.side(P, 1, n1, o.face[2], o.face[3])]) {
-      f.M.use(LAYER.PANEL, TONE.panel).rect(0, f.len, Z1, END, 0).use(LAYER.PLAIN, TONE.slab).box(-0.02, f.len + 0.02, END, END + 0.12, -0.4, 0.06, 0);
-      for (const z of [LEVEL.floors[1], LEVEL.floors[2], LEVEL.floors[3]]) f.M.use(LAYER.PLAIN, '#b4bcc0').box(0, f.len, z, z + 0.05, 0, 0.02, BACK | LEFT | RIGHT);
+      f.M.use(LAYER.PANEL, TONE.panel).rect(0, f.len, Z1, END, 0).use(LAYER.POWDER, TONE.slab).box(-0.02, f.len + 0.02, END, END + 0.12, -0.4, 0.06, 0);
+      for (const z of [LEVEL.floors[1], LEVEL.floors[2], LEVEL.floors[3]]) f.M.use(LAYER.POWDER, '#b4bcc0').box(0, f.len, z, z + 0.05, 0, 0.02, BACK | LEFT | RIGHT);
     }
     for (const x of [0, h - 0.5]) H.M.use(LAYER.PANEL, TONE.white).box(x, x + 0.5, Z1, END, -0.6, 0.2, BACK | TOP | BOTTOM);
     M.use(LAYER.SLABS, TONE.deck).cap(full, [], Z1 + 0.094);
@@ -230,7 +230,7 @@ function link(C, key, [q0, q1, o = {}]) {
   const well = o.well && A.rect(...o.well);
   if (well) { // light well with planting
     const lo = LEVEL.roof - 4.4;
-    M.use(LAYER.PANEL, TONE.white).walls(well.slice().reverse(), lo, LEVEL.roof + 0.3).use(LAYER.PLAIN, TONE.slab).sweep(well, [[0.3, LEVEL.roof], [0.3, LEVEL.roof + 0.45], [-0.02, LEVEL.roof + 0.45], [-0.02, LEVEL.roof + 0.2]], { closed: true });
+    M.use(LAYER.PANEL, TONE.white).walls(well.slice().reverse(), lo, LEVEL.roof + 0.3).use(LAYER.POWDER, TONE.slab).sweep(well, [[0.3, LEVEL.roof], [0.3, LEVEL.roof + 0.45], [-0.02, LEVEL.roof + 0.45], [-0.02, LEVEL.roof + 0.2]], { closed: true });
     M.use(LAYER.SHRUB, '#5d7440').cap(well, [], lo); for (let i = 0; i < 16; i++) C.tufts.push([...A.pt(o.well[0] + 0.5 + M.rand() * 4, o.well[2] + 0.5 + M.rand() * 6.9), lo + 0.1, 0.6 + 0.7 * M.rand(), M.rand() < 0.3 ? 3 : 0]);
   }
   M.use(LAYER.SCREED, TONE.roof).cap(ring, well ? [well] : [], LEVEL.roof + 0.004, { ang: Math.atan2(A.uy, A.ux) });

@@ -80,7 +80,7 @@ export function yards(C, M) {
   const patches = hard.filter((q) => q.kind === 'patch');
   for (const [i, { a, b }] of Object.entries(LANES)) { // joints: 体育南路 has a few broad dark ones
     const [gap, w, tone, f] = +i === 65 ? [12, 0.2, '#4a4846', 0.45] : [5, 0.035, '#8d8b85', 0], n = Math.round(pathLength(a) / gap), A = resample(a, n * 20), B = resample(b, n * 20);
-    M.use(LAYER.PLAIN, tone);
+    M.use(LAYER.MARK, tone);
     for (let k = f ? 0 : 1; k < n; k++) { const [p, q] = [A, B].map((l) => l[Math.round((k + f) * 20)]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (!patches.some((o) => inside(m[0], m[1], o))) ribbon(M, [p, q], w, H.road + 0.0145); }
   }
   planted(C, M);
@@ -126,29 +126,29 @@ function besideFrame([p, q], ring) {
 function marks(C, M) {
   for (const [ring, deg, step = 1.1, gap] of GRIDS) {
     const z = H.mark + 0.004;
-    M.use(LAYER.PLAIN, '#e8c566');
+    M.use(LAYER.MARK, '#e8c566');
     ribbon(M, [...ring, ring[0]], 0.15, z);
     for (const a of [deg + 45, deg - 45]) for (const l of hatchLines(ring, a, step)) for (const q of gap ? besideFrame(l, gap) : [l]) ribbon(M, q, 0.15, z);
   }
   const bars = ([x, y, long, wide, deg], step, w, each) => { const F = M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), 0), n = Math.round(wide / step); for (let i = 0; i < n; i++) each(F, long / 2, ((i + 0.5) / n - 0.5) * wide, w / 2, i); };
-  for (const q of ZEBRAS) bars(q, q[6] || 0.95, 0.5, (F, l, t, w) => F.use(LAYER.PLAIN, q[5] || '#e6e6e0').quad([-l, H.mark, t + w], [l, H.mark, t + w], [l, H.mark, t - w], [-l, H.mark, t - w]));
-  for (const [x, y, deg, turn] of Y.ARROWS) arrow(M.use(LAYER.PLAIN, '#e6b552'), [x, y, Math.cos(deg * D2R), Math.sin(deg * D2R)], 1, H.mark, turn);
-  for (const q of HUMPS) bars(q, q[5] || 0.86, q[5] || 0.86, (F, l, t, w, i) => F.use(LAYER.PLAIN, (i + (q[6] || 0)) % 2 ? '#f0eee8' : '#e8c35c').box(-l, l, 0, H.road + 0.05, t - w, t + w, BOTTOM));
+  for (const q of ZEBRAS) bars(q, q[6] || 0.95, 0.5, (F, l, t, w) => F.use(LAYER.MARK, q[5] || '#e6e6e0').quad([-l, H.mark, t + w], [l, H.mark, t + w], [l, H.mark, t - w], [-l, H.mark, t - w]));
+  for (const [x, y, deg, turn] of Y.ARROWS) arrow(M.use(LAYER.MARK, '#e6b552'), [x, y, Math.cos(deg * D2R), Math.sin(deg * D2R)], 1, H.mark, turn);
+  for (const q of HUMPS) bars(q, q[5] || 0.86, q[5] || 0.86, (F, l, t, w, i) => F.use(LAYER.POWDER, (i + (q[6] || 0)) % 2 ? '#f0eee8' : '#e8c35c').box(-l, l, 0, H.road + 0.05, t - w, t + w, BOTTOM));
   for (const [kind, w, tint, line] of LINES) {
     const l = kind === 'slot' || kind === 'frame' ? line : spline(line, { step: 1.4 }); // these have sharp corners
     if (kind === 'wall') { M.use(LAYER.CONCRETE, tint).sweep(l, [[w / 2, H.base - 0.1], [w / 2, 0.42], [-w / 2, 0.42], [-w / 2, H.base - 0.1]], { caps: true }); continue; }
-    if (kind === 'strip') { M.use(LAYER.PLAIN, tint).sweep(l, [[w / 2, 0], [w * 0.3, 0.11], [-w * 0.3, 0.11], [-w / 2, 0]], { smooth: true, caps: true }); continue; }
+    if (kind === 'strip') { M.use(LAYER.POWDER, tint).sweep(l, [[w / 2, 0], [w * 0.3, 0.11], [-w * 0.3, 0.11], [-w / 2, 0]], { smooth: true, caps: true }); continue; }
     if (kind === 'inlay') { M.use(LAYER.STONE, tint); ribbon(M, l, w, H.path + 0.024); continue; }
     if (kind === 'drain' || kind === 'slot') { M.use(LAYER.PLAIN, tint); ribbon(M, l, w, H.path + 0.028); continue; }
-    M.use(LAYER.PLAIN, tint); ribbon(M, l, w, H.mark);
+    M.use(LAYER.MARK, tint); ribbon(M, l, w, H.mark);
   }
   for (const [line, d, len] of BAYROWS) {
-    const far = shift(line, d); M.use(LAYER.PLAIN, '#e9e7e1');
+    const far = shift(line, d); M.use(LAYER.MARK, '#e9e7e1');
     ribbon(M, line, 0.1, H.mark); ribbon(M, far, 0.1, H.mark);
     for (const p of along(line, len)) ribbon(M, [[p[0], p[1]], [p[0] + p[3] * d, p[1] - p[2] * d]], 0.1, H.mark);
   }
   for (const [line, gap] of [...STONES, ...E.STONES]) for (const p of along(line, gap)) M.use(LAYER.STUCCO, '#e9e7e1', 0.05).cyl(p[0], p[1], 0, 0.24 + 0.08 * M.rand(), 0.19, 0.12, 7);
-  for (const [x0, y0, x1, y1] of POLES) M.use(LAYER.PLAIN, '#e8eaea').tube([[x0, y0, 0.12 + 0.1 * M.rand()], [x1, y1, 0.12 + 0.1 * M.rand()]], 0.085, 7);
+  for (const [x0, y0, x1, y1] of POLES) M.use(LAYER.POWDER, '#e8eaea').tube([[x0, y0, 0.12 + 0.1 * M.rand()], [x1, y1, 0.12 + 0.1 * M.rand()]], 0.085, 7);
 }
 
 /** Band of uneven width along a line. */
@@ -167,7 +167,7 @@ function mound(C, M, ring, h, tones) {
 function brush(M, x, y, r, tones) {
   for (let i = 0, n = Math.round(34 * r * r); i < n; i++) {
     const d = r * M.rand() ** 0.75 * (0.7 + 0.6 * fbm(x + i, y, 1)), a = i * 2.39996, X = x + Math.cos(a) * d * 1.15, Y = y + Math.sin(a) * d * 0.85, l = 0.3 + 0.7 * M.rand(), w = 0.012 + 0.02 * M.rand() ** 2, z = 0.04 + 0.22 * M.rand() * Math.max(0, 1 - d / r);
-    M.use(LAYER.PLAIN, tones[i % tones.length]).at(X, Y, 1, 0, 0).boxAt(0, 0, z - 0.03, z + 0.015, l, w * 1.6, fbm(X / 2, Y / 2, 1) * 9 + (M.rand() - 0.5) * 1.6);
+    M.use(LAYER.POWDER, tones[i % tones.length]).at(X, Y, 1, 0, 0).boxAt(0, 0, z - 0.03, z + 0.015, l, w * 1.6, fbm(X / 2, Y / 2, 1) * 9 + (M.rand() - 0.5) * 1.6);
   }
 }
 /** Loose stones: many small, a few larger. */
@@ -208,19 +208,19 @@ export function buildYards(C) {
   }
   for (const [kind, x, y, long, wide, h, deg, tint] of BLOCKS) {
     const F = () => M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), 0), l = long / 2, w = wide / 2;
-    if (kind === 'box' && h > 1) F().use(LAYER.CONCRETE, '#b4b2ac').box(-l - 0.08, l + 0.08, 0, 0.12, -w - 0.08, w + 0.08, BOTTOM).use(LAYER.PANEL, tint).box(-l, l, 0.12, h - 0.08, -w, w, BOTTOM).use(LAYER.PLAIN, tint).box(-l - 0.05, l + 0.05, h - 0.08, h, -w - 0.05, w + 0.05);
+    if (kind === 'box' && h > 1) F().use(LAYER.CONCRETE, '#b4b2ac').box(-l - 0.08, l + 0.08, 0, 0.12, -w - 0.08, w + 0.08, BOTTOM).use(LAYER.PANEL, tint).box(-l, l, 0.12, h - 0.08, -w, w, BOTTOM).use(LAYER.POWDER, tint).box(-l - 0.05, l + 0.05, h - 0.08, h, -w - 0.05, w + 0.05);
     else if (kind === 'box') F().use(LAYER.STUCCO, tint).box(-l, l, 0, h, -w, w, BOTTOM);
     if (kind === 'pad') F().use(LAYER.STONE, tint).box(-l, l, 0, H.path + 0.012 + h, -w, w, BOTTOM);
-    if (kind === 'rim') { F().use(LAYER.PLAIN, '#3f4f47').box(-l, l, 0, H.path + 0.02, -w, w, BOTTOM).use(LAYER.CONCRETE, tint); for (const q of [-1, 1]) F().box(-l, l, 0, H.path + h, q * (w - 0.09) - 0.09, q * (w - 0.09) + 0.09, BOTTOM).box(q * (l - 0.09) - 0.09, q * (l - 0.09) + 0.09, 0, H.path + h - 0.002, -w, w, BOTTOM); } // inspection chamber in a lawn: a pale rim round the cover
+    if (kind === 'rim') { F().use(LAYER.POWDER, '#3f4f47').box(-l, l, 0, H.path + 0.02, -w, w, BOTTOM).use(LAYER.CONCRETE, tint); for (const q of [-1, 1]) F().box(-l, l, 0, H.path + h, q * (w - 0.09) - 0.09, q * (w - 0.09) + 0.09, BOTTOM).box(q * (l - 0.09) - 0.09, q * (l - 0.09) + 0.09, 0, H.path + h - 0.002, -w, w, BOTTOM); } // inspection chamber in a lawn: a pale rim round the cover
     if (kind === 'round') M.use(LAYER.STONE, tint).cyl(x, y, 0, H.path + 0.012 + h, long, long, 20);
     if (kind === 'mat') F().use(LAYER.RUBBER, tint).box(-l, l, 0, H.path + 0.03 + h, -w, w, BOTTOM);
     if (kind === 'bench') { // boards on two blocks
       const n = Math.max(3, Math.round(wide / 0.14)); F().use(LAYER.TIMBER, tint); for (let i = 0; i < n; i++) F().box(-l, l, h - 0.05, h, -w + (i * wide) / n + 0.01, -w + ((i + 1) * wide) / n - 0.01);
       F().use(LAYER.CONCRETE, '#a9a7a1'); for (const s of [-l + 0.35, l - 0.35]) F().box(s - 0.14, s + 0.14, 0, h - 0.05, -w + 0.05, w - 0.05, BOTTOM);
     }
-    if (kind === 'frame') { F().use(LAYER.PLAIN, tint); for (const s of [-1, 1]) { F().box(-l, l, h - 0.1, h, s > 0 ? w - 0.1 : -w, s > 0 ? w : -w + 0.1).box(s > 0 ? l - 0.1 : -l, s > 0 ? l : -l + 0.1, h - 0.1, h, -w, w); for (const q of [-1, 1]) F().box(s * (l - 0.05) - 0.05, s * (l - 0.05) + 0.05, 0, h - 0.1, q * (w - 0.05) - 0.05, q * (w - 0.05) + 0.05, BOTTOM); } }
-    if (kind === 'drum') M.use(LAYER.CONCRETE, tint).cyl(x, y, 0, h, long, long, 26).use(LAYER.METAL, '#7d8184').cyl(x, y, h, h + 0.05, 0.36, 0.36, 18);
-    if (kind === 'tank') M.use(LAYER.PLAIN, tint, 0.12).cyl(x, y, 0, h - 0.3, long, long, 28, { top: false }).cyl(x, y, h - 0.3, h, long, long * 0.3, 28).cyl(x, y, h - 0.02, h + 0.08, long * 0.28, long * 0.28, 16).use(LAYER.PLAIN, '#c9cbc9'), [0.8, 1.6, 2.4].forEach((z) => M.sweep(ellipse(x, y, long, long, 0, 28), [[0, z], [0.03, z + 0.03], [0, z + 0.06]], { closed: true }));
+    if (kind === 'frame') { F().use(LAYER.POWDER, tint); for (const s of [-1, 1]) { F().box(-l, l, h - 0.1, h, s > 0 ? w - 0.1 : -w, s > 0 ? w : -w + 0.1).box(s > 0 ? l - 0.1 : -l, s > 0 ? l : -l + 0.1, h - 0.1, h, -w, w); for (const q of [-1, 1]) F().box(s * (l - 0.05) - 0.05, s * (l - 0.05) + 0.05, 0, h - 0.1, q * (w - 0.05) - 0.05, q * (w - 0.05) + 0.05, BOTTOM); } }
+    if (kind === 'drum') M.use(LAYER.CONCRETE, tint).cyl(x, y, 0, h, long, long, 26).use(LAYER.GALV, '#7d8184').cyl(x, y, h, h + 0.05, 0.36, 0.36, 18);
+    if (kind === 'tank') M.use(LAYER.POWDER, tint, 0.12).cyl(x, y, 0, h - 0.3, long, long, 28, { top: false }).cyl(x, y, h - 0.3, h, long, long * 0.3, 28).cyl(x, y, h - 0.02, h + 0.08, long * 0.28, long * 0.28, 16).use(LAYER.POWDER, '#c9cbc9'), [0.8, 1.6, 2.4].forEach((z) => M.sweep(ellipse(x, y, long, long, 0, 28), [[0, z], [0.03, z + 0.03], [0, z + 0.06]], { closed: true }));
     if (kind === 'ball') M.use(LAYER.STUCCO, tint).grid(16, 9, (u, v) => { const a = u * 6.28319, e = -0.9 + v * 2.47; return [x + Math.cos(a) * Math.cos(e) * long, y + Math.sin(a) * Math.cos(e) * long, long * (0.78 + Math.sin(e))]; });
     if (h > 0.3 || kind === 'ball') C.addBlocker(kind === 'ball' || kind === 'drum' || kind === 'tank' ? ellipse(x, y, long, long, 0, 10) : [[-l, -w], [l, -w], [l, w], [-l, w]].map(([s, t]) => [x + s * Math.cos(deg * D2R) - t * Math.sin(deg * D2R), y + s * Math.sin(deg * D2R) + t * Math.cos(deg * D2R)]), 0, C.walkBlockers, [], { top: Math.max(h, 0.5) });
   }

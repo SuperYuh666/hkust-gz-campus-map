@@ -54,9 +54,9 @@ function side(C, P, path, S) {
       G.at(ax, ay, (bx - ax) / l, (by - ay) / l, 0).rect(0, l, h0, z1, 0, k * d, -z0);
     }
     // dark spandrel on the slab edge
-    if (i) for (let k = 0; k < n; k++) if (floorTo((k + 0.5) * d) < z0) { const [ax, ay] = K.p(k * d), [bx, by] = K.p((k + 1) * d), l = Math.hypot(bx - ax, by - ay); M.at(ax, ay, (bx - ax) / l, (by - ay) / l, 0).use(LAYER.PLAIN, '#4b5259').box(0, l, z0 - 0.42, z0 + 0.12, 0, 0.1, BACK | LEFT | RIGHT); }
+    if (i) for (let k = 0; k < n; k++) if (floorTo((k + 0.5) * d) < z0) { const [ax, ay] = K.p(k * d), [bx, by] = K.p((k + 1) * d), l = Math.hypot(bx - ax, by - ay); M.at(ax, ay, (bx - ax) / l, (by - ay) / l, 0).use(LAYER.POWDER, '#4b5259').box(0, l, z0 - 0.42, z0 + 0.12, 0, 0.1, BACK | LEFT | RIGHT); }
     // fins: shallow at the foot, deep at the head of the storey
-    M.use(LAYER.PLAIN, FIN);
+    M.use(LAYER.POWDER, FIN);
     const m = Math.floor((L - 0.6) / STEP), off = (L - m * STEP) / 2 + (i % 2 ? STEP / 2 : 0), H = z1 - z0;
     for (let k = 0; k <= m; k++) {
       const s = off + k * STEP;
@@ -82,14 +82,14 @@ function side(C, P, path, S) {
   };
   const post = (s, h0, h1) => { if (h1 - h0 > 0.15) K.frame(M, s).box(-0.05, 0.05, h0, h1, 0.05, 0.38, BACK | TOP | BOTTOM); };
   const { oval, bowl, small } = S;
-  M.use(LAYER.PLAIN, FIN);
+  M.use(LAYER.POWDER, FIN);
   for (let s = oval.s - oval.a + 0.6; s < oval.s + oval.a; s += STEP) { const d = oval.b * Math.sqrt(1 - ((s - oval.s) / oval.a) ** 2); post(s, oval.h - d, oval.h + d); }
   for (let h = oval.h - oval.b + 0.35; h < oval.h + oval.b; h += h < oval.h ? 0.62 : 0.8) { const d = oval.a * Math.sqrt(Math.max(0, 1 - ((h - oval.h) / oval.b) ** 2)); if (d > 0.4) bar(oval.s - d, oval.s + d, h); }
   const rimO = [];
   for (let k = 0; k <= 60; k++) { const a = (k / 60) * Math.PI * 2, s = oval.s + Math.cos(a) * oval.a; const [x0, y0] = K.p(s, 0.42); rimO.push([x0, y0, oval.h + Math.sin(a) * oval.b]); }
-  M.use(LAYER.PLAIN, WHITE).tube(rimO, 0.2, 8, { caps: false });
+  M.use(LAYER.POWDER, WHITE).tube(rimO, 0.2, 8, { caps: false });
   const bh = (s) => TOP_H - bowl.b * (1 - Math.abs((s - bowl.s) / bowl.a) ** 2.3) ** 0.62;
-  M.use(LAYER.PLAIN, FIN);
+  M.use(LAYER.POWDER, FIN);
   for (let s = bowl.s - bowl.a + 0.6; s < bowl.s + bowl.a; s += STEP) post(s, bh(s), TOP_H);
   for (let h = TOP_H - bowl.b + 0.4; h < TOP_H; h += 0.62) { // widest at the top
     const f = (TOP_H - h) / bowl.b, d = bowl.a * (1 - f ** (1 / 0.62)) ** (1 / 2.3);
@@ -97,12 +97,12 @@ function side(C, P, path, S) {
   }
   const rimB = [];
   for (let k = 0; k <= 40; k++) { const s = bowl.s - bowl.a + (2 * bowl.a * (0.5 - 0.5 * Math.cos((k / 40) * Math.PI))), [x0, y0] = K.p(s, 0.4); rimB.push([x0, y0, bh(s)]); }
-  M.use(LAYER.PLAIN, WHITE).tube(rimB, (f) => 0.14 + 0.26 * Math.sin(f * Math.PI), 8);
+  M.use(LAYER.POWDER, WHITE).tube(rimB, (f) => 0.14 + 0.26 * Math.sin(f * Math.PI), 8);
 
   // ---- thin arc and the lattice between it and the arch
-  const line = (f, a, r, t) => { const o = []; for (let k = 0; k <= 48; k++) { const u = -Math.cos((k / 48) * Math.PI) * a, [x0, y0] = K.p(S.arch + u, t); o.push([x0, y0, Math.max(0, f(u))]); } M.use(LAYER.PLAIN, WHITE).tube(o, r, 7); };
+  const line = (f, a, r, t) => { const o = []; for (let k = 0; k <= 48; k++) { const u = -Math.cos((k / 48) * Math.PI) * a, [x0, y0] = K.p(S.arch + u, t); o.push([x0, y0, Math.max(0, f(u))]); } M.use(LAYER.POWDER, WHITE).tube(o, r, 7); };
   line((u) => 9.7 * (1 - (Math.abs(u) / 20.6) ** 2.4), 20.6, 0.13, 0.5);
-  M.use(LAYER.PLAIN, FIN);
+  M.use(LAYER.POWDER, FIN);
   for (let u = -20; u <= 20; u += STEP) { const a = Math.max(0, OUTER(u)), b = THIN(u); post(S.arch + u, a, b); }
   for (let h = 0.4; h < 8.6; h += 0.62) for (const sg of [-1, 1]) {
     const b = 20.6 * (1 - h / 9.7) ** (1 / 2.4), a = h < 9.2 ? 15.2 * (1 - h / 9.2) ** (1 / 2.5) : 0;
@@ -121,17 +121,17 @@ function side(C, P, path, S) {
   if (small) {
     const o2 = [];
     for (let k = 0; k <= 24; k++) { const u = -Math.cos((k / 24) * Math.PI), [x0, y0] = K.p(small.s + u * small.a, 0.5); o2.push([x0, y0, small.b * (1 - u * u)]); }
-    M.use(LAYER.PLAIN, WHITE).tube(o2, 0.11, 7);
-    M.use(LAYER.PLAIN, FIN);
+    M.use(LAYER.POWDER, WHITE).tube(o2, 0.11, 7);
+    M.use(LAYER.POWDER, FIN);
     for (let u = -4.2; u <= 4.3; u += STEP) post(small.s + u, 0, small.b * (1 - (u / small.a) ** 2));
   }
   for (const [a, b] of S.canopies) {
     const n = Math.max(1, Math.round((b - a) / 5)), pts = [];
     for (let k = 0; k <= n; k++) pts.push(K.p(a + ((b - a) * k) / n));
-    M.use(LAYER.PLAIN, WHITE).sweep(pts, [[0, 3.0], [2.2, 3.05], [2.2, 3.3], [0, 3.35]], { caps: true });
+    M.use(LAYER.POWDER, WHITE).sweep(pts, [[0, 3.0], [2.2, 3.05], [2.2, 3.3], [0, 3.35]], { caps: true });
     const m = (a + b) / 2; C.lampSpots.push({ x: K.p(m, 1.4)[0], y: K.p(m, 1.4)[1], h: 3, r: 8, color: '#ffe2b8', power: 1 });
   }
-  M.use(LAYER.PLAIN, '#dfe2e3').sweep(path, [[0.1, TOP_H - 0.3], [0.42, TOP_H - 0.26], [0.42, TOP_H], [-0.55, TOP_H], [-0.55, ROOF]], { smooth: true }); // parapet
+  M.use(LAYER.POWDER, '#dfe2e3').sweep(path, [[0.1, TOP_H - 0.3], [0.42, TOP_H - 0.26], [0.42, TOP_H], [-0.55, TOP_H], [-0.55, ROOF]], { smooth: true }); // parapet
   return K;
 }
 
@@ -142,8 +142,8 @@ function plantBox(M, [x, y, hl, hw, deg, r], h0, h1) {
     const a = (a0 + (k / 8) * 90) * D2R, u = sx * (hl - r) + Math.cos(a) * r, v = sy * (hw - r) + Math.sin(a) * r;
     ring.push([x + u * c - v * s, y + u * s + v * c]);
   }
-  M.use(LAYER.SEAM, '#94989b').walls(ring, h0, h1 - 0.4, { smooth: true });
-  M.use(LAYER.PLAIN, '#e3e7ea').sweep(ring, [[0.02, h1 - 0.4], [0.16, h1 - 0.36], [0.16, h1 + 0.5], [-0.42, h1 + 0.5], [-0.42, h1]], { closed: true, smooth: true });
+  M.use(LAYER.SEAM, '#84888c').walls(ring, h0, h1 - 0.4, { smooth: true });
+  M.use(LAYER.POWDER, '#e3e7ea').sweep(ring, [[0.02, h1 - 0.4], [0.16, h1 - 0.36], [0.16, h1 + 0.5], [-0.42, h1 + 0.5], [-0.42, h1]], { closed: true, smooth: true });
   M.use(LAYER.SCREED, '#a7a3a0').cap(ring, [], h1, { ang: deg * D2R });
   return ring;
 }
@@ -159,9 +159,9 @@ export function buildLibrary(C) {
   // ---- end walls of white panels
   for (const [a, c] of [[R[se], R[ne]], [R[nw], R[sw]]]) {
     const F = Face.between(P, a, c);
-    F.M.use(LAYER.PANEL, '#dfe2e4').box(-0.3, F.len + 0.3, 0, TOP_H, -0.6, 0.45, BOTTOM);
-    fins(F.M.use(LAYER.PLAIN, '#eceeee'), 0, F.len, 0.2, TOP_H - 0.2, 0.45, 0.52, { step: 3, w: 0.06 });
-    for (const z of Z.slice(1, 6)) F.M.use(LAYER.PLAIN, '#a9afb4').box(0, F.len, z - 0.03, z + 0.03, 0.45, 0.47, BACK | LEFT | RIGHT);
+    F.M.use(LAYER.PANEL, '#cfd3d6').box(-0.3, F.len + 0.3, 0, TOP_H, -0.6, 0.45, BOTTOM);
+    fins(F.M.use(LAYER.POWDER, '#eceeee'), 0, F.len, 0.2, TOP_H - 0.2, 0.45, 0.52, { step: 3, w: 0.06 });
+    for (const z of Z.slice(1, 6)) F.M.use(LAYER.POWDER, '#a9afb4').box(0, F.len, z - 0.03, z + 0.03, 0.45, 0.47, BACK | LEFT | RIGHT);
   }
 
   // ---- passage under the building: glazed side walls, dark ceiling with light lines
@@ -169,14 +169,14 @@ export function buildLibrary(C) {
   for (const F of [Face.between(P, a1, a0), Face.between(P, b0, b1)]) {
     F.glass(0, F.len, 0.1, 4.4, 0, { room: ROOM.LOBBY, w: 6, sh: 4.7, d: 12, base: 0, seed: 5, tint: '#b8c4c4' });
     F.glass(0, F.len, 4.8, H, 0, { room: ROOM.LIBRARY, w: 6, sh: 4.6, d: 12, base: 4.7, seed: 6, tint: '#a6b3b5' });
-    fins(F.M.use(LAYER.PLAIN, '#cfd4d6'), 0, F.len, 0, H, 0, 0.16, { step: 1.5, w: 0.06, ends: true });
-    F.M.use(LAYER.PLAIN, '#d9dddd').box(0, F.len, 4.4, 4.85, -0.1, 0.12, BACK | LEFT | RIGHT);
+    fins(F.M.use(LAYER.POWDER, '#cfd4d6'), 0, F.len, 0, H, 0, 0.16, { step: 1.5, w: 0.06, ends: true });
+    F.M.use(LAYER.POWDER, '#d9dddd').box(0, F.len, 4.4, 4.85, -0.1, 0.12, BACK | LEFT | RIGHT);
   }
   const hall = ccw([a0, b0, b1, a1]);
-  M.use(LAYER.PLAIN, '#8d9396').cap(shift(hall, 0.6, { closed: true }), [], H, { up: false });
+  M.use(LAYER.POWDER, '#8d9396').cap(shift(hall, 0.6, { closed: true }), [], H, { up: false });
   for (const [p, q] of [[KS.p(SOUTH.arch - 14.8, -3.1), KS.p(SOUTH.arch + 14.8, -3.1)], [KN.p(NORTH.arch - 14.8, -3.1), KN.p(NORTH.arch + 14.8, -3.1)]]) { // walls above the ceiling behind the shell
     const F = Face.between(P, p, q);
-    F.M.use(LAYER.PLAIN, '#7e858a').box(0, F.len, H - 0.4, 10, -0.2, 0.0, 0);
+    F.M.use(LAYER.POWDER, '#7e858a').box(0, F.len, H - 0.4, 10, -0.2, 0.0, 0);
   }
   for (const f of [0.22, 0.5, 0.78]) { const p = [(a0[0] + b0[0]) / 2 + (a1[0] - a0[0]) * f, (a0[1] + b0[1]) / 2 + (a1[1] - a0[1]) * f]; C.lampSpots.push({ x: p[0], y: p[1], h: 7.8, r: 14, color: '#ffe6c4', power: 0.9 }); }
 
@@ -209,23 +209,23 @@ function buildRoof(C, P, roof) {
 
   // plant boxes with a raised light, a hatch, a fan and dark gutters on them
   const top = R.boxTop, boxes = R.boxes.map((b) => [plantBox(M, b, ROOF, top), top + 0.5]);
-  { const [x, y, a, b, deg] = R.light; lie(x, y, deg, top).use(LAYER.PLAIN, '#585d62').box(-a, a, 0, 1.1, -b, b, TOP | BOTTOM).use(LAYER.PLAIN, '#b4b6b9').box(-a - 0.12, a + 0.12, 1.1, 1.28, -b - 0.12, b + 0.12, 0); }
-  { const [x, y, a, b, deg] = R.panel; lie(x, y, deg, top).use(LAYER.PLAIN, '#c9c8c9').box(-a, a, 0, 0.12, -b, b, BOTTOM); }
+  { const [x, y, a, b, deg] = R.light; lie(x, y, deg, top).use(LAYER.POWDER, '#585d62').box(-a, a, 0, 1.1, -b, b, TOP | BOTTOM).use(LAYER.POWDER, '#b4b6b9').box(-a - 0.12, a + 0.12, 1.1, 1.28, -b - 0.12, b + 0.12, 0); }
+  { const [x, y, a, b, deg] = R.panel; lie(x, y, deg, top).use(LAYER.POWDER, '#c9c8c9').box(-a, a, 0, 0.12, -b, b, BOTTOM); }
   { const [x, y, a, b, deg] = R.frame; lie(x, y, deg, top).use(LAYER.SCREED, '#a5a19e').box(-a, a, 0, 0.07, -b, b, BOTTOM); }
-  M.use(LAYER.PLAIN, '#8d9499').cyl(...R.fan, top, top + 0.55, 0.42, 0.42, 14).cyl(...R.fan, top + 0.55, top + 0.75, 0.3, 0.12, 14);
-  for (const l of R.gutters) M.use(LAYER.PLAIN, '#605b58').sweep(l, [[0.1, top], [0.1, top + 0.03], [-0.1, top + 0.03], [-0.1, top]], { caps: true });
+  M.use(LAYER.POWDER, '#8d9499').cyl(...R.fan, top, top + 0.55, 0.42, 0.42, 14).cyl(...R.fan, top + 0.55, top + 0.75, 0.3, 0.12, 14);
+  for (const l of R.gutters) M.use(LAYER.POWDER, '#605b58').sweep(l, [[0.1, top], [0.1, top + 0.03], [-0.1, top + 0.03], [-0.1, top]], { caps: true });
 
   // oval platform with the lens of glass, and the oval beside it that was still being built
   const h = R.ovalTop, ov = ellipse(...R.oval, 64), lens = ellipse(...R.lens, 44), [lx, ly, la, lb, ld] = R.lens;
   M.use(LAYER.STUCCO, '#b3a89e').sweep(ov, [[0, ROOF], [0, h + 0.14], [-0.24, h + 0.14], [-0.24, h]], { closed: true, smooth: true }).use(LAYER.STUCCO, '#8e837a').sweep(shift(ov, -0.8, { closed: true }), [[0.05, h], [0.05, h + 0.08], [-0.05, h + 0.08], [-0.05, h]], { closed: true, smooth: true });
   M.use(LAYER.SCREED, '#c0aa95').cap(ov, [lens], h, { ang: 0.4 });
-  M.use(LAYER.PLAIN, '#6b757c').sweep(lens, [[0.16, h], [0.16, h + 0.22], [-0.1, h + 0.3], [-0.1, h + 0.2]], { closed: true, smooth: true });
+  M.use(LAYER.POWDER, '#6b757c').sweep(lens, [[0.16, h], [0.16, h + 0.22], [-0.1, h + 0.3], [-0.1, h + 0.2]], { closed: true, smooth: true });
   M.use(LAYER.GLOSS, '#66839c').cap(lens, [], h + 0.24);
-  for (let u = -la + 0.5; u < la; u += 0.84) { const v = lb * Math.sqrt(Math.max(0, 1 - (u / la) ** 2)) - 0.05; lie(lx, ly, ld, h + 0.24).use(LAYER.PLAIN, '#42525f').box(u - 0.035, u + 0.035, 0, 0.05, -v, v, BOTTOM); }
-  for (const v of [-0.33, 0.33]) { const u = la * Math.sqrt(1 - v * v) - 0.05; lie(lx, ly, ld, h + 0.24).use(LAYER.PLAIN, '#42525f').box(-u, u, 0, 0.045, v * lb - 0.03, v * lb + 0.03, BOTTOM); }
+  for (let u = -la + 0.5; u < la; u += 0.84) { const v = lb * Math.sqrt(Math.max(0, 1 - (u / la) ** 2)) - 0.05; lie(lx, ly, ld, h + 0.24).use(LAYER.POWDER, '#42525f').box(u - 0.035, u + 0.035, 0, 0.05, -v, v, BOTTOM); }
+  for (const v of [-0.33, 0.33]) { const u = la * Math.sqrt(1 - v * v) - 0.05; lie(lx, ly, ld, h + 0.24).use(LAYER.POWDER, '#42525f').box(-u, u, 0, 0.045, v * lb - 0.03, v * lb + 0.03, BOTTOM); }
   const pit = ellipse(...R.ring, 40);
   M.use(LAYER.STUCCO, '#77675d').sweep(pit, [[0.13, ROOF], [0.13, ROOF + 0.34], [-0.13, ROOF + 0.34], [-0.13, ROOF + 0.2]], { closed: true, smooth: true }).use(LAYER.TIMBER, '#5f5049').cap(pit, [], ROOF + 0.24, { ang: 1.1 });
-  for (const [x, y] of scatter(pit, 0.9, () => M.rand(), { gap: 0.6, margin: 0.9 })) lie(x, y, 30 + 50 * M.rand() + (M.rand() < 0.3 ? 90 : 0), ROOF + 0.24).use(LAYER.PLAIN, ['#7a675b', '#5a4b44', '#9b8a7e'][Math.floor(3 * M.rand())]).box(-0.9, 0.9, 0, 0.06 + 0.08 * M.rand(), -0.09, 0.09, BOTTOM);
+  for (const [x, y] of scatter(pit, 0.9, () => M.rand(), { gap: 0.6, margin: 0.9 })) lie(x, y, 30 + 50 * M.rand() + (M.rand() < 0.3 ? 90 : 0), ROOF + 0.24).use(LAYER.POWDER, ['#7a675b', '#5a4b44', '#9b8a7e'][Math.floor(3 * M.rand())]).box(-0.9, 0.9, 0, 0.06 + 0.08 * M.rand(), -0.09, 0.09, BOTTOM);
 
   // rows of stacked slabs, heaps, a dust net
   for (const [size, l] of R.rubble) for (const [x, y, ux, uy] of along(l, size * 1.02)) for (let k = M.rand() < 0.4 ? 2 : 1; k--;) {
@@ -238,9 +238,9 @@ function buildRoof(C, P, roof) {
 
   // eastern end: grey felt, white ducts, a red crate and a black cover
   M.use(LAYER.STUCCO, '#3f4043').cap(ccw(R.dark), [], ROOF + 0.04);
-  for (const [w, l] of R.ducts) M.use(LAYER.PLAIN, '#eceded').sweep(l.length > 2 ? spline(l, { step: 0.7 }) : l, [[w / 2, ROOF + 0.25], [w / 2, ROOF + 0.85], [-w / 2, ROOF + 0.85], [-w / 2, ROOF + 0.25], [w / 2, ROOF + 0.25]], { caps: true });
+  for (const [w, l] of R.ducts) M.use(LAYER.POWDER, '#eceded').sweep(l.length > 2 ? spline(l, { step: 0.7 }) : l, [[w / 2, ROOF + 0.25], [w / 2, ROOF + 0.85], [-w / 2, ROOF + 0.85], [-w / 2, ROOF + 0.25], [w / 2, ROOF + 0.25]], { caps: true });
   const crate = ccw(R.crate), cover = ccw(R.cover);
-  M.use(LAYER.PLAIN, '#c62f2a').walls(crate, ROOF, 28.5).cap(crate, [], 28.5);
+  M.use(LAYER.POWDER, '#c62f2a').walls(crate, ROOF, 28.5).cap(crate, [], 28.5);
   M.use(LAYER.STUCCO, '#3b3c40').walls(cover, ROOF + 0.5, 28.85).cap(cover, [], 28.85);
   return [...boxes, [ov, h]];
 }

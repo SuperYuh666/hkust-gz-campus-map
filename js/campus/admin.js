@@ -1,5 +1,6 @@
-// Administration building: an arc of seven storeys round the circular plaza. White double-lipped slab edges, pale stone
-// piers in an irregular rhythm, planted terraces stepping down at both ends, and a passage through the lower storeys.
+// Administration building: an arc of seven storeys round the circular plaza. Cream double-lipped slab edges with bronze
+// soffits, fluted piers in an irregular rhythm, planted terraces stepping down at both ends, and a passage through the
+// lower storeys. The architects call the piers "textured, bamboo-inspired panels"; their photographs show the materials.
 // Plan, storey heights and terraces are traced (data/south-plan.js); the rhythm of piers and windows is made up.
 import { LAYER, TONE, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along, railing } from '../build/facade.js';
 import { arc, cut, ellipse, pathLength, scatter, spline, strip } from '../build/shape.js';
@@ -10,7 +11,7 @@ import { ADMIN_PLAN as A, KIOSK, PASSAGE_BEDS } from '../data/south-plan.js';
 import * as THREE from 'three';
 
 const [ox, oy] = A.o, { ri, ro, levels: Z, west, south, gap, box } = A, [b0, b1] = box.inner;
-const WHITE = '#f1f2f1', STONE = '#d9dbd3', GLASS = '#8fa1a6';
+const WHITE = '#eeece5', STONE = '#e4e1d8', GLASS = '#7f929c', BRONZE = '#82664a', PLANTER = '#a9aaa8', FRAME = '#9a9fa3';
 const at = (r, a) => [ox + Math.cos((a * Math.PI) / 180) * r, oy + Math.sin((a * Math.PI) / 180) * r];
 const ar = (r, a0, a1) => arc(ox, oy, r, a0, a1, 1.9);
 
@@ -27,20 +28,21 @@ export function buildAdmin(C) {
   // ---- slab edges: two lips, planted parapet where the slab is a terrace
   for (let k = 1; k <= 7; k++) for (const r of rings(k, west[k], south[k])) {
     const z = Z[k], roof = k === 7;
-    M.use(LAYER.PANEL, WHITE).sweep(r, [[-0.4, z - 0.8], [0.26, z - 0.76], [0.26, z - 0.36], [0.62, z - 0.3], [0.68, z - 0.02], [0.68, z + (roof ? 1.2 : 0.2)], [roof ? 0.3 : -0.2, z + (roof ? 1.2 : 0.2)], ...(roof ? [[0.3, z]] : [])], { closed: true });
-    M.use(LAYER.PLAIN, '#dcdfdd').cap(r, [], z - 0.78, { up: false });
-    M.use(LAYER.SLABS, roof ? TONE.roof : '#96968f').cap(r, [], z);
+    M.use(LAYER.GRC, WHITE).sweep(r, [[-0.4, z - 0.8], [0.26, z - 0.76], [0.26, z - 0.36], [0.62, z - 0.3], [0.68, z - 0.02], [0.68, z + (roof ? 1.2 : 0.2)], [roof ? 0.3 : -0.2, z + (roof ? 1.2 : 0.2)], ...(roof ? [[0.3, z]] : [])], { closed: true });
+    M.use(LAYER.PANEL, BRONZE).cap(r, [], z - 0.78, { up: false });
+    M.use(LAYER.POWDER, '#3d3029').sweep(r, [[-0.12, z - 0.79], [-0.46, z - 0.79]].reverse(), { closed: true }); // dark groove behind the lip
+    M.use(LAYER.SLABS, roof ? TONE.roof : '#a8a59d').cap(r, [], z);
   }
   { // roof: joints, glass rail
     const r = rings(7, west[7], south[7])[0];
     M.use(LAYER.SCREED, TONE.roof).cap(r, [], Z[7] + 0.02);
     const J = A.joints, z = Z[7] + 0.032, a0 = south[7] + 1.2, a1 = west[7] - 1.2;
-    M.use(LAYER.PLAIN, '#8f9395'); // joints of the roofing, then the rails of the window cradle
+    M.use(LAYER.POWDER, '#8f9395'); // joints of the roofing, then the rails of the window cradle
     for (const q of J.at) M.sweep(ar(q, a0, a1), [[0.025, z], [-0.025, z]], {});
     for (let a = a0 + J.step; a < a1; a += J.step) { const [x, y] = at(0, 0), t = (a * Math.PI) / 180; M.at(x, y, Math.cos(t), Math.sin(t), 0).quad([ri + 0.6, z, 0.025], [ro - 0.5, z, 0.025], [ro - 0.5, z, -0.025], [ri + 0.6, z, -0.025]); }
-    for (const d of [-0.32, 0.32]) M.use(LAYER.PLAIN, '#c3c8ca').sweep(ar(J.rail[0] + d, J.rail[1], J.rail[2]), [[0.045, z], [0.045, z + 0.12], [-0.045, z + 0.12], [-0.045, z]], { caps: true });
-    for (const p of along(ar(J.rail[0], J.rail[1], J.rail[2]), 1.5)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#7d8386').box(-0.07, 0.07, z, z + 0.05, -0.5, 0.5, BOTTOM);
-    railing(P, r, Z[7] + 1.2, { t: 0.5, height: 0.95, post: 2.2, closed: true });
+    for (const d of [-0.32, 0.32]) M.use(LAYER.POWDER, '#c3c8ca').sweep(ar(J.rail[0] + d, J.rail[1], J.rail[2]), [[0.045, z], [0.045, z + 0.12], [-0.045, z + 0.12], [-0.045, z]], { caps: true });
+    for (const p of along(ar(J.rail[0], J.rail[1], J.rail[2]), 1.5)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#7d8386').box(-0.07, 0.07, z, z + 0.05, -0.5, 0.5, BOTTOM);
+    railing(P, r, Z[7] + 1.2, { t: 0.5, height: 0.95, post: 2.2, closed: true, fill: 'bars', color: STONE });
     for (const [a, b] of [[b0, box.from], [b1, box.to]]) { const F = Face.between(P, at(ri + 0.2, a), at(ro - 0.2, b)); F.M.use(LAYER.STUCCO, '#d5d7d5').box(0, F.len, Z[7], Z[7] + 0.45, -0.12, 0.12, BOTTOM); }
   }
 
@@ -54,8 +56,8 @@ export function buildAdmin(C) {
       glazed(P, [at(ri, wall.iW(k)), at(ro, wall.oW(k))], z0, z1, k + 4); glazed(P, [at(ro, wall.oE(k)), at(ri, wall.iE(k))], z0, z1, k + 7);
       if (k === 1 || k === 3) { // balconies along the passage where the slab below reaches out
         const b = Z[k] + 0.2;
-        railing(P, [at(ro - 1, wall.oW(k)), at(ro + 0.4, oW(k) + 0.1), at(ri - 0.4, iW(k) + 0.1), at(ri + 1, wall.iW(k))].reverse(), b, { height: 1.05, post: 2, t: -0.1 });
-        railing(P, [at(ri + 1, wall.iE(k)), at(ri - 0.4, iE(k) - 0.1), at(ro + 0.4, oE(k) - 0.1), at(ro - 1, wall.oE(k))].reverse(), b, { height: 1.05, post: 2, t: -0.1 });
+        railing(P, [at(ro - 1, wall.oW(k)), at(ro + 0.4, oW(k) + 0.1), at(ri - 0.4, iW(k) + 0.1), at(ri + 1, wall.iW(k))].reverse(), b, { height: 1.05, post: 2, t: -0.1, fill: 'bars', color: STONE });
+        railing(P, [at(ri + 1, wall.iE(k)), at(ri - 0.4, iE(k) - 0.1), at(ro + 0.4, oE(k) - 0.1), at(ro - 1, wall.oE(k))].reverse(), b, { height: 1.05, post: 2, t: -0.1, fill: 'bars', color: STONE });
       }
     } else if (k === 5) { facade(C, P, ar(ro, s, w), z0, z1, opt); facade(C, P, ar(ri, w, s), z0, z1, opt); } else {
       facade(C, P, ar(ro, s, box.from), z0, z1, opt); facade(C, P, ar(ro, box.to, w), z0, z1, opt); facade(C, P, ar(ri, w, b1), z0, z1, opt); facade(C, P, ar(ri, b0, s), z0, z1, opt);
@@ -63,10 +65,10 @@ export function buildAdmin(C) {
       for (const [a, r0, r1] of [[box.from, ro, box.ro], [box.to, box.ro, ro], [b0, box.ri, ri], [b1, ri, box.ri]]) glazed(P, [at(r0, a), at(r1, a)], z0, z1, 6); // cheeks
     }
     glazed(P, [at(ro, w), at(ri, w)], z0, z1, k + 9); glazed(P, [at(ri, s), at(ro, s)], z0, z1, k + 2);
-    for (const [r, a] of [[ro, w], [ri, w], [ro, s], [ri, s]]) { const [x, y] = at(r, a), t = (a * Math.PI) / 180; M.at(x, y, -Math.sin(t), Math.cos(t), 0).use(LAYER.STONE, STONE).box(-0.45, 0.45, z0, z1, r === ro ? -0.6 : -0.3, r === ro ? 0.3 : 0.6, TOP | BOTTOM); }
+    for (const [r, a] of [[ro, w], [ri, w], [ro, s], [ri, s]]) { const [x, y] = at(r, a), t = (a * Math.PI) / 180; M.at(x, y, -Math.sin(t), Math.cos(t), 0).use(LAYER.FLUTE, STONE).box(-0.45, 0.45, z0, z1, r === ro ? -0.6 : -0.3, r === ro ? 0.3 : 0.6, TOP | BOTTOM); }
   }
   // columns under the slab ends and in the passage
-  for (const [r, a] of [[ri + 3, iW(1) + 0.6], [ro - 2.4, oW(1) + 0.4], [ri + 3, iE(1) - 0.6], [ro - 2.4, oE(1) - 0.4], [ri + 10, oW(1) - 0.4], [ri + 10, oE(1) + 0.3]]) { const [x, y] = at(r, a); M.use(LAYER.STUCCO, WHITE).cyl(x, y, 0, Z[1] - 0.7, 0.42, 0.42, 18, { top: false }); }
+  for (const [r, a] of [[ri + 3, iW(1) + 0.6], [ro - 2.4, oW(1) + 0.4], [ri + 3, iE(1) - 0.6], [ro - 2.4, oE(1) - 0.4], [ri + 10, oW(1) - 0.4], [ri + 10, oE(1) + 0.3]]) { const [x, y] = at(r, a); M.use(LAYER.GRC, WHITE).cyl(x, y, 0, Z[1] - 0.7, 0.42, 0.42, 18, { top: false }); }
 
   // ---- terraces
   for (const [k, a0, a1, beds] of [[1, wEnd[1] + 0.3, west[1], A.beds[1]], [3, wEnd[3] + 0.3, west[3], A.beds[3]], [5, wEnd[5] + 0.3, west[5], A.beds[5]], [1, south[1], sEnd[1] - 0.3, A.beds.south]]) terrace(C, P, k, a0, a1, beds);
@@ -75,18 +77,18 @@ export function buildAdmin(C) {
   for (const [a0, a1, r0, r1, top] of A.plant) {
     const r = ccw([...ar(r1, a0, a1), ...ar(r0, a1, a0)]);
     M.use(LAYER.SEAM, TONE.plant).walls(r, Z[7], top - 0.35);
-    M.use(LAYER.PLAIN, '#7f878d').sweep(r, [[0.02, top - 0.4], [0.18, top - 0.36], [0.18, top + 0.12], [-0.3, top + 0.12], [-0.3, top - 0.1]], { closed: true });
+    M.use(LAYER.POWDER, '#7f878d').sweep(r, [[0.02, top - 0.4], [0.18, top - 0.36], [0.18, top + 0.12], [-0.3, top + 0.12], [-0.3, top - 0.1]], { closed: true });
     M.use(LAYER.SCREED, TONE.roof).cap(r, [], top - 0.1);
     for (const p of along(ar(r1, a0 + 2, a1 - 2), 5.5)) { M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.LOUVER, '#8d979e').box(-1.1, 1.1, Z[7] + 1.4, top - 1.1, -0.05, 0.05, BACK); }
-    for (const p of along(ar(r0, a1 - 2, a0 + 2), 6.5)) { M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#dfe3e4').box(-0.55, 0.55, Z[7] + 0.1, Z[7] + 2.3, -0.05, 0.04, BACK | BOTTOM); }
+    for (const p of along(ar(r0, a1 - 2, a0 + 2), 6.5)) { M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#dfe3e4').box(-0.55, 0.55, Z[7] + 0.1, Z[7] + 2.3, -0.05, 0.04, BACK | BOTTOM); }
     C.solid(key, r, Z[7], top, { walk: false });
   }
   { // open shaft in the roof of the longer box
     const [a0, a1, r0, r1] = A.shaft, r = ccw([...ar(r1, a0, a1), ...ar(r0, a1, a0)]), top = A.plant[1][4];
-    M.use(LAYER.PLAIN, '#3b4246').cap(r, [], top - 0.09);
-    M.use(LAYER.PLAIN, '#d5d9da').sweep(r, [[0.12, top - 0.1], [0.12, top + 0.32], [-0.1, top + 0.32], [-0.1, top - 0.1]], { closed: true });
+    M.use(LAYER.POWDER, '#3b4246').cap(r, [], top - 0.09);
+    M.use(LAYER.POWDER, '#d5d9da').sweep(r, [[0.12, top - 0.1], [0.12, top + 0.32], [-0.1, top + 0.32], [-0.1, top - 0.1]], { closed: true });
   }
-  for (const [x, y] of [[-118, -109.6], [-117.6, -111.4]]) { const t = Math.atan2(y - oy, x - ox); M.at(x, y, Math.cos(t), Math.sin(t), 0).use(LAYER.PLAIN, '#e2e6e7').box(-0.55, 0.55, Z[7] + 0.15, Z[7] + 1.3, -0.3, 0.3, 0).use(LAYER.LOUVER, '#8d979e').box(-0.45, 0.45, Z[7] + 0.4, Z[7] + 1.2, 0.3, 0.31, BACK); }
+  for (const [x, y] of [[-118, -109.6], [-117.6, -111.4]]) { const t = Math.atan2(y - oy, x - ox); M.at(x, y, Math.cos(t), Math.sin(t), 0).use(LAYER.POWDER, '#e2e6e7').box(-0.55, 0.55, Z[7] + 0.15, Z[7] + 1.3, -0.3, 0.3, 0).use(LAYER.LOUVER, '#8d979e').box(-0.45, 0.45, Z[7] + 0.4, Z[7] + 1.2, 0.3, 0.31, BACK); }
 
   canopies(C, P);
   pool(C, P);
@@ -104,18 +106,18 @@ function facade(C, P, path, z0, z1, { seed = 1, tall = false } = {}) {
   if (L < 1) return;
   P.G.use(0, GLASS).roomType(roomAttr(tall && z0 < 1 ? ROOM.LOBBY : ROOM.OFFICE, 5.4, Math.min(12, z1 - z0 + 0.7), 8, seed)).sweep(path, [[-0.12, z0], [-0.12, z1]], { smooth: true, u0: seed * 13 });
   let s = 0;
-  const pier = (w) => { const [x, y, ux, uy] = mid(s + w / 2); M.at(x, y, ux, uy, 0).use(LAYER.STONE, STONE, 0.05).box(-w / 2, w / 2, z0 - 0.1, z1 + 0.05, -0.14, 0.14, BACK | TOP | BOTTOM); s += w; };
+  const pier = (w) => { const [x, y, ux, uy] = mid(s + w / 2); M.at(x, y, ux, uy, 0).use(LAYER.FLUTE, STONE, 0.05).box(-w / 2, w / 2, z0 - 0.1, z1 + 0.05, -0.14, 0.14, BACK | TOP | BOTTOM); s += w; };
   while (s < L - 0.2) {
     const left = L - s;
     if (left < 2.4) { pier(left); break; }
     pier([0.8, 1.1, 1.5, 2.1, 0.7][Math.floor(M.rand() * 5)]);
     let w = [1.05, 1.05, 2.1, 2.1, 3.15, 4.2, 5.25][Math.floor(M.rand() * 7)] * (tall ? 1.15 : 1);
     if (s + w > L - 0.9) w = Math.max(0.6, L - s - 0.9);
-    const n = Math.max(1, Math.round(w / 1.05)), d = w / n, [x, y, ux, uy] = mid(s + w / 2), F = M.at(x, y, ux, uy, 0).use(LAYER.PLAIN, '#7d868b');
+    const n = Math.max(1, Math.round(w / 1.05)), d = w / n, [x, y, ux, uy] = mid(s + w / 2), F = M.at(x, y, ux, uy, 0).use(LAYER.ALU, FRAME);
     for (let i = 0; i <= n; i++) F.box(-w / 2 + i * d - 0.03, -w / 2 + i * d + 0.03, z0, z1, -0.12, 0, BACK | TOP | BOTTOM);
     for (const h of tall ? [z0 + 1, z1 - 2.1, z1 - 1.05] : [z0 + 0.85, z1 - 0.8]) F.box(-w / 2, w / 2, h - 0.028, h + 0.028, -0.12, -0.02, BACK | LEFT | RIGHT);
     if (w > 2 && z0 > 3 && M.rand() < 0.1) { // loggia with a planter
-      M.use(LAYER.PLAIN, '#3a4146').box(-w / 2, w / 2, z0, z1, -0.13, -0.09, BACK).use(LAYER.SHRUB, '#58773a').box(-w / 2 + 0.05, w / 2 - 0.05, z0, z0 + 0.7, -0.12, 0.3, BACK | BOTTOM);
+      M.use(LAYER.POWDER, '#3a4146').box(-w / 2, w / 2, z0, z1, -0.13, -0.09, BACK).use(LAYER.SHRUB, '#58773a').box(-w / 2 + 0.05, w / 2 - 0.05, z0, z0 + 0.7, -0.12, 0.3, BACK | BOTTOM);
       for (let q = -w / 2 + 0.4; q < w / 2; q += 0.7) C.tufts.push([x + ux * q + uy * 0.2, y + uy * q - ux * 0.2, z0 + 0.45, 0.34, 0]);
     }
     s += w;
@@ -125,24 +127,24 @@ function facade(C, P, path, z0, z1, { seed = 1, tall = false } = {}) {
 /** All-glass wall with slim posts and one rail. */
 function glazed(P, path, z0, z1, seed, step = 1.55) {
   const M = P.M;
-  P.G.use(0, '#8798a0').roomType(roomAttr(z0 < 1 ? ROOM.LOBBY : ROOM.OFFICE, 6.2, Math.min(12, z1 - z0 + 0.7), 9, seed)).sweep(path, [[-0.06, z0], [-0.06, z1]], { smooth: true, u0: seed * 7 });
-  for (const p of along(path, step)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#7b858b').box(-0.035, 0.035, z0, z1, -0.06, 0.06, BACK | TOP | BOTTOM);
-  M.use(LAYER.PLAIN, '#7b858b').sweep(path, [[-0.05, z0 + 0.92], [0.04, z0 + 0.92], [0.04, z0 + 1], [-0.05, z0 + 1]], {});
+  P.G.use(0, '#74889a').roomType(roomAttr(z0 < 1 ? ROOM.LOBBY : ROOM.OFFICE, 6.2, Math.min(12, z1 - z0 + 0.7), 9, seed)).sweep(path, [[-0.06, z0], [-0.06, z1]], { smooth: true, u0: seed * 7 });
+  for (const p of along(path, step)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.ALU, FRAME).box(-0.035, 0.035, z0, z1, -0.06, 0.06, BACK | TOP | BOTTOM);
+  M.use(LAYER.ALU, FRAME).sweep(path, [[-0.05, z0 + 0.92], [0.04, z0 + 0.92], [0.04, z0 + 1], [-0.05, z0 + 1]], {});
 }
 
 /** Planted roof terrace over slab k between two angles. */
 function terrace(C, P, k, a0, a1, beds = null) {
   const M = P.M, z = Z[k], end = a1 > 60 ? a1 : a0, wall = a1 > 60 ? a0 : a1, deep = beds ? -0.5 : -0.3;
   const edge = a1 > 60 ? [...ar(ro, wall, end), ...ar(ri, end, wall)] : [...ar(ri, wall, end), ...ar(ro, end, wall)];
-  M.use(LAYER.PANEL, WHITE).sweep(edge, [[0.68, z + 0.18], [0.68, z + 0.62], [0.52, z + 0.62], [0.52, z]], {});
-  railing(P, edge, z + 0.62, { t: 0.6, height: 0.55, post: 2.1, glass: false });
-  M.use(LAYER.SOIL, '#5c4f40').sweep(edge, [[0.52, z + 0.45], [deep, z + 0.45]], {}).use(LAYER.STUCCO, '#cdcfca').sweep(edge, [[deep, z + 0.5], [deep - 0.1, z + 0.5], [deep - 0.1, z]], {});
+  M.use(LAYER.GRC, WHITE).sweep(edge, [[0.68, z + 0.18], [0.68, z + 0.62], [0.52, z + 0.62], [0.52, z]], {});
+  railing(P, edge, z + 0.62, { t: 0.6, height: 0.55, post: 2.1, fill: 'rails' });
+  M.use(LAYER.SOIL, '#5c4f40').sweep(edge, [[0.52, z + 0.45], [deep, z + 0.45]], {}).use(LAYER.GRC, PLANTER).sweep(edge, [[deep, z + 0.5], [deep - 0.1, z + 0.5], [deep - 0.1, z]], {});
   M.use(LAYER.SHRUB, '#414d26', 0.1).sweep(edge, [[0.5, z + 0.45], [0.42, z + 0.75], [deep + 0.25, z + 0.85], [deep + 0.02, z + 0.45]], { smooth: true });
   for (const p of along(edge, 0.62)) { const h = M.rand(), t = h < 0.4 ? 0.62 : 0.05; C.tufts.push([p[0] + p[3] * t, p[1] - p[2] * t, z + (h < 0.4 ? 0.62 : 0.7), 0.42 + 0.3 * M.rand(), h < 0.4 ? 1 : h > 0.86 ? 3 : 0]); }
   if (beds) {
     for (const [i, b] of beds.entries()) {
       const r = ccw(b);
-      M.use(LAYER.STUCCO, '#d3d5d1').sweep(r, [[0.1, z], [0.1, z + 0.5], [-0.1, z + 0.5], [-0.1, z + 0.3]], { closed: true });
+      M.use(LAYER.GRC, PLANTER).sweep(r, [[0.1, z], [0.1, z + 0.5], [-0.1, z + 0.5], [-0.1, z + 0.3]], { closed: true });
       M.use(LAYER.SHRUB, i ? '#475029' : '#545a30', 0.12).cap(r, [], z + 0.6).sweep(r, [[-0.08, z + 0.36], [-0.04, z + 0.5], [-0.12, z + 0.6]], { closed: true });
       for (const [x, y] of scatter(r, 0.8, () => M.rand(), { gap: 0.6, margin: 0.25 })) C.tufts.push([x, y, z + 0.52, 0.45 + 0.45 * M.rand(), M.rand() < 0.3 ? 3 : 0]);
     }
@@ -152,7 +154,7 @@ function terrace(C, P, k, a0, a1, beds = null) {
   const span = Math.abs(end - wall), n = Math.max(1, Math.round((span * Math.PI * 54) / 180 / 4.2));
   for (let i = 0; i < n; i++) for (const [q0, q1] of i % 2 ? [[0.16, 0.42], [0.62, 0.86]] : [[0.3, 0.72]]) {
     const c = Math.min(wall, end) + (span * (i + 0.6)) / (n + 0.25), da = 0.95, r0 = ri + (ro - ri) * q0, r1 = ri + (ro - ri) * q1, r = ccw([...ar(r1, c - da, c + da), ...ar(r0, c + da, c - da)]);
-    M.use(LAYER.STUCCO, '#c9cbc7').sweep(r, [[0.1, z], [0.1, z + 0.5], [-0.08, z + 0.5], [-0.08, z + 0.3]], { closed: true });
+    M.use(LAYER.GRC, PLANTER).sweep(r, [[0.1, z], [0.1, z + 0.5], [-0.08, z + 0.5], [-0.08, z + 0.3]], { closed: true });
     M.use(LAYER.SHRUB, i % 3 ? '#475029' : '#5c5f35', 0.12).cap(r, [], z + 0.62).sweep(r, [[-0.06, z + 0.36], [-0.02, z + 0.5], [-0.1, z + 0.62]], { closed: true });
     for (const p of along([at(r0 + 0.5, c), at(r1 - 0.5, c)], 0.9)) { C.tufts.push([p[0] + (M.rand() - 0.5) * 0.9, p[1] + (M.rand() - 0.5) * 0.9, z + 0.55, 0.5 + 0.5 * M.rand(), M.rand() < 0.35 ? 3 : 0]); }
   }
@@ -163,19 +165,19 @@ function canopies(C, P) {
   // long glass roof over the drive on the plaza side, a short one east of the passage
   for (const [a0, a1, r0, r1] of [[72.4, 141.6, 40, ri - 0.7], [23.2, 26.6, 40, ri - 0.7]]) {
     const inner = ar(r0, a1, a0), outer = ar(r1, a1, a0);
-    M.use(LAYER.PLAIN, WHITE).sweep(inner, [[0.02, z - 0.2], [0.12, z - 0.2], [0.12, z + 0.1], [-0.1, z + 0.1], [-0.1, z - 0.2], [0.02, z - 0.2]], { caps: true });
+    M.use(LAYER.POWDER, WHITE).sweep(inner, [[0.02, z - 0.2], [0.12, z - 0.2], [0.12, z + 0.1], [-0.1, z + 0.1], [-0.1, z - 0.2], [0.02, z - 0.2]], { caps: true });
     strip(P.T.use(0, '#b9d6d4'), inner, outer, z + 0.02, z + 0.2);
-    for (const p of along(inner, 1.5)) { const F = M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#dfe5e5'); F.box(-0.04, 0.04, z - 0.14, z + 0.02, -(r1 - r0), 0, 0); }
+    for (const p of along(inner, 1.5)) { const F = M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#dfe2e0'); F.box(-0.04, 0.04, z - 0.14, z + 0.02, -(r1 - r0), 0, 0); }
     for (const f of [0.33, 0.66]) M.sweep(ar(r0 + (r1 - r0) * f, a1, a0), [[0.03, z - 0.06], [0.03, z + 0.05], [-0.03, z + 0.05], [-0.03, z - 0.06]], {});
     for (const p of along(inner, 12, { inset: 4 })) C.lampSpots.push({ x: p[0] - p[3] * 1.5, y: p[1] + p[2] * 1.5, h: z - 0.3, r: 9, color: '#ffe6c4', power: 1 });
   }
   // garden side: a canopy that continues the roofs of the walkways, a lower one over the doors beside the passage
   for (const [a0, a1, d, z] of [[73.8, 91.5, 3.5, 10.55], [28.5, 42.6, 3.5, 10.55], [72.4, 79.4, 3.3, 6.15], [37, 44, 3.3, 6.15]]) {
     const p = ar(ro, a0, a1);
-    M.use(LAYER.PANEL, WHITE).sweep(p, [[0.3, z - 0.12], [d - 0.1, z - 0.1], [d, z - 0.02], [d, z + 0.34], [d - 0.22, z + 0.34], [d - 0.22, z + 0.2]], { caps: true });
-    M.use(LAYER.PLAIN, '#dfe2e1').sweep(p, [[0.2, z - 0.1], [d, z - 0.1]], {});
+    M.use(LAYER.GRC, WHITE).sweep(p, [[0.3, z - 0.12], [d - 0.1, z - 0.1], [d, z - 0.02], [d, z + 0.34], [d - 0.22, z + 0.34], [d - 0.22, z + 0.2]], { caps: true });
+    M.use(LAYER.PANEL, BRONZE).sweep(p, [[0.2, z - 0.1], [d, z - 0.1]], {});
     M.use(LAYER.SKYLIGHT, '#8fa0a4').sweep(p, [[d - 0.2, z + 0.2], [0.55, z + 0.24]], {});
-    for (const q of along(p, 1.7, { inset: 1 })) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.PLAIN, '#bfc7c7').box(-0.03, 0.03, z + 0.2, z + 0.27, 0.6, d - 0.2, BOTTOM);
+    for (const q of along(p, 1.7, { inset: 1 })) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.POWDER, '#bfc7c7').box(-0.03, 0.03, z + 0.2, z + 0.27, 0.6, d - 0.2, BOTTOM);
     for (const q of [along(p, 60, { inset: 0.4 })[0], along(p.slice().reverse(), 60, { inset: 0.4 })[0]]) for (const s of [-1, 1]) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.PANEL, WHITE).box(-0.12, 0.12, z - 0.1, z + 0.34, s > 0 ? 0.4 : -d, s > 0 ? d : -0.4, 0);
   }
   // escalators from the garden up to the decks of the two walkways
@@ -184,7 +186,7 @@ function canopies(C, P) {
     for (const c of [-0.82, 0.82]) {
       M.use(LAYER.SLABS, '#33393c').sweep(line(c), [[0.42, 0.02], [-0.42, 0.02]], {});
       for (let s = 0.36; s < L - 0.2; s += 0.36) F.M.use(LAYER.RIB, '#4a5155').box(s - 0.18, s + 0.18, (h1 * s) / L - 0.12, (h1 * s) / L + 0.12, c - 0.42, c + 0.42, BOTTOM);
-      for (const e of [-0.56, 0.56]) M.use(LAYER.PLAIN, '#aeb5b8').sweep(line(c + e), [[0.13, -0.3], [0.13, 0.2], [-0.13, 0.2], [-0.13, -0.3]], { caps: true }).use(LAYER.PLAIN, '#24292b').sweep(line(c + e), [[0.05, 1], [0.05, 1.07], [-0.05, 1.07], [-0.05, 1]], { caps: true });
+      for (const e of [-0.56, 0.56]) M.use(LAYER.POWDER, '#aeb5b8').sweep(line(c + e), [[0.13, -0.3], [0.13, 0.2], [-0.13, 0.2], [-0.13, -0.3]], { caps: true }).use(LAYER.POWDER, '#24292b').sweep(line(c + e), [[0.05, 1], [0.05, 1.07], [-0.05, 1.07], [-0.05, 1]], { caps: true });
       for (const e of [-0.56, 0.56]) P.T.use(0, '#9fb0b3').sweep(line(c + e), [[0, 0.2], [0, 1]], {});
     }
     M.use(LAYER.PANEL, '#c9cdce').sweep(line(0), [[1.42, 0.2], [1.42, -0.9], [-1.42, -0.9], [-1.42, 0.2]].reverse(), {});
@@ -220,7 +222,7 @@ function pool(C, P) {
     M.use(LAYER.PANEL, '#f4f5f4').cyl(x, y, 3.05, 3.2, k, k + 0.12, 40, { bottom: true }).cyl(x, y, 3.2, 3.32, k + 0.12, k - 0.3, 40);
     for (let i = 0; i < 6; i++) { const t = (i / 6) * Math.PI * 2 + 0.3; M.cyl(x + Math.cos(t) * (k - 0.75), y + Math.sin(t) * (k - 0.75), 0, 3.05, 0.09, 0.09, 10, { top: false }); }
     P.G.use(0, '#a9b8b8').roomType(roomAttr(ROOM.SHOP, 4, 3, 4, 5)).sweep(ellipse(x, y, k - 0.95, k - 0.95, 0, 24, 40, 320), [[0, 0.1], [0, 2.95]], { smooth: true });
-    M.use(LAYER.PLAIN, '#e9ebea').sweep(ellipse(x, y, k - 0.9, k - 0.9, 0, 24, 40, 320), [[0.05, 0], [0.05, 1.05], [-0.1, 1.05], [-0.1, 0]], {});
+    M.use(LAYER.POWDER, '#e9ebea').sweep(ellipse(x, y, k - 0.9, k - 0.9, 0, 24, 40, 320), [[0.05, 0], [0.05, 1.05], [-0.1, 1.05], [-0.1, 0]], {});
     C.addBlocker(ellipse(x, y, k - 0.8, k - 0.8, 0, 16), 0, C.walkBlockers, [], { top: 3 });
     C.solid('ADMIN', ellipse(x, y, k, k, 0, 20), 2.9, 3.3, { walk: false, pick: false });
   }

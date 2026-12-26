@@ -24,20 +24,20 @@ function stand(C) {
   { const base = [[A - 2.5, f0 - 1.6], [B + 2.5, f0 - 1.6], [B + 2.5, 68.7], [35.7, 70.6], [27.5, 73.1], [24.5, 74], [A - 2.5, 74]].map((p) => F.pt(...p)); M.use(LAYER.POUR, '#bfc1be').cap(base, [], 0.12).walls(ccwRing(base), 0, 0.12); }
   const m = F.M; m.use(LAYER.STUCCO, WALL).box(A, B, 0, H0, f0, back, BOTTOM);
   for (const [q, w, h] of [[36.8, 1.4, 2.2], [32.4, 1.5, 2.3], [27, 1.6, 2.3], [23.2, 0.7, 1.9], [19.6, 6, 2.4], [12.2, 0.7, 1.9], [7.8, 1.7, 2.3], [-6.8, 0.7, 1.9], [-9.4, 1.6, 2.4], [-18.4, 1.6, 2.4], [-22.4, 0.6, 1.8], [-27.2, 1.6, 2.4], [-31.2, 0.7, 1.9], [-37, 1.4, 2.2]]) {
-    m.use(LAYER.PLAIN, '#51595d').box(q - w / 2, q + w / 2, 0.12, h, f0 - 0.03, f0 + 0.02, BOTTOM).use(LAYER.PLAIN, '#8e9699').box(q - w / 2 - 0.08, q + w / 2 + 0.08, h, h + 0.09, f0 - 0.06, f0 + 0.02, 0);
+    m.use(LAYER.POWDER, '#51595d').box(q - w / 2, q + w / 2, 0.12, h, f0 - 0.03, f0 + 0.02, BOTTOM).use(LAYER.POWDER, '#8e9699').box(q - w / 2 - 0.08, q + w / 2 + 0.08, h, h + 0.09, f0 - 0.06, f0 + 0.02, 0);
   }
   m.use(LAYER.STUCCO, '#dcdfde').box(A - 1.2, B + 1.2, H0 - 0.05, H0 + 0.42, f0 - 0.12, f0 + 0.06, 0);
-  railing(P, [F.pt(B, f0), F.pt(A, f0)], H0 + 0.38, { height: 0.7, post: 2, glass: false, color: '#c5cbcd' });
+  railing(P, [F.pt(B, f0), F.pt(A, f0)], H0 + 0.38, { height: 0.7, post: 2, fill: 'rails', color: '#c5cbcd' });
   const tier = (i) => H0 + rise * i;
   for (let i = 0; i < rows; i++) F.M.use(LAYER.CONCRETE, GREY).box(A + 0.3, B - 0.3, H0 - 0.05, tier(i + 1), f0 + 1.4 + i * run, f0 + 1.4 + (i + 1) * run, BOTTOM);
   F.M.box(A + 0.3, B - 0.3, H0 - 0.05, tier(rows), f0 + 1.4 + rows * run, back, BOTTOM);
   const blocks = [[26.4, 34.8], [17.5, 25.8], [8.4, 16.3], [1.4, 6.9], [-9.8, -4.4], [-18.7, -11.3], [-27.5, -19.6], [-35.5, -28.2]];
   for (const [b0, b1] of blocks) {
-    for (let i = 0; i < rows; i++) for (let q = b0 + 0.25; q < b1 - 0.2; q += 0.52) { const t0 = f0 + 1.4 + i * run + 0.3, h = tier(i + 1); F.M.use(LAYER.PLAIN, '#e6e8e6').box(q - 0.21, q + 0.21, h + 0.3, h + 0.38, t0, t0 + 0.42, 0).box(q - 0.21, q + 0.21, h + 0.38, h + 0.72, t0 + 0.36, t0 + 0.42, BOTTOM); }
+    for (let i = 0; i < rows; i++) for (let q = b0 + 0.25; q < b1 - 0.2; q += 0.52) { const t0 = f0 + 1.4 + i * run + 0.3, h = tier(i + 1); F.M.use(LAYER.POWDER, '#e6e8e6').box(q - 0.21, q + 0.21, h + 0.3, h + 0.38, t0, t0 + 0.42, 0).box(q - 0.21, q + 0.21, h + 0.38, h + 0.72, t0 + 0.36, t0 + 0.42, BOTTOM); }
     for (let i = 0; i < rows; i++) F.M.use(LAYER.CONCRETE, '#c3c6c4').box(b1 + 0.02, b1 + 0.75, tier(i), tier(i + 0.5), f0 + 1.4 + i * run - run * 0.5, f0 + 1.4 + i * run, BOTTOM);
   }
   for (const q of [0.9, -4]) F.M.use(LAYER.STUCCO, WALL).box(q - 0.15, q + 0.15, H0, H0 + 3.4, f0 + 0.4, back, BOTTOM); // stair well in the middle
-  F.M.use(LAYER.PLAIN, '#454d51').box(-3.85, 0.75, H0, H0 + 2.7, f0 + 5.5, f0 + 5.6, BOTTOM);
+  F.M.use(LAYER.POWDER, '#454d51').box(-3.85, 0.75, H0, H0 + 2.7, f0 + 5.5, f0 + 5.6, BOTTOM);
   for (const [q, e] of [[A, -1], [B, 1]]) { // raking end walls and the stairs outside them
     const S = F.M.use(LAYER.STUCCO, WALL), a = q - 0.16, b = q + 0.16, top = 8.5, V = (x, h, t) => [x, h, t];
     S.quad(V(b, H0 - 0.05, back), V(b, H0 - 0.05, f0), V(b, 4.4, f0), V(b, top, back)).quad(V(a, H0 - 0.05, f0), V(a, H0 - 0.05, back), V(a, top, back), V(a, 4.4, f0)).quad(V(a, 4.4, f0), V(a, top, back), V(b, top, back), V(b, 4.4, f0)).box(a, b, H0 - 0.05, 4.4, f0 - 0.02, f0 + 0.05, TOP | BOTTOM);
@@ -46,18 +46,18 @@ function stand(C) {
     const w = e * -1; for (const t of [w * 0.95]) Q.M.use(LAYER.STUCCO, '#d6d9d8').quad(V(0, 0, t), V(Q.len, H0, t), V(Q.len, H0 + 1, t), V(0, 1, t)).quad(V(Q.len, H0, t - 0.02), V(0, 0, t - 0.02), V(0, 1, t - 0.02), V(Q.len, H0 + 1, t - 0.02)).quad(V(0, 0, t + 0.02), V(Q.len, 0, t + 0.02), V(Q.len, H0, t + 0.02), V(0, 0, t + 0.02)).quad(V(Q.len, 0, t - 0.02), V(0, 0, t - 0.02), V(Q.len, H0, t - 0.02), V(Q.len, H0, t - 0.02));
   }
   F.M.use(LAYER.STUCCO, WALL).box(A, B, H0, 8.3, back - 0.25, back, BOTTOM);
-  for (let q = A + 4; q < B - 2; q += 8.1) { F.M.use(LAYER.PLAIN, '#4b5458').box(q, q + 1.8, 0.1, 2.4, back, back + 0.03, BOTTOM).box(q + 3, q + 6, 1.1, 2.3, back, back + 0.03, 0); F.M.use(LAYER.PLAIN, '#69747a').box(q + 0.4, q + 6.8, 5, 6.4, back, back + 0.03, 0); }
+  for (let q = A + 4; q < B - 2; q += 8.1) { F.M.use(LAYER.POWDER, '#4b5458').box(q, q + 1.8, 0.1, 2.4, back, back + 0.03, BOTTOM).box(q + 3, q + 6, 1.1, 2.3, back, back + 0.03, 0); F.M.use(LAYER.POWDER, '#69747a').box(q + 0.4, q + 6.8, 5, 6.4, back, back + 0.03, 0); }
 
   // canopy: a thin white leaf, higher along the field, its front edge gently scalloped
   const smooth = (T) => spline(T, { step: 0.7 }).sort((a, b) => a[0] - b[0]), EDGE = { front: smooth(STAND.front), back: smooth(STAND.back) }, at = (T, v) => lerpTable(T === STAND.front ? EDGE.front : EDGE.back, v), X0 = STAND.front[0][0] + 0.02, X1 = STAND.front[STAND.front.length - 1][0] - 0.02, z = (t) => lerpTable(STAND.top, t), nu = 110, nv = 14;
   const pt = (u, v, d) => { const q = X0 + (X1 - X0) * (0.5 - 0.5 * Math.cos(u * Math.PI)), a = at(STAND.back, q), b = at(STAND.front, q), t = a + (b - a) * v, sc = 0.06 * Math.cos((q / 86.4) * Math.PI * 14) * step01(0.55, 1, v) * step01(0, 0.12, u) * step01(1, 0.88, u), p = field(q, t); return [p[0], p[1], z(t) + 0.35 * Math.sin(v * Math.PI) * Math.sin(u * Math.PI) + sc - d(u, v)]; };
   const thick = (u, v) => 0.22 + 0.6 * Math.sin(v * Math.PI) ** 0.7 * Math.min(1, Math.sin(u * Math.PI) * 2.5);
-  M.use(LAYER.PLAIN, '#f3f4f2').grid(nu, nv, (u, v) => pt(u, v, () => 0)); M.use(LAYER.PLAIN, '#dfe3e3').grid(nu, nv, (u, v) => pt(u, v, thick), { flip: true });
-  M.use(LAYER.PLAIN, '#e9ebea').grid(nu, 1, (u, v) => pt(u, 1, (a, b) => thick(a, b) * (1 - v)), { flip: true }).grid(nu, 1, (u, v) => pt(u, 0, (a, b) => thick(a, b) * (1 - v)));
-  for (const v of [0.045, 0.955]) M.use(LAYER.PLAIN, '#b4babb').tube(Array.from({ length: 61 }, (_, i) => pt(0.02 + (0.96 * i) / 60, v, () => -0.01)), 0.05, 5);
+  M.use(LAYER.POWDER, '#f3f4f2').grid(nu, nv, (u, v) => pt(u, v, () => 0)); M.use(LAYER.POWDER, '#dfe3e3').grid(nu, nv, (u, v) => pt(u, v, thick), { flip: true });
+  M.use(LAYER.POWDER, '#e9ebea').grid(nu, 1, (u, v) => pt(u, 1, (a, b) => thick(a, b) * (1 - v)), { flip: true }).grid(nu, 1, (u, v) => pt(u, 0, (a, b) => thick(a, b) * (1 - v)));
+  for (const v of [0.045, 0.955]) M.use(LAYER.POWDER, '#b4babb').tube(Array.from({ length: 61 }, (_, i) => pt(0.02 + (0.96 * i) / 60, v, () => -0.01)), 0.05, 5);
   for (let i = 0; i < 9; i++) {
     const q = -33 + i * 8.3, t = Math.min(70.4, -at(STAND.back, q) - 2.6), p = F.pt(q, t), u = z(-t) - 0.4, k = F.pt(q, back - 0.2), g = F.pt(q, 55.6);
-    M.use(LAYER.PLAIN, '#dfe2e2').cyl(p[0], p[1], 0, u, 0.3, 0.28, 16, { top: false }); M.tube([[k[0], k[1], 7.9], [g[0], g[1], z(-55.6) - 0.7]], 0.13, 8); M.tube([[k[0], k[1], 7.9], [p[0], p[1], u - 0.3]], 0.12, 8);
+    M.use(LAYER.POWDER, '#dfe2e2').cyl(p[0], p[1], 0, u, 0.3, 0.28, 16, { top: false }); M.tube([[k[0], k[1], 7.9], [g[0], g[1], z(-55.6) - 0.7]], 0.13, 8); M.tube([[k[0], k[1], 7.9], [p[0], p[1], u - 0.3]], 0.12, 8);
     C.addBlocker([[p[0] - 0.4, p[1] - 0.4], [p[0] + 0.4, p[1] - 0.4], [p[0] + 0.4, p[1] + 0.4], [p[0] - 0.4, p[1] + 0.4]], 0, C.walkBlockers, [], { top: 8 });
   }
   const body = [[A, f0], [B, f0], [B, back], [A, back]].map((p) => F.pt(...p)), leaf = [...STAND.front.map(([a, b]) => field(a, b)), ...STAND.back.slice(1, -1).reverse().map(([a, b]) => field(a, b))];
@@ -87,7 +87,7 @@ const INK = '#eef1ef';
 
 function net(P, K, half, h, color = '#1f2a2c') {
   const F = new Face(P, ...K.pt(0, -half), K.s, -K.c, half * 2); // across the court
-  F.M.use(LAYER.PLAIN, '#39444a'); for (const s of [0, half * 2]) F.M.box(s - 0.05, s + 0.05, K.h, K.h + h + 0.06, -0.05, 0.05, BOTTOM);
+  F.M.use(LAYER.POWDER, '#39444a'); for (const s of [0, half * 2]) F.M.box(s - 0.05, s + 0.05, K.h, K.h + h + 0.06, -0.05, 0.05, BOTTOM);
   P.T.use(120, color); F.T.rect(0, half * 2, K.h + 0.05, K.h + h, 0); F.M.use(LAYER.PLAIN, '#e8ebea').box(0, half * 2, K.h + h - 0.06, K.h + h + 0.01, -0.02, 0.02, 0);
 }
 function tennis(P, x, y, deg, h, tone) {
@@ -103,10 +103,10 @@ function basketball(P, x, y, deg, h, { floor, paint, line = INK, post = '#27395c
   for (const e of [-1, 1]) {
     K.rect(e < 0 ? -14 : 8.2, e < 0 ? -8.2 : 14, -2.45, 2.45).arc(e * 8.2, 0, 1.8, e < 0 ? -90 : 90, e < 0 ? 90 : 270).bar(e * 14, -6.6, e * 11.01, -6.6).bar(e * 14, 6.6, e * 11.01, 6.6).arc(e * 12.425, 0, 6.75, e < 0 ? -78 : 102, e < 0 ? 78 : 258).arc(e * 12.425, 0, 1.25, e < 0 ? -90 : 90, e < 0 ? 90 : 270);
     const F = new Face(P, ...K.pt(e * 15.2, 0), -e * K.c, -e * K.s), m = F.M; // stand: foot behind the line, arm reaching over the court
-    m.use(LAYER.PLAIN, post).box(-0.5, 0.5, h, h + 0.25, -0.45, 0.45, BOTTOM).box(-0.11, 0.11, h, h + 2.5, -0.11, 0.11, BOTTOM);
+    m.use(LAYER.POWDER, post).box(-0.5, 0.5, h, h + 0.25, -0.45, 0.45, BOTTOM).box(-0.11, 0.11, h, h + 2.5, -0.11, 0.11, BOTTOM);
     const Z = (s, z) => [...F.pt(s, 0), h + z]; P.M.tube([Z(0, 2.35), Z(0.25, 3), Z(0.9, 3.35), Z(2.3, 3.42)], 0.085, 8); P.M.tube([Z(0, 2.1), Z(0.9, 2.75), Z(2.3, 2.95)], 0.05, 6);
-    F.M.use(LAYER.PLAIN, '#e9eef0').box(2.36, 2.41, h + 2.9, h + 3.95, -0.9, 0.9, 0).use(LAYER.PLAIN, '#c2402f').box(2.41, 2.42, h + 3.05, h + 3.5, -0.3, 0.3, 0);
-    const rim = F.pt(2.41 + 0.38, 0); P.M.use(LAYER.PLAIN, '#d2562c').tube(ellipse(rim[0], rim[1], 0.23, 0.23, 0, 14).concat([ellipse(rim[0], rim[1], 0.23, 0.23, 0, 14)[0]]).map((p) => [...p, h + 3.05]), 0.018, 5, { caps: false });
+    F.M.use(LAYER.POWDER, '#e9eef0').box(2.36, 2.41, h + 2.9, h + 3.95, -0.9, 0.9, 0).use(LAYER.POWDER, '#c2402f').box(2.41, 2.42, h + 3.05, h + 3.5, -0.3, 0.3, 0);
+    const rim = F.pt(2.41 + 0.38, 0); P.M.use(LAYER.POWDER, '#d2562c').tube(ellipse(rim[0], rim[1], 0.23, 0.23, 0, 14).concat([ellipse(rim[0], rim[1], 0.23, 0.23, 0, 14)[0]]).map((p) => [...p, h + 3.05]), 0.018, 5, { caps: false });
     P.T.use(110, '#f4f4f0').cyl(rim[0], rim[1], h + 2.62, h + 3.05, 0.14, 0.23, 12, { top: false });
   }
 }
@@ -129,9 +129,9 @@ export function meshFence(C, P, path, h0, { h = 4, closed = true, tone = '#24453
 }
 /** Court light: mast with a cross arm carrying four lamps; row: they stand side by side on a longer arm in this direction. */
 function courtLight(C, P, x, y, h0, H = 8, row = null) {
-  const M = P.M; M.use(LAYER.PLAIN, '#8f999c').cyl(x, y, h0, h0 + 0.3, 0.2, 0.16, 10).cyl(x, y, h0, H, 0.075, 0.05, 8);
+  const M = P.M; M.use(LAYER.POWDER, '#8f999c').cyl(x, y, h0, h0 + 0.3, 0.2, 0.16, 10).cyl(x, y, h0, H, 0.075, 0.05, 8);
   const a = row ?? (x * 7 + y) % 1, e = row === null ? 0.75 : 1.45; M.at(x, y, Math.cos(a), Math.sin(a), 0).box(-e, e, H - 0.04, H + 0.04, -0.035, 0.035, 0);
-  for (const [s, t] of row === null ? [[-0.7, -0.35], [-0.7, 0.35], [0.7, -0.35], [0.7, 0.35]] : [[-1.2, 0.1], [-0.42, 0.1], [0.42, 0.1], [1.2, 0.1]]) M.use(LAYER.PLAIN, '#d9dcdb').box(s - 0.22, s + 0.22, H + 0.02, H + 0.14, t - 0.3, t + 0.3, BOTTOM).use(LAYER.GLOW, '#f4f7ff').box(s - 0.19, s + 0.19, H, H + 0.03, t - 0.26, t + 0.26, TOP);
+  for (const [s, t] of row === null ? [[-0.7, -0.35], [-0.7, 0.35], [0.7, -0.35], [0.7, 0.35]] : [[-1.2, 0.1], [-0.42, 0.1], [0.42, 0.1], [1.2, 0.1]]) M.use(LAYER.POWDER, '#d9dcdb').box(s - 0.22, s + 0.22, H + 0.02, H + 0.14, t - 0.3, t + 0.3, BOTTOM).use(LAYER.GLOW, '#f4f7ff').box(s - 0.19, s + 0.19, H, H + 0.03, t - 0.26, t + 0.26, TOP);
   C.lampSpots.push({ x, y, h: H, r: H > 10 ? 18 : 13, color: '#eaf2ff', power: 1.5 });
 }
 
@@ -179,14 +179,14 @@ function athletics(C) {
     for (const e of [-1, 1]) K.bar(m - 12.7, e * w, m - 12.7, e * (w - 10)).bar(m + 12.6, e * w, m + 12.6, e * (w - 10)).bar(m - 12.7, e * (w - 10), m + 12.6, e * (w - 10)).bar(m - 6.7, e * w, m - 6.7, e * (w - 4)).bar(m + 6.7, e * w, m + 6.7, e * (w - 4)).bar(m - 6.7, e * (w - 4), m + 6.7, e * (w - 4)).arc(m, e * (w - 9.1), 6.05, e > 0 ? 189 : 9, e > 0 ? 351 : 171).disc(LAYER.PLAIN, '#b3c2ae', m, e * (w - 9.1), 0.12, 0.033).arc(a, e * w, 1, e > 0 ? 270 : 0, e > 0 ? 360 : 90);
   }
   for (const [s, w, d] of FIELD.goals) for (const e of [-1, 1]) sideGoal(P, K, s, e * PW, e, w, d);
-  for (const s of FIELD.benches) { const F = new Face(P, ...K.pt(s, 35.35), K.c, K.s); F.M.use(LAYER.PLAIN, '#2c5f5a').box(-1, 1, h + 0.35, h + 0.42, -0.24, 0.24, 0).box(-1, 1, h + 0.42, h + 0.85, 0.18, 0.24, 0).box(-0.9, -0.82, h, h + 0.35, -0.2, 0.2, 0).box(0.82, 0.9, h, h + 0.35, -0.2, 0.2, 0); }
+  for (const s of FIELD.benches) { const F = new Face(P, ...K.pt(s, 35.35), K.c, K.s); F.M.use(LAYER.POWDER, '#2c5f5a').box(-1, 1, h + 0.35, h + 0.42, -0.24, 0.24, 0).box(-1, 1, h + 0.42, h + 0.85, 0.18, 0.24, 0).box(-0.9, -0.82, h, h + 0.35, -0.2, 0.2, 0).box(0.82, 0.9, h, h + 0.35, -0.2, 0.2, 0); }
   // northern segment: long jump, pole vault, steeplechase
   for (const [s, t] of FIELD.pits) K.fill(LAYER.STUCCO, '#efe3da', s - 1.4, s + 1.4, -t - 3.9, -t + 3.9, 0.034).ink('#f3efe9', 0.12, 0.036).rect(s - 1.42, s + 1.42, -t - 3.92, -t + 3.92);
   for (const s of FIELD.runways) { K.ink(INK, 0.08, 0.031).bar(s - 0.61, -22.2, s - 0.61, 22.2).bar(s + 0.61, -22.2, s + 0.61, 22.2); for (const [t, w] of FIELD.boards) K.ink(INK, w, 0.032).bar(s - 0.6, -t, s + 0.6, -t); }
   { const [a, b, t0, t1] = FIELD.vault, m = (a + b) / 2; K.ink(INK, 0.08, 0.031).bar(a, -t0, a, -t1).bar(b, -t0, b, -t1).bar(m - 3, -14.9, m + 3, -14.9); K.fill(LAYER.PLAIN, '#e6dfd8', m - 0.3, m + 0.3, -14.4, -13.4, 0.034); }
   FIELD.chase.forEach((p) => curve(p));
   { const [a, b, t] = FIELD.hurdle, [w0, w1, u0, u1] = FIELD.water, F = new Face(P, ...K.pt(a, -t), K.c, K.s); K.fill(LAYER.CONCRETE, '#968a85', w0, w1, -u0, -u1, 0.034);
-    for (let i = 0; i < 9; i++) F.M.use(LAYER.PLAIN, i % 2 ? '#4a4f55' : '#eceeec').box((i * (b - a)) / 9, ((i + 1) * (b - a)) / 9, h + 0.78, h + 0.91, -0.07, 0.07, 0); for (const s of [0.3, b - a - 0.3]) F.M.use(LAYER.PLAIN, '#dfe2e0').box(s - 0.05, s + 0.05, h, h + 0.8, -0.05, 0.05, BOTTOM).box(s - 0.05, s + 0.05, h, h + 0.07, -0.6, 0.6, BOTTOM); }
+    for (let i = 0; i < 9; i++) F.M.use(LAYER.POWDER, i % 2 ? '#4a4f55' : '#eceeec').box((i * (b - a)) / 9, ((i + 1) * (b - a)) / 9, h + 0.78, h + 0.91, -0.07, 0.07, 0); for (const s of [0.3, b - a - 0.3]) F.M.use(LAYER.POWDER, '#dfe2e0').box(s - 0.05, s + 0.05, h, h + 0.8, -0.05, 0.05, BOTTOM).box(s - 0.05, s + 0.05, h, h + 0.07, -0.6, 0.6, BOTTOM); }
   C.lettering.line('HKUST(GZ)', { p: [...field(56.9, 0), h + 0.035 * LIFT], r: rot(1), u: rot(0), size: 4.35, color: '#f4efe9', key, gap: 0.24, font: 'light' }).line('香港科大(广州)', { p: [...field(61.2, -0.2), h + 0.035 * LIFT], r: rot(1), u: rot(0), size: 3.75, color: '#f4efe9', key, gap: 0.16 });
   // fence round the southern and eastern side
   const east = ([a, b]) => { const r = 48.2 + 2.75 * step01(0.88, 0.99, b); return field(L + (a - L) * r, b * r); };
@@ -205,11 +205,11 @@ function athletics(C) {
 function flags(C, P, teal, h) {
   const M = P.M, [a, , , d] = FLAGS.top, z = 0.68, dir = Math.atan2(-7.42, 2), c = Math.cos(dir), s = Math.sin(dir);
   M.use(LAYER.RUBBER, teal).cap(ccwRing(FLAGS.fence), [], h - 0.004);
-  M.use(LAYER.STONE, '#dfe0dd').walls(ccwRing(FLAGS.top), h, z).cap(ccwRing(FLAGS.top), [], z, { ang: dir }).use(LAYER.PLAIN, '#eef0ee');
+  M.use(LAYER.STONE, '#dfe0dd').walls(ccwRing(FLAGS.top), h, z).cap(ccwRing(FLAGS.top), [], z, { ang: dir }).use(LAYER.POWDER, '#eef0ee');
   for (const [p, q] of [[a, FLAGS.top[1]], [d, FLAGS.top[2]]]) M.sweep([p, q], [[0.09, z], [0.09, z + 0.02], [-0.09, z + 0.02], [-0.09, z]], { caps: true }); // lighter rims along both sides
   const [p0, p1, p2, p3] = FLAGS.steps; // out to in
   for (let i = 0; i < 3; i++) { const k = i / 3, m = (u, v) => [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k], r = ccwRing([m(p0, p3), m(p1, p2), p2, p3]), top = h + ((z - h) * (i + 1)) / 4; M.use(LAYER.STONE, '#e6e4e2').walls(r, h, top).cap(r, [], top); }
-  for (const [x, y, l, w, up] of FLAGS.boxes) M.at(x, y, c, s, 0).use(LAYER.PLAIN, '#eff1f1').box(-l / 2, l / 2, h, h + up - 0.12, -w / 2, w / 2, TOP | BOTTOM).quad([-l / 2, h + up - 0.12, w / 2], [l / 2, h + up - 0.12, w / 2], [l / 2 - 0.12, h + up, w / 2 - 0.12], [-l / 2 + 0.12, h + up, w / 2 - 0.12]).quad([l / 2, h + up - 0.12, -w / 2], [-l / 2, h + up - 0.12, -w / 2], [-l / 2 + 0.12, h + up, -w / 2 + 0.12], [l / 2 - 0.12, h + up, -w / 2 + 0.12]).quad([l / 2, h + up - 0.12, w / 2], [l / 2, h + up - 0.12, -w / 2], [l / 2 - 0.12, h + up, -w / 2 + 0.12], [l / 2 - 0.12, h + up, w / 2 - 0.12]).quad([-l / 2, h + up - 0.12, -w / 2], [-l / 2, h + up - 0.12, w / 2], [-l / 2 + 0.12, h + up, w / 2 - 0.12], [-l / 2 + 0.12, h + up, -w / 2 + 0.12]).quad([-l / 2 + 0.12, h + up, w / 2 - 0.12], [l / 2 - 0.12, h + up, w / 2 - 0.12], [l / 2 - 0.12, h + up, -w / 2 + 0.12], [-l / 2 + 0.12, h + up, -w / 2 + 0.12]);
+  for (const [x, y, l, w, up] of FLAGS.boxes) M.at(x, y, c, s, 0).use(LAYER.POWDER, '#eff1f1').box(-l / 2, l / 2, h, h + up - 0.12, -w / 2, w / 2, TOP | BOTTOM).quad([-l / 2, h + up - 0.12, w / 2], [l / 2, h + up - 0.12, w / 2], [l / 2 - 0.12, h + up, w / 2 - 0.12], [-l / 2 + 0.12, h + up, w / 2 - 0.12]).quad([l / 2, h + up - 0.12, -w / 2], [-l / 2, h + up - 0.12, -w / 2], [-l / 2 + 0.12, h + up, -w / 2 + 0.12], [l / 2 - 0.12, h + up, -w / 2 + 0.12]).quad([l / 2, h + up - 0.12, w / 2], [l / 2, h + up - 0.12, -w / 2], [l / 2 - 0.12, h + up, -w / 2 + 0.12], [l / 2 - 0.12, h + up, w / 2 - 0.12]).quad([-l / 2, h + up - 0.12, -w / 2], [-l / 2, h + up - 0.12, w / 2], [-l / 2 + 0.12, h + up, w / 2 - 0.12], [-l / 2 + 0.12, h + up, -w / 2 + 0.12]).quad([-l / 2 + 0.12, h + up, w / 2 - 0.12], [l / 2 - 0.12, h + up, w / 2 - 0.12], [l / 2 - 0.12, h + up, -w / 2 + 0.12], [-l / 2 + 0.12, h + up, -w / 2 + 0.12]);
   FLAGS.poles.forEach(([x, y, top, tint], i) => { // plain flags, hanging in light wind
     M.use(LAYER.GLOSS, '#d9dddd').cyl(x, y, z, top, 0.08, 0.045, 9).cyl(x, y, top, top + 0.14, 0.09, 0.02, 8).use(LAYER.STONE, '#c9ccc9').cyl(x, y, z, z + 0.12, 0.2, 0.16, 10).use(LAYER.STUCCO, tint);
     const w = (u) => 0.17 * Math.sin(u * 5.2 + i) * u; for (const flip of [false, true]) M.grid(8, 3, (u, v) => { const q = 0.05 + u * 1.7; return [x - q * 0.42 + w(u) * 0.8, y - q * 0.86 - w(u) * 0.4, top - 1.75 + v * (1.6 - 0.1 * u) - 0.75 * u * u]; }, { flip });
@@ -218,20 +218,20 @@ function flags(C, P, teal, h) {
 }
 
 function goal(P, K, s, t, e, w, hh, d) {
-  const M = P.M.use(LAYER.PLAIN, '#f0f2f2'), z = K.h + 0.03, q = (a, b, c) => [...K.pt(a, b), z + c], a = t - w / 2, b = t + w / 2;
+  const M = P.M.use(LAYER.POWDER, '#f0f2f2'), z = K.h + 0.03, q = (a, b, c) => [...K.pt(a, b), z + c], a = t - w / 2, b = t + w / 2;
   M.tube([q(s, a, 0), q(s, a, hh), q(s, b, hh), q(s, b, 0)], 0.06, 8); for (const g of [a, b]) M.tube([q(s, g, hh), q(s + e * d * 0.5, g, hh - 0.1), q(s + e * d, g, 0)], 0.03, 6);
   M.tube([q(s + e * d, a, 0.03), q(s + e * d, b, 0.03)], 0.03, 6);
   P.T.at(0, 0, 1, 0, 0).use(70, '#eef2f2'); const V = (p) => [p[0], p[2], -p[1]];
   P.T.quad(V(q(s + e * d, a, 0)), V(q(s + e * d, b, 0)), V(q(s + e * d * 0.5, b, hh - 0.1)), V(q(s + e * d * 0.5, a, hh - 0.1))).quad(V(q(s + e * d * 0.5, a, hh - 0.1)), V(q(s + e * d * 0.5, b, hh - 0.1)), V(q(s, b, hh)), V(q(s, a, hh)));
 }
-function sideGoal(P, K, s, t, e, w, d) { const m = P.M.use(LAYER.PLAIN, '#eceeee'), z = K.h + 0.03, l = w / 2, q = (a, b, c) => [...K.pt(a, b), z + c]; m.tube([q(s - l, t, 0), q(s - l, t, 2), q(s + l, t, 2), q(s + l, t, 0)], 0.045, 6); for (const a of [-l, l]) m.tube([q(s + a, t, 2), q(s + a, t + e * d, 0)], 0.025, 5); m.tube([q(s - l, t + e * d, 0.03), q(s + l, t + e * d, 0.03)], 0.025, 5); }
+function sideGoal(P, K, s, t, e, w, d) { const m = P.M.use(LAYER.POWDER, '#eceeee'), z = K.h + 0.03, l = w / 2, q = (a, b, c) => [...K.pt(a, b), z + c]; m.tube([q(s - l, t, 0), q(s - l, t, 2), q(s + l, t, 2), q(s + l, t, 0)], 0.045, 6); for (const a of [-l, l]) m.tube([q(s + a, t, 2), q(s + a, t + e * d, 0)], 0.025, 5); m.tube([q(s - l, t + e * d, 0.03), q(s + l, t + e * d, 0.03)], 0.025, 5); }
 
 /** Floodlight mast: tapered pole, two service rings, three rows of lamps facing the field. */
 function mast(C, x, y) {
   const P = C.part('TRACK', 'masts'), M = P.M, H = 36, a = Math.atan2(TRACK.y - y, TRACK.x - x), F = new Face(P, x, y, -Math.sin(a), Math.cos(a)); // t towards the field
-  M.use(LAYER.PLAIN, '#a9b2b6').cyl(x, y, 0, 0.5, 0.85, 0.8, 16).cyl(x, y, 0, H, 0.42, 0.2, 14); M.use(LAYER.PLAIN, '#8e989d').cyl(x, y, 1.1, 2.6, 0.5, 0.5, 14);
-  const m = F.M.use(LAYER.PLAIN, '#7f898e'); for (let r = 0; r < 4; r++) { const h = H - 3.4 + r * 1.35; m.box(-2.2, 2.2, h - 0.05, h + 0.05, -0.05, 0.05, 0); for (let i = 0; i < 4; i++) { const s = -1.8 + i * 1.2; F.M.use(LAYER.PLAIN, '#3f474c').quad([s - 0.42, h - 0.1, 0.62], [s + 0.42, h - 0.1, 0.62], [s + 0.42, h + 0.62, 0.12], [s - 0.42, h + 0.62, 0.12]).box(s - 0.42, s + 0.42, h - 0.12, h + 0.6, 0, 0.12, 0).use(LAYER.GLOW, '#fbfdff').quad([s - 0.36, h - 0.05, 0.64], [s + 0.36, h - 0.05, 0.64], [s + 0.36, h + 0.55, 0.22], [s - 0.36, h + 0.55, 0.22]); } }
-  F.M.use(LAYER.PLAIN, '#7f898e').box(-0.06, 0.06, H - 4, H + 1.4, -0.12, 0.0, 0).box(-1.5, 1.5, H - 4.6, H - 4.5, -0.8, 0.6, 0);
+  M.use(LAYER.POWDER, '#a9b2b6').cyl(x, y, 0, 0.5, 0.85, 0.8, 16).cyl(x, y, 0, H, 0.42, 0.2, 14); M.use(LAYER.POWDER, '#8e989d').cyl(x, y, 1.1, 2.6, 0.5, 0.5, 14);
+  const m = F.M.use(LAYER.POWDER, '#7f898e'); for (let r = 0; r < 4; r++) { const h = H - 3.4 + r * 1.35; m.box(-2.2, 2.2, h - 0.05, h + 0.05, -0.05, 0.05, 0); for (let i = 0; i < 4; i++) { const s = -1.8 + i * 1.2; F.M.use(LAYER.POWDER, '#3f474c').quad([s - 0.42, h - 0.1, 0.62], [s + 0.42, h - 0.1, 0.62], [s + 0.42, h + 0.62, 0.12], [s - 0.42, h + 0.62, 0.12]).box(s - 0.42, s + 0.42, h - 0.12, h + 0.6, 0, 0.12, 0).use(LAYER.GLOW, '#fbfdff').quad([s - 0.36, h - 0.05, 0.64], [s + 0.36, h - 0.05, 0.64], [s + 0.36, h + 0.55, 0.22], [s - 0.36, h + 0.55, 0.22]); } }
+  F.M.use(LAYER.POWDER, '#7f898e').box(-0.06, 0.06, H - 4, H + 1.4, -0.12, 0.0, 0).box(-1.5, 1.5, H - 4.6, H - 4.5, -0.8, 0.6, 0);
   C.lampSpots.push({ x: x + Math.cos(a) * 30, y: y + Math.sin(a) * 30, h: 30, r: 52, color: '#f3f8ff', power: 1.6 });
   C.addBlocker([[x - 0.9, y - 0.9], [x + 0.9, y - 0.9], [x + 0.9, y + 0.9], [x - 0.9, y + 0.9]], 0, C.walkBlockers, [], { top: H });
 }
@@ -248,7 +248,7 @@ function tennisEast(C) {
   slab(M, r, h, '#477857'); for (const c of TENNIS_E.courts) tennis(P, ...c, h, '#3a77ba');
   meshFence(C, P, r, h, { gates: [[1, 20, 22]], tone: '#22433c', opacity: 200 });
   for (const [x, y] of TENNIS_E.poles) courtLight(C, P, x, y, h);
-  for (const [x, y] of [[354.7, -152.2], [357.7, -172.1], [350.6, -134.6], [361, -190]]) { const F = new Face(P, x, y, 0.983, 0.184); F.M.use(LAYER.PLAIN, '#dfe3df').box(-1, 1, h + 1.95, h + 2.02, -0.7, 0.7, 0).use(LAYER.PLAIN, '#2c4b40').box(-0.9, 0.9, h + 0.42, h + 0.48, -0.25, 0.25, 0); for (const s of [-0.9, 0.9]) F.M.use(LAYER.PLAIN, '#7f8a8c').box(s - 0.03, s + 0.03, h, h + 1.95, -0.03, 0.03, 0); }
+  for (const [x, y] of [[354.7, -152.2], [357.7, -172.1], [350.6, -134.6], [361, -190]]) { const F = new Face(P, x, y, 0.983, 0.184); F.M.use(LAYER.POWDER, '#dfe3df').box(-1, 1, h + 1.95, h + 2.02, -0.7, 0.7, 0).use(LAYER.POWDER, '#2c4b40').box(-0.9, 0.9, h + 0.42, h + 0.48, -0.25, 0.25, 0); for (const s of [-0.9, 0.9]) F.M.use(LAYER.POWDER, '#7f8a8c').box(s - 0.03, s + 0.03, h, h + 1.95, -0.03, 0.03, 0); }
   finish(C, key, r);
 }
 

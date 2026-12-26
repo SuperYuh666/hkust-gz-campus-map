@@ -162,7 +162,7 @@ function yard(C, M) {
 /** Yellow grid of a fire-access area inside a rectangle given by its corners. */
 export function hatching(M, rect, tint = '#e0bb6c', step = 1.57) {
   const o = obb(rect), hl = o.hl, hw = o.hw, w = 0.07;
-  M.use(LAYER.PLAIN, tint).at(o.cx, o.cy, o.ux, o.uy, 0);
+  M.use(LAYER.MARK, tint).at(o.cx, o.cy, o.ux, o.uy, 0);
   const bar = (s0, t0, s1, t1) => {
     const l = Math.hypot(s1 - s0, t1 - t0), nx = ((t1 - t0) / l) * w, ny = (-(s1 - s0) / l) * w;
     M.quad([s0 + nx, H.mark, t0 + ny], [s0 - nx, H.mark, t0 - ny], [s1 - nx, H.mark, t1 - ny], [s1 + nx, H.mark, t1 + ny]);
@@ -228,7 +228,7 @@ function roads(C, M) {
   };
   C.nearRoad = (x, y, pad, except = null) => nearOther(x, y, except, pad) || (!except && C.onRoad(x, y));
   const zebra = (p, w) => {
-    M.use(LAYER.PLAIN, '#e6e6e0').at(p[0], p[1], p[2], p[3], 0);
+    M.use(LAYER.MARK, '#e6e6e0').at(p[0], p[1], p[2], p[3], 0);
     for (let t = -w / 2 + 0.5; t < w / 2 - 0.3; t += 0.95) M.quad([-1.7, H.mark, t + 0.45], [1.7, H.mark, t + 0.45], [1.7, H.mark, t], [-1.7, H.mark, t]);
   };
   for (const L of lines) {
@@ -239,7 +239,7 @@ function roads(C, M) {
     // edge lines and centre line; what is painted without a break is one piece
     const own = (p, d) => r.inCampus || !C.onRoad(p[0] + p[3] * d, p[1] - p[2] * d); // the traced roads have their own paint
     const stripe = (d, wide, tint, on = () => true) => {
-      const at = (p, e) => [p[0] + p[3] * d + p[2] * e, p[1] - p[2] * d + p[3] * e]; let run = [], end = null; M.use(LAYER.PLAIN, tint);
+      const at = (p, e) => [p[0] + p[3] * d + p[2] * e, p[1] - p[2] * d + p[3] * e]; let run = [], end = null; M.use(LAYER.MARK, tint);
       for (let k = 0; k <= pts.length; k++) {
         const p = pts[k];
         if (p && free[k] && on(k) && own(p, d)) { run.push(at(p, run.length ? 0 : -0.51)); end = p; } else if (run.length) { run.push(at(end, 0.51)); ribbon(M, run, wide, H.mark); run = []; }
@@ -272,9 +272,9 @@ function concreteRoads(C, M) {
     while (line.length > 3 && joins(line[0])) line.shift(); // the asphalt of the ring road reaches round the corner
     while (line.length > 3 && joins(line[line.length - 1])) line.pop();
     M.use(LAYER.POUR, '#b9b8b2'); for (const r of PALE_LANE) M.cap(ccw(r), [], H.road + 0.008);
-    M.use(LAYER.PLAIN, '#8f8e89');
+    M.use(LAYER.MARK, '#8f8e89');
     for (const p of walkLine(line, 5, 2)) if (!C.nearRoad(p[0], p[1], 0.5, L)) M.at(p[0], p[1], p[2], p[3], 0).quad([-0.02, H.mark - 0.012, L.w / 2], [0.02, H.mark - 0.012, L.w / 2], [0.02, H.mark - 0.012, -L.w / 2], [-0.02, H.mark - 0.012, -L.w / 2]);
-    M.use(LAYER.PLAIN, '#d9b04c');
+    M.use(LAYER.MARK, '#d9b04c');
     if (L.w > 5) for (const p of walkLine(line, 6, 2)) if (!C.nearRoad(p[0], p[1], 2, L)) M.at(p[0], p[1], p[2], p[3], 0).quad([-1.1, H.mark, 0.07], [1.1, H.mark, 0.07], [1.1, H.mark, -0.07], [-1.1, H.mark, -0.07]);
   }
 }
@@ -284,7 +284,7 @@ function publicMarkings(C, M) {
   const seen = C.roadLines.map((L) => L.i), near = new SpatialGrid(40), half = (r) => (r.hw === 'motorway' ? 9.5 : /tertiary$/.test(r.hw) ? 7 : 5.5);
   const list = C.GEO.roads.map((r, i) => ({ r, i })).filter(({ r, i }) => !seen.includes(i) && !r.inCampus && /^(motorway|trunk|primary|secondary|tertiary)$/.test(r.hw));
   for (const q of list) for (let i = 1; i < q.r.line.length; i++) { const [ax, ay] = q.r.line[i - 1], [bx, by] = q.r.line[i]; near.insertBox(Math.min(ax, bx) - 12, Math.min(ay, by) - 12, Math.max(ax, bx) + 12, Math.max(ay, by) + 12, { q, ax, ay, bx, by }); }
-  M.use(LAYER.PLAIN, '#dcdcd6');
+  M.use(LAYER.POWDER, '#dcdcd6');
   for (const q of list) {
     const w = half(q.r), n = Math.max(2, Math.round((2 * w) / 3.6)), pts = walkLine(spline(q.r.line, { step: 12, straight: 1e9 }), 9, 4);
     for (const p of pts) {
@@ -322,7 +322,7 @@ function streets(C, M) {
       if (open) { // towards the academic area: cycle lane at the kerb, wide pavement, drainage slot
         M.use(LAYER.PAVERS, GROUND.walk); ribbon(M, side(0, 6.4), 6.4, H.path - 0.014 + z);
         M.use(LAYER.RUBBER, LANE_TONE); ribbon(M, side(0.06, 2.3), 2.24, H.path + z);
-        M.use(LAYER.PLAIN, '#e9e9e4'); ribbon(M, side(2.3, 2.3), 0.1, H.path + z + 0.006);
+        M.use(LAYER.MARK, '#e9e9e4'); ribbon(M, side(2.3, 2.3), 0.1, H.path + z + 0.006);
         M.use(LAYER.PLAIN, '#55595a'); ribbon(M, side(6.55, 6.55), 0.28, H.path + z);
         M.use(LAYER.STONE, '#c4c3bd'); ribbon(M, side(6.8, 6.8), 0.22, H.path + z);
         C.strip(side(0, 6.8), 6.8);
@@ -331,7 +331,7 @@ function streets(C, M) {
       M.use(LAYER.PAVERS, WALK_TONE); ribbon(M, side(0, VERGE + LANE + WALK), VERGE + LANE + WALK, H.path - 0.014 + z);
       M.use(LAYER.STONE, '#cfcdc6').sweep(shiftLine(part, s * (e + VERGE + LANE + WALK + 0.08)), [[0.09, H.base], [0.09, H.path + 0.03], [-0.09, H.path + 0.03], [-0.09, H.base]], { smooth: true });
       M.use(LAYER.RUBBER, LANE_TONE); ribbon(M, side(VERGE, VERGE + LANE), LANE, H.path + z);
-      M.use(LAYER.PLAIN, '#e9e9e4');
+      M.use(LAYER.MARK, '#e9e9e4');
       for (const d of [VERGE + 0.05, VERGE + LANE - 0.05]) ribbon(M, side(d, d), 0.08, H.path + z + 0.006);
       C.strip(side(VERGE, VERGE + LANE + WALK), LANE + WALK);
       // verge: soil bed with a low hedge, open every twenty metres and near junctions
@@ -367,14 +367,14 @@ function forecourts(C, M) {
       const paint = () => {
         if (on.length > 1) {
           M.use(LAYER.RUBBER, tone); ribbon(M, on, w, H.road + 0.012 + h);
-          M.use(LAYER.PLAIN, '#dfe3dd'); for (const d of [-1, 1]) ribbon(M, shiftLine(on, d * (w / 2 - 0.02)), 0.09, H.road + 0.017 + h);
+          M.use(LAYER.MARK, '#dfe3dd'); for (const d of [-1, 1]) ribbon(M, shiftLine(on, d * (w / 2 - 0.02)), 0.09, H.road + 0.017 + h);
         }
         on = [];
       };
       for (const p of line) if (p[0] > m.b.minX - 2 && p[0] < m.b.maxX + 2 && p[1] > m.b.minY - 2 && p[1] < m.b.maxY + 2 && pointInRing(p[0], p[1], m.ring)) on.push(p); else paint();
       paint();
     }
-    M.use(LAYER.PLAIN, '#e6e6e0');
+    M.use(LAYER.MARK, '#e6e6e0');
     for (const [p, q] of m.bars || []) { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) / 2; M.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (q[0] - p[0]) / l / 2, (q[1] - p[1]) / l / 2, 0).quad([-l, H.mark, 0.24], [l, H.mark, 0.24], [l, H.mark, -0.24], [-l, H.mark, -0.24]); }
     C.strip([m.ring[0], m.c], 8);
   }
@@ -386,13 +386,13 @@ function forecourts(C, M) {
       M.use(LAYER.CONCRETE, '#c9c7c0').sweep(ring, [[0.12, H.base], [0.12, H.kerb], [0, H.kerb], [0, H.lawn - 0.01]], { closed: true });
     }
     for (const [s0, s1, t0, t1] of f.slats || []) { const c = pt(0, 0), F = M.use(LAYER.CONCRETE, '#cfcdc7').at(c[0], c[1], u[0], u[1], 0); for (let t = t0 + 0.1; t < t1 - 0.2; t += 0.5) F.box(s0, s1, H.lawn - 0.02, H.kerb + 0.01, t, t + 0.3, BOTTOM); }
-    for (const [s, t0, t1, d] of f.bollards || []) for (let t = t0; t <= t1 + 0.01; t += d) { const [x, y] = pt(s, t); M.use(LAYER.PLAIN, '#3d4347').cyl(x, y, 0, 0.72, 0.1, 0.1, 9).use(LAYER.PLAIN, '#c8cdcf').cyl(x, y, 0.56, 0.63, 0.104, 0.104, 9, { top: false }); }
+    for (const [s, t0, t1, d] of f.bollards || []) for (let t = t0; t <= t1 + 0.01; t += d) { const [x, y] = pt(s, t); M.use(LAYER.POWDER, '#3d4347').cyl(x, y, 0, 0.72, 0.1, 0.1, 9).use(LAYER.POWDER, '#c8cdcf').cyl(x, y, 0.56, 0.63, 0.104, 0.104, 9, { top: false }); }
   }
 }
 
 /** White lines of parking bays that lie to the right of a kerb line. */
 function bays(M, line, d, w, tint = '#e8e8e2', both = d < 3) {
-  M.use(LAYER.PLAIN, tint);
+  M.use(LAYER.MARK, tint);
   for (const p of walkLine(line, w, 0.1)) M.at(p[0], p[1], p[2], p[3], 0).quad([-0.05, H.mark, d], [0.05, H.mark, d], [0.05, H.mark, 0.1], [-0.05, H.mark, 0.1]);
   ribbon(M, line, 0.1, H.mark - 0.004);
   if (both) ribbon(M, shiftLine(line, d), 0.1, H.mark - 0.004);

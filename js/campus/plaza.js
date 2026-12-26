@@ -36,7 +36,7 @@ export function buildPlaza(C) {
     M.use(LAYER.GRASS, RING).cap(r, [], 0.12);
     M.use(LAYER.STONE, '#a9aba8').sweep(r, [[0.22, -0.03], [0.22, 0.2], [0, 0.2], [0, 0.1]], { closed: true });
   }
-  for (const a of PLAZA_CHANNELS) { const t = (a * Math.PI) / 180, F = M.at(Q.x + Math.cos(t) * (Q.disc + 0.2), Q.y + Math.sin(t) * (Q.disc + 0.2), Math.cos(t), Math.sin(t), 0), L = Q.lawn - Q.disc; F.use(LAYER.STONE, '#8f918f').box(0, L, 0, 0.17, -0.24, 0.24, BOTTOM).use(LAYER.PLAIN, '#2e3231').box(0, L, 0.16, 0.176, -0.12, 0.12, BOTTOM); }
+  for (const a of PLAZA_CHANNELS) { const t = (a * Math.PI) / 180, F = M.at(Q.x + Math.cos(t) * (Q.disc + 0.2), Q.y + Math.sin(t) * (Q.disc + 0.2), Math.cos(t), Math.sin(t), 0), L = Q.lawn - Q.disc; F.use(LAYER.STONE, '#8f918f').box(0, L, 0, 0.17, -0.24, 0.24, BOTTOM).use(LAYER.POWDER, '#2e3231').box(0, L, 0.16, 0.176, -0.12, 0.12, BOTTOM); }
   for (const w of PLAZA_WALKS) M.use(LAYER.PAVERS, '#cfc7b2').sweep(spline(w, { step: 1 }), [[0.65, 0.15], [-0.65, 0.15]], { smooth: true });
   M.use(LAYER.SETTS, GROUND.settsDark); strip(M, full(Q.walk).concat([full(Q.walk)[0]]), full(Q.lawn + 0.22).concat([full(Q.lawn + 0.22)[0]]), 0.005);
   { // clipped hedge along the south-west side
@@ -90,7 +90,7 @@ export function buildPlaza(C) {
   redBird(C);
   forecourt(C, P);
   // plaza lights
-  for (let a = 0; a < 360; a += 30) { const t = (a * Math.PI) / 180, x = Q.x + Math.cos(t) * 12.2, y = Q.y + Math.sin(t) * 12.2; M.use(LAYER.PLAIN, '#3f4548').cyl(x, y, 0.1, 0.85, 0.06, 0.06, 8); C.lampSpots.push({ x, y, h: 0.9, r: 4, color: '#ffe0b0', power: 0.7 }); }
+  for (let a = 0; a < 360; a += 30) { const t = (a * Math.PI) / 180, x = Q.x + Math.cos(t) * 12.2, y = Q.y + Math.sin(t) * 12.2; M.use(LAYER.POWDER, '#3f4548').cyl(x, y, 0.1, 0.85, 0.06, 0.06, 8); C.lampSpots.push({ x, y, h: 0.9, r: 4, color: '#ffe0b0', power: 0.7 }); }
 }
 
 /**
@@ -106,7 +106,7 @@ function redBird(C) {
   /** Crescent between two edge lines [out, height] in the vertical plane through (dx, dy); T: half thickness. */
   const crescent = (dx, dy, outer, inner, T) => {
     const O = resample(spline(outer, { step: 0.05, straight: 99 }), N), I = resample(spline(inner, { step: 0.05, straight: 99 }), N), th = spline(T.map((t, i) => [i, t]), { step: 0.05, straight: 99 });
-    M.use(LAYER.PLAIN, RED).grid(20, N, (u, v) => {
+    M.use(LAYER.POWDER, RED).grid(20, N, (u, v) => {
       const i = Math.round(v * N), a = u * Math.PI * 2, f = 0.5 - 0.5 * Math.cos(a), k = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 1.15 * th[Math.min(th.length - 1, Math.round(v * (th.length - 1)))][1];
       const s = O[i][0] + (I[i][0] - O[i][0]) * f, h = O[i][1] + (I[i][1] - O[i][1]) * f;
       return [x + dx * s - dy * k, y + dy * s + dx * k, b + h];

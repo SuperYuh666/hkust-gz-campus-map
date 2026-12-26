@@ -109,9 +109,9 @@ vec4 reliefTrace(vec3 P, vec3 R, float eye, vec3 dark) {
   vec2 uv = (q.xz - uReliefRect.xy) * uReliefRect.zw;
   float lod = log2(max((eye + t) * 0.0016, 1.0));
   vec4 top = textureLod(uReliefTop, uv, lod);
-  if (top.a - q.y > 1.2) { // well below the surface: a wall, or the side of a crown
-    vec4 s = textureLod(uReliefSide, uv, lod);
-    return vec4(mix(top.rgb * 0.5, s.rgb / max(s.a, 0.001), smoothstep(0.02, 0.2, s.a)), 1.0);
+  if (max(top.a, reliefY(P + D * (t + 1.6), 0.0)) - q.y > 1.2) { // the surface goes on rising behind it: a wall, or the side of a crown
+    vec4 s = textureLod(uReliefSide, uv, lod + 1.7); // the steps of the map along a slanting wall must not show: a wider piece of it
+    return vec4(mix(top.rgb * 0.5, s.rgb / max(s.a, 0.001), smoothstep(0.0, 0.07, s.a)), 1.0);
   }
   return vec4(top.rgb, 1.0);
 }
@@ -166,11 +166,12 @@ const LIGHT_END = /* glsl */`
     else radiance = vec3(0.7) * uRoomLamps * (0.6 + 0.6 * smoothstep(-0.2, 0.9, cR.y));
   #endif
   #else
-  vec4 cVis = skyVisibility(cwP + cwN * CAMPUS_VIS_OFFSET);
+  // a soffit is lit by the ground it hangs over: what counts is how open that ground is, so look half way down to it
+  vec4 cVis = skyVisibility(cwP + cwN * CAMPUS_VIS_OFFSET - vec3(0.0, max(-cwN.y - 0.3, 0.0) * clamp(cwP.y * 0.7, 0.0, 6.0), 0.0));
   // diffuse: share of the unoccluded sky irradiance that reaches this normal
   float cUp = 0.5 + 0.5 * cwN.y;
   float cE = max(0.5 * cVis.w + dot(cVis.xyz, cwN), 0.0) / max(cUp, 0.08);
-  float cOcc = mix(cVis.w * 0.75, clamp(cE, 0.0, 1.0), smoothstep(0.05, 0.4, cUp));
+  float cOcc = mix(cVis.w * (1.7 - 0.8 * cVis.w), clamp(cE, 0.0, 1.0), smoothstep(0.05, 0.4, cUp));
   irradiance *= mix(0.07, 1.0, cOcc);
   // light thrown back by the sunlit walls and paving around: strongest in half-open courts
   irradiance += uSunLit * vec3(1.0, 0.96, 0.88) * (max(uSunDirW.y, 0.1) * 0.32 * cVis.w * (1.0 - cVis.w));

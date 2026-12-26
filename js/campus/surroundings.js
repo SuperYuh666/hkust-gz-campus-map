@@ -44,7 +44,7 @@ function fields(C) {
         if (![...q, m, pt(u - l / 2 - 2.4, v), pt(u - l / 2 - 2.4, v + d)].every((p) => free(p[0], p[1])) || M.rand() < 0.1) continue;
         if (m[0] > FINE.x0 && m[0] < FINE.x1 && m[1] > FINE.y0 && m[1] < FINE.y1) continue; // rough grass around the campus
         const z = -0.14, w = M.rand();
-        if (w < 0.09) { M.use(LAYER.PLAIN, '#66756a').cap(q, [], z); continue; } // fish pond
+        if (w < 0.09) { M.use(LAYER.POWDER, '#66756a').cap(q, [], z); continue; } // fish pond
         const [layer, tone] = CROPS[Math.floor(M.rand() * CROPS.length)];
         M.use(layer, tone, 0.16).cap(q, [], z, { ang: a });
         if (w > 0.72) for (let k = 0; k < l; k += 5.5 + 5 * M.rand()) { const p = pt(u - 2.4 - l + k, v + d + 0.8); if (free(p[0], p[1])) C.tufts.push([p[0], p[1], z, 1.4 + 1.6 * M.rand(), 2]); }
@@ -84,14 +84,14 @@ function metro(C) {
   P.M.use(LAYER.CONCRETE, '#bdbbb5').sweep(line, [[W, H - 0.5], [W, H + 0.9], [W - 0.22, H + 0.9], [W - 0.22, H]], { smooth: true }).sweep(line, [[-W + 0.22, H], [-W + 0.22, H + 0.9], [-W, H + 0.9], [-W, H - 0.5]], { smooth: true });
   M.use(LAYER.GRAVEL, '#8d8a83').sweep(line, [[W - 0.2, H], [-W + 0.2, H]], { smooth: true });
   M.use(LAYER.CONCRETE, '#aeaca6').sweep(line, [[-W, H - 0.5], [-2.3, H - 1], [-2, H - 2.1], [2, H - 2.1], [2.3, H - 1], [W, H - 0.5]], { smooth: true });
-  M.use(LAYER.METAL, '#8d8a86');
+  M.use(LAYER.GALV, '#8d8a86');
   for (const t of [-2.95, -1.5, 1.5, 2.95]) M.sweep(shift(line, t), [[0.05, H], [0.05, H + 0.16], [-0.05, H + 0.16], [-0.05, H]], { smooth: true });
   for (const p of along(line, 30)) { // flared piers
     if (C.nearRoad(p[0], p[1], 0.5)) continue;
     M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.CONCRETE, '#b5b3ac').box(-0.95, 0.95, -0.2, H - 3.6, -1.1, 1.1, TOP | BOTTOM);
     for (let i = 0; i < 4; i++) M.box(-0.95 - i * 0.02, 0.95 + i * 0.02, H - 3.6 + i * 0.375, H - 3.6 + (i + 1) * 0.375, -1.1 - (i + 1) * 0.24, 1.1 + (i + 1) * 0.24, 0);
   }
-  for (const p of along(line, 38)) for (const s of [-1, 1]) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#a5abac').box(-0.09, 0.09, H, H + 6, s * (W - 0.3) - 0.09, s * (W - 0.3) + 0.09, BOTTOM).box(-0.05, 0.05, H + 5.4, H + 5.5, Math.min(0.4 * s, s * (W - 0.3)), Math.max(0.4 * s, s * (W - 0.3)), 0);
+  for (const p of along(line, 38)) for (const s of [-1, 1]) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#a5abac').box(-0.09, 0.09, H, H + 6, s * (W - 0.3) - 0.09, s * (W - 0.3) + 0.09, BOTTOM).box(-0.05, 0.05, H + 5.4, H + 5.5, Math.min(0.4 * s, s * (W - 0.3)), Math.max(0.4 * s, s * (W - 0.3)), 0);
 
   // station: concourse below the tracks, platforms with an arched roof
   const plats = rail.filter((r) => r.kind === 'platform').flatMap((r) => r.line), o = obb(plats), L = o.hl * 2 + 8, D = o.hw * 2 + 3, F = new Face(P, o.cx - o.ux * (L / 2), o.cy - o.uy * (L / 2), o.ux, o.uy, L);
@@ -100,13 +100,13 @@ function metro(C) {
     const Q = side > 0 ? new Face(P, ...F.pt(L * 0.18, D / 2 - 1), o.ux, o.uy, L * 0.64) : new Face(P, ...F.pt(L * 0.82, -D / 2 + 1), -o.ux, -o.uy, L * 0.64);
     Q.glass(1, Q.len - 1, 0.3, 3.6, 0.03, { room: ROOM.HALL, w: 4, sh: 3.6, base: 0, d: 9 }); Q.glass(1, Q.len - 1, 4.3, 6.4, 0.03, { room: ROOM.OFFICE, w: 4, sh: 3.4, base: 3.6, d: 6 });
     const S = side > 0 ? new Face(P, ...F.pt(0, D / 2), o.ux, o.uy, L) : new Face(P, ...F.pt(L, -D / 2), -o.ux, -o.uy, L);
-    for (let s = 0; s <= L + 0.1; s += L / 12) S.M.use(LAYER.PLAIN, '#e6e8e7').box(s - 0.2, s + 0.2, H, H + 5.6, -0.5, -0.1, BOTTOM).use(LAYER.CONCRETE, '#bcbab4').box(s - 0.45, s + 0.45, 0, H - 1, -1.1, -0.2, TOP | BOTTOM);
+    for (let s = 0; s <= L + 0.1; s += L / 12) S.M.use(LAYER.POWDER, '#e6e8e7').box(s - 0.2, s + 0.2, H, H + 5.6, -0.5, -0.1, BOTTOM).use(LAYER.CONCRETE, '#bcbab4').box(s - 0.45, s + 0.45, 0, H - 1, -1.1, -0.2, TOP | BOTTOM);
     S.M.use(LAYER.PANEL, '#e2e5e5').box(0, L, H + 1.1, H + 2.3, -0.2, -0.08, 0);
     P.T.use(0, '#bcd2d6').sweep([S.pt(0, -0.14), S.pt(L, -0.14)], [[0, H + 2.3], [0, H + 4.6]], {});
   }
   const arch = (t) => H + 5.5 + 2.6 * Math.cos((t / (D / 2 + 2)) * 1.45), nt = 14;
   for (const [dh, flip, tone] of [[0.22, false, '#dfe3e4'], [0, true, '#c9cdce']]) M.use(LAYER.SEAM, tone).grid(24, nt, (u, v) => { const s = -2.5 + u * (L + 5), t = -(D / 2 + 2) + v * (D + 4), p = F.pt(s, -t); return [p[0], p[1], arch(t) + dh]; }, { flip });
-  for (const e of [-2.5, L + 2.5]) M.use(LAYER.PLAIN, '#e9ecec').tube(Array.from({ length: nt + 1 }, (_, i) => { const t = -(D / 2 + 2) + (i / nt) * (D + 4), p = F.pt(e, -t); return [p[0], p[1], arch(t) + 0.1]; }), 0.22, 6);
+  for (const e of [-2.5, L + 2.5]) M.use(LAYER.POWDER, '#e9ecec').tube(Array.from({ length: nt + 1 }, (_, i) => { const t = -(D / 2 + 2) + (i / nt) * (D + 4), p = F.pt(e, -t); return [p[0], p[1], arch(t) + 0.1]; }), 0.22, 6);
   C.lettering.line('东涌站  Dongchong', { p: [...F.pt(L / 2, D / 2 + 0.02), H + 1.72], r: [o.ux, o.uy, 0], u: [0, 0, 1], size: 0.8, color: '#2f5f3a', depth: 0.04, key });
   const ring = ccw([F.pt(-2, D / 2 + 2), F.pt(L + 2, D / 2 + 2), F.pt(L + 2, -D / 2 - 2), F.pt(-2, -D / 2 - 2)]);
   C.solid(key, ring, 0, 20, { walk: true }); C.addFootprint(key, ring);
@@ -126,7 +126,7 @@ function neighbours(C) {
     P.M.use(LAYER.STUCCO, b.tags.building === 'kindergarten' ? '#d9cdb4' : '#cfc6b8').walls(ring, 0, h + 0.9).walls(ring.slice().reverse(), h, h + 0.9).use(LAYER.SCREED, '#a5a39c').cap(ring, [], h);
     ring.forEach((a, i) => {
       const F = Face.between(P, a, ring[(i + 1) % ring.length]), k = Math.floor((F.len - 0.8) / 2.6);
-      for (let f = 0; f < n; f++) for (let j = 0; j < k; j++) { const s = (F.len - k * 2.6) / 2 + j * 2.6 + 0.6; F.glass(s, s + 1.4, f * 3.1 + 1, f * 3.1 + 2.5, 0.02, { room: ROOM.DORM, w: 2.6, sh: 3.1, base: f * 3.1, d: 5, seed: f * 7 + j }); F.M.use(LAYER.PLAIN, '#e6e3dc').box(s - 0.08, s + 1.48, f * 3.1 + 0.88, f * 3.1 + 1, 0, 0.14, BACK); }
+      for (let f = 0; f < n; f++) for (let j = 0; j < k; j++) { const s = (F.len - k * 2.6) / 2 + j * 2.6 + 0.6; F.glass(s, s + 1.4, f * 3.1 + 1, f * 3.1 + 2.5, 0.02, { room: ROOM.DORM, w: 2.6, sh: 3.1, base: f * 3.1, d: 5, seed: f * 7 + j }); F.M.use(LAYER.POWDER, '#e6e3dc').box(s - 0.08, s + 1.48, f * 3.1 + 0.88, f * 3.1 + 1, 0, 0.14, BACK); }
     });
     C.solid('', ring, 0, h, { pick: false });
   }

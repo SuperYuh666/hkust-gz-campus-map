@@ -53,6 +53,14 @@ const DEFS = [
   ['BRUSHED', { tile: [1, 1], rough: 1, metal: 1, bump: 0.6, macro: 0.03 }], // brushed stainless steel, the strokes along u
   ['PERF', { tile: [0.96, 0.96], rough: 1, bump: 1, macro: 0.02 }], // sheet with rows of holes
   ['FABRIC', { tile: [0.5, 0.5], rough: 1, bump: 1, macro: 0.05 }], // woven upholstery
+  ['GRC', { tile: [3.6, 3.6], rough: 1, bump: 1, macro: 0.05, streak: 0.09, cell: [3.6, 60, 0, 0.02, 0.004], fine: [FINE.CEMENT, 0.45] }], // panels of glass-fibre concrete, fine as sandstone, a joint every 3.6 m
+  ['FLUTE', { tile: [1.28, 2.56], rough: 1, bump: 1, macro: 0.05, streak: 0.06, fine: [FINE.CEMENT, 0.35] }], // the same cast with upright flutes, like canes of bamboo side by side
+  ['CANE', { tile: [1.92, 15.36], rough: 1, metal: 0.35, bump: 1, macro: 0.05, fine: [FINE.PAINT, 0.5] }], // aluminium sections side by side, sprayed in several tones one over the other: pale at the top, v = 15.36
+  ['ALU', { tile: [1, 1], rough: 1, metal: 0.8, bump: 0.6, macro: 0.03 }], // anodised aluminium: mullions, blades
+  ['GALV', { tile: [1.2, 1.2], rough: 1, metal: 0.75, bump: 0.6, macro: 0.08 }], // galvanised steel with its crystals: ducts, trays, gratings
+  ['SPRAY', { tile: [2, 2], rough: 1, bump: 1, macro: 0.07, streak: 0.08 }], // stone-effect paint: coloured sand sprayed on walls
+  ['MEMBRANE', { tile: [3, 3], rough: 1, bump: 1, macro: 0.05 }], // coated fabric of tents, welded from strips
+  ['MARK', { tile: [4, 4], rough: 1, bump: 1, macro: 0.1, fine: [FINE.CEMENT, 0.8] }], // painted road markings: rough with glass beads, cracked and worn down to the asphalt here and there
 ];
 export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
 export const TILE = DEFS.map(([, d]) => d.tile);
@@ -276,6 +284,39 @@ Surf surf(int id, vec2 uv) {
     vec2 q = uv * 125.0; float over = mod(floor(q.x) + floor(q.y), 2.0), w = over > 0.5 ? sin(fract(q.x) * 3.14159) : sin(fract(q.y) * 3.14159);
     float yarn = vnoise(uv * 125.0, ivec2(125), 139) - 0.5;
     s.a *= 0.86 + 0.16 * w + 0.12 * yarn + 0.04 * n1; s.h = 0.0011 * w; s.r = 1.0; s.o = 0.75 + 0.25 * w;
+  } else if (id == ${LAYER.GRC}) {
+    float j = groove(edgeDist(p.x, 3.6), 0.010, 0.008), pore = smoothstep(0.30, 0.44, n3);
+    s.a *= (1.0 + 0.030 * n1 + 0.045 * n2 + 0.030 * n3 - 0.05 * pore) * (1.0 - 0.52 * j);
+    s.h = 0.0006 * n2 + 0.0005 * n3 - 0.0006 * pore - 0.010 * j; s.r = 0.80 + 0.07 * n2; s.o = 1.0 - 0.5 * j;
+  } else if (id == ${LAYER.FLUTE}) {
+    float x = p.x + 0.013 * sin(p.x * 9.8175) + 0.008 * sin(p.x * 24.5437 + 1.0), t = fract(x / 0.08), e = min(t, 1.0 - t); // canes of uneven width
+    ivec2 c = wrap(ivec2(int(floor(x / 0.08)), 0), ivec2(16, 1));
+    s.h = 0.017 * smoothstep(0.0, 0.34, e) + 0.0006 * n3; s.o = mix(0.42, 1.0, smoothstep(0.02, 0.26, e));
+    s.a *= (1.0 + 0.03 * n1 + 0.04 * n2 + 0.05 * (hash1(c, 31) - 0.5)) * mix(0.80, 1.0, smoothstep(0.02, 0.18, e)); s.r = 0.80 + 0.07 * n2;
+  } else if (id == ${LAYER.CANE}) {
+    // ten ridged sections of 192 mm, a dark slot after every fifth; each changes its tone at heights of its own, mostly darker downwards
+    float k = floor(p.x / 0.192), t = fract(p.x / 0.192), e = min(t, 1.0 - t), down = 15.36 - p.y;
+    float at = down * 0.36 + 2.4 * hash1(ivec2(int(k), 0), 3) - 0.6; at += 0.35 * sin(at * 2.6 + k);
+    float own = hash1(wrap(ivec2(int(k), int(floor(at))), ivec2(10, 32)), 17) - 0.5, tone = mix(1.39, 0.52, clamp(floor(at) * 0.25 + 0.40 * own + 0.06, 0.0, 1.0));
+    float slot = groove(edgeDist(p.x, 0.96), 0.100, 0.010), brush = fbm(vec2(uv.x * 220.0, uv.y * 7.0), ivec2(220, 7), 2, 141);
+    s.a = vec3(tone) * (1.0 + 0.05 * brush + 0.03 * n1) * (1.0 - 0.80 * slot) * mix(0.72, 1.0, smoothstep(0.02, 0.14, e));
+    s.h = 0.040 * smoothstep(0.0, 0.5, e) - 0.03 * slot; s.r = 0.46 + 0.08 * own + 0.05 * brush; s.o = (1.0 - 0.6 * slot) * mix(0.55, 1.0, smoothstep(0.0, 0.22, e));
+  } else if (id == ${LAYER.ALU}) {
+    float b = fbm(vec2(uv.x * 200.0, uv.y * 3.0), ivec2(200, 3), 2, 143);
+    s.a *= 1.0 + 0.05 * b + 0.02 * n1; s.h = 0.00008 * b; s.r = 0.40 + 0.05 * b + 0.05 * n2;
+  } else if (id == ${LAYER.GALV}) {
+    vec3 w = worley(uv * 52.0 + 0.6 * vec2(n2, n3), ivec2(52), 7);
+    s.a *= 0.90 + 0.16 * w.z + 0.05 * n1; s.h = 0.0; s.r = 0.44 + 0.16 * fract(w.z * 7.0) + 0.06 * n2;
+  } else if (id == ${LAYER.SPRAY}) {
+    vec3 w = worley(uv * 170.0 + 0.5 * n3, ivec2(170), 7); float dark = step(0.84, w.z), pale = step(w.z, 0.22), dot0 = smoothstep(0.60, 0.40, w.x);
+    s.a *= (1.0 + 0.05 * n1 + 0.05 * n2) * (1.0 + dot0 * (0.10 * pale - 0.26 * dark)); s.h = 0.0011 * dot0 + 0.0006 * n2; s.r = 0.88 + 0.06 * n2;
+  } else if (id == ${LAYER.MEMBRANE}) {
+    float e = edgeDist(p.x, 1.5), seam = smoothstep(0.034, 0.028, e) - 0.6 * smoothstep(0.006, 0.0, e);
+    s.a *= 1.0 + 0.03 * n1 + 0.02 * n2 - 0.07 * seam; s.h = 0.0016 * seam + 0.010 * n1 + 0.002 * n2; s.r = 0.52 + 0.06 * n2; s.o = 1.0 - 0.1 * seam;
+  } else if (id == ${LAYER.MARK}) {
+    float worn = smoothstep(0.10, 0.34, n1 * 0.7 + n2 * 0.8 + n3 * 0.5);
+    float crack = smoothstep(0.016, 0.004, abs(fbm(uv * 11.0 + 0.15 * vec2(n1, n2), ivec2(11), 4, 151))) * smoothstep(-0.10, 0.20, n1 + 0.4 * n2);
+    s.a *= (1.0 + 0.05 * n2 + 0.05 * n3) * mix(1.0, 0.66, 0.7 * worn) * (1.0 - 0.3 * crack); s.h = 0.0016 * (1.0 - worn) - 0.002 * crack; s.r = 0.80 + 0.12 * worn;
   } else if (id == ${LAYER.SKYLIGHT}) {
     float j = max(groove(edgeDist(p.x, 1.0), 0.07, 0.01), groove(edgeDist(p.y, 1.5), 0.06, 0.01));
     float tone = hash1(wrap(ivec2(floor(p / vec2(1.0, 1.5))), ivec2(3, 2)), 8) - 0.5;
@@ -332,12 +373,13 @@ vec4 texel(vec2 uv) {
   return vec4(clamp(vec2(-hx, -hy) * k, -1.0, 1.0) * 0.5 + 0.5, clamp(c.yz * 0.5, 0.0, 1.0));
 }`;
 
+const two = (a = 0, b = 0) => Math.round(a * 1000) + 0.99 * b;
 const uniforms = {
   uSurfA: { value: null }, uSurfN: { value: null }, uSurfF: { value: null },
-  uSurfP: { value: DEFS.map(([, d]) => new THREE.Vector4(1 / d.tile[0], 1 / d.tile[1], d.rough ?? 1, d.metal ?? 0)) },
-  uSurfQ: { value: DEFS.map(([, d]) => new THREE.Vector4(d.bump ?? 1, d.macro ?? 0, d.streak ?? 0, d.dry ?? 0)) },
-  uSurfR: { value: DEFS.map(([, d]) => new THREE.Vector4(d.hex ?? 0, d.fine?.[0] ?? 0, d.fine?.[1] ?? 0, d.cell?.[4] ?? 0)) },
-  uSurfC: { value: DEFS.map(([, d]) => new THREE.Vector4(...(d.cell || [1, 1, 0, 0]).slice(0, 4))) },
+  // twelve numbers per layer; four of them hold two values each, because phones allow a shader only 224 vectors in all
+  uSurfP: { value: DEFS.map(([, d]) => new THREE.Vector4(1 / d.tile[0], 1 / d.tile[1], d.rough ?? 1, two(d.metal, d.dry))) },
+  uSurfQ: { value: DEFS.map(([, d]) => new THREE.Vector4(d.bump ?? 1, two(d.macro, d.streak), d.hex ?? 0, (d.fine?.[0] ?? 0) + 0.99 * (d.fine?.[1] ?? 0))) },
+  uSurfR: { value: DEFS.map(([, d]) => { const [w, h, shift, tone, tilt] = d.cell || [1, 1, 0, 0, 0]; return new THREE.Vector4(w, h, shift, two(tone, tilt)); }) },
 };
 
 export function bakeSurfaces(renderer, { size = 512, aniso = 8 } = {}) {
@@ -404,7 +446,6 @@ uniform vec4 uTurfRect;
 uniform vec4 uSurfP[${N}];
 uniform vec4 uSurfQ[${N}];
 uniform vec4 uSurfR[${N}];
-uniform vec4 uSurfC[${N}];
 uniform mediump sampler2DArray uSurfF;
 uniform vec3 uHighlight;
 uniform float uNight;
@@ -425,7 +466,8 @@ mat3 campusTangentFrame(vec3 eye, vec3 N, vec2 st) {
 `;
 /** Pattern of a layer at a place: sA albedo and cavity, sN normal and roughness (x, y, roughness, z); m1, m2 large-scale noise. */
 const PATTERN = /* glsl */`
-  vec4 sP = uSurfP[vLayer], sQ = uSurfQ[vLayer], sR = uSurfR[vLayer];
+  vec4 sP = uSurfP[vLayer], sQ = uSurfQ[vLayer], sR = vec4(sQ.zw, 0.0, 0.0); // sP: 1/tile, roughness, metal · sQ: bump, macro, streak, dry · sR: hex, grain, its strength, tilt
+  sQ = vec4(sQ.x, floor(sQ.y) * 0.001, fract(sQ.y) * 1.0101, fract(sP.w) * 1.0101); sP.w = floor(sP.w) * 0.001; sR.z = fract(sR.y) * 1.0101; sR.y = floor(sR.y);
   vec2 sUv = vMuv * sP.xy, sMp = sWp.xz + sWp.y * vec2(0.71, 0.37);
   vec4 sA, sN;
   if (sR.x > 0.0 && sR.x < 1.5) hexPattern(sUv, sR.x, sA, sN);
@@ -463,7 +505,8 @@ const FRAG_COLOR = /* glsl */`
 ${PATTERN}
   float sEye = length(vViewPosition);
   vec2 sTilt = vec2(0.0);
-  vec4 sC = uSurfC[vLayer];
+  vec4 sC = uSurfR[vLayer]; // size of the cells, shift, tone
+  sR.w = fract(sC.w) * 1.0101; sC.w = floor(sC.w) * 0.001;
   if (sC.w > 0.0) { // no two slabs or sheets have quite the same tone, or lie quite in one plane
     vec2 u = vec2(vMuv.x + sC.z * mod(floor(vMuv.y / sC.y), 2.0), vMuv.y) / sC.xy, fw = fwidth(vMuv) / sC.xy;
     vec3 h = (hash32(floor(u) + float(vLayer) * 7.0) - 0.5) * (1.0 - smoothstep(0.3, 1.1, max(fw.x, fw.y)));

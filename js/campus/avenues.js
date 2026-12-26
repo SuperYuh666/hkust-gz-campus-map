@@ -79,7 +79,7 @@ export function avenue(C, M, L, H, z) {
     if (P.rest) { ribbon(run(t + P.rest / 2), P.rest, H.path - 0.01 + z, LAYER.PAVERS, GROUND.walk); t += P.rest; }
     if (P.track) {
       ribbon(run(t + P.track / 2), P.track, H.path + z, LAYER.RUBBER, TRACK);
-      for (const q of [0.04, P.track - 0.04]) ribbon(run(t + q), 0.08, H.path + 0.004 + z, LAYER.PLAIN, '#d9d3cb');
+      for (const q of [0.04, P.track - 0.04]) ribbon(run(t + q), 0.08, H.path + 0.004 + z, LAYER.MARK, '#d9d3cb');
       for (const [q, a, b] of R.breaks || []) if (q === side && a > from && b < to) { const o = [a, b].map((s) => edge(s, side) + KERB + t); M.use(LAYER.PAVERS, '#d9cfc9').cap(ccw([at(a, side * (o[0] - 0.7)), at(b, side * (o[1] - 0.7)), at(b - 0.4, side * (o[1] + P.track + 0.1)), at(a - 0.9, side * (o[0] + P.track + 0.1))].map(xy)), [], H.path + 0.012 + z); }
       t += P.track;
     }
@@ -93,7 +93,7 @@ export function avenue(C, M, L, H, z) {
         if (lane.length < 2) continue;
         ribbon(lane, P.lane - 0.1, H.path + z, LAYER.RUBBER, P.red ? TRACK : LANE);
         (C.laneLines ||= []).push({ line: resample(lane, Math.max(1, Math.round(pathLength(lane) / 0.5))), w: P.lane - 0.1, h: z, tone: P.red ? TRACK : LANE });
-        if (!P.red) for (const l of [inner, outer]) ribbon(cut(l), 0.09, H.path + 0.006 + z, LAYER.PLAIN, '#dfe3dd');
+        if (!P.red) for (const l of [inner, outer]) ribbon(cut(l), 0.09, H.path + 0.006 + z, LAYER.MARK, '#dfe3dd');
       }
     }
     C.strip(run(t / 2), t);
@@ -119,12 +119,12 @@ export function avenue(C, M, L, H, z) {
     const inner = s.map((q) => xy(at(q, side * (edge(q, side) - 0.3)))), outer = s.map((q) => xy(at(q, side * (edge(q, side) + bulge(q, side)))));
     M.use(LAYER.ASPHALT, GROUND.asphalt).tiles(ccw([...inner, ...outer.slice().reverse()]), [], H.road + 0.006, 3, asphalt(GROUND.asphalt));
     M.use(LAYER.CONCRETE, '#d2d0c9').sweep(side > 0 ? outer : outer.slice().reverse(), [[0.16, H.base], [0.16, H.kerb], [0, H.kerb], [0, H.road]], { caps: true, smooth: true });
-    M.use(LAYER.PLAIN, WHITE);
+    M.use(LAYER.MARK, WHITE);
     for (let q = a + 1; q < b - 1; q += 1.9) bar(M, at(q + 0.5, side * (edge(q, side) - 0.1)), q > a + 5 && q < b - 7 ? 0.96 : 0.5, 0.21, H.mark);
   }
   // ---- markings
-  for (const [a, b] of R.line) ribbon(idxLine(at, a, b, mid), 0.13, H.mark, LAYER.PLAIN, YELLOW);
-  M.use(LAYER.PLAIN, WHITE);
+  for (const [a, b] of R.line) ribbon(idxLine(at, a, b, mid), 0.13, H.mark, LAYER.MARK, YELLOW);
+  M.use(LAYER.MARK, WHITE);
   for (const [s, skew = 0] of R.crossings) for (let w = half(s), t = -w + 0.45; t < w - 0.2; t += 0.97) bar(M, at(s + skew * t, mid(s) + t), skew ? 1.5 : 2, 0.23, H.mark);
   for (const [s, side] of R.stops) { const p = at(s, mid(s) + (side * half(s)) / 2), l = half(s) / 2 - 0.15; M.at(p[0], p[1], p[2], p[3], 0).quad([-0.15, H.mark, l], [0.15, H.mark, l], [0.15, H.mark, -l], [-0.15, H.mark, -l]); }
   for (const [s, t, dir, turn] of R.arrows) arrow(M, at(s, t), dir, H.mark, turn);
@@ -161,13 +161,13 @@ export function arrow(M, p, dir, h, turn = 0) {
 }
 /** White diamond ahead of a crossing. */
 export function diamond(M, p, h) {
-  const F = M.use(LAYER.PLAIN, '#e2e2dc').at(p[0], p[1], p[2], p[3], 0), o = [[1.5, 0], [0, 0.75], [-1.5, 0], [0, -0.75]], i = o.map(([s, t]) => [s * 0.76, t * 0.72]);
+  const F = M.use(LAYER.MARK, '#e2e2dc').at(p[0], p[1], p[2], p[3], 0), o = [[1.5, 0], [0, 0.75], [-1.5, 0], [0, -0.75]], i = o.map(([s, t]) => [s * 0.76, t * 0.72]);
   for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; F.quad([o[n][0], h, o[n][1]], [o[k][0], h, o[k][1]], [i[k][0], h, i[k][1]], [i[n][0], h, i[n][1]]); }
 }
 const GLYPH = { m: [[0, 0], [0, 0.48], [0.5, 0.48], [0.5, 0], [0.5, 0.48], [1, 0.48], [1, 0]], 1: [[0.16, 0.8], [0.5, 1], [0.5, 0]], 0: [[0.5, 1], [0.12, 0.88], [0, 0.5], [0.12, 0.12], [0.5, 0], [0.88, 0.12], [1, 0.5], [0.88, 0.88], [0.5, 1]], 3: [[0.04, 0.96], [0.6, 1], [0.94, 0.8], [0.8, 0.56], [0.4, 0.52], [0.86, 0.46], [1, 0.22], [0.7, 0.01], [0, 0.06]], 4: [[0.72, 0], [0.72, 1], [0, 0.3], [1, 0.3]], 2: [[0, 0.78], [0.12, 0.95], [0.4, 1], [0.8, 0.97], [1, 0.8], [0.96, 0.6], [0, 0], [1, 0]], 5: [[0.95, 1], [0.12, 1], [0.02, 0.55], [0.5, 0.62], [0.92, 0.5], [1, 0.27], [0.85, 0.05], [0.4, 0], [0, 0.12]] };
 /** Painted figures that read in the direction of travel. */
 export function digits(M, p, dir, text, h, [long, wide, pitch] = [2.5, 0.76, 1.05]) {
-  M.use(LAYER.PLAIN, YELLOW).at(p[0], p[1], p[2] * dir, p[3] * dir, 0);
+  M.use(LAYER.MARK, YELLOW).at(p[0], p[1], p[2] * dir, p[3] * dir, 0);
   [...text].forEach((c, k) => { const g = GLYPH[c].map(([x, y]) => [(y - 0.5) * long, (k - (text.length - 1) / 2) * pitch + (x - 0.5) * wide]); // [along, right]
     for (let i = 1; i < g.length; i++) { const [a, b] = [g[i - 1], g[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = ((b[1] - a[1]) / l) * 0.065, y = (-(b[0] - a[0]) / l) * 0.065, q = h + 0.0008 * i; M.quad([a[0] + x, q, a[1] + y], [a[0] - x, q, a[1] - y], [b[0] - x, q, b[1] - y], [b[0] + x, q, b[1] + y]); } });
 }

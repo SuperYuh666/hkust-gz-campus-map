@@ -101,7 +101,7 @@ export function buildWater(C) {
   }
   // wide rivers: open to the edges of the extract, carried on in their own direction
   for (const w of GEO_WIDE(C.GEO)) surface(KEYS[w.id] || '', w.outer, w.holes, -0.1, { color: '#78918d', deep: '#5f7d7e', ripple: 1, scale: 0.35 });
-  M.use(LAYER.PLAIN, '#76836f');
+  M.use(LAYER.POWDER, '#76836f');
   for (const w of C.GEO.waterways) if (!w.name || w.name === '官坦涌') {
     if (w.line.every(([x, y]) => x > -500 && x < 680 && y > -650 && y < 560)) continue; // the ditch inside the campus is gone
     const half = w.name ? 5 : 2.4, line = spline(w.line, { step: 6, straight: 1e9 }), dry = line.map(([x, y]) => !C.GEO.water.some((q) => pointInRing(x, y, q.outer)));

@@ -33,7 +33,7 @@ export function buildStreet(C) {
   cafe(C, M);
   for (const [x, y, l, deg] of SEATS) { // long white seats lying across each other
     const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R), F = M.at(x, y, c, s, 0);
-    F.use(LAYER.PLAIN, '#8f8c88').box(-l / 2 + 0.1, l / 2 - 0.1, 0, 0.1, -0.2, 0.2, TOP | BOTTOM).use(LAYER.STUCCO, '#eceae6', 0.03).box(-l / 2, l / 2, 0.1, 0.44, -0.28, 0.28, 0);
+    F.use(LAYER.POWDER, '#8f8c88').box(-l / 2 + 0.1, l / 2 - 0.1, 0, 0.1, -0.2, 0.2, TOP | BOTTOM).use(LAYER.STUCCO, '#eceae6', 0.03).box(-l / 2, l / 2, 0.1, 0.44, -0.28, 0.28, 0);
     C.addBlocker([[-l / 2, -0.28], [l / 2, -0.28], [l / 2, 0.28], [-l / 2, 0.28]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]), 0, C.walkBlockers, [], { top: 0.44 });
   }
   const Q = C.part('', 'canopies'); Q.group = 'buildings';
@@ -78,8 +78,8 @@ function lanes(M) {
   }
   for (const [x, y, deg] of STREET.signs) { // blue plates: bicycle and pedestrian
     const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R);
-    M.use(LAYER.PLAIN, '#6db4e4'); plate(M, x, y, c, s, 1.7, 0.6, Z + 0.011);
-    M.use(LAYER.PLAIN, '#1f58a4'); for (const u of [-0.42, 0.42]) plate(M, x + u * c, y + u * s, c, s, 0.46, 0.36, Z + 0.015);
+    M.use(LAYER.MARK, '#6db4e4'); plate(M, x, y, c, s, 1.7, 0.6, Z + 0.011);
+    M.use(LAYER.MARK, '#1f58a4'); for (const u of [-0.42, 0.42]) plate(M, x + u * c, y + u * s, c, s, 0.46, 0.36, Z + 0.015);
   }
   for (const [x, y] of STREET.balls) M.use(LAYER.STUCCO, '#2f2d2b').grid(14, 8, (u, v) => { const a = u * 6.28319, e = -0.9 + v * 2.47; return [x + Math.cos(a) * Math.cos(e) * 0.26, y + Math.sin(a) * Math.cos(e) * 0.26, 0.26 * (0.95 + Math.sin(e))]; });
 }
@@ -87,7 +87,7 @@ function lanes(M) {
 /** Tables with their chairs in front of the café. */
 function cafe(C, M) {
   const chair = (x, y, a) => {
-    const F = M.at(x, y, Math.cos(a), Math.sin(a), 0).use(LAYER.PLAIN, '#3b3633');
+    const F = M.at(x, y, Math.cos(a), Math.sin(a), 0).use(LAYER.POWDER, '#3b3633');
     F.box(-0.2, 0.2, 0.42, 0.46, -0.21, 0.21, 0).box(-0.23, -0.19, 0.46, 0.83, -0.2, 0.2, BOTTOM);
     for (const s of [-0.18, 0.18]) for (const t of [-0.18, 0.18]) F.box(s - 0.014, s + 0.014, 0, 0.42, t - 0.014, t + 0.014, TOP | BOTTOM);
   };
@@ -95,7 +95,7 @@ function cafe(C, M) {
     const a = -0.9 + 0.5 * (M.rand() - 0.5), c = Math.cos(a), s = Math.sin(a), k = round ? 0.62 : 0.76;
     if (round) M.use(LAYER.TIMBER, '#bb8f69').cyl(x, y, 0.72, 0.76, 0.36, 0.36, 18, { bottom: true });
     else M.at(x, y, c, s, 0).use(LAYER.TIMBER, '#bb8f69').box(-0.44, 0.44, 0.72, 0.76, -0.44, 0.44, 0);
-    M.use(LAYER.PLAIN, '#34302e').cyl(x, y, 0.02, 0.72, 0.035, 0.035, 7, { top: false }).cyl(x, y, 0, 0.03, 0.24, 0.22, 12);
+    M.use(LAYER.POWDER, '#34302e').cyl(x, y, 0.02, 0.72, 0.035, 0.035, 7, { top: false }).cyl(x, y, 0, 0.03, 0.24, 0.22, 12);
     for (let i = 0; i < (round ? 3 : 4); i++) { const b = a + (i / (round ? 3 : 4)) * Math.PI * 2 + 0.3 * (M.rand() - 0.5), d = k + 0.16 * M.rand(); chair(x - Math.cos(b) * d, y - Math.sin(b) * d, b + 0.4 * (M.rand() - 0.5)); }
     C.addBlocker(ellipse(x, y, 0.4, 0.4, 0, 8), 0, C.walkBlockers, [], { top: 0.76 });
   };
@@ -108,18 +108,18 @@ function canopy(C, P, [kind, h, tone, outline, posts]) {
   if (kind === 'ring') { // oval roof with a round opening, on thin posts
     const [x, y, a, b, deg] = outline, o = ellipse(x, y, a, b, deg, 40), hole = ellipse(x, y, posts, posts, 0, 24), M = P.M.use(LAYER.STUCCO, tone);
     M.cap(o, [hole], h).cap(o, [hole], h - 0.24, { up: false }).sweep(o, [[0, h - 0.24], [0, h]], { closed: true, smooth: true }).sweep([...hole].reverse(), [[0, h - 0.24], [0, h]], { closed: true, smooth: true });
-    for (const [p, q] of ellipse(x, y, a * 0.8, b * 0.8, deg, 6)) { M.use(LAYER.PLAIN, '#a5a8a9').cyl(p, q, 0, h - 0.2, 0.05, 0.05, 10, { top: false }); C.addBlocker(ellipse(p, q, 0.1, 0.1, 0, 6), 0, C.walkBlockers, [], { top: h }); }
+    for (const [p, q] of ellipse(x, y, a * 0.8, b * 0.8, deg, 6)) { M.use(LAYER.POWDER, '#a5a8a9').cyl(p, q, 0, h - 0.2, 0.05, 0.05, 10, { top: false }); C.addBlocker(ellipse(p, q, 0.1, 0.1, 0, 6), 0, C.walkBlockers, [], { top: h }); }
     C.solid('', o, h - 0.24, h, { walk: false, pick: false, sky: true }); C.noTrees.insertBox(x - a, y - a, x + a, y + a, { ring: o }); return;
   }
   const r = ccw(outline), len = (i) => Math.hypot(r[(i + 1) % 4][0] - r[i][0], r[(i + 1) % 4][1] - r[i][1]);
   while (len(0) < len(1)) r.push(r.shift());
   const M = P.M, at = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], n = Math.max(2, Math.round(len(0) / 1.5)), steel = '#4a4f52';
-  M.use(LAYER.PLAIN, kind === 'roof' ? tone : steel).sweep(r, [[0.05, h - 0.16], [0.05, h + 0.06], [-0.07, h + 0.06], [-0.07, h - 0.16], [0.05, h - 0.16]], { closed: true });
+  M.use(LAYER.POWDER, kind === 'roof' ? tone : steel).sweep(r, [[0.05, h - 0.16], [0.05, h + 0.06], [-0.07, h + 0.06], [-0.07, h - 0.16], [0.05, h - 0.16]], { closed: true });
   if (kind === 'glass') P.T.use(0, tone).cap(r, [], h + 0.02);
-  if (kind === 'roof') M.use(LAYER.SEAM, tone).cap(r, [], h + 0.03, { ang: Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]) }).use(LAYER.PLAIN, '#d9d7d3').cap(r, [], h - 0.1, { up: false });
-  if (kind !== 'roof') for (let i = 1; i < n; i++) { const F = Face.between(P, at(r[0], r[1], i / n), at(r[3], r[2], i / n)); F.M.use(LAYER.PLAIN, steel).box(0, F.len, h - 0.14, h + 0.01, -0.035, 0.035, 0); }
+  if (kind === 'roof') M.use(LAYER.SEAM, tone).cap(r, [], h + 0.03, { ang: Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]) }).use(LAYER.POWDER, '#d9d7d3').cap(r, [], h - 0.1, { up: false });
+  if (kind !== 'roof') for (let i = 1; i < n; i++) { const F = Face.between(P, at(r[0], r[1], i / n), at(r[3], r[2], i / n)); F.M.use(LAYER.POWDER, steel).box(0, F.len, h - 0.14, h + 0.01, -0.035, 0.035, 0); }
   if (posts) for (const [a, b] of [[r[0], r[1]], [r[3], r[2]]]) for (let i = 0, m = Math.max(1, Math.round(len(0) / 5)); i <= m; i++) {
-    const [x, y] = at(a, b, 0.03 + 0.94 * (i / m)); M.use(LAYER.PLAIN, steel).cyl(x, y, 0, h - 0.12, 0.06, 0.06, 10, { top: false });
+    const [x, y] = at(a, b, 0.03 + 0.94 * (i / m)); M.use(LAYER.POWDER, steel).cyl(x, y, 0, h - 0.12, 0.06, 0.06, 10, { top: false });
     C.addBlocker(ellipse(x, y, 0.1, 0.1, 0, 6), 0, C.walkBlockers, [], { top: h });
   }
   C.solid('', r, h - 0.12, h + 0.05, { walk: false, pick: false, sky: kind === 'roof' });

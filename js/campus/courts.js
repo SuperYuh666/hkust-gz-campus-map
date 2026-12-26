@@ -42,9 +42,9 @@ function court(C, c) {
   // raised gardens
   for (const d of c.decks) {
     const [a, b] = d.s, r = map([[a, A + d.in[0]], [b, A + d.in[0]], [b, far(b) - d.in[1]], [a, far(a) - d.in[1]]]), h = d.h;
-    M.use(LAYER.PANEL, KERB).sweep(r, [[0, Z], [0, h + 0.24]], { closed: true }).use(LAYER.PLAIN, TONE.slab).sweep(r, [[0, h + 0.24], [0.04, h + 0.24], [0.04, h + 0.34], [-0.34, h + 0.34], [-0.34, h]], { closed: true });
+    M.use(LAYER.PANEL, KERB).sweep(r, [[0, Z], [0, h + 0.24]], { closed: true }).use(LAYER.POWDER, TONE.slab).sweep(r, [[0, h + 0.24], [0.04, h + 0.24], [0.04, h + 0.34], [-0.34, h + 0.34], [-0.34, h]], { closed: true });
     if (d.turf) { M.use(LAYER.GRASS, '#6f8544').cap(r, [], h + 0.08, { ang }); plants(r, h, 15); } else M.use(c.traced ? LAYER.POUR : LAYER.SLABS, c.traced ? BANK : PAVE).cap(r, [], h, { ang: ang + 0.4 });
-    if (h > Z + 1.4) railing(P, [...r, r[0]], h + 0.34, { t: -0.17, height: 0.9, post: 2 });
+    if (h > Z + 1.4) railing(P, [...r, r[0]], h + 0.34, { t: -0.17, height: 0.9, post: 2, fill: 'bars' });
     C.solid(c.key, r, Z, h, { walk: false, pick: false });
     const own = (pts) => pts.some(([s]) => s >= a && s <= b);
     for (const l of (c.lawns || []).filter(own)) { const q = smooth(l); lawn(M, q, h, { tone: '#6d8546', kerb: 0.12, rise: 0.12, edge: KERB }); plants(q, h + 0.1, 5); }
@@ -57,7 +57,7 @@ function court(C, c) {
     for (const r of floors) { const h = level(r[0]), l = line(r, true); M.use(LAYER.STUCCO, '#efe8dc').cap(l, [], h + 0.09).use(LAYER.CONCRETE, KERB).sweep(l, [[0.14, h - 0.02], [0.14, h + 0.1], [0, h + 0.1], [0, h + 0.05]], { closed: true, smooth: true }); }
     for (const [tint, r] of beds) { const h = level(r[0]), l = line(r, true); lawn(M, l, h, { tone: tint, kerb: 0.12, rise: 0.12, edge: KERB }); plants(l, h + 0.1, 6); }
     for (const r of rings) { const h = level(r[3]); M.use(LAYER.CONCRETE, '#eeeeea').sweep(line(r, false), [[0.1, h], [0.1, h + 0.34], [-0.1, h + 0.34], [-0.1, h]], { smooth: true, caps: true }); }
-    { const [x, y, l, d, u, deg] = lantern, h = level([x, y]), a = (deg * Math.PI) / 180; M.at(x, y, Math.cos(a), Math.sin(a), h).use(LAYER.PLAIN, '#dcdcd6').box(-l / 2 - 0.1, l / 2 + 0.1, 0, 0.3, -d / 2 - 0.1, d / 2 + 0.1, BOTTOM).use(LAYER.STUCCO, '#f4f6f5').box(-l / 2, l / 2, 0.3, u, -d / 2, d / 2, BOTTOM); }
+    { const [x, y, l, d, u, deg] = lantern, h = level([x, y]), a = (deg * Math.PI) / 180; M.at(x, y, Math.cos(a), Math.sin(a), h).use(LAYER.POWDER, '#dcdcd6').box(-l / 2 - 0.1, l / 2 + 0.1, 0, 0.3, -d / 2 - 0.1, d / 2 + 0.1, BOTTOM).use(LAYER.STUCCO, '#f4f6f5').box(-l / 2, l / 2, 0.3, u, -d / 2, d / 2, BOTTOM); }
     for (const [x, y, h, r, tint] of balls) C.deckTrees.push([x, y, h, r, 'dense', level([x, y]) + 0.1, new THREE.Color(tint)]);
     for (const [x, y, r, tint] of bushes) C.tufts.push([x, y, level([x, y]) + 0.1, r, 2, false, r * 1.15, new THREE.Color(tint)]);
   }
@@ -69,12 +69,12 @@ function court(C, c) {
   // terrace beside the glazed block
   {
     const [, u] = c.upper, r = map([[s0, A - 1.4], [u, A - 1.4], [u, far(u) + 1.4], [s0v, far(s0v) + 1.4]]), f = w.across(P, 1, u, A, far(u)), L = f.len, back = 2.6;
-    M.use(c.traced ? LAYER.POUR : LAYER.SLABS, c.traced ? BANK : PAVE).cap(r, [], UP, { ang }).use(LAYER.PLAIN, '#dfe1e0').cap(r, [], UP - 1.3, { up: false });
+    M.use(c.traced ? LAYER.POUR : LAYER.SLABS, c.traced ? BANK : PAVE).cap(r, [], UP, { ang }).use(LAYER.POWDER, '#dfe1e0').cap(r, [], UP - 1.3, { up: false });
     f.M.use(LAYER.PANEL, TONE.white).rect(0, L, UP - 1.3, UP - 0.1, 0);
-    f.M.use(LAYER.PLAIN, TONE.slab).box(0, L, UP - 0.1, UP + 0.12, -0.3, 0.05, 0);
-    railing(P, [f.pt(0.1, -0.1), f.pt(L - 0.1, -0.1)], UP + 0.12, { height: 1.1, post: 1.8 });
+    f.M.use(LAYER.POWDER, TONE.slab).box(0, L, UP - 0.1, UP + 0.12, -0.3, 0.05, 0);
+    railing(P, [f.pt(0.1, -0.1), f.pt(L - 0.1, -0.1)], UP + 0.12, { height: 1.1, post: 1.8, fill: 'bars' });
     f.glass(0, L, Z, UP - 1.3, -back, { room: ROOM.LOBBY, w: 5, sh: 4.8, d: 10, base: Z, tint: '#a3b1b0', seed: 7 });
-    fins(f.M.use(LAYER.PLAIN, TONE.frame), 0, L, Z, UP - 1.3, -back, -back + 0.16, { step: 1.45, w: 0.06 });
+    fins(f.M.use(LAYER.POWDER, TONE.frame), 0, L, Z, UP - 1.3, -back, -back + 0.16, { step: 1.45, w: 0.06 });
     for (let s = 2.4; s < L - 1; s += 6.5) M.use(LAYER.STUCCO, TONE.pier).cyl(...f.pt(s, -0.7), Z, UP - 1.3, 0.28, 0.28, 14, { top: false });
     for (const l of c.top || []) { const q = smooth(l); lawn(M, q, UP, { tone: '#71884a', kerb: 0.14, rise: 0.25, edge: KERB }); plants(q, UP + 0.25, 7); }
     C.solid(c.key, r, Z, UP, { walk: false, pick: false });
@@ -107,9 +107,9 @@ function court(C, c) {
 /** Planted terrace on the garden side of a glazed block, open underneath: white edge with a glass rail, paving, shrubs towards the block. */
 export function gardenDeck(C, P, key, [p, q], [a, b]) {
   const M = P.M, h = 10.45, r = ccw([p, q, b, a]), F = Face.between(P, p, q), L = F.len, mix = (u, v, f) => [u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f], bed = ccw([mix(p, a, 0.44), mix(q, b, 0.44), mix(q, b, 0.97), mix(p, a, 0.97)]);
-  M.use(LAYER.SLABS, '#a3a2a4').cap(r, [], h, { ang: Math.atan2(q[1] - p[1], q[0] - p[0]) }).use(LAYER.PLAIN, '#dfe1e0').cap(r, [], 9.5, { up: false });
-  F.M.use(LAYER.PANEL, TONE.white).box(0, L, 9.4, h + 0.25, -0.3, 0, LEFT | RIGHT | TOP).use(LAYER.PLAIN, TONE.slab).box(0, L, h + 0.25, h + 0.36, -0.36, 0.05, 0);
-  railing(P, [F.pt(0.1, -0.15), F.pt(L - 0.1, -0.15)], h + 0.36, { height: 0.75, post: 1.8 });
+  M.use(LAYER.SLABS, '#a3a2a4').cap(r, [], h, { ang: Math.atan2(q[1] - p[1], q[0] - p[0]) }).use(LAYER.POWDER, '#dfe1e0').cap(r, [], 9.5, { up: false });
+  F.M.use(LAYER.PANEL, TONE.white).box(0, L, 9.4, h + 0.25, -0.3, 0, LEFT | RIGHT | TOP).use(LAYER.POWDER, TONE.slab).box(0, L, h + 0.25, h + 0.36, -0.36, 0.05, 0);
+  railing(P, [F.pt(0.1, -0.15), F.pt(L - 0.1, -0.15)], h + 0.36, { height: 0.75, post: 1.8, fill: 'bars' });
   lawn(M, bed, h, { tone: '#4d6038', kerb: 0.14, rise: 0.2, edge: KERB });
   for (const [x, y] of scatter(bed, 1.7, () => M.rand(), { gap: 0.9, margin: 0.6 })) C.tufts.push([x, y, h + 0.15, 0.75 + 0.45 * M.rand(), M.rand() < 0.2 ? 3 : 2, false, 1.2 + 0.7 * M.rand(), new THREE.Color('#3a5030')]);
   C.solid(key, r, 9.5, h, { walk: false, pick: false });
@@ -120,12 +120,12 @@ function bridge(C, b) {
   const w = C.wings[b.of], P = C.part(b.key), [p, q] = b.line.map(([s, t]) => w.pt(s, t)), l = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
   const F = Face.between(P, [p[0] - d[0] * 1.6, p[1] - d[1] * 1.6], [q[0] + d[0] * 1.6, q[1] + d[1] * 1.6]), L = F.len, h = b.w / 2, D = 16;
   F.M.use(LAYER.SLABS, '#c9cac8').box(0, L, D - 0.05, D, -h + 0.22, h - 0.22, BOTTOM | LEFT | RIGHT | BACK);
-  F.M.use(LAYER.PLAIN, '#dfe2e2').box(0, L, D - 0.86, D - 0.8, -h, h, TOP | LEFT | RIGHT);
+  F.M.use(LAYER.POWDER, '#dfe2e2').box(0, L, D - 0.86, D - 0.8, -h, h, TOP | LEFT | RIGHT);
   for (const g of [-1, 1]) {
     const t0 = Math.min(g * h, g * (h - 0.24)), t1 = Math.max(g * h, g * (h - 0.24));
     F.M.use(LAYER.PANEL, TONE.white).box(0, L, D - 0.86, D + 1.22, t0, t1, LEFT | RIGHT | BOTTOM | TOP);
-    F.M.use(LAYER.PLAIN, TONE.slab).box(0, L, D + 1.22, D + 1.32, t0 - 0.05, t1 + 0.05, LEFT | RIGHT);
-    railing(P, [F.pt(0.1, g * (h - 0.12)), F.pt(L - 0.1, g * (h - 0.12))], D + 1.32, { height: 0.3, post: 2.2, glass: false });
+    F.M.use(LAYER.POWDER, TONE.slab).box(0, L, D + 1.22, D + 1.32, t0 - 0.05, t1 + 0.05, LEFT | RIGHT);
+    railing(P, [F.pt(0.1, g * (h - 0.12)), F.pt(L - 0.1, g * (h - 0.12))], D + 1.32, { height: 0.3, post: 2.2, fill: 'rails' });
   }
   C.solid(b.key, ccw([F.pt(1, h), F.pt(L - 1, h), F.pt(L - 1, -h), F.pt(1, -h)]), D - 0.9, D + 1.3, { walk: false });
 }

@@ -30,25 +30,25 @@ function ramp(C) {
   const road = []; for (let s = -0.35; s < LEN; s += 1.4) road.push([...pt(s, 0), level(s)]); road.push([...pt(LEN, 0), level(LEN)]);
   const line = (a, b, t, w, h = 0.012) => { const l = []; for (let s = a; s < b; s += 1.4) l.push([...pt(s, t), level(s)]); l.push([...pt(b, t), level(b)]); M.sweep(l, [[w / 2, h], [-w / 2, h]], { smooth: true }); };
   M.use(LAYER.SCREED, '#77787b').sweep(road, [[W, 0], [-W, 0]], { smooth: true });
-  M.use(LAYER.PLAIN, '#e6dcb4'); for (const t of [-W + 0.5, W - 0.5]) line(1, LEN - 3, t, 0.12);
-  M.use(LAYER.PLAIN, '#e4ce7c'); line(1, G.beams[0] - 1.5, 0, 0.14);
+  M.use(LAYER.MARK, '#e6dcb4'); for (const t of [-W + 0.5, W - 0.5]) line(1, LEN - 3, t, 0.12);
+  M.use(LAYER.MARK, '#e4ce7c'); line(1, G.beams[0] - 1.5, 0, 0.14);
   // arrows, tilted with the slope
   for (const [s, t, dir] of [[8.8, 1.8, 1], [12.2, -2.1, -1]]) {
-    const F = M.use(LAYER.PLAIN, '#e9e9e4').at(...pt(s, t), U[0] * dir, U[1] * dir, 0), h = (q) => level(s + q * dir) + 0.014;
+    const F = M.use(LAYER.MARK, '#e9e9e4').at(...pt(s, t), U[0] * dir, U[1] * dir, 0), h = (q) => level(s + q * dir) + 0.014;
     F.quad([-1.5, h(-1.5), 0.075], [0.5, h(0.5), 0.075], [0.5, h(0.5), -0.075], [-1.5, h(-1.5), -0.075]).quad([0.4, h(0.4), 0.24], [1.5, h(1.5), 0.005], [1.5, h(1.5), -0.005], [0.4, h(0.4), -0.24]);
   }
   const F = () => M.at(G.a[0], G.a[1], U[0], U[1], 0);
   // drain across the mouth, walls with a coping, a round lamp every few metres
-  F().use(LAYER.METAL, '#9da1a4').box(-0.3, 0.1, 0, 0.045, -W, W, BOTTOM).use(LAYER.PLAIN, '#3a3c3e').box(-0.2, 0, 0.04, 0.05, -W + 0.1, W - 0.1, BOTTOM);
+  F().use(LAYER.GALV, '#9da1a4').box(-0.3, 0.1, 0, 0.045, -W, W, BOTTOM).use(LAYER.POWDER, '#3a3c3e').box(-0.2, 0, 0.04, 0.05, -W + 0.1, W - 0.1, BOTTOM);
   for (const q of [-1, 1]) {
     const [a, b] = q < 0 ? [-W - T, -W] : [W, W + T];
-    F().use(LAYER.CONCRETE, '#c6c5c0').box(0, LEN + T, DEEP - 0.6, G.wall - 0.09, a, b, BOTTOM).use(LAYER.PLAIN, '#eceae6').box(-0.05, LEN + T + 0.05, G.wall - 0.09, G.wall, a - 0.05, b + 0.05);
-    for (let s = 2.4; s < LEN - 1; s += 2.4) { const h = level(s) + 0.55, t = q * W; F().use(LAYER.PLAIN, '#d9d9d5').box(s - 0.1, s + 0.1, h - 0.1, h + 0.1, Math.min(t, t - q * 0.03), Math.max(t, t - q * 0.03)).use(LAYER.GLOW, '#ffe3b0').box(s - 0.07, s + 0.07, h - 0.07, h + 0.07, Math.min(t, t - q * 0.045), Math.max(t, t - q * 0.045)); }
+    F().use(LAYER.CONCRETE, '#c6c5c0').box(0, LEN + T, DEEP - 0.6, G.wall - 0.09, a, b, BOTTOM).use(LAYER.GRC, '#eceae6').box(-0.05, LEN + T + 0.05, G.wall - 0.09, G.wall, a - 0.05, b + 0.05);
+    for (let s = 2.4; s < LEN - 1; s += 2.4) { const h = level(s) + 0.55, t = q * W; F().use(LAYER.POWDER, '#d9d9d5').box(s - 0.1, s + 0.1, h - 0.1, h + 0.1, Math.min(t, t - q * 0.03), Math.max(t, t - q * 0.03)).use(LAYER.GLOW, '#ffe3b0').box(s - 0.07, s + 0.07, h - 0.07, h + 0.07, Math.min(t, t - q * 0.045), Math.max(t, t - q * 0.045)); }
     C.addBlocker(box4(-0.1, LEN + T, a, b), 0, C.walkBlockers, [], { top: G.wall });
   }
-  F().use(LAYER.CONCRETE, '#c6c5c0').box(LEN, LEN + T, DEEP - 0.6, G.wall - 0.09, -W, W, BOTTOM).use(LAYER.PLAIN, '#eceae6').box(LEN - 0.05, LEN + T + 0.05, G.wall - 0.09, G.wall, -W, W);
+  F().use(LAYER.CONCRETE, '#c6c5c0').box(LEN, LEN + T, DEEP - 0.6, G.wall - 0.09, -W, W, BOTTOM).use(LAYER.GRC, '#eceae6').box(LEN - 0.05, LEN + T + 0.05, G.wall - 0.09, G.wall, -W, W);
   const E = Face.between(P, pt(LEN, -W), pt(LEN, W));
-  E.M.use(LAYER.PLAIN, '#0f1113').rect(0.5, G.w - 0.5, DEEP, DEEP + 2.6, 0.02).use(LAYER.PLAIN, '#d8b04a').box(0.5, G.w - 0.5, DEEP + 2.6, DEEP + 2.85, 0, 0.08);
+  E.M.use(LAYER.POWDER, '#0f1113').rect(0.5, G.w - 0.5, DEEP, DEEP + 2.6, 0.02).use(LAYER.POWDER, '#d8b04a').box(0.5, G.w - 0.5, DEEP + 2.6, DEEP + 2.85, 0, 0.08);
   C.addBlocker(box4(LEN - 0.3, LEN + T, -W, W), 0, C.walkBlockers, [], { top: G.wall });
   const [s0, gap, n] = G.beams;
   F().use(LAYER.STUCCO, '#eeeeec'); for (let i = 0; i < n; i++) F().box(s0 + i * gap - 0.29, s0 + i * gap + 0.29, -0.42, 0.15, -W, W);
@@ -62,21 +62,21 @@ function ramp(C) {
 /** The annex: ribbed white walls below a parapet; half of its roof is dark, with vent pipes along the two free sides. */
 /** Ribbed walls with a white coping round a sunken roof with cowls. */
 function pen(C) {
-  const { ring, top, floor, strip, cowls } = PEN, P = C.part('E3', 'pen'), M = P.M, r = ccw(ring), cope = (l, closed) => M.use(LAYER.PLAIN, '#eff0ee').sweep(l, [[0.05, top - 0.12], [0.05, top], [-0.3, top], [-0.3, top - 0.12]], { closed, caps: !closed });
+  const { ring, top, floor, strip, cowls } = PEN, P = C.part('E3', 'pen'), M = P.M, r = ccw(ring), cope = (l, closed) => M.use(LAYER.POWDER, '#eff0ee').sweep(l, [[0.05, top - 0.12], [0.05, top], [-0.3, top], [-0.3, top - 0.12]], { closed, caps: !closed });
   M.use(LAYER.RIB, '#cfd0ce').walls(r, 0.2, top - 0.1).walls(shift(r, -0.24, { closed: true }).reverse(), floor, top - 0.1).use(LAYER.CONCRETE, '#b5b4b0').walls(r, 0, 0.2); cope(r, true);
   const [a, b] = strip, west = ccw([ring[0], a, b, ring[3]]);
   M.use(LAYER.RIB, '#cfd0ce').walls([b, a], floor, top - 0.1, { closed: false }).use(LAYER.SCREED, '#a9a8a5').cap(west, [], top - 0.14); cope([b, a], false);
   M.use(LAYER.SCREED, '#5c5d5c').cap(r, [], floor);
-  for (const [x, y, q, h] of cowls) M.use(LAYER.PLAIN, '#e8eae9', 0.1).cyl(x, y, floor, floor + h * 0.5, q * 0.8, q * 0.8, 20, { top: false }).cyl(x, y, floor + h * 0.45, floor + h * 0.62, q, q, 24, { bottom: true }).cyl(x, y, floor + h * 0.62, floor + h, q, q * 0.3, 24);
+  for (const [x, y, q, h] of cowls) M.use(LAYER.POWDER, '#e8eae9', 0.1).cyl(x, y, floor, floor + h * 0.5, q * 0.8, q * 0.8, 20, { top: false }).cyl(x, y, floor + h * 0.45, floor + h * 0.62, q, q, 24, { bottom: true }).cyl(x, y, floor + h * 0.62, floor + h, q, q * 0.3, 24);
   C.solid('E3', r, 0, floor); C.solid('E3', west, 0, top); C.addBlocker(r, 0, C.walkBlockers, [], { top });
 }
 
 function annex(C) {
   const { ring, top, dark, vents } = ANNEX, P = C.part('W4', 'annex'), M = P.M, r = ccw(ring), roof = top - 0.32;
   M.use(LAYER.RIB, '#e6e7e8').walls(r, 0.22, top - 0.1).use(LAYER.CONCRETE, '#b5b4b0').walls(r.map((p) => p), 0, 0.22);
-  M.use(LAYER.PLAIN, '#f0f0ee').sweep(r, [[0.05, top - 0.1], [0.05, top], [-0.27, top], [-0.27, top - 0.1]], { closed: true }).use(LAYER.STUCCO, '#d9dadb').sweep(r, [[-0.22, top - 0.1], [-0.22, roof]], { closed: true });
+  M.use(LAYER.POWDER, '#f0f0ee').sweep(r, [[0.05, top - 0.1], [0.05, top], [-0.27, top], [-0.27, top - 0.1]], { closed: true }).use(LAYER.STUCCO, '#d9dadb').sweep(r, [[-0.22, top - 0.1], [-0.22, roof]], { closed: true });
   M.use(LAYER.SCREED, '#d3d4d6').cap(r, [], roof).use(LAYER.SCREED, '#8f9092').cap(ccw(dark), [], roof + 0.02);
   const k = [dark[3], dark[2]]; M.use(LAYER.STUCCO, '#c4c7ca').sweep(k, [[0.22, roof], [0.22, roof + 0.2], [-0.22, roof + 0.2], [-0.22, roof]], { caps: true }); // kerb between the two halves
-  for (const [x, y] of vents) M.use(LAYER.PLAIN, '#e4e6e7').cyl(x, y, roof, roof + 0.62, 0.075, 0.075, 8).tube([[x - 0.26, y - 0.24, roof + 0.62], [x + 0.26, y + 0.24, roof + 0.62]], 0.085, 8);
+  for (const [x, y] of vents) M.use(LAYER.POWDER, '#e4e6e7').cyl(x, y, roof, roof + 0.62, 0.075, 0.075, 8).tube([[x - 0.26, y - 0.24, roof + 0.62], [x + 0.26, y + 0.24, roof + 0.62]], 0.085, 8);
   C.solid('W4', r, 0, top);
 }

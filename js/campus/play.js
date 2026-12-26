@@ -46,7 +46,7 @@ function floors(C, M) {
   M.use(LAYER.POUR, '#b9b4b4').cap(zone, [], Z(0)); C.paved.push({ ring: zone, holes: [] });
   for (const [i, [a, b]] of hatchLines(zone, S.deg, S.step).entries()) { // stronger colours towards the south
     const south = Math.min(1, Math.max(0, (-404 - (a[1] + b[1]) / 2) / 16)), far = (a[1] + b[1]) / 2 > -399.5;
-    if (far && i % 3 === 0) M.use(LAYER.PLAIN, '#dccb84'); else M.use(LAYER.PLAIN, i % 2 ? mix('#c9a18c', '#e08d5c', south) : mix('#a5b6ca', '#6ea6d4', south));
+    if (far && i % 3 === 0) M.use(LAYER.POWDER, '#dccb84'); else M.use(LAYER.PLAIN, i % 2 ? mix('#c9a18c', '#e08d5c', south) : mix('#a5b6ca', '#6ea6d4', south));
     ribbon(M, [a, b], 0.16 + 0.12 * south, Z(1));
   }
   // slabs of the small square, kerbs between the beds, sunken round seat
@@ -54,7 +54,7 @@ function floors(C, M) {
   M.use(LAYER.POUR, P.tint).cap(r, [], Z(2)); C.paved.push({ ring: r, holes: [] });
   for (const l of P.joints) ribbon(M.use(LAYER.PLAIN, '#6f6a67'), l, 0.07, Z(3));
   for (const l of P.bars) M.use(LAYER.STUCCO, PALE).sweep(l, [[0.18, 0], [0.18, 0.22], [-0.18, 0.22], [-0.18, 0]], { caps: true });
-  M.use(LAYER.PLAIN, '#8b8582').cap(ellipse(sx, sy, sr + 0.06, sr + 0.06, 0, 48), [], Z(4)).use(LAYER.POUR, '#f4eee9').cap(ellipse(sx, sy, sr, sr, 0, 48), [], Z(5));
+  M.use(LAYER.POWDER, '#8b8582').cap(ellipse(sx, sy, sr + 0.06, sr + 0.06, 0, 48), [], Z(4)).use(LAYER.POUR, '#f4eee9').cap(ellipse(sx, sy, sr, sr, 0, 48), [], Z(5));
   M.use(LAYER.STUCCO, '#f1ece7').sweep(ellipse(sx, sy, si, si, 0, 40), [[0.16, 0], [0.16, 0.38], [0.12, 0.42], [-0.2, 0.42], [-0.24, 0.38], [-0.24, 0]], { closed: true, smooth: true }).use(LAYER.RUBBER, '#b5a5a4').cap(ellipse(sx, sy, si - 0.2, si - 0.2, 0, 36), [], Z(6));
   M.at(sx + 0.35, sy + 0.1, 0.62, -0.78, 0).use(LAYER.TIMBER, '#6a4c40').box(-0.95, 0.95, 0.06, 0.34, -0.11, 0.11, BOTTOM);
   C.addBlocker(ellipse(sx, sy, si + 0.16, si + 0.16, 0, 16), 0, C.walkBlockers, [], { top: 0.42 });
@@ -77,7 +77,7 @@ function square(C, M) {
   M.use(LAYER.RUBBER, '#ede6e2').cap(ellipse(Q.spot[0], Q.spot[1], Q.spot[2], Q.spot[2], 0, 28), [], Z(8));
   C.paved.push({ ring: before(ellipse(x, y, 14.4, 14.4, 0, 48)), holes: [] });
   for (const [a, b, pw, tint] of D.PILLS) M.use(LAYER.RUBBER, tint).cap(pill(a, b, pw), [], Z(2));
-  for (const [bx, by] of D.BUTTONS) M.use(LAYER.PLAIN, '#2e3234').cyl(bx, by, 0.05, 0.12, 0.17, 0.13, 12);
+  for (const [bx, by] of D.BUTTONS) M.use(LAYER.POWDER, '#2e3234').cyl(bx, by, 0.05, 0.12, 0.17, 0.13, 12);
   // pergola: ring with rounded edges, broad piers, yellow on the inside; arches and low benches between some of them
   const at = (deg, r = R) => [x + Math.cos(deg * D2R) * r, y + Math.sin(deg * D2R) * r], h = top - 0.46, k = w / 2;
   M.use(LAYER.STUCCO, '#efeadf').sweep(ellipse(x, y, R, R, 0, 90), [[k - 0.1, h], [k, h + 0.1], [k, top - 0.12], [k - 0.12, top], [0.12 - k, top], [-k, top - 0.12], [-k, h + 0.1], [0.1 - k, h], [k - 0.1, h]], { closed: true, smooth: true });
@@ -89,7 +89,7 @@ function square(C, M) {
   for (const i of arches) { const F = Face.between({ M }, at(from + (i + 1) * turn), at(from + i * turn)); arch(F, 0.32, F.len - 0.32, 2.15, -0.15, 0.15, 0.16); }
   for (const i of benches) {
     const l = arc(x, y, R, from + i * turn + 2.7, from + (i + 1) * turn - 2.7, 0.4);
-    M.use(LAYER.PLAIN, YELLOW).sweep(l, [[0.24, 0], [0.26, 0.4], [0.2, 0.46], [-0.2, 0.46], [-0.26, 0.4], [-0.24, 0]], { caps: true, smooth: true });
+    M.use(LAYER.POWDER, YELLOW).sweep(l, [[0.24, 0], [0.26, 0.4], [0.2, 0.46], [-0.2, 0.46], [-0.26, 0.4], [-0.24, 0]], { caps: true, smooth: true });
   }
   C.solid('', ellipse(x, y, R + k, R + k, 0, 40), h, top, { walk: false, pick: false, sky: false });
   // mound of soft rubber, white ribbed dome on top
@@ -105,7 +105,7 @@ function square(C, M) {
 
 /** Round-headed arch in the plane of a wall: legs up to `hs`, a band `th` thick between the offsets t0 and t1. */
 function arch(F, s0, s1, hs, t0, t1, th) {
-  const M = F.M.use(LAYER.PLAIN, YELLOW), c = (s0 + s1) / 2, r = (s1 - s0) / 2, P = [[-1, 0, 0]], n = 14;
+  const M = F.M.use(LAYER.POWDER, YELLOW), c = (s0 + s1) / 2, r = (s1 - s0) / 2, P = [[-1, 0, 0]], n = 14;
   for (let i = 0; i <= n; i++) { const a = Math.PI * (1 - i / n); P.push([Math.cos(a), Math.sin(a), 1]); }
   P.push([1, 0, 0]);
   const p = ([a, b, k], q, t) => [c + a * (r - q), k ? hs + b * (r - q) : 0, t];
@@ -125,15 +125,15 @@ function pieces(C, M) {
   }
   for (const [i, [x, y, r, h]] of D.WHEELS.entries()) {
     const hoop = ellipse(x, y, r, r, 0, 30).map((p) => [...p, h]), n = 7;
-    M.use(LAYER.PLAIN, '#474c4e').cyl(x, y, 0, h, 0.05, 0.04, 10).use(LAYER.PLAIN, '#f2f2f0').tube([...hoop, hoop[0]], 0.036, 6, { caps: false }).cyl(x, y, h - 0.06, h + 0.07, 0.12, 0.09, 14);
+    M.use(LAYER.POWDER, '#474c4e').cyl(x, y, 0, h, 0.05, 0.04, 10).use(LAYER.POWDER, '#f2f2f0').tube([...hoop, hoop[0]], 0.036, 6, { caps: false }).cyl(x, y, h - 0.06, h + 0.07, 0.12, 0.09, 14);
     for (let k = 0; k < n; k++) { const a = ((k + i * 0.3) / n) * TAU; M.tube([0.06, 0.35, 0.68, 1].map((f) => [x + Math.cos(a + 0.5 * f * f) * r * f, y + Math.sin(a + 0.5 * f * f) * r * f, h + 0.03 * Math.sin(f * 3.1)]), 0.026, 5, { caps: false }); }
   }
   for (const s of D.SEATS) {
-    M.use(LAYER.PLAIN, YELLOW).sweep(spline(s, { step: 0.35, straight: 1e9 }), [[0.26, 0], [0.31, 0.42], [0.22, 0.52], [-0.22, 0.52], [-0.31, 0.42], [-0.26, 0]], { smooth: true, caps: true });
+    M.use(LAYER.POWDER, YELLOW).sweep(spline(s, { step: 0.35, straight: 1e9 }), [[0.26, 0], [0.31, 0.42], [0.22, 0.52], [-0.22, 0.52], [-0.31, 0.42], [-0.26, 0]], { smooth: true, caps: true });
     C.addBlocker(ccw([...shift(s, 0.3), ...shift(s, -0.3).reverse()]), 0, C.walkBlockers, [], { top: 0.52 });
   }
-  for (const [x, y, r] of D.SPINNERS) M.use(LAYER.PLAIN, '#43474a').cyl(x, y, 0.03, 0.12, r, r - 0.03, 26).use(LAYER.PLAIN, '#e9e3d2').cyl(x, y, 0.12, 0.15, r * 0.68, r * 0.66, 22).use(LAYER.PLAIN, YELLOW).at(x, y, 0.8, 0.6, 0).box(-0.2, 0.2, 0.15, 0.2, -0.17, 0.17, BOTTOM);
-  { const [a, b, c] = D.FAN, m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3]; M.use(LAYER.PLAIN, '#f5eff0').at(0, 0, 1, 0, 0); for (const [p, q] of [[a, b], [b, c], [c, a]]) M.quad([p[0], 0.06, -p[1]], [q[0], 0.06, -q[1]], [m[0], 0.42, -m[1]], [m[0], 0.42, -m[1]]); }
+  for (const [x, y, r] of D.SPINNERS) M.use(LAYER.POWDER, '#43474a').cyl(x, y, 0.03, 0.12, r, r - 0.03, 26).use(LAYER.POWDER, '#e9e3d2').cyl(x, y, 0.12, 0.15, r * 0.68, r * 0.66, 22).use(LAYER.POWDER, YELLOW).at(x, y, 0.8, 0.6, 0).box(-0.2, 0.2, 0.15, 0.2, -0.17, 0.17, BOTTOM);
+  { const [a, b, c] = D.FAN, m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3]; M.use(LAYER.POWDER, '#f5eff0').at(0, 0, 1, 0, 0); for (const [p, q] of [[a, b], [b, c], [c, a]]) M.quad([p[0], 0.06, -p[1]], [q[0], 0.06, -q[1]], [m[0], 0.42, -m[1]], [m[0], 0.42, -m[1]]); }
   const W = D.WAVE, l = resampled(W.line), L = offset(l, -W.w / 2), R = offset(l, W.w / 2), v = (p, h) => [p[0], h, -p[1]];
   M.at(0, 0, 1, 0, 0);
   for (let i = 1; i < l.length; i++) {
@@ -143,7 +143,7 @@ function pieces(C, M) {
   for (const [i, j, n] of [[0, 0, -1], [l.length - 1, l.length - 1, 1]]) { const a = n > 0 ? R[i] : L[j], b = n > 0 ? L[j] : R[i], h = l[i][2]; M.quad(v(a, 0.04), v(b, 0.04), v(b, h), v(a, h)); }
   C.addBlocker(ccw([...R, ...L.slice().reverse()].map((p) => p.slice(0, 2))), 0, C.walkBlockers, [], { top: 0.8 });
   const [a, b, h] = W.hoop, pts = [[...a, 0]]; for (let i = 0; i <= 12; i++) { const f = 0.5 - 0.5 * Math.cos((i / 12) * Math.PI); pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, h - 0.75 + 0.75 * Math.sin((i / 12) * Math.PI)]); }
-  M.use(LAYER.PLAIN, '#e6d24e').tube([...pts, [...b, 0]], 0.055, 8);
+  M.use(LAYER.POWDER, '#e6d24e').tube([...pts, [...b, 0]], 0.055, 8);
 }
 const resampled = (line) => { const p = spline(line.map((q) => q.slice(0, 2)), { step: 0.4, straight: 1e9 }); return p.map(([x, y]) => { let s = 0, w = 0; for (const q of line) { const k = 1 / (0.02 + (q[0] - x) ** 2 + (q[1] - y) ** 2) ** 2; s += k * q[2]; w += k; } return [x, y, s / w]; }); };
 const offset = (l, d) => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], k = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] + ((b[1] - a[1]) / k) * d, p[1] - ((b[0] - a[0]) / k) * d]; });
@@ -151,13 +151,13 @@ const offset = (l, d) => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = 
 /** Slatted roof on slim posts, with panes over the slats. */
 function slats(C, P, { line, w, h }) {
   const F = Face.between(P, ...line), M = F.M, k = w / 2;
-  M.use(LAYER.PLAIN, '#e4e3de').box(0, F.len, h - 0.3, h, k - 0.16, k, 0).box(0, F.len, h - 0.3, h, -k, 0.16 - k, 0);
+  M.use(LAYER.POWDER, '#e4e3de').box(0, F.len, h - 0.3, h, k - 0.16, k, 0).box(0, F.len, h - 0.3, h, -k, 0.16 - k, 0);
   const n = Math.round(F.len / 0.56);
   for (let i = 0; i <= n; i++) { const s = 0.05 + ((F.len - 0.1) * i) / n; M.box(s - 0.045, s + 0.045, h - 0.2, h - 0.04, 0.16 - k, k - 0.16, 0); }
   F.T.use(26, '#dfe7e8').box(0, F.len, h - 0.03, h - 0.015, 0.16 - k, k - 0.16, BOTTOM);
   const m = Math.max(1, Math.round((F.len - 1) / 5.8));
   for (let i = 0; i <= m; i++) for (const t of [k - 0.1, 0.1 - k]) {
-    const s = 0.5 + ((F.len - 1) * i) / m, p = F.pt(s, t); F.M.use(LAYER.PLAIN, '#6d7071').box(s - 0.09, s + 0.09, 0, h - 0.3, t - 0.09, t + 0.09, TOP | BOTTOM);
+    const s = 0.5 + ((F.len - 1) * i) / m, p = F.pt(s, t); F.M.use(LAYER.POWDER, '#6d7071').box(s - 0.09, s + 0.09, 0, h - 0.3, t - 0.09, t + 0.09, TOP | BOTTOM);
     C.addBlocker([[p[0] - 0.12, p[1] - 0.12], [p[0] + 0.12, p[1] - 0.12], [p[0] + 0.12, p[1] + 0.12], [p[0] - 0.12, p[1] + 0.12]], 0, C.walkBlockers, [], { top: h });
   }
 }
