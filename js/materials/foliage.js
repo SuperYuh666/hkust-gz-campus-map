@@ -146,24 +146,21 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
 `;
 const CUT = /* glsl */`
   vec4 lT = texture2D(uLeaf, vLuv);
-  float lA = lT.a, lW = max(fwidth(lA), 0.0001);
-  lA = vLeaf.y > 0.5 ? 1.0 : (uA2C > 0.5 ? clamp((lA - 0.5) / lW + 0.5, 0.0, 1.0) : step(0.5, lA));
-  if (lA < 0.02) discard;
+  if (vLeaf.y < 0.5 && lT.a < 0.5) discard; // the frames put together afterwards make the edge smooth
 `;
-export const FOLIAGE = { uA2C: { value: 1 } }; // 0: hard edges, for targets without multisampling
 
 export function foliageMaterial() {
-  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0, alphaToCoverage: true });
+  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
   const uLeaf = { value: leafAtlas() };
   campusLit(m, {
     key: 'foliage', visOffset: 1.2, thin: true,
     patch(shader) {
-      Object.assign(shader.uniforms, { uLeaf, uNoise: SHARED.uNoise, uA2C: FOLIAGE.uA2C });
+      Object.assign(shader.uniforms, { uLeaf, uNoise: SHARED.uNoise });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vLuv = uv; vLeaf = aLeaf; vTint = vec3(1.0);\n  #ifdef USE_INSTANCING_COLOR\n    vTint = instanceColor.rgb;\n  #endif');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uLeaf;\nuniform sampler2D uNoise;\nuniform float uA2C;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uLeaf;\nuniform sampler2D uNoise;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;')
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${LEAF_RE}`)
         .replace('#include <color_fragment>', /* glsl */`${CUT}
   {
@@ -173,7 +170,6 @@ export function foliageMaterial() {
     vec3 leaf = vTint * (0.34 + 1.42 * l) * mix(vec3(1.0), h > 0.0 ? vec3(1.32, 1.10, 0.72) : vec3(0.78, 0.96, 1.12), min(abs(h) * 1.3, 1.0));
     leaf = mix(vec3(dot(leaf, vec3(0.3, 0.6, 0.1))), leaf, 0.98);
     diffuseColor.rgb = vLeaf.y > 0.5 ? bark : leaf * (0.86 + 0.28 * vLeaf.z);
-    diffuseColor.a = lA;
   }`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); // crown normals: the same on both sides of a card')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.55, 1.15, vLeaf.x); reflectedLight.indirectSpecular *= vLeaf.x * 0.5;');

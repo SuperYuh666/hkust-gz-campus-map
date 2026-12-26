@@ -6,5 +6,4 @@ Files copied unmodified:
   examples/jsm/controls/OrbitControls.js      -> addons/controls/
   examples/jsm/lights/SunLight.js             -> addons/lights/
   examples/jsm/lights/SunLightShadow.js       -> addons/lights/
-  examples/jsm/renderers/CSS2DRenderer.js     -> addons/renderers/
   examples/jsm/utils/BufferGeometryUtils.js   -> addons/utils/

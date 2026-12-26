@@ -73,7 +73,7 @@ code { background: #eef1f4; padding: 0 5px; border-radius: 5px; font-size: 0.92e
 #viewport canvas.hovering { cursor: pointer; }
 #viewport canvas.dragging { cursor: grabbing; }
 body.walking #viewport canvas { cursor: crosshair; }
-.label-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.label-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
 
 /* ------------------------------------------------------------------ title */
 #titlebar {
@@ -292,7 +292,10 @@ body.sidebar-collapsed #sidebar { transform: translateX(calc(-100% - 24px)); opa
 .btn.icon { width: 36px; padding: 0; }
 
 /* ------------------------------------------------------------------ map labels */
-.map-label { position: relative; pointer-events: auto; cursor: pointer; user-select: none; display: flex; flex-direction: column; align-items: center; transition: opacity 0.22s ease; }
+/* a layer of its own for each: moving it does not paint anything (labels.js) */
+.map-label { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: auto; cursor: pointer; user-select: none; display: flex; flex-direction: column; align-items: center; transition: opacity 0.22s ease; }
+.map-label.hovered { z-index: 1; }
+.map-label.selected { z-index: 2; }
 .map-label.off { opacity: 0; pointer-events: none; }
 .ml-pill {
   display: flex; align-items: center; gap: 5px; white-space: nowrap; padding: 3px 9px 3px 7px; border-radius: 999px;

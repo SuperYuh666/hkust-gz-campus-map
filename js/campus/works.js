@@ -91,6 +91,7 @@ function ruts(C, M, field, ring, holes, step, top, inwards, paint, sand) {
       if (last >= 0) for (const o of [0, 1]) { const A = last + o, B = first + o; for (const v of [A + 1, B + 1, B, A + 1, B, A]) M.idx[M.ni++] = v; }
       last = first;
     });
+    M.mark(2 * w);
   };
   for (const [cx, cy, w] of field.cells) {
     if (cx < b.minX || cx > b.maxX || cy < b.minY || cy > b.maxY) continue;

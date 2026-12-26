@@ -2,7 +2,6 @@
 // cut out of a canvas atlas. Text only; no logo or emblem of the university is drawn.
 import * as THREE from 'three';
 import { campusLit, SHARED } from '../render/chunks.js';
-import { FOLIAGE } from '../materials/foliage.js';
 import { encodeColor } from './mesher.js';
 import { pathLength } from './shape.js';
 
@@ -64,12 +63,12 @@ export class Lettering {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aSurf', new THREE.BufferAttribute(sf, 4, true)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0, alphaToCoverage: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     campusLit(m, { key: 'letters', patch(sh) {
-      Object.assign(sh.uniforms, { uGlyph: { value: tex }, uNight: SHARED.uNight, uA2C: FOLIAGE.uA2C });
+      Object.assign(sh.uniforms, { uGlyph: { value: tex }, uNight: SHARED.uNight });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nvarying vec2 vGuv;\nvarying vec4 vTint;').replace('#include <uv_vertex>', '#include <uv_vertex>\n  vGuv = uv; vTint = vec4(aSurf.rgb * aSurf.rgb, aSurf.a);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGlyph;\nuniform float uNight;\nuniform float uA2C;\nvarying vec2 vGuv;\nvarying vec4 vTint;')
-        .replace('#include <color_fragment>', 'float lA = texture2D(uGlyph, vGuv).r, lW = max(fwidth(lA), 0.0001);\n  lA = uA2C > 0.5 ? clamp((lA - 0.5) / lW + 0.5, 0.0, 1.0) : step(0.5, lA);\n  if (lA < 0.02) discard;\n  diffuseColor = vec4(vTint.rgb, lA);')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGlyph;\nuniform float uNight;\nvarying vec2 vGuv;\nvarying vec4 vTint;')
+        .replace('#include <color_fragment>', 'if (texture2D(uGlyph, vGuv).r < 0.5) discard;\n  diffuseColor = vec4(vTint.rgb, 1.0);')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vTint.rgb * vTint.a * uNight * 4.0;');
     } });
     const mesh = new THREE.Mesh(geo, m); mesh.name = 'lettering'; mesh.receiveShadow = true; mesh.castShadow = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 1;

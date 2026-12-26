@@ -30,6 +30,8 @@ export class Mesher {
     this.pos = new Float32Array(cap * 3); this.nor = new Int8Array(cap * 4); this.uv = new Float32Array(cap * 2);
     this.surf = new Uint8Array(cap * 4); this.room = rooms ? new Uint8Array(cap * 4) : null;
     this.idx = new Uint32Array(cap * 2);
+    this.nm = 0; this.mEnd = new Uint32Array(64); this.mWide = new Float32Array(64); // every element written: where its triangles end and how wide it is
+    this.strip = null;
     this.cr = 255; this.cg = 255; this.cb = 255; this.cl = 0;
     this.rm = [50, 84, 70, 0];
     this.seed = 7919;
@@ -49,6 +51,32 @@ export class Mesher {
       if (this.rooms) this.room = g(Uint8Array, this.room, 4);
     }
     if (this.ni + i > this.idx.length) { const b = new Uint32Array(Math.max(this.ni + i, Math.ceil(this.idx.length * 1.8))); b.set(this.idx); this.idx = b; }
+  }
+
+  /**
+   * An element is complete: a bar, a wall, a pipe. `width`: the narrower side it shows, metres. From far away whole elements are
+   * left out when they are a small fraction of a pixel wide (divide.js).
+   */
+  mark(width) {
+    this.strip = null;
+    if (this.nm && this.mWide[this.nm - 1] === width) { this.mEnd[this.nm - 1] = this.ni; return this; }
+    if (this.nm === this.mEnd.length) { const e = new Uint32Array(this.nm * 2), w = new Float32Array(this.nm * 2); e.set(this.mEnd); w.set(this.mWide); this.mEnd = e; this.mWide = w; }
+    this.mEnd[this.nm] = this.ni; this.mWide[this.nm++] = width;
+    return this;
+  }
+
+  /** The quad that starts at vertex `i`. Quads that touch belong together: tents, hulls, sculptures. */
+  markQuad(i, area) {
+    const p = this.pos, S = this.strip, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let q = i; q < i + 4; q++) for (let k = 0; k < 3; k++) { const v = p[q * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+    let touch = !!S;
+    if (S) for (let k = 0; k < 3; k++) if (lo[k] > S.hi[k] + 0.01 || hi[k] < S.lo[k] - 0.01) touch = false;
+    if (touch) { for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], S.lo[k]); hi[k] = Math.max(hi[k], S.hi[k]); } area += S.area; this.nm--; }
+    const a = hi[0] - lo[0], b = hi[1] - lo[1], c = hi[2] - lo[2], wide = Math.min(area / (Math.hypot(a, b, c) || 1), a + b + c - Math.min(a, b, c) - Math.max(a, b, c));
+    // a mark of its own even beside one of the same width: it may still grow
+    const last = this.nm ? this.mWide[this.nm - 1] : 0; if (this.nm) this.mWide[this.nm - 1] = -1;
+    this.mark(wide); if (this.nm > 1) this.mWide[this.nm - 2] = last;
+    this.strip = { lo, hi, area };
   }
 
   /** Current surface: layer and tint; `vary` changes the brightness of this element by up to ± that share. */
@@ -94,7 +122,7 @@ export class Mesher {
     this.vert(s1, h1, t, 0, 0, 1, s1 + u0, h1 + v0);
     this.vert(s0, h1, t, 0, 0, 1, s0 + u0, h1 + v0);
     this.quadIdx(a);
-    return this;
+    return this.mark(Math.min(Math.abs(s1 - s0), Math.abs(h1 - h0)));
   }
 
   /** Free quad in façade coordinates, corners counter-clockwise seen from outside; flat normal. */
@@ -114,6 +142,8 @@ export class Mesher {
     this.vert(c[0], c[1], c[2], nx, ny, nz, w[2][0], w[2][1]);
     this.vert(d[0], d[1], d[2], nx, ny, nz, w[3][0], w[3][1]);
     this.quadIdx(i);
+    const x3 = c[0] - a[0], y3 = c[1] - a[1], z3 = c[2] - a[2];
+    this.markQuad(i, (Math.hypot(y1 * z3 - z1 * y3, z1 * x3 - x1 * z3, x1 * y3 - y1 * x3) + Math.hypot(y3 * z2 - z3 * y2, z3 * x2 - x3 * z2, x3 * y2 - y3 * x2)) / 2);
     return this;
   }
 
@@ -128,7 +158,8 @@ export class Mesher {
     if (!(skip & RIGHT)) { a = V(s1, h0, t1, 1, 0, 0, -t1, h0); V(s1, h0, t0, 1, 0, 0, -t0, h0); V(s1, h1, t0, 1, 0, 0, -t0, h1); V(s1, h1, t1, 1, 0, 0, -t1, h1); this.quadIdx(a); }
     if (!(skip & TOP)) { a = V(s0, h1, t1, 0, 1, 0, s0, -t1); V(s1, h1, t1, 0, 1, 0, s1, -t1); V(s1, h1, t0, 0, 1, 0, s1, -t0); V(s0, h1, t0, 0, 1, 0, s0, -t0); this.quadIdx(a); }
     if (!(skip & BOTTOM)) { a = V(s0, h0, t0, 0, -1, 0, s0, t0); V(s1, h0, t0, 0, -1, 0, s1, t0); V(s1, h0, t1, 0, -1, 0, s1, t1); V(s0, h0, t1, 0, -1, 0, s0, t1); this.quadIdx(a); }
-    return this;
+    const l = Math.abs(s1 - s0), h = Math.abs(h1 - h0), d = Math.abs(t1 - t0);
+    return this.mark(l + h + d - Math.min(l, h, d) - Math.max(l, h, d));
   }
 
   /** Box centred at (s, t) and turned by `rot` radians about the vertical. */
@@ -155,7 +186,10 @@ export class Mesher {
     const hf = typeof h === 'function' ? h : () => h;
     for (const p of all) this.vert(p.x, hf(p.x, p.y), -p.y, 0, n, 0, p.x * c - p.y * s, p.x * s + p.y * c); // at(): t axis is -y
     for (const f of faces) { const k = this.ni; this.idx[k] = base + f[0]; this.idx[k + 1] = base + f[up ? 1 : 2]; this.idx[k + 2] = base + f[up ? 2 : 1]; this.ni += 3; }
-    return this;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, area = Math.abs(THREE.ShapeUtils.area(pts));
+    for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    for (const q of hs) area -= Math.abs(THREE.ShapeUtils.area(q));
+    return this.mark(Math.min(x1 - x0, y1 - y0, area / (Math.hypot(x1 - x0, y1 - y0) || 1)));
   }
 
   /** Level area like `cap`, cut along a net of `step` metres, with a colour for every corner: paint(x, y) -> [r, g, b, layer], see encodeColor. */
@@ -185,7 +219,7 @@ export class Mesher {
       }
     }
     [this.cr, this.cg, this.cb, this.cl] = base;
-    return this;
+    return this.mark(1e3);
   }
 
   /** Vertical walls along a ring or an open path; faces point to the right of the path (outwards for CCW rings). */
@@ -243,7 +277,9 @@ export class Mesher {
         for (const [a, b, c] of f) { const k = this.ni; this.idx[k] = base + a; this.idx[k + 1] = base + (sgn > 0 ? c : b); this.idx[k + 2] = base + (sgn > 0 ? b : c); this.ni += 3; }
       }
     }
-    return this;
+    let t0 = Infinity, t1 = -Infinity, h0 = Infinity, h1 = -Infinity;
+    for (const [t, h] of profile) { t0 = Math.min(t0, t); t1 = Math.max(t1, t); h0 = Math.min(h0, h); h1 = Math.max(h1, h); }
+    return this.mark(Math.min(Math.max(t1 - t0, h1 - h0), P.length ? P[P.length - 1].u - u0 : 0));
   }
 
   /** Upright cylinder or cone at map position (x, y). */
@@ -264,7 +300,7 @@ export class Mesher {
     };
     if (top && r1 > 0) disc(h1, r1, 1);
     if (bottom && r0 > 0) disc(h0, r0, -1);
-    return this;
+    return this.mark(2 * Math.max(r0, r1));
   }
 
   /** Round tube through 3D points [x, y, h] (map space): ducts, pipes, handrails, branches. */
@@ -300,7 +336,7 @@ export class Mesher {
       for (let k = 0; k < seg; k++) { const t = (k / seg) * Math.PI * 2; N.copy(g.a).multiplyScalar(Math.cos(t)).addScaledVector(g.b, Math.sin(t)); this.vert(g.c.x + N.x * g.r, g.c.y + N.y * g.r, g.c.z + N.z * g.r, g.d.x * sg, g.d.y * sg, g.d.z * sg, 0, 0); }
       for (let k = 1; k < seg - 1; k++) { const q = this.ni; this.idx[q] = c0; this.idx[q + 1] = c0 + (sg > 0 ? k + 1 : k); this.idx[q + 2] = c0 + (sg > 0 ? k : k + 1); this.ni += 3; }
     }
-    return this;
+    return this.mark(2 * Math.max(...rings.map((g) => g.r)));
   }
 
   /** Surface from a grid of points P(i, j) → [x, y, h] (map space), smooth normals; seen from the side where i × j points. */
@@ -327,7 +363,8 @@ export class Mesher {
       for (let k = 0; k < 6; k++) this.idx[q + k] = I[k];
       this.ni += 6;
     }
-    return this;
+    const size = [0, 1, 2].map((k) => { let a = Infinity, b = -Infinity; for (const p of pts) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); } return b - a; }).sort((a, b) => a - b);
+    return this.mark(size[1]);
   }
 
   /**
@@ -374,7 +411,7 @@ export class Mesher {
       for (const [a, b, d] of (i + j) & 1 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) if (area(c[a], c[b], c[d]) < -1e-4) { const q = this.ni; this.idx[q] = c[a]; this.idx[q + 1] = c[b]; this.idx[q + 2] = c[d]; this.ni += 3; }
     }
     [this.cr, this.cg, this.cb, this.cl] = base;
-    return this;
+    return this.mark(1e3);
   }
 
   /** Copy another mesher (written in façade coordinates around the origin with `at(0,0,1,0)`) to the current frame. */
@@ -390,7 +427,9 @@ export class Mesher {
     if (this.rooms && o.rooms) this.room.set(o.room.subarray(0, o.nv * 4), base * 4);
     if (mirror) for (let i = 0; i < o.ni; i += 3) { this.idx[this.ni + i] = o.idx[i] + base; this.idx[this.ni + i + 1] = o.idx[i + 2] + base; this.idx[this.ni + i + 2] = o.idx[i + 1] + base; }
     else for (let i = 0; i < o.ni; i++) this.idx[this.ni + i] = o.idx[i] + base;
-    this.ni += o.ni;
+    const from = this.ni;
+    for (let k = 0; k < o.nm; k++) { this.ni = from + o.mEnd[k]; this.mark(o.mWide[k]); }
+    this.ni = from + o.ni;
     return this;
   }
 
@@ -415,7 +454,7 @@ export class Mesher {
   }
 
   /** The same, a large mesh in several pieces (divide.js). */
-  meshes(material, options) { return divide(this.geometry()).map((geometry) => this.mesh(material, { ...options, geometry })); }
+  meshes(material, options) { return divide(this.geometry(), this).map((geometry) => this.mesh(material, { ...options, geometry })); }
 }
 
 export { LAYER };

@@ -1,31 +1,30 @@
-// Large meshes in pieces, and every piece sorted by how fine its triangles are.
+// Large meshes in pieces, and every piece sorted by how fine its elements are.
 //
 // Pieces: a mesh is drawn as a whole as soon as a corner of it is in view, and once more into every shadow map it touches; the ground
 // of the campus alone is a third of all triangles. So the area is halved until a piece has few enough of them. The pieces share the
 // vertices, each has its own range of the common index and its own bounding sphere.
 //
-// Order inside a piece: broad triangles first, slivers last. From far away most railings, mullions, kerbs and louvres are a small
-// fraction of a pixel wide; a shorter range of the index leaves them out (`thinOut`).
+// Order inside a piece: broad elements first, thin ones last. From far away most railings, mullions, kerbs and louvres are a small
+// fraction of a pixel wide; a shorter range of the index leaves them out (`thinOut`). It is the width of a whole element that counts
+// (Mesher.mark), not that of its triangles: a finely modelled column or sculpture stays.
 import * as THREE from 'three';
 
 const MAX = 24000; // triangles in a piece
 const SMALL = 40; // a piece is not halved below this size (metres)
 const WIDE = 70; // longer triangles (fields, long straight roads) go into a piece of their own, or they would blow up the others
-const WIDTH = [0.8, 0.45, 0.28, 0.18, 0.12, 0.08, 0.05, 0.03]; // limits of the classes of width, metres
+const WIDTH = [2.5, 1.4, 0.8, 0.45, 0.28, 0.18, 0.12, 0.08, 0.05, 0.03]; // limits of the classes of width, metres
 
-/** Split a finished geometry. Returns geometries whose `userData.upTo[k]` is the length of the index range down to width class k. */
-export function divide(g) {
+/** Split a finished geometry; `marks`: the writer, with the width of every element. Returns geometries whose `userData.upTo[k]` is the length of the index range down to width class k. */
+export function divide(g, { nm = 0, mEnd, mWide } = {}) {
   const idx = g.index.array, pos = g.attributes.position.array, n = idx.length / 3, classes = WIDTH.length + 1;
   const X = new Float32Array(n), Z = new Float32Array(n), kind = new Uint8Array(n), order = new Uint32Array(n), spare = new Uint32Array(n);
-  let wide = 0, k = n;
+  let wide = 0, k = n, m = 0, end = 0, own = 0;
   for (let i = 0; i < n; i++) {
     const a = idx[i * 3] * 3, b = idx[i * 3 + 1] * 3, c = idx[i * 3 + 2] * 3, ax = pos[a], az = pos[a + 2], bx = pos[b], bz = pos[b + 2], cx = pos[c], cz = pos[c + 2];
     X[i] = (ax + bx + cx) / 3; Z[i] = (az + bz + cz) / 3;
-    const ux = bx - ax, uy = pos[b + 1] - pos[a + 1], uz = bz - az, vx = cx - ax, vy = pos[c + 1] - pos[a + 1], vz = cz - az, wx = vx - ux, wy = vy - uy, wz = vz - uz;
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, long = Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, wx * wx + wy * wy + wz * wz);
-    const width = long > 0 ? Math.sqrt((nx * nx + ny * ny + nz * nz) / long) : 0; // height above the longest side
-    let q = 0; while (q < WIDTH.length && width < WIDTH[q]) q++;
-    kind[i] = q;
+    const ux = bx - ax, uz = bz - az, vx = cx - ax, vz = cz - az, wx = vx - ux, wz = vz - uz;
+    if (i * 3 >= end) { while (m < nm && mEnd[m] <= i * 3) m++; const w = m < nm ? mWide[m] : 1e3; end = m < nm ? mEnd[m] : Infinity; own = 0; while (own < WIDTH.length && w < WIDTH[own]) own++; }
+    kind[i] = own;
     if (Math.max(Math.abs(ux), Math.abs(vx), Math.abs(wx), Math.abs(uz), Math.abs(vz), Math.abs(wz)) > WIDE) order[wide++] = i; else order[--k] = i;
   }
   order.subarray(wide).reverse(); // as written

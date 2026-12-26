@@ -10,6 +10,8 @@ import { LANDSCAPE } from '../data/landscape.js';
 import { KINDS, TUFTS } from '../build/tree.js';
 import { foliageMaterial, foliageDepthMaterial } from '../materials/foliage.js';
 import { LAYER } from '../build/mesher.js';
+import { CASCADES } from '../render/chunks.js';
+import { CASTERS } from '../render/sun.js';
 import { ellipse, fbm } from '../build/shape.js';
 import { grassTone } from './turf.js';
 import { pointInRing, distToRing } from '../geo-utils.js';
@@ -126,10 +128,11 @@ const LEVELS = 3; // full crowns near the camera, a few large leaf cards further
 
 /**
  * All plants of one kind. `m`, `c`, `b`: matrices, colours and bounding spheres; the meshes (one per level of detail)
- * are filled with the plants the camera can see.
+ * are filled with the plants the camera can see. Their shadows come from sets of their own, one per shadow map, filled with what
+ * stands inside that map and as detailed as its texels can show: they do not change when the camera turns.
  */
 class Stand {
-  constructor(name, plants, levels, { mat, depth, group, cast = levels.map(() => true) }) {
+  constructor(name, plants, levels, { mat, depth, group, bare, shade = [0.07, 0.3, Infinity] }) {
     this.n = plants.length;
     this.m = new Float32Array(this.n * 16); this.c = new Float32Array(this.n * 3); this.b = new Float32Array(this.n * 4);
     plants.forEach((t, i) => { this.m.set(t.m.elements, i * 16); this.c.set([t.tint.r, t.tint.g, t.tint.b], i * 3); this.b.set(t.b, i * 4); });
@@ -137,34 +140,64 @@ class Stand {
       const im = new THREE.InstancedMesh(g, mat, this.n);
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.n * 3), 3);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      im.customDepthMaterial = depth; im.castShadow = cast[l]; im.receiveShadow = true; im.frustumCulled = false; im.matrixAutoUpdate = false; im.name = `${name}:${l}`;
+      im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.matrixAutoUpdate = false; im.name = `${name}:${l}`;
       group.add(im);
       return im;
     });
+    this.levels = levels; this.shade = shade; // coarsest texel, in metres, for which a level of detail is drawn into a shadow map
+    this.casters = Array.from({ length: CASCADES }, (_, i) => {
+      const im = new THREE.InstancedMesh(levels[0], bare, this.n);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.customDepthMaterial = depth; im.castShadow = true; im.frustumCulled = false; im.matrixAutoUpdate = false; im.visible = false; im.layers.set(CASTERS); im.name = `${name}:shadow${i}`;
+      group.add(im);
+      return im;
+    });
+    this.cast = Array(CASCADES).fill(''); // what each set was filled for
   }
 
-  /** Copy every plant inside the planes (or all) into the mesh for its distance from the eye. */
+  /** Copy every plant inside the planes into the mesh for its distance from the eye. */
   fill(eye, planes, limits) {
-    const { n, m, c, b, meshes } = this, count = meshes.map(() => 0), last = meshes.length - 1;
+    const { n, m, c, b, meshes } = this, count = meshes.map(() => 0), last = meshes.length - 1, [A, B, C, D] = planes;
     for (let i = 0; i < n; i++) {
-      const x = b[i * 4], y = b[i * 4 + 1], z = b[i * 4 + 2], r = b[i * 4 + 3];
-      if (planes && planes.some((p) => p[0] * x + p[1] * y + p[2] * z + p[3] < -r)) continue;
-      const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
-      let l = 0; while (l < last && d > limits[l]) l++;
+      const x = b[i * 4], y = b[i * 4 + 1], z = b[i * 4 + 2], r = -b[i * 4 + 3];
+      if (A[0] * x + A[1] * y + A[2] * z + A[3] < r || B[0] * x + B[1] * y + B[2] * z + B[3] < r || C[0] * x + C[1] * y + C[2] * z + C[3] < r || D[0] * x + D[1] * y + D[2] * z + D[3] < r) continue;
+      const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = dx * dx + dy * dy + dz * dz;
+      let l = 0; while (l < last && d > limits[l] * limits[l]) l++;
       const M = meshes[l].instanceMatrix.array, K = meshes[l].instanceColor.array, k = count[l]++;
       for (let q = 0; q < 16; q++) M[k * 16 + q] = m[i * 16 + q];
       K[k * 3] = c[i * 3]; K[k * 3 + 1] = c[i * 3 + 1]; K[k * 3 + 2] = c[i * 3 + 2];
     }
-    meshes.forEach((im, l) => { im.count = count[l]; im.visible = count[l] > 0; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; });
+    meshes.forEach((im, l) => { im.count = count[l]; im.visible = count[l] > 0; upload(im.instanceMatrix, count[l] * 16); upload(im.instanceColor, count[l] * 3); });
+  }
+
+  /** Get ready for shadow map `s`: everything inside its square, given in the axes of the light. */
+  shadow(s, inv, [cx, cy, half], texel) {
+    const { n, m, b, casters, levels } = this, im = casters[s], E = inv.elements, key = `${cx},${cy},${half},${E[0]},${E[1]},${E[4]}`;
+    casters.forEach((o, i) => { o.visible = i === s && o.count > 0; });
+    if (this.cast[s] === key) return;
+    this.cast[s] = key;
+    const l = this.shade.findIndex((t) => texel <= t), M = im.instanceMatrix.array;
+    let k = 0;
+    if (l >= 0) for (let i = 0; i < n; i++) {
+      const x = b[i * 4], y = b[i * 4 + 1], z = b[i * 4 + 2], r = b[i * 4 + 3] + half;
+      if (Math.abs(E[0] * x + E[4] * y + E[8] * z - cx) > r || Math.abs(E[1] * x + E[5] * y + E[9] * z - cy) > r) continue;
+      for (let q = 0; q < 16; q++) M[k * 16 + q] = m[i * 16 + q];
+      k++;
+    }
+    im.geometry = levels[Math.max(0, l)]; im.count = k; im.visible = k > 0;
+    upload(im.instanceMatrix, k * 16);
   }
 }
+
+/** Send the first `n` numbers of an attribute to the graphics memory. */
+function upload(a, n) { a.clearUpdateRanges(); if (n) { a.addUpdateRange(0, n); a.needsUpdate = true; } }
 
 const UP = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion();
 /** One plant: foot (map x, y, height), turn, scale across and upwards. */
 const plant = (x, y, h, a, sx, sy, tint, r) => ({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, h, -y), turn.setFromAxisAngle(UP, a), new THREE.Vector3(sx, sy, sx)), tint, b: [x, h + r * 0.7, -y, r] });
 
 function instance(C, list) {
-  const o = { mat: foliageMaterial(), depth: foliageDepthMaterial(), group: C.groups.trees }, trees = [], bushes = [];
+  const o = { mat: foliageMaterial(), depth: foliageDepthMaterial(), bare: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), group: C.groups.trees }, trees = [], bushes = [];
   for (const [kind, K] of Object.entries(KINDS)) {
     const own = list.filter((t) => t.kind === kind).map((t) => plant(t.x, t.y, t.z, t.a, t.r / K.ref[1], t.h / K.ref[0], t.tint, t.h * 0.75));
     if (own.length) trees.push(new Stand(`tree:${kind}`, own, Array.from({ length: LEVELS }, (_, l) => K.make(l)), o));
@@ -179,23 +212,23 @@ function instance(C, list) {
     }
     own.forEach((q, i) => {
       if (!q.length) return;
-      const st = new Stand(`tuft:${kind}`, q, K.far ? [K.close(), K.make(), K.far()] : [K.make()], { ...o, cast: [true, true, false] });
+      const st = new Stand(`tuft:${kind}`, q, K.far ? [K.close(), K.make(), K.far()] : [K.make()], { ...o, shade: K.far ? [0.04, 0.35] : [0.35] });
       bushes.push(st);
-      if (i) for (const im of st.meshes) { const g = new THREE.Group(); g.matrixAutoUpdate = false; o.group.add(g); g.add(im); C.cutaway.push(g); } // `visible` of the mesh itself follows the camera
+      if (i) for (const im of [...st.meshes, ...st.casters]) { const g = new THREE.Group(); g.matrixAutoUpdate = false; o.group.add(g); g.add(im); C.cutaway.push(g); } // `visible` of the mesh itself follows the camera
     });
   });
 
   let last = null;
   const f = new THREE.Vector3(), cam2 = new THREE.PerspectiveCamera(), planes = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
-  /**
-   * Sort the plants by distance from the camera and leave out those that can neither be seen nor throw a shadow into the
-   * picture. `margin`: metres kept around the view for shadows. Returns true when the sets have changed.
-   */
-  C.updateTrees = (cam, { near = 210, mid = 640, margin = 40, force = false } = {}) => {
-    const e = cam.position, limits = [near, mid], key = near * 1e4 + Math.round(margin / 10) + cam.fov + cam.aspect * 10;
+  /** The plants that throw shadows into one of the sun's maps (sun.js). */
+  C.shadeTrees = (s, inv, box, texel) => { for (const l of [trees, bushes]) for (const t of l) t.shadow(s, inv, box, texel); };
+
+  /** Sort the plants by distance from the camera and leave out those that cannot be seen. */
+  C.updateTrees = (cam, { near = 210, mid = 640, force = false } = {}) => {
+    const e = cam.position, limits = [near, mid], key = near * 1e4 + cam.fov + cam.aspect * 10;
     cam.getWorldDirection(f);
     const step = Math.min(30, Math.max(9, e.y * 0.05));
-    if (!force && last && last.key === key && e.distanceToSquared(last.e) < step * step && f.dot(last.f) > 0.9976) return false; // 4 degrees
+    if (!force && last && last.key === key && e.distanceToSquared(last.e) < step * step && f.dot(last.f) > 0.9976) return; // 4 degrees
     last = { e: e.clone(), f: f.clone(), key };
     // four side planes of a slightly wider view
     cam2.fov = Math.min(150, cam.fov + 11); cam2.aspect = Math.tan(Math.min(1.4, Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect) + 0.1)) / Math.tan((cam2.fov * Math.PI) / 360);
@@ -204,10 +237,9 @@ function instance(C, list) {
     [[0, 1], [0, -1], [1, 1], [1, -1]].forEach(([r, sg], i) => {
       const q = [E[3] + sg * E[r], E[7] + sg * E[r + 4], E[11] + sg * E[r + 8], E[15] + sg * E[r + 12]], l = Math.hypot(q[0], q[1], q[2]);
       for (let k = 0; k < 4; k++) planes[i][k] = q[k] / l;
-      planes[i][3] += margin + step;
+      planes[i][3] += 4 + step;
     });
     for (const s of trees) s.fill(e, planes, limits);
     for (const s of bushes) s.fill(e, planes, [38, near * 1.6]);
-    return true;
   };
 }

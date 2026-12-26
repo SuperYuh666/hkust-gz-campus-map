@@ -1,9 +1,14 @@
-// The frame: scene → ambient occlusion, reflections in the water → bloom → tone mapping → progressive refinement → screen.
+// The frame: scene → ambient occlusion, reflections in the water → bloom → tone mapping → earlier frames → screen.
 //
-// The map draws on demand, so a still camera is an opportunity: once nothing moves, further frames are
-// rendered with a sub-pixel camera offset, another rotation of the occlusion samples and another point of
-// the sun's disc, and averaged. A moving view costs one frame per frame; a still one converges within
-// about a second to supersampled edges, noise-free occlusion and shadows that soften with distance.
+// Every frame looks at each pixel once only, a fraction of a pixel beside the frame before, with another rotation of the occlusion
+// samples. What the frames before have seen of a place is found again through its depth and the movement of the camera, held within the
+// range of colours around it now, and mixed with the new sample: temporal anti-aliasing instead of multisampling, for half the work.
+//   B. Karis, "High Quality Temporal Supersampling", SIGGRAPH 2014 · the steps are those of Filament's taa.mat (Apache 2.0)
+// A moving view may be drawn with fewer pixels than the screen has; the same step then puts the full picture together.
+//
+// The map draws on demand, so a still camera is an opportunity: once nothing moves, further frames also look at another point of the
+// sun's disc, and all are averaged. A still view converges within about a second to supersampled edges, noise-free occlusion and
+// shadows that soften with distance.
 import * as THREE from 'three';
 import { SHARED } from './chunks.js';
 import { RIPPLE_GLSL } from '../materials/water.js';
@@ -273,7 +278,6 @@ uniform sampler2D tHdr;
 uniform sampler2D tBloom;
 uniform float uBloom;
 uniform float uExposure;
-uniform float uWeight;
 uniform sampler2D tEye;
 uniform float uAdapt;
 ${TONEMAP_GLSL}
@@ -281,7 +285,64 @@ void main() {
   float eye = mix(1.0, clamp(pow(0.27 / max(texelFetch(tEye, ivec2(0), 0).r, 0.003), 0.55), 0.92, 1.9), uAdapt);
   vec3 c = textureLod(tHdr, vUv, 0.0).rgb;
   c += textureLod(tBloom, vUv, 0.0).rgb * uBloom;
-  oCol = vec4(toneMapCampus(c, uExposure * eye), uWeight);
+  oCol = vec4(toneMapCampus(c, uExposure * eye), 1.0);
+}`;
+
+// This frame joins the ones before it. `uStill`: nothing has moved, the plain mean is taken.
+const JOIN_FRAG = /* glsl */`${HEAD}
+layout(location = 0) out vec4 oCol;
+uniform sampler2D tNow;
+uniform sampler2D tPast;
+uniform highp sampler2D tDepth;
+uniform vec4 uIn;     // size of this frame in pixels, and 1 / size
+uniform vec4 uOut;    // size of the picture
+uniform vec2 uShift;  // where in its pixel this frame has looked, from the middle
+uniform highp mat4 uBack; // position on the screen now → before
+uniform float uShare; // of this frame
+uniform float uStill;
+vec3 toY(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c, vec3(-0.25, 0.5, -0.25))); }
+vec3 toRgb(vec3 c) { float t = c.x - c.z; return vec3(t + c.y, c.x + c.z, t - c.y); }
+// Catmull-Rom in five reads (J. Jimenez, "Filmic SMAA", SIGGRAPH 2016): a bilinear read at every frame would blur the past away
+vec3 past(vec2 uv) {
+  vec2 p = uv * uOut.xy, c = floor(p - 0.5) + 0.5, f = p - c, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = f2 - 0.5 * (f3 + f), w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w3 = 0.5 * (f3 - f2), w12 = 1.0 - w0 - w3, w2 = w12 - w1;
+  vec2 a = (c - 1.0) * uOut.zw, b = (c + w2 / w12) * uOut.zw, d = (c + 2.0) * uOut.zw;
+  vec3 s0 = textureLod(tPast, vec2(b.x, a.y), 0.0).rgb, s1 = textureLod(tPast, vec2(a.x, b.y), 0.0).rgb, s2 = textureLod(tPast, b, 0.0).rgb, s3 = textureLod(tPast, vec2(d.x, b.y), 0.0).rgb, s4 = textureLod(tPast, vec2(b.x, d.y), 0.0).rgb;
+  float k0 = w12.x * w0.y, k1 = w0.x * w12.y, k2 = w12.x * w12.y, k3 = w3.x * w12.y, k4 = w12.x * w3.y;
+  vec3 r = (k0 * s0 + k1 * s1 + k2 * s2 + k3 * s3 + k4 * s4) / (k0 + k1 + k2 + k3 + k4);
+  return clamp(r, min(min(min(s0, s1), min(s2, s3)), s4), max(max(max(s0, s1), max(s2, s3)), s4));
+}
+void main() {
+  vec2 pos = vUv * uIn.xy, mid = floor(pos) + 0.5;
+  if (uStill > 0.5) { oCol = vec4(mix(textureLod(tPast, vUv, 0.0).rgb, textureLod(tNow, vUv, 0.0).rgb, uShare), 1.0); return; }
+  ivec2 c = ivec2(mid), top = ivec2(uIn.xy) - 1, at = c;
+  vec2 d0 = mid + uShift - pos;
+  float zoom = uOut.x * uIn.z, near = 1.0, sum = 0.0, best = 0.0;
+  vec3 m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(1e3), hi = vec3(-1e3), now = vec3(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec2 q = clamp(c + ivec2(x, y), ivec2(0), top);
+    vec3 s = toY(texelFetch(tNow, q, 0).rgb);
+    float z = texelFetch(tDepth, q, 0).r;
+    if (z < near) { near = z; at = q; } // an outline moves with what lies in front
+    m1 += s; m2 += s * s; lo = min(lo, s); hi = max(hi, s);
+    vec2 o = (d0 + vec2(float(x), float(y))) * zoom;
+    float w = exp(-2.2 * dot(o, o));
+    now += s * w; sum += w; best = max(best, w);
+  }
+  now = sum > 0.002 ? now / sum : toY(textureLod(tNow, vUv, 0.0).rgb);
+  vec2 n = (vec2(at) + 0.5) * uIn.zw;
+  highp vec4 b = uBack * vec4(vec3(n, near) * 2.0 - 1.0, 1.0);
+  vec2 move = b.xy / b.w * 0.5 + 0.5 - n, uv = vUv + move;
+  if (b.w <= 0.0 || any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { oCol = vec4(toRgb(mix(toY(textureLod(tNow, vUv, 0.0).rgb), m1 / 9.0, 0.35)), 1.0); return; } // seen for the first time
+  vec3 h = toY(past(uv)), mean = m1 / 9.0, dev = sqrt(max(m2 / 9.0 - mean * mean, 0.0));
+  lo = max(lo, mean - 1.25 * dev); hi = min(hi, mean + 1.25 * dev);
+  // towards the mean until inside
+  vec3 half_ = max(0.5 * (hi - lo), 0.001), centre = 0.5 * (hi + lo), v = h - centre, u = abs(v / half_);
+  float out_ = max(u.x, max(u.y, u.z));
+  if (out_ > 1.0) h = centre + v / out_;
+  float share = uShare * mix(clamp(best * 1.2, 0.12, 1.0), 1.0, step(zoom, 1.01));
+  share = mix(share, max(share, 0.25), smoothstep(8.0, 60.0, length(move * uOut.xy)));
+  oCol = vec4(max(toRgb(mix(h, now, share)), 0.0), 1.0);
 }`;
 
 const OUT_FRAG = /* glsl */`${HEAD}
@@ -311,13 +372,17 @@ const pass = (frag, uniforms, defines) => new THREE.RawShaderMaterial({
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
 const BLOOM_LEVELS = 6;
+const HALF = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false };
 
 export class Pipeline {
-  constructor(renderer, { samples = 4, ao = 'high', maxSamples = 32 } = {}) {
+  constructor(renderer, { ao = 'high', maxSamples = 32 } = {}) {
     this.renderer = renderer;
-    this.msaa = samples;
     this.maxSamples = maxSamples; // frames averaged for a still view
-    this.count = 0;
+    this.count = 0; // how many of them there are
+    this.tick = 0;
+    this.scale = 1; // share of the resolution drawn while the view moves
+    this.known = false; // is there an earlier picture to join?
+    this.view = new THREE.Matrix4(); this.last = new THREE.Matrix4(); // map → screen, in this frame and in the one before
     this.exposure = 1;
     this.bloom = 0.05;
     this.sharpen = 0.14;
@@ -345,37 +410,47 @@ export class Pipeline {
     this.adapt = 0; // 1: exposure follows the brightness of the picture, as an eye does (walk mode)
     this.eyeFresh = true;
     this.mEye = pass(EYE_FRAG, { tHdr: null, uExposure: 1, uRate: 1 });
-    this.mTone = pass(TONE_FRAG, { tHdr: null, tBloom: null, uBloom: 0, uExposure: 1, uWeight: 1, tEye: null, uAdapt: 0 });
-    for (const m of [this.mTone, this.mEye]) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.transparent = true; }
+    this.mTone = pass(TONE_FRAG, { tHdr: null, tBloom: null, uBloom: 0, uExposure: 1, tEye: null, uAdapt: 0 });
+    { const m = this.mEye; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.transparent = true; }
+    this.mJoin = pass(JOIN_FRAG, { tNow: null, tPast: null, tDepth: null, uIn: v4(), uOut: v4(), uShift: v2(), uBack: new THREE.Matrix4(), uShare: 1, uStill: 0 });
     this.rtEye = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.mOut = pass(OUT_FRAG, { tCol: null, uPx: v2(), uSharp: 0 });
   }
 
-  setSize(w, h, samples = this.msaa) {
+  /** Size of the picture in pixels. */
+  setSize(w, h) {
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
-    if (w === this.w && h === this.h && samples === this.msaa) return;
-    this.w = w; this.h = h; this.msaa = samples;
-    this.disposeTargets();
-    const half = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false };
-    const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-    depth.minFilter = depth.magFilter = THREE.NearestFilter;
-    this.rtMain = new THREE.WebGLRenderTarget(w, h, { ...half, depthBuffer: true, count: 2, samples: this.msaa, depthTexture: depth });
-    this.rtHdr = new THREE.WebGLRenderTarget(w, h, half);
-    this.rtAcc = new THREE.WebGLRenderTarget(w, h, half);
-    const aw = Math.ceil(w / 2), ah = Math.ceil(h / 2);
-    const aoOpt = { ...half, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
-    this.rtAo = [0, 1].map(() => new THREE.WebGLRenderTarget(aw, ah, aoOpt));
-    this.rtBloom = [];
-    let bw = aw, bh = ah;
-    for (let i = 0; i < BLOOM_LEVELS && Math.min(bw, bh) > 6; i++) {
-      this.rtBloom.push(new THREE.WebGLRenderTarget(bw, bh, half));
-      bw = Math.ceil(bw / 2); bh = Math.ceil(bh / 2);
-    }
-    this.count = 0;
+    if (w === this.w && h === this.h) return;
+    this.w = w; this.h = h;
+    for (const t of [this.full, this.part]) this.drop(t);
+    this.pictures?.forEach((t) => t.dispose());
+    this.full = this.targets(w, h); this.part = null;
+    this.pictures = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, HALF));
+    this.count = 0; this.known = false;
   }
 
-  disposeTargets() {
-    for (const t of [this.rtMain, this.rtHdr, this.rtAcc, ...(this.rtAo || []), ...(this.rtBloom || [])]) { t?.depthTexture?.dispose(); t?.dispose(); }
+  /** Everything a frame of this size is drawn into. */
+  targets(w, h) {
+    const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    depth.minFilter = depth.magFilter = THREE.NearestFilter;
+    const aw = Math.ceil(w / 2), ah = Math.ceil(h / 2), one = { ...HALF, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, bloom = [];
+    for (let i = 0, bw = aw, bh = ah; i < BLOOM_LEVELS && Math.min(bw, bh) > 6; i++, bw = Math.ceil(bw / 2), bh = Math.ceil(bh / 2)) bloom.push(new THREE.WebGLRenderTarget(bw, bh, HALF));
+    return {
+      w, h, bloom,
+      main: new THREE.WebGLRenderTarget(w, h, { ...HALF, depthBuffer: true, count: 2, depthTexture: depth }),
+      hdr: new THREE.WebGLRenderTarget(w, h, HALF), ldr: new THREE.WebGLRenderTarget(w, h, HALF),
+      ao: [0, 1].map(() => new THREE.WebGLRenderTarget(aw, ah, one)),
+    };
+  }
+
+  drop(t) { if (t) for (const q of [t.main, t.hdr, t.ldr, ...t.ao, ...t.bloom]) { q.depthTexture?.dispose(); q.dispose(); } }
+
+  /** The targets of a moving view. */
+  get moving() {
+    if (this.scale >= 1) return this.full;
+    const w = Math.round(this.w * this.scale), h = Math.round(this.h * this.scale);
+    if (this.part?.w !== w || this.part.h !== h) { this.drop(this.part); this.part = this.targets(w, h); }
+    return this.part;
   }
 
   blit(mat, target) {
@@ -386,73 +461,71 @@ export class Pipeline {
 
   /** Compile the programs of the scene for the target they will draw into. */
   async compile(scene, camera) {
-    this.renderer.setRenderTarget(this.rtMain);
+    this.renderer.setRenderTarget(this.moving.main);
     const done = this.renderer.compileAsync(scene, camera);
     this.renderer.setRenderTarget(null);
     await done;
   }
 
-  /** Forget the averaged frames; `keep` leaves a share of them so small changes fade in instead of popping. */
-  restart(keep = 0) { this.count = Math.min(this.count, keep); }
+  /** Something has changed: the average of the still view starts again. `cut`: another view altogether. */
+  restart({ cut = false } = {}) { this.count = 0; if (cut) this.known = false; }
 
   get converged() { return this.count >= this.maxSamples; }
 
   /**
-   * Render one frame. With `refine`, the frame is averaged into the picture of the still view.
-   * `beforeSample(i)` runs before each refinement frame (used to move the light on the sun's disc).
+   * Render one frame. `still`: nothing has changed since the last one, it is averaged with those before it.
+   * `beforeSample(i)` runs before each of these (used to move the light on the sun's disc).
    */
-  render(scene, camera, { refine = false, beforeSample = null } = {}) {
-    const R = this.renderer, n = refine ? this.count : 0;
-    const oldAutoClear = R.autoClear;
+  render(scene, camera, { still = false, beforeSample = null } = {}) {
+    const R = this.renderer, T = still ? this.full : this.moving, autoClear = R.autoClear;
     R.autoClear = true;
-    beforeSample?.(n);
+    if (still) beforeSample?.(this.count);
+    camera.updateMatrixWorld();
+    this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (!this.known) this.last.copy(this.view);
 
-    // sub-pixel offset of this sample
+    // where in its pixel this frame looks
+    const k = (this.tick = (this.tick + 1) % 4096), jx = halton((k % 32) + 1, 2) - 0.5, jy = halton((k % 32) + 1, 3) - 0.5;
     const P = camera.projectionMatrix.elements, p8 = P[8], p9 = P[9];
-    if (refine && n > 0) {
-      P[8] += ((halton(n, 2) - 0.5) * 2 * 0.95) / this.w;
-      P[9] += ((halton(n, 3) - 0.5) * 2 * 0.95) / this.h;
-      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    }
+    P[8] += (2 * jx) / T.w; P[9] += (2 * jy) / T.h;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     SHARED.uSplit.value = 1;
-    R.setRenderTarget(this.rtMain);
+    R.setRenderTarget(T.main);
     R.setClearColor(0x000000, 0);
     R.render(scene, camera);
     this.info = { calls: R.info.render.calls, triangles: R.info.render.triangles };
 
-    const depth = this.rtMain.depthTexture;
+    const depth = T.main.depthTexture, proj = [1 / P[0], 1 / P[5], P[8], P[9]];
+    P[8] = p8; P[9] = p9;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     if (this.aoOn) {
-      const [a, b] = this.rtAo, u = this.mAo.uniforms;
+      const [a, b] = T.ao, u = this.mAo.uniforms;
       u.tDepth.value = depth;
-      u.uProj.value.set(1 / P[0], 1 / P[5], P[8], P[9]);
+      u.uProj.value.set(...proj);
       u.uNF.value.set(camera.near, camera.far);
       u.uRes.value.set(a.width, a.height);
       u.uPxPerM.value = P[5] * a.height * 0.5;
-      u.uFrame.value = n % 64;
+      u.uFrame.value = k % 64;
       this.blit(this.mAo, a);
       this.mBlur.uniforms.tAo.value = a.texture; this.mBlur.uniforms.uStep.value.set(1 / a.width, 0);
       this.blit(this.mBlur, b);
       this.mBlur.uniforms.tAo.value = b.texture; this.mBlur.uniforms.uStep.value.set(0, 1 / a.height);
       this.blit(this.mBlur, a);
     }
-    this.mCombine.uniforms.uProj.value.set(1 / P[0], 1 / P[5], P[8], P[9]);
-    if (refine && n > 0) {
-      P[8] = p8; P[9] = p9;
-      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    }
     {
       const u = this.mCombine.uniforms;
-      u.tDirect.value = this.rtMain.textures[0]; u.tAmbient.value = this.rtMain.textures[1];
-      u.tAo.value = this.rtAo[0].texture; u.tDepth.value = depth;
+      u.uProj.value.set(...proj);
+      u.tDirect.value = T.main.textures[0]; u.tAmbient.value = T.main.textures[1];
+      u.tAo.value = T.ao[0].texture; u.tDepth.value = depth;
       u.uNF.value.set(camera.near, camera.far);
-      u.uAoRes.value.set(this.rtAo[0].width, this.rtAo[0].height);
+      u.uAoRes.value.set(T.ao[0].width, T.ao[0].height);
       u.uAoOn.value = this.aoOn ? 1 : 0; u.uDebug.value = this.debug;
-      u.uCam.value.copy(camera.matrixWorld); u.uFrame.value = n % 64; u.uNoise.value = SHARED.uNoise.value;
-      this.blit(this.mCombine, this.rtHdr);
+      u.uCam.value.copy(camera.matrixWorld); u.uFrame.value = k % 64; u.uNoise.value = SHARED.uNoise.value;
+      this.blit(this.mCombine, T.hdr);
     }
-    const B = this.rtBloom;
+    const B = T.bloom;
     if (this.bloom > 0) {
-      let src = this.rtHdr;
+      let src = T.hdr;
       for (let i = 0; i < B.length; i++) {
         const u = this.mDown.uniforms;
         u.tSrc.value = src.texture; u.uPx.value.set(1 / src.width, 1 / src.height); u.uFirst.value = i === 0 ? this.exposure : 0;
@@ -469,24 +542,36 @@ export class Pipeline {
     R.autoClear = false;
     if (this.adapt > 0) {
       const u = this.mEye.uniforms;
-      u.tHdr.value = this.rtHdr.texture; u.uExposure.value = this.exposure; u.uRate.value = this.eyeFresh ? 1 : 0.07;
+      u.tHdr.value = T.hdr.texture; u.uExposure.value = this.exposure; u.uRate.value = this.eyeFresh ? 1 : 0.07;
       this.blit(this.mEye, this.rtEye);
     }
     this.eyeFresh = !(this.adapt > 0);
     {
       const u = this.mTone.uniforms;
       u.tEye.value = this.rtEye.texture; u.uAdapt.value = this.debug ? 0 : this.adapt;
-      u.tHdr.value = this.rtHdr.texture; u.tBloom.value = B[0].texture;
+      u.tHdr.value = T.hdr.texture; u.tBloom.value = B[0].texture;
       u.uBloom.value = this.debug ? 0 : this.bloom; u.uExposure.value = this.debug === 1 ? 1 : this.exposure;
-      u.uWeight.value = refine ? 1 / (n + 1) : 1;
-      this.blit(this.mTone, this.rtAcc);
+      this.blit(this.mTone, T.ldr);
     }
-    this.count = refine ? n + 1 : 0;
-    this.mOut.uniforms.tCol.value = this.rtAcc.texture;
+    const [before, after] = this.pictures;
+    {
+      const u = this.mJoin.uniforms;
+      u.tNow.value = T.ldr.texture; u.tPast.value = before.texture; u.tDepth.value = depth;
+      u.uIn.value.set(T.w, T.h, 1 / T.w, 1 / T.h); u.uOut.value.set(this.w, this.h, 1 / this.w, 1 / this.h);
+      u.uShift.value.set(jx, jy);
+      u.uBack.value.copy(this.view).invert().premultiply(this.last);
+      u.uStill.value = still || !this.known ? 1 : 0;
+      // later frames of a still view count more, so that nothing is left of the moving ones
+      u.uShare.value = !this.known ? 1 : still ? 2 / (this.count + 8) : 0.1;
+      this.blit(this.mJoin, after);
+    }
+    this.pictures.reverse(); this.last.copy(this.view); this.known = true;
+    this.count = still ? this.count + 1 : 0;
+    this.mOut.uniforms.tCol.value = after.texture;
     this.mOut.uniforms.uPx.value.set(1 / this.w, 1 / this.h);
-    this.mOut.uniforms.uSharp.value = this.sharpen;
+    this.mOut.uniforms.uSharp.value = still ? this.sharpen : this.sharpen * 1.6;
     this.blit(this.mOut, null);
-    R.autoClear = oldAutoClear;
+    R.autoClear = autoClear;
   }
 }
 

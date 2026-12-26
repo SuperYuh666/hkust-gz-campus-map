@@ -78,9 +78,10 @@ export class Relief {
 
   /**
    * Take both pictures. `hide`: objects without a place in the relief (the sky, blades of grass, marks round a selection),
-   * `others`: what is left out as well when the walls are drawn, `trees`: chooses the detail of the trees for a camera.
+   * `others`: what is left out as well when the walls are drawn, `trees`: chooses the detail of the trees for a camera,
+   * `shadows`: has the shadow maps drawn for a camera.
    */
-  bake(scene, { hide = [], others = [], trees = null } = {}) {
+  bake(scene, { hide = [], others = [], trees = null, shadows = null } = {}) {
     const R = this.renderer, old = R.getRenderTarget(), auto = R.autoClear, shown = new Map(), haze = scene.fog.density, split = SHARED.uSplit.value;
     const off = (o) => { if (o && !shown.has(o)) { shown.set(o, o.visible); o.visible = false; } };
     hide.forEach(off);
@@ -89,7 +90,7 @@ export class Relief {
     SHARED.uSplit.value = 0; SHARED.uReliefOn.value = 0; SHARED.uFold.value.set(0, 0);
     R.autoClear = true;
     R.setClearColor(0x000000, 0);
-    R.shadowMap.needsUpdate = true;
+    shadows?.(this.cam);
     R.setRenderTarget(this.raw);
     R.render(scene, this.cam);
     R.autoClear = false;
