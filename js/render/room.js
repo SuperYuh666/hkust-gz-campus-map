@@ -175,6 +175,13 @@ void main() {
   oCol = vec4(min(e * e * ${LAMP.toFixed(1)} * uMix.w + s.rgb * s.rgb * E / PI, vec3(${LAMP.toFixed(1)})), 1.0);
 }`;
 
+/** A small copy of a picture, to read its colours from. */
+function thumbnail(canvas) {
+  const w = 64, h = Math.max(4, Math.round((w * canvas.height) / canvas.width)), c = document.createElement('canvas');
+  c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(canvas, 0, 0, w, h);
+  return { w, h, d: g.getImageData(0, 0, w, h).data };
+}
+
 export class RoomLight {
   /**
    * @param o map position of the room's origin · a, b: its axes on the map (unit vectors) · box: [a0, a1, b0, b1] in metres
@@ -209,12 +216,7 @@ export class RoomLight {
   pane(geometry) { this.parts.push({ g: geometry, pane: true }); return this; }
 
   /** Something that shines with the colours of a picture (canvas), such as a screen. */
-  screen(geometry, canvas, glow) {
-    const w = 64, h = Math.max(4, Math.round((w * canvas.height) / canvas.width)), c = document.createElement('canvas');
-    c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(canvas, 0, 0, w, h);
-    this.parts.push({ g: geometry, glow, pic: { w, h, d: g.getImageData(0, 0, w, h).data } });
-    return this;
-  }
+  screen(geometry, canvas, glow) { this.parts.push({ g: geometry, glow, canvas }); return this; }
 
   /** Spotlights: [a, b, height, direction (a, b, up), strength, narrowness]. */
   spots(list) { this.list = list; return this; }
@@ -226,8 +228,8 @@ export class RoomLight {
   *voxelize() {
     const [nx, ny, nz] = this.n, n = nx * ny * nz, { o, a, b, from } = this, col = new Float32Array(n * 4), lamp = new Float32Array(n * 3), lit = new Float32Array(n), pane = new Uint8Array(n), K = 1 / VOX;
     const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    for (const { g, glow, pic, pane: isPane } of this.parts) {
-      const P = g.attributes.position.array, U = g.attributes.uv?.array, S = g.attributes.aSurf?.array, I = g.index.array;
+    for (const { g, glow, canvas, pane: isPane } of this.parts) {
+      const pic = canvas && thumbnail(canvas), P = g.attributes.position.array, U = g.attributes.uv?.array, S = g.attributes.aSurf?.array, I = g.index.array;
       for (let t = 0; t < I.length; t += 3) {
         if (t % 6000 === 5997) yield;
         const c = [I[t], I[t + 1], I[t + 2]].map((v) => { const x = P[v * 3] - o[0], y = -P[v * 3 + 2] - o[1]; return [(x * a[0] + y * a[1] - from[0]) * K, (x * b[0] + y * b[1] - from[1]) * K, (P[v * 3 + 1] - from[2]) * K, U ? U[v * 2] : 0, U ? U[v * 2 + 1] : 0]; });

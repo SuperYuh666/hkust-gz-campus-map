@@ -14,7 +14,7 @@ import { CASCADES } from '../render/chunks.js';
 import { CASTERS } from '../render/sun.js';
 import { ellipse, fbm } from '../build/shape.js';
 import { grassTone } from './turf.js';
-import { pointInRing, distToRing } from '../geo-utils.js';
+import { pointInRing, distToRing, finder, SpatialGrid } from '../geo-utils.js';
 import { GATE_PALMS, PASSAGE_PALMS, COURT_TREES } from '../data/south-plan.js';
 import { SPORT_ZONES } from './sports.js';
 import { onPavement } from './yards.js';
@@ -64,11 +64,12 @@ export function buildTrees(C) {
   for (const [x, y, h, kind] of PALMS) { add(x, y, h, kind === 'date' ? 3.1 : 2.9, kind); taken.push([x, y]); }
   for (const [x, y, h] of BARE) { add(x, y, h, 1.5 + 0.075 * h, 'bare'); taken.push([x, y]); }
   for (const [x, y, h, r, kind, z, own] of C.deckTrees) { add(x, y, h, r, kind, z, -1, own); taken.push([x, y]); }
-  const paths = C.paved.filter((p) => p.park);
+  const paths = C.paved.filter((p) => p.park), places = new SpatialGrid(8), bareAt = finder(C.bare);
+  for (const p of taken) places.insertBox(p[0] - 3, p[1] - 3, p[0] + 3, p[1] + 3, p);
   for (let i = 0; i < T.length; i += 4) {
     let x = T[i] / 10, y = T[i + 1] / 10;
     const h = T[i + 2] / 10, r = Math.max(0.9, T[i + 3] / 10), tone = LANDSCAPE.treeTones.charCodeAt(i / 4) - 97;
-    if (blocked(x, y, 0.8) || C.nearRoad?.(x, y, -0.2) || C.bare.some((q) => pointInRing(x, y, q)) || taken.some((p) => Math.hypot(p[0] - x, p[1] - y) < 3)) continue;
+    if (blocked(x, y, 0.8) || C.nearRoad?.(x, y, -0.2) || bareAt(x, y).some((q) => pointInRing(x, y, q)) || places.query(x, y).some((p) => Math.hypot(p[0] - x, p[1] - y) < 3)) continue;
     if (pointInRing(x, y, YOUNG)) { if (C.onGrass(x, y)) add(x, y, Math.min(6, Math.max(2.4, h * 0.93)), Math.min(2.1, Math.max(0.9, r)), tone < 2 && h > 5 ? 'round' : 'open', null, tone, tone < 2 && h > 5 ? null : SAPLING); continue; }
     const wet = C.shore(x, y); if (wet !== null && wet < 0.7) continue; // the top of a crown that leans out over the river
     let gap = 1e3; // distance to a path that is seen from above: no crown covers it
@@ -107,7 +108,7 @@ function beside(x, y, rings, gap = 0.8) {
 
 /** Bushes between the trees, from the measured grid: they gather in clusters, and low ones are left out where the grid only saw tall grass. */
 function undergrowth(C, blocked) {
-  const { x0, y0, step, rows } = LANDSCAPE.scrub, free = (x, y) => C.groundAt(x, y) > -0.7 && !C.nearRoad?.(x, y, 0.6) && !onPavement(x, y) && !C.onDeck(x, y) && C.onGrass(x, y) && !SPORT_ZONES.some((z) => pointInRing(x, y, z)) && !blocked(x, y, 0.5);
+  const zonesAt = finder(SPORT_ZONES), { x0, y0, step, rows } = LANDSCAPE.scrub, free = (x, y) => C.groundAt(x, y) > -0.7 && !C.nearRoad?.(x, y, 0.6) && !onPavement(x, y) && !C.onDeck(x, y) && C.onGrass(x, y) && !zonesAt(x, y).some((z) => pointInRing(x, y, z)) && !blocked(x, y, 0.5);
   const put = (x, y, size, h, kind) => { const t = kind === 4 ? null : grassTone(x, y); C.tufts.push([x, y, C.groundAt(x, y) - 0.08, size, kind, false, h, t && t.clone().multiplyScalar(0.78)]); };
   rows.split('|').forEach((row, j) => {
     let i = 0;

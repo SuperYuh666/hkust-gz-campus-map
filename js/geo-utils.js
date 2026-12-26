@@ -32,9 +32,44 @@ export function ringCentroid(ring) {
   return [cx / (6 * a), cy / (6 * a)];
 }
 
+/** A long outline that is asked for many points: its edges sorted into horizontal bands, so that a question meets only a few of them. */
+class Bands {
+  constructor(ring) {
+    const n = (this.n = ring.length), rows = (this.rows = Math.min(160, Math.ceil(n / 3)));
+    this.first = ring[0]; this.last = ring[n - 1];
+    Object.assign(this, bbox(ring));
+    this.per = rows / (this.maxY - this.minY || 1);
+    const at = (this.at = new Uint32Array(rows + 1)), row = (y) => Math.min(rows - 1, Math.floor((y - this.minY) * this.per));
+    const each = (fn) => { for (let i = 0, q = ring[n - 1]; i < n; q = ring[i++]) { const p = ring[i]; if (p[1] !== q[1]) for (let k = row(Math.min(p[1], q[1])), e = row(Math.max(p[1], q[1])); k <= e; k++) fn(k, p, q); } };
+    each((k) => at[k + 1]++);
+    for (let k = 0; k < rows; k++) at[k + 1] += at[k];
+    const E = (this.edges = new Float64Array(at[rows] * 4)), next = at.slice();
+    each((k, p, q) => { const j = next[k]++ * 4; E[j] = p[0]; E[j + 1] = p[1]; E[j + 2] = q[0]; E[j + 3] = q[1]; });
+  }
+
+  has(x, y) {
+    if (!(x >= this.minX && x < this.maxX && y >= this.minY && y < this.maxY)) return false;
+    const k = Math.min(this.rows - 1, Math.floor((y - this.minY) * this.per)), E = this.edges;
+    let inside = false;
+    for (let j = this.at[k] * 4, e = this.at[k + 1] * 4; j < e; j += 4) {
+      const yi = E[j + 1], yj = E[j + 3];
+      if ((yi > y) !== (yj > y) && x < ((E[j + 2] - E[j]) * (y - yi)) / (yj - yi || 1e-12) + E[j]) inside = !inside;
+    }
+    return inside;
+  }
+}
+const asked = new WeakMap(); // long outlines: how often they were asked so far, then their bands
+
 export function pointInRing(x, y, ring) {
+  const n = ring.length;
+  if (n > 20) {
+    const a = asked.get(ring);
+    if (a instanceof Bands && a.n === n && a.first === ring[0] && a.last === ring[n - 1]) return a.has(x, y);
+    if (a > 5 || a instanceof Bands) { const b = new Bands(ring); asked.set(ring, b); return b.has(x, y); }
+    asked.set(ring, (a || 0) + 1);
+  }
   let inside = false;
-  for (let i = 0, n = ring.length, q = ring[n - 1]; i < n; i++) {
+  for (let i = 0, q = ring[n - 1]; i < n; i++) {
     const p = ring[i], yi = p[1], yj = q[1];
     if ((yi > y) !== (yj > y) && x < ((q[0] - p[0]) * (y - yi)) / (yj - yi || 1e-12) + p[0]) inside = !inside;
     q = p;
@@ -63,16 +98,17 @@ export function distToSegment(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay;
   const l2 = dx * dx + dy * dy;
   let t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ex = px - (ax + t * dx), ey = py - (ay + t * dy);
+  return Math.sqrt(ex * ex + ey * ey);
 }
 
 export function distToRing(px, py, ring) {
   let d = Infinity;
-  for (let i = 0, n = ring.length; i < n; i++) {
-    const [ax, ay] = ring[i];
-    const [bx, by] = ring[(i + 1) % n];
-    d = Math.min(d, distToSegment(px, py, ax, ay, bx, by));
+  for (let i = 0, n = ring.length, a = ring[n - 1]; i < n; i++) {
+    const b = ring[i], e = distToSegment(px, py, a[0], a[1], b[0], b[1]);
+    if (e < d) d = e;
+    a = b;
   }
   return d;
 }
@@ -261,6 +297,16 @@ export class SpatialGrid {
       }
   }
   query(x, y) {
-    return this.map.get(this._key(Math.floor(x / this.cell), Math.floor(y / this.cell))) || [];
+    return this.map.get(this._key(Math.floor(x / this.cell), Math.floor(y / this.cell))) || NONE;
   }
+}
+const NONE = [];
+
+/** Which entries of a list (outlines, or objects with a `ring`) have a place in their box? The list may go on growing. */
+export function finder(list, cell = 20) {
+  const grid = new SpatialGrid(cell); let n = 0;
+  return (x, y) => {
+    for (; n < list.length; n++) { const q = list[n], b = q.b || bbox(q.ring || q); grid.insertBox(b.minX, b.minY, b.maxX, b.maxY, q); }
+    return grid.query(x, y);
+  };
 }

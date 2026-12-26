@@ -65,7 +65,8 @@ export class Relief {
     const half = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
     const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     depth.minFilter = depth.magFilter = THREE.NearestFilter;
-    this.raw = new THREE.WebGLRenderTarget(w, h, { ...half, depthBuffer: true, depthTexture: depth });
+    // two pictures like the target of a frame (pipeline.js), though the second stays empty: for a target of another kind the driver would have to finish every program once more
+    this.raw = new THREE.WebGLRenderTarget(w, h, { ...half, count: 2, depthBuffer: true, depthTexture: depth });
     const mips = { ...half, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true };
     this.top = new THREE.WebGLRenderTarget(w, h, mips);
     this.side = new THREE.WebGLRenderTarget(w >> 1, h >> 1, mips);
@@ -75,6 +76,8 @@ export class Relief {
     SHARED.uReliefTop.value = this.top.texture;
     SHARED.uReliefSide.value = this.side.texture;
   }
+
+  get passes() { return [this.mTop, this.mSide]; }
 
   /**
    * Take both pictures. `hide`: objects without a place in the relief (the sky, blades of grass, marks round a selection),

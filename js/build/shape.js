@@ -123,13 +123,14 @@ export function ringPart(ring, a, b) {
 /** Repeatable scatter inside a ring: about one point per `area` square metres, `gap` metres apart at least. */
 export function scatter(ring, area, rand, { gap = 0, holes = [], margin = 0 } = {}) {
   const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const out = [], n = Math.round(((x1 - x0) * (y1 - y0)) / area);
+  const out = [], n = Math.round(((x1 - x0) * (y1 - y0)) / area), set = gap && new SpatialGrid(Math.max(gap, 0.2) * 2), rim = margin && new SpatialGrid(Math.max(margin, 0.2) * 3), put = (grid, p, r) => grid.insertBox(p[0] - r, p[1] - r, p[0] + r, p[1] + r, p);
+  if (margin) for (const p of ring) put(rim, p, margin);
   for (let i = 0; i < n; i++) {
     const x = x0 + rand() * (x1 - x0), y = y0 + rand() * (y1 - y0);
     if (!pointInRing(x, y, ring) || holes.some((h) => pointInRing(x, y, h))) continue;
-    if (gap && out.some((p) => Math.hypot(p[0] - x, p[1] - y) < gap)) continue;
-    if (margin && ring.some((p) => Math.hypot(p[0] - x, p[1] - y) < margin)) continue;
-    out.push([x, y]);
+    if (gap && set.query(x, y).some((p) => Math.hypot(p[0] - x, p[1] - y) < gap)) continue;
+    if (margin && rim.query(x, y).some((p) => Math.hypot(p[0] - x, p[1] - y) < margin)) continue;
+    const p = [x, y]; out.push(p); if (gap) put(set, p, gap);
   }
   return out;
 }

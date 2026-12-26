@@ -7,7 +7,7 @@ import { LAYER, BOTTOM, encodeColor } from '../build/mesher.js';
 import { LANDSCAPE, decodeRing } from '../data/landscape.js';
 import { PARK } from '../data/park-plan.js';
 import { BAYS, MEADOW, MEADOW_BARE, MEADOW_SHRUBS, YARD, RAMPS } from '../data/site-plan.js';
-import { offsetRing, pointInRing, ringArea, tidyRing, obb, bbox, distToSegment, distToRing, SpatialGrid } from '../geo-utils.js';
+import { offsetRing, pointInRing, ringArea, tidyRing, obb, bbox, distToSegment, distToRing, finder, SpatialGrid } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { GROUND } from './tones.js';
 import { spline, fbm, scatter, edgeDistance } from '../build/shape.js';
@@ -448,9 +448,9 @@ export function buildGround(C) {
   grassTexture();
   // what is paved outside the two paved zones: outlines and strips along a line
   C.paved = [];
-  const strips = new SpatialGrid(20);
+  const strips = new SpatialGrid(20), pavedAt = finder(C.paved);
   C.strip = (line, w) => { for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], [bx, by] = line[i]; strips.insertBox(Math.min(ax, bx) - w, Math.min(ay, by) - w, Math.max(ax, bx) + w, Math.max(ay, by) + w, [ax, ay, bx, by, w / 2]); } };
-  C.inPaving = (x, y) => strips.query(x, y).some((s) => distToSegment(x, y, s[0], s[1], s[2], s[3]) < s[4]) || C.paved.some((p) => { const b = (p.b ||= bbox(p.ring)); return x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && (p.test ||= bands([p.ring, ...p.holes]))(x, y); });
+  C.inPaving = (x, y) => strips.query(x, y).some((s) => distToSegment(x, y, s[0], s[1], s[2], s[3]) < s[4]) || pavedAt(x, y).some((p) => { const b = (p.b ||= bbox(p.ring)); return x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && (p.test ||= bands([p.ring, ...p.holes]))(x, y); });
   C.inZone = (x, y) => pointInRing(x, y, CORE) || pointInRing(x, y, COURTS);
 
   const far = 9000;

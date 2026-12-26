@@ -127,6 +127,8 @@ export class SkyVisibility {
     SHARED.uSkyVisRect.value.set(rect.minX, rect.minZ, 1 / sx, 1 / sz);
   }
 
+  get passes() { return [this.acc, this.resolve, this.smooth, this.slice, this.solidMat, this.treeMat]; }
+
   /** Solids: a world-space BufferGeometry. Trees: [{x, z, y, r, k, density}] crowns (centre, radius, height ratio). */
   setOccluders(solids, trees = []) {
     this.scene.clear();

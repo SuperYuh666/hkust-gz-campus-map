@@ -417,6 +417,9 @@ export class Pipeline {
     this.mOut = pass(OUT_FRAG, { tCol: null, uPx: v2(), uSharp: 0 });
   }
 
+  /** Everything that fills a target, for the driver to compile (warm.js). */
+  get passes() { return [this.mAo, this.mBlur, this.mCombine, this.mDown, this.mUp, this.mEye, this.mTone, this.mJoin, this.mOut]; }
+
   /** Size of the picture in pixels. */
   setSize(w, h) {
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
@@ -459,12 +462,11 @@ export class Pipeline {
     this.renderer.render(this.scene, this.cam);
   }
 
-  /** Compile the programs of the scene for the target they will draw into. */
-  async compile(scene, camera) {
-    this.renderer.setRenderTarget(this.moving.main);
-    const done = this.renderer.compileAsync(scene, camera);
+  /** Order the programs of the scene for the target they will draw into. */
+  compile(scene, camera) {
+    this.renderer.setRenderTarget(this.full.main);
+    this.renderer.compile(scene, camera);
     this.renderer.setRenderTarget(null);
-    await done;
   }
 
   /** Something has changed: the average of the still view starts again. `cut`: another view altogether. */
@@ -589,6 +591,6 @@ export class DirectPipeline {
   get converged() { return true; }
   setSize() {}
   restart() {}
-  async compile(scene, camera) { await this.renderer.compileAsync(scene, camera); }
+  compile(scene, camera) { this.renderer.compile(scene, camera); }
   render(scene, camera) { this.renderer.setRenderTarget(null); this.renderer.render(scene, camera); this.info = { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles }; }
 }

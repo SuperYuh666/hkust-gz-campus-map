@@ -75,7 +75,31 @@ export function drawPass(renderer, mat, target, layer = 0) {
   renderer.render(q.scene, q.cam);
 }
 
+const waiting = []; // pictures ordered but not drawn yet
+
+/** Materials the driver has to compile for them. */
+export const waitingMaterials = () => waiting.map((w) => w.mat);
+
+/** Draw what was ordered with bakeTexture. Must have been called before the first picture. */
+export function bakeWaiting(renderer) {
+  const old = renderer.getRenderTarget(), auto = renderer.autoClear, gl = renderer.getContext();
+  renderer.autoClear = false;
+  for (const { mat, rt, layers } of waiting.splice(0)) {
+    for (let i = 0; i < Math.max(1, layers); i++) {
+      if (layers) rt.texture.mipmapsAutoUpdate = i === layers - 1; // build the mip chain once, after the last layer
+      mat.uniforms.uLayer.value = i;
+      drawPass(renderer, mat, rt, i);
+      if (i % 16 === 15) gl.flush(); // in small portions: a graphics driver that is busy too long with one of them gives up
+    }
+    gl.flush();
+    mat.dispose();
+  }
+  renderer.setRenderTarget(old);
+  renderer.autoClear = auto;
+}
+
 /**
+ * Order a picture; it is drawn by bakeWaiting.
  * @param {string} glsl body defining `vec4 texel(vec2 uv)` (and `uniform int uLayer` for arrays)
  * @param {object} o size, layers (0 = plain 2D texture), srgb, aniso, uniforms
  */
@@ -93,18 +117,7 @@ export function bakeTexture(renderer, glsl, { size = 512, height = 0, layers = 0
     fragmentShader: `precision highp float;\nprecision highp int;\nin vec2 vUv;\nlayout(location = 0) out vec4 oCol;\nuniform int uLayer;\n${NOISE_GLSL}\n${glsl}\nvoid main() { oCol = texel(vUv); }`,
     uniforms: { uLayer: { value: 0 }, ...uniforms }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
   });
-  const old = renderer.getRenderTarget(), auto = renderer.autoClear;
-  renderer.autoClear = false;
-  if (layers) {
-    for (let i = 0; i < layers; i++) {
-      rt.texture.mipmapsAutoUpdate = i === layers - 1; // build the mip chain once, after the last layer
-      mat.uniforms.uLayer.value = i;
-      drawPass(renderer, mat, rt, i);
-    }
-  } else drawPass(renderer, mat, rt);
-  renderer.setRenderTarget(old);
-  renderer.autoClear = auto;
-  mat.dispose();
+  waiting.push({ mat, rt, layers });
   return rt.texture;
 }
 

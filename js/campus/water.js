@@ -3,7 +3,7 @@
 // profile are typical values for the tidal creeks here, read off two reference views. Road bridges carry the streets across.
 import { LAYER, BOTTOM, TOP } from '../build/facade.js';
 import { spline, fbm, shift, pathLength } from '../build/shape.js';
-import { bbox, tidyRing, offsetRing, pointInRing, distToSegment, distToRing, SpatialGrid } from '../geo-utils.js';
+import { bbox, tidyRing, offsetRing, pointInRing, distToSegment, distToRing, finder, SpatialGrid } from '../geo-utils.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw, cw } from './campus.js';
 import { GROUND } from './tones.js';
@@ -169,7 +169,7 @@ function deck(C, M, left, right) {
 function bridges(C, P, R) {
   const M = P.M;
   C.decks = [];
-  C.onDeck = (x, y) => C.decks.some((r) => pointInRing(x, y, r));
+  const decksAt = finder(C.decks); C.onDeck = (x, y) => decksAt(x, y).some((r) => pointInRing(x, y, r));
   const gore = offsetRing(ccw([...run('A', GORE.edge), ...run('A', GORE.near).reverse()]), 2.5); // painted area where the two carriageways meet: no parapet there
   for (const [, left, right] of TRACED) deck(C, M, left, right);
   deck(C, M, DECK_WEST.left, DECK_WEST.right);

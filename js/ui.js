@@ -45,6 +45,7 @@ export class UI {
   }
 
   static loadingFailed(err) {
+    document.body.classList.remove('loading');
     $('#loading')?.classList.add('done');
     const box = $('#fallback');
     if (!box) return;
@@ -561,6 +562,7 @@ export class UI {
   doneLoading(stats) {
     UI.loadingProgress(1);
     setTimeout(() => {
+      document.body.classList.remove('loading');
       $('#loading').classList.add('done');
       setTimeout(() => { $('#loading').hidden = true; }, 800);
     }, 180);

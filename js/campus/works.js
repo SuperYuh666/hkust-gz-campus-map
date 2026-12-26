@@ -7,7 +7,7 @@ import { LAYER, BOTTOM, TOP, BACK, along } from '../build/facade.js';
 import { encodeColor } from '../build/mesher.js';
 import { spline, ellipse, shift, fbm, edgeDistance, scatter } from '../build/shape.js';
 import { boulder } from './site.js';
-import { bbox, distToSegment, pointInRing, ringArea, SpatialGrid } from '../geo-utils.js';
+import { bbox, distToSegment, finder, pointInRing, ringArea, SpatialGrid } from '../geo-utils.js';
 import { LANDSCAPE, decodeRing } from '../data/landscape.js';
 import { SOIL_MAP } from '../data/soil-map.js';
 import { TRACK_MAP } from '../data/track-map.js';
@@ -158,7 +158,7 @@ export function worksGround(C, M) {
   for (const [x, y, a, b] of PUDDLES) put([[x - 0.1, y], [x + 0.1, y]], Math.max(a, b) + 0.9);
   // the ground is level along roads and trenches; pits are left out, the land around lies at height 0
   const ponds = PONDS.map(([tone, r, h = 0.17, cut]) => { put([...r, r[0]], 0.6); return { tone, h, ring: ccw(cut ? r : spline(r, { closed: true, step: 1, straight: 1e9 })), b: bbox(r) }; });
-  const cast = CONCRETE.areas.map((r) => ({ ring: r, b: bbox(r) })), level = (x, y) => { if ([...floors, ...ponds, ...cast].some(({ ring, b }) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && pointInRing(x, y, ring))) return 1; let k = 0; for (const e of lines.query(x, y)) { const d = distToSegment(x, y, e.ax, e.ay, e.bx, e.by); if (d < e.R) k = Math.max(k, Math.min(1, (e.R - d) / 2.4)); } return k; };
+  const cast = CONCRETE.areas.map((r) => ({ ring: r, b: bbox(r) })), flatAt = finder([...floors, ...ponds, ...cast]), level = (x, y) => { if (flatAt(x, y).some(({ ring, b }) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && pointInRing(x, y, ring))) return 1; let k = 0; for (const e of lines.query(x, y)) { const d = distToSegment(x, y, e.ax, e.ay, e.bx, e.by); if (d < e.R) k = Math.max(k, Math.min(1, (e.R - d) / 2.4)); } return k; };
   const lie = (C.siteTop = (x, y) => Math.max(-0.01, 0.02 + (1 - level(x, y)) * (0.12 + Math.max(-0.12, net.height(x, y)) + 0.34 * (fbm(x / 4.3, y / 4.3, 3) - 0.4)))); // (never below the ground around)
   const sport = (r) => { const p = r.reduce((s, q) => [s[0] + q[0] / r.length, s[1] + q[1] / r.length], [0, 0]); return SPORT_ZONES.some((z) => pointInRing(p[0], p[1], z)); };
   C.bare = []; const field = trackField();

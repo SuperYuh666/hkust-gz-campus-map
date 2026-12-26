@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LAYER, BOTTOM, along } from '../build/facade.js';
 import { spline, shift, resample, edgeDistance, ellipse, fbm, fray, hatchLines, pathLength, scatter } from '../build/shape.js';
-import { bbox, distToRing, pointInRing } from '../geo-utils.js';
+import { bbox, distToRing, finder, pointInRing } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { boulder } from './site.js';
 import { H, ribbon, stretches } from './ground.js';
@@ -48,14 +48,15 @@ const across = (r) => { const q = LINES.find(([k, w, , [a, b]]) => k === 'inlay'
   for (const q of [...hard, ...soft]) q.b = bbox(q.ring);
 }
 /** Is the place paved by one of these areas (other than `not`)? */
-const inside = (x, y, not) => hard.some((q) => q !== not && q.kind !== 'patch' && x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring) && !q.holes.some((h) => pointInRing(x, y, h)));
+const hardAt = finder(hard), softAt = finder(soft);
+const inside = (x, y, not) => hardAt(x, y).some((q) => q !== not && q.kind !== 'patch' && x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring) && !q.holes.some((h) => pointInRing(x, y, h)));
 export const onYard = (x, y) => inside(x, y, null);
-const WAYS = hard.filter((q) => q.kind === 'pave' || q.kind === 'cycle');
+const waysAt = finder(hard.filter((q) => q.kind === 'pave' || q.kind === 'cycle'));
 /** Is it a pavement or a cycle lane? */
-export const onPavement = (x, y) => WAYS.some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring) && !q.holes.some((h) => pointInRing(x, y, h)));
-const DRIVEN = hard.filter((q) => ['drive', 'tarmac', 'lane', 'road', 'apron'].includes(q.kind));
+export const onPavement = (x, y) => waysAt(x, y).some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring) && !q.holes.some((h) => pointInRing(x, y, h)));
+const drivenAt = finder(hard.filter((q) => ['drive', 'tarmac', 'lane', 'road', 'apron'].includes(q.kind)));
 /** Is it a lane, a drive or the mouth of one in one of the plans? */
-export const onLane = (x, y) => DRIVEN.some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring) && !q.holes.some((h) => pointInRing(x, y, h)));
+export const onLane = (x, y) => drivenAt(x, y).some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring) && !q.holes.some((h) => pointInRing(x, y, h)));
 /** Do two outlines overlap? */
 const meets = (a, b) => {
   if (a.b.minX > b.b.maxX || b.b.minX > a.b.maxX || a.b.minY > b.b.maxY || b.b.minY > a.b.maxY) return false;
@@ -63,7 +64,7 @@ const meets = (a, b) => {
   return a.ring.some((p) => pointInRing(p[0], p[1], b.ring)) || b.ring.some((p) => pointInRing(p[0], p[1], a.ring)) || a.ring.some((p, i) => b.ring.some((r, j) => cross(p, next(a.ring, i), r, next(b.ring, j))));
 };
 /** Is the place planted by one of these areas? */
-export const onBed = (x, y) => soft.some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring));
+export const onBed = (x, y) => softAt(x, y).some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring));
 
 export function yards(C, M) {
   const KIND = kinds();

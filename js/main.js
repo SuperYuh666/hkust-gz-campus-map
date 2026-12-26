@@ -12,8 +12,8 @@ import { WalkControls } from './walk.js';
 import { pointInPolygon, pointInRing, distToRing } from './geo-utils.js';
 import { GroundHalo } from './effects.js';
 import { SHARED, installChunks } from './render/chunks.js';
-import { bakeNoise } from './render/bake.js';
-import { bakeLamps } from './render/lamps.js';
+import { bakeNoise, bakeWaiting } from './render/bake.js';
+import { bakeLamps, lampPasses } from './render/lamps.js';
 import { Blades } from './render/blades.js';
 import { Pipeline, DirectPipeline } from './render/pipeline.js';
 import { SkyLighting } from './render/sky.js';
@@ -21,6 +21,7 @@ import { SkyVisibility } from './render/skyvis.js';
 import { Relief } from './render/relief.js';
 import { RoomLight } from './render/room.js';
 import { CampusSun } from './render/sun.js';
+import { WarmUp } from './render/warm.js';
 import { keptView, watchContext } from './render/context.js';
 
 const DEFAULT_VIEW = { target: new THREE.Vector3(175, 0, 105), position: new THREE.Vector3(-305, 760, 935) };
@@ -38,6 +39,7 @@ const QUALITY = {
 };
 const FINE = 0.25; // while the view moves, what is narrower than this share of a pixel is left out
 const SKY_RECT = { minX: -420, minZ: -480, maxX: 680, maxZ: 660 }; // world metres covered by the sky-visibility volume: the campus
+const pause = () => new Promise((r) => setTimeout(r, 8));
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
 class CampusApp {
@@ -99,15 +101,26 @@ class CampusApp {
 
   async init(progress) {
     this.builder = new Campus(this.scene, GEO, FEATURES, CATEGORIES, { detail: this.quality.detail });
-    await this.builder.build(STAGES, (f, text) => progress(0.06 + f * 0.8, text));
+    this.skyVis = new SkyVisibility(this.renderer, SKY_RECT, this.quality.detail ? { cell: 2, dirs: 96 } : { cell: 2.6, dirs: 64, depthSize: 1024 });
+    const full = this.pipe instanceof Pipeline;
+    if (this.quality.relief && full) this.relief = new Relief(this.renderer, SKY_RECT, { size: this.quality.relief });
+    this.reliefDirty = true; this.lastRelief = -1e9;
+    const warm = full && new WarmUp(this.renderer, this.scene, this.camera, this.pipe, {
+      mats: this.builder.mats, sun: this.sun, sky: this.lighting.skyGroup.children, envSize: this.lighting.envSize,
+      passes: [...this.pipe.passes, ...this.skyVis.passes, ...(this.relief?.passes || []), ...lampPasses()],
+    });
+    const light = () => this.lighting.update(performance.now(), true), warmed = () => !warm || warm.tick(light, (set) => this.rehearse(set));
+    await this.builder.build(STAGES, (f, text) => progress(0.06 + f * 0.8, text), warmed);
     const t0 = performance.now();
     this.builder.flushAll();
     this.occluders = this.builder.occluder.geometry();
-    this.skyVis = new SkyVisibility(this.renderer, SKY_RECT, this.quality.detail ? { cell: 2, dirs: 96 } : { cell: 2.6, dirs: 64, depthSize: 1024 });
+    this.buildMs = Math.round(this.builder.computeMs + performance.now() - t0); // pure generation time, without progress frames
+    progress(0.9, '编译着色器');
+    while (!warmed()) await pause();
+    bakeWaiting(this.renderer); light(); // if there was nothing to warm up
+    this.pipe.compile(this.scene, this.camera); // what the stand-ins did not cover: little of it is seen at once
     this.bakeSky(true);
     bakeLamps(this.renderer, this.builder.lampSpots);
-    if (this.quality.relief && this.pipe instanceof Pipeline) this.relief = new Relief(this.renderer, SKY_RECT, { size: this.quality.relief });
-    this.reliefDirty = true; this.lastRelief = -1e9;
     const { hall } = this.builder;
     if (hall && this.pipe instanceof Pipeline) {
       this.room = new RoomLight(this.renderer, hall, this.quality.room);
@@ -118,7 +131,6 @@ class CampusApp {
     }
     this.fine = 0; // what is left out while the view moves
     if (this.quality.blades) this.blades = new Blades(this.renderer, this.scene);
-    this.buildMs = Math.round(this.builder.computeMs + performance.now() - t0); // pure generation time, without progress frames
 
     this.labels = new LabelManager(this.host, this.camera, FEATURES, CATEGORIES, this.builder.anchors, {
       onClick: (key) => this.select(key, { fly: true }),
@@ -150,9 +162,9 @@ class CampusApp {
     window.addEventListener('resize', () => this.onResize());
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.invalidate(300); });
 
-    progress(0.92, '编译着色器');
     this.prepareView();
-    try { await this.pipe.compile(this.scene, this.camera); } catch { /* older drivers: compile on first frame */ }
+    this.pipe.compile(this.scene, this.camera); // marks and blades of grass
+    while (!warm && this.renderer.info.programs.some((p) => !p.isReady())) await pause();
     progress(1, '准备就绪');
 
     this.last = performance.now();
@@ -175,6 +187,16 @@ class CampusApp {
       const k = this.keyFromHash();
       if (k && k !== this.selected) this.select(k, { fly: true });
     });
+  }
+
+  /** Draw stand-ins of everything once, as a frame of the campus will be drawn (warm.js). */
+  rehearse(set) {
+    const { shadow } = this.sun, { onMap } = shadow;
+    shadow.onMap = null; shadow.plan(this.camera, { all: true, still: true }); this.renderer.shadowMap.needsUpdate = true;
+    this.pipe.render(set, this.camera);
+    this.relief?.bake(set);
+    shadow.onMap = onMap; this.shadowDirty = true;
+    this.pipe.restart({ cut: true });
   }
 
   /** One light: the sun (at night the moon). The sky lights everything else through the environment map. */

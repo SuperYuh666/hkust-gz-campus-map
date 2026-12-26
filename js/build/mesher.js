@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { LAYER } from '../materials/surfaces.js';
 import { divide } from './divide.js';
+import { SpatialGrid } from '../geo-utils.js';
 
 const tmpColor = new THREE.Color();
 const colorCache = new Map();
@@ -396,9 +397,11 @@ export class Mesher {
     const X = ring.map((p) => p[0]), Y = ring.map((p) => p[1]), x0 = Math.min(...X) - step * 0.51, y0 = Math.min(...Y) - step * 0.51;
     const nx = Math.ceil((Math.max(...X) - x0) / step) + 1, ny = Math.ceil((Math.max(...Y) - y0) / step) + 1, id = new Int32Array(nx * ny).fill(-1), inside = new Uint8Array(nx * ny);
     const pal = tones?.map(encodeColor), rings = [ring, ...holes], base = [this.cr, this.cg, this.cb, this.cl];
+    const edges = new SpatialGrid(step * 3), R = step * 1.45; // a point of the net asks only the edges beside it
+    for (const q of rings) for (let i = 0, n = q.length; i < n; i++) { const [ax, ay] = q[i], [bx, by] = q[(i + 1) % n]; edges.insertBox(Math.min(ax, bx) - R, Math.min(ay, by) - R, Math.max(ax, bx) + R, Math.max(ay, by) + R, [ax, ay, bx - ax, by - ay]); }
     const near = (x, y) => {
       let b = step * step * 2.1, r = null;
-      for (const q of rings) for (let i = 0, n = q.length; i < n; i++) { const [ax, ay] = q[i], [bx, by] = q[(i + 1) % n], dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), px = ax + dx * t, py = ay + dy * t, d = (px - x) ** 2 + (py - y) ** 2; if (d < b) { b = d; r = [px, py]; } }
+      for (const [ax, ay, dx, dy] of edges.query(x, y)) { const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), px = ax + dx * t, py = ay + dy * t, d = (px - x) ** 2 + (py - y) ** 2; if (d < b) { b = d; r = [px, py]; } }
       return r;
     };
     const flip = new Uint8Array(nx * ny);

@@ -18,7 +18,8 @@ import { Lettering } from '../build/letters.js';
 
 export const ccw = (r) => (ringArea(r) < 0 ? r.slice().reverse() : r);
 export const cw = (r) => (ringArea(r) > 0 ? r.slice().reverse() : r);
-const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+/** Let the page show itself; but do not wait for it while the graphics driver is busy (render/warm.js). */
+const nextFrame = () => new Promise((r) => { const late = setTimeout(r, 24); requestAnimationFrame(() => { clearTimeout(late); setTimeout(r, 0); }); });
 
 export class Campus {
   constructor(scene, GEO, FEATURES, CATEGORIES, { detail = 1 } = {}) {
@@ -47,6 +48,7 @@ export class Campus {
     this.views = new Map();
     this.cutaway = []; // hidden while an interior is shown cut open
     this.cutOnly = []; // visible only then
+    this.mats = { surface: surfaceMaterial(), glass: glassMaterial(), clear: clearMaterial() }; // one set for the whole campus
     this.cutMaterial = new THREE.MeshBasicMaterial({ color: '#a7adb1', fog: false }); // faces of the cut: an even tone in any light, as in an architect's section
     this.cutawayOn = false;
     this.tickers = []; // functions called every drawn frame
@@ -84,7 +86,7 @@ export class Campus {
 
   /** Turn the writers of a part into meshes and add them to the scene. */
   flush(p) {
-    const mats = (this.mats ||= { surface: surfaceMaterial(), glass: glassMaterial(), clear: clearMaterial() }); // one set for the whole campus
+    const { mats } = this;
     for (const [w, mat] of [[p.M, mats.surface], [p.G, mats.glass], [p.T, mats.clear]]) {
       if (w.empty) continue;
       for (const m of w.meshes(mat, { cast: w !== p.T && p.cast !== false, name: `${p.key || 'site'}${p.slot ? `:${p.slot}` : ''}` })) {
@@ -219,14 +221,13 @@ export class Campus {
 
   animate(t) { for (const fn of this.tickers) fn(t); }
 
-  /** Run the build stages, giving the browser a frame between them. `stages`: [[label, fn], …] */
-  async build(stages, progress) {
+  /** Run the build stages, giving the browser a frame now and then. `stages`: [[label, fn], …], `between`: called at these pauses. */
+  async build(stages, progress, between = null) {
     this.stageMs = {};
-    let total = 0;
+    let total = 0, shown = -1e9;
     for (let i = 0; i < stages.length; i++) {
       const [text, fn] = stages[i];
-      progress?.(i / stages.length, text);
-      await nextFrame();
+      if (performance.now() - shown > 50) { progress?.(i / stages.length, text); await nextFrame(); between?.(); shown = performance.now(); } // most stages are far shorter than a frame
       const t = performance.now();
       fn(this);
       const ms = performance.now() - t;
