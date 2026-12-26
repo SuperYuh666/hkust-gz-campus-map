@@ -77,19 +77,15 @@ export class Campus {
     return p;
   }
 
-  materialsFor(key) {
-    this._mats ||= new Map();
-    if (!this._mats.has(key)) this._mats.set(key, { surface: surfaceMaterial(), glass: glassMaterial(), clear: clearMaterial() });
-    return this._mats.get(key);
-  }
 
   /** Turn the writers of a part into meshes and add them to the scene. */
   flush(p) {
-    const mats = this.materialsFor(p.key);
+    const mats = (this.mats ||= { surface: surfaceMaterial(), glass: glassMaterial(), clear: clearMaterial() }); // one set for the whole campus
     for (const [w, mat] of [[p.M, mats.surface], [p.G, mats.glass], [p.T, mats.clear]]) {
       if (w.empty) continue;
       for (const m of w.meshes(mat, { cast: w !== p.T && p.cast !== false, name: `${p.key || 'site'}${p.slot ? `:${p.slot}` : ''}` })) {
         this.groups[p.group].add(m);
+        if (p.group === 'ground') m.renderOrder = 1; // after what stands on it: hidden ground costs nothing
         p.meshes.push(m); this.pieces.push(m);
         if (p.key) this.register(p.key, m, { bounds: p.bounds !== false });
       }
@@ -182,6 +178,19 @@ export class Campus {
   }
 
   // ------------------------------------------------------------------ hooks used by the app
+  /** Let a feature glow in `color`, or take its usual materials again (null). `slot`: features that glow at the same time need different ones. */
+  highlight(key, color, slot = 0) {
+    this._glow ||= new Map(); // slot and usual material -> the one that glows
+    for (const o of this.featureObjects.get(key) || []) {
+      const d = o.userData, usual = (d.usual ||= d.dress || o.material), id = `${slot}|${usual.uuid}`;
+      if (!usual.userData.again) continue;
+      let m = usual;
+      if (color) { m = this._glow.get(id); if (!m) this._glow.set(id, (m = usual.userData.again())); m.userData.highlight.value.copy(color); }
+      if (!d.dress || o.material === d.dress) o.material = m;
+      if (d.dress) d.dress = m; // hidden at the moment (setCutaway)
+    }
+  }
+
   setNight(windows, lamps) {
     SHARED.uNight.value = windows;
     SHARED.uLamps.value = lamps;

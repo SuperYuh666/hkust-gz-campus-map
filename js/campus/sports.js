@@ -173,7 +173,6 @@ function athletics(C) {
     const box = (d, w) => K.rect(Math.min(e * PL, e * (PL - d)), Math.max(e * PL, e * (PL - d)), -w, w);
     box(16.5, 20.16); box(5.5, 9.16); K.arc(e * (PL - 11), 0, 9.15, e < 0 ? -53 : 127, e < 0 ? 53 : 233).disc(LAYER.PLAIN, chalk, e * (PL - 11), 0, 0.16, 0.036);
     for (const t of [-1, 1]) K.arc(e * PL, t * PW, 1, e < 0 ? (t < 0 ? 0 : -90) : t < 0 ? 90 : 180, e < 0 ? (t < 0 ? 90 : 0) : t < 0 ? 180 : 270);
-    goal(P, K, e * (PL + 0.05), 0, e, 7.32, 2.44, 2.1);
   }
   { // small pitch across the southern half
     const [a, b, m, w] = FIELD.cross; K.ink('#b3c2ae', 0.08, 0.033).bar(a, -w, a, w).bar(a, 0, b, 0).arc(m, 0, 6.05, 0, 360).disc(LAYER.PLAIN, '#b3c2ae', m, 0, 0.12, 0.033);
@@ -193,6 +192,7 @@ function athletics(C) {
   const east = ([a, b]) => { const r = 48.2 + 2.75 * step01(0.88, 0.99, b); return field(L + (a - L) * r, b * r); };
   const F0 = [...ellipse(L, 0, 1, 1, 0, 20, -59, 40).map(east), field(78.5, 31.3), field(80.7, 35), field(68.7, 45.2), ...ellipse(L, 0, 1, 1, 0, 6, 64, 90).map(east), ...FLAGS.fence, ...ellipse(-L, 0, 1, 1, 0, 26, 90, 254).map(([a, b]) => field(-L + (a + L) * (49.6 + 1.35 * step01(0.6, 0.98, b)), b * (49.6 + 1.35 * step01(0.6, 0.98, b))))];
   meshFence(null, P, F0, 0, { h: 2.1, closed: false, tone: '#2b3a38', opacity: 150, post: '#66737a' });
+  for (const e of [-1, 1]) goal(P, K, e * (PL + 0.05), 0, e, 7.32, 2.44, 2.1); // after the fence: seen from the field the nets hang in front of it
   flags(C, P, TEAL, h);
   for (const [x, y] of MASTS) mast(C, x, y);
   C.solid(key, oval(W, 20), -0.05, 0.16, { walk: false, sky: false });

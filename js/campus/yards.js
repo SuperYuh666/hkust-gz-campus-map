@@ -75,7 +75,7 @@ export function yards(C, M) {
     if (q.kind !== 'patch') C.paved.push({ ring: q.ring, holes: q.holes, b: q.b, park: q.park, open: q.park }); // no crown covers these paths
     if (!edge) continue;
     M.use(LAYER.CONCRETE, edge);
-    for (const r of [q.ring, ...q.holes]) for (const s of stretches([...r, r[0]], (p) => inside(p[0] + p[3] * 0.4, p[1] - p[2] * 0.4, q) || C.nearRoad(p[0], p[1], 0.3) || S.BARE_EDGES.some((r) => pointInRing(p[0], p[1], r)) || ((!!q.court || !!kerb) && onBed(p[0] + p[3] * 0.3, p[1] - p[2] * 0.3)), 0.7)) if (!s.k && s.line.length > 1) M.sweep(s.line, [[0.15, H.base - 0.01], [0.15, kerb || z + 0.018], [0, kerb || z + 0.018], [0, z - 0.01]], { caps: true });
+    for (const r of [q.ring, ...q.holes]) for (const s of stretches([...r, r[0]], (p) => inside(p[0] + p[3] * 0.4, p[1] - p[2] * 0.4, q) || C.nearRoad(p[0], p[1], 0.3) || S.BARE_EDGES.some((r) => pointInRing(p[0], p[1], r)) || ((!!q.court || !!kerb) && onBed(p[0] + p[3] * 0.3, p[1] - p[2] * 0.3)), 0.7)) if (!s.k && s.line.length > 1) M.sweep(s.line, [[0.15, H.base - 0.01], [0.15, kerb || z + 0.018], [0, kerb || z + 0.018], [0, z - 0.01]], { caps: true, tol: 0.008 });
   }
   const patches = hard.filter((q) => q.kind === 'patch');
   for (const [i, { a, b }] of Object.entries(LANES)) { // joints: 体育南路 has a few broad dark ones
@@ -107,7 +107,7 @@ function planted(C, M) {
       continue;
     }
     if (kind === 'sward') M.use(LAYER.GRASS, tint).sweep(r, [[0.25, H.base], [0, H.lawn]], { closed: true, smooth: true });
-    else M.use(LAYER.CONCRETE, court ? '#aeaba4' : '#c9c7c0').sweep(r, [[e, H.base], [e, H.kerb], [0, H.kerb], [0, H.lawn - 0.01]], { closed: true });
+    else M.use(LAYER.CONCRETE, court ? '#aeaba4' : '#c9c7c0').sweep(r, [[e, H.base], [e, H.kerb], [0, H.kerb], [0, H.lawn - 0.01]], { closed: true, tol: 0.008 });
     if (kind === 'lawn' || kind === 'sward' || kind === 'plot') { M.use(LAYER.GRASS, tint).cap(r, [], H.lawn); for (const [x, y] of scatter(r, 14, () => M.rand(), { gap: 1.2, margin: 0.4 })) C.tufts.push([x, y, H.lawn - 0.04, 0.24 + 0.2 * M.rand(), 3, false, 0.16 + 0.14 * M.rand(), t]); continue; }
     const rim = edgeDistance([r], 0.5), deep = `#${t.clone().multiplyScalar(0.55).getHexString()}`; // low growth that closes the ground, bushes standing in it
     M.use(LAYER.SHRUB, tint).terrain(r, 0.8, (x, y) => H.lawn - 0.03 + 0.34 * Math.sqrt(rim(x, y) / 0.5) * (0.25 + 1.2 * fbm(x / 1.7, y / 1.7, 2)), { tones: [deep, tint], tint: (x, y) => 1.5 * fbm(x / 2.3 + 3, y / 2.3, 3) - 0.25 });

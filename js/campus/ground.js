@@ -61,7 +61,7 @@ export function walkLine(line, step, start = 0) {
 }
 export const lineLength = (l) => l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0);
 
-export const ribbon = (M, line, w, h, closed = false) => M.sweep(line, [[w / 2, h], [-w / 2, h]], { closed, smooth: true });
+export const ribbon = (M, line, w, h, closed = false) => M.sweep(line, [[w / 2, h], [-w / 2, h]], { closed, smooth: true, tol: 0.006 });
 
 const centre = (r) => { let x = 0, y = 0; for (const p of r) { x += p[0]; y += p[1]; } return [x / r.length, y / r.length]; };
 const TURF = new THREE.Color(GROUND.turf);
@@ -205,7 +205,7 @@ function roads(C, M) {
     if (traced) M.use(LAYER.ASPHALT, tint).tiles(ring, holes, H.road, 3, asphalt(tint)); else M.use(LAYER.ASPHALT, tint).cap(ring, holes, H.road);
     M.use(LAYER.CONCRETE, kerb);
     const edge = [[0.16, H.base], [0.16, H.kerb], [0, H.kerb], [0, H.road - 0.01]], flush = edge.map(([t, h]) => [t, Math.min(h, H.road + 0.006)]);
-    for (const r of [ring, ...holes]) { const runs = kerbs(r); if (runs) for (const q of runs) M.sweep(q.l, q.k ? flush : edge, { caps: true }); else M.sweep(r, edge, { closed: true }); }
+    for (const r of [ring, ...holes]) { const runs = kerbs(r); if (runs) for (const q of runs) M.sweep(q.l, q.k ? flush : edge, { caps: true, tol: 0.008 }); else M.sweep(r, edge, { closed: true, tol: 0.008 }); }
   };
   for (const [list, tint, kerb] of [[LANDSCAPE.roads, GROUND.asphalt, '#dcdad5'], [LANDSCAPE.city, GROUND.street, '#c6c4bd']]) for (const [o, ...hs] of list) outline(ccw(decodeRing(o)), hs.map((h) => cw(decodeRing(h))), tint, kerb, list === LANDSCAPE.roads);
   for (const [tint, r, ...hs] of ROADS) { outline(ccw(r), hs.map((h) => cw(h)), tint, '#dcdad5'); C.paved.push({ ring: r, holes: hs }); }
@@ -227,7 +227,6 @@ function roads(C, M) {
     return null;
   };
   C.nearRoad = (x, y, pad, except = null) => nearOther(x, y, except, pad) || (!except && C.onRoad(x, y));
-  const dash = (x, y, ux, uy, l, w, tint) => { M.use(LAYER.PLAIN, tint).at(x, y, ux, uy, 0); M.quad([-l / 2, H.mark, w / 2], [l / 2, H.mark, w / 2], [l / 2, H.mark, -w / 2], [-l / 2, H.mark, -w / 2]); };
   const zebra = (p, w) => {
     M.use(LAYER.PLAIN, '#e6e6e0').at(p[0], p[1], p[2], p[3], 0);
     for (let t = -w / 2 + 0.5; t < w / 2 - 0.3; t += 0.95) M.quad([-1.7, H.mark, t + 0.45], [1.7, H.mark, t + 0.45], [1.7, H.mark, t], [-1.7, H.mark, t]);
@@ -237,13 +236,17 @@ function roads(C, M) {
     if (w < 7.5 || r.hw === 'footway' || isAvenue(L) || L.i === 35 || L.i === 54 || PLANNED.has(L.i)) continue; // the granite street carries no paint
     const oneway = r.oneway === 'yes', pts = walkLine(line, 1, 0.5);
     const free = pts.map((p) => !nearOther(p[0], p[1], L, 2.5, true) && Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.y) > 45 && (UNTRACED[L.i]?.(p[0]) ?? true) && (PAINTED[L.i]?.(p[1]) ?? true));
-    // edge lines and centre line
-    for (let k = 0; k < pts.length; k++) {
-      if (!free[k]) continue;
-      const p = pts[k], own = (d) => r.inCampus || !C.onRoad(p[0] + p[3] * d, p[1] - p[2] * d); // the traced roads have their own paint
-      if (k % 6 < 2 && w >= 8 && own(0)) dash(p[0], p[1], p[2], p[3], 1.02, 0.13, oneway || (w < 10 && !r.inCampus) ? '#e4e4de' : '#d8b45c');
-      for (const s of [-1, 1]) if (own(s * (w / 2 - 0.35))) dash(p[0] + p[3] * s * (w / 2 - 0.35), p[1] - p[2] * s * (w / 2 - 0.35), p[2], p[3], 1.02, 0.11, '#dadad4');
-    }
+    // edge lines and centre line; what is painted without a break is one piece
+    const own = (p, d) => r.inCampus || !C.onRoad(p[0] + p[3] * d, p[1] - p[2] * d); // the traced roads have their own paint
+    const stripe = (d, wide, tint, on = () => true) => {
+      const at = (p, e) => [p[0] + p[3] * d + p[2] * e, p[1] - p[2] * d + p[3] * e]; let run = [], end = null; M.use(LAYER.PLAIN, tint);
+      for (let k = 0; k <= pts.length; k++) {
+        const p = pts[k];
+        if (p && free[k] && on(k) && own(p, d)) { run.push(at(p, run.length ? 0 : -0.51)); end = p; } else if (run.length) { run.push(at(end, 0.51)); ribbon(M, run, wide, H.mark); run = []; }
+      }
+    };
+    if (w >= 8) stripe(0, 0.13, oneway || (w < 10 && !r.inCampus) ? '#e4e4de' : '#d8b45c', (k) => k % 6 < 2);
+    for (const s of [-1, 1]) stripe(s * (w / 2 - 0.35), 0.11, '#dadad4');
     // a crossing where a wide road meets another one
     if (r.inCampus && w >= 8.5) {
       let last = -1e9;

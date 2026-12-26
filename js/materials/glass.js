@@ -7,7 +7,7 @@
 // Texture coordinates are metres along the façade and metres above the building's base; the `aRoom` attribute
 // holds room width (dm), storey height (5 cm), room depth (dm) and kind + 16 × seed.
 import * as THREE from 'three';
-import { SHARED, OUT_DECL, campusLit } from '../render/chunks.js';
+import { SHARED, OUT_DECL, campusLit, glow } from '../render/chunks.js';
 
 const GLOSS_OVER = /* glsl */`
   {
@@ -160,9 +160,7 @@ const ROOMS = /* glsl */`
 `;
 
 export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0.05 } = {}) {
-  const m = new THREE.MeshStandardMaterial({ side, roughness, metalness: 0, color: '#ffffff' });
-  const hl = { value: new THREE.Color(0, 0, 0) };
-  m.userData.highlight = hl;
+  const m = new THREE.MeshStandardMaterial({ side, roughness, metalness: 0, color: '#ffffff' }), hl = glow(m, () => glassMaterial({ side, f0, roughness }));
   m.defines = { GLASS_F0: f0.toFixed(3) };
   campusLit(m, {
     key: `glass-${f0}`,
@@ -188,9 +186,8 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0
  * and screens. `coated`: the front of a hall, blue-grey and mirroring from outside, hardly tinted from inside. `interior`: glass inside the hall.
  */
 export function clearMaterial({ coated = false, interior = false } = {}) {
-  const m = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, color: '#ffffff', premultipliedAlpha: coated || interior });
-  const hl = { value: new THREE.Color(0, 0, 0) };
-  m.userData.highlight = hl;
+  // both faces in one go: three.js would otherwise draw every pane twice and look for its program again each time
+  const m = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.06, metalness: 0, opacity: 0.2, color: '#ffffff', premultipliedAlpha: coated || interior }), hl = glow(m, () => clearMaterial({ coated, interior }));
   campusLit(m, {
     key: coated ? 'window' : interior ? 'clear-in' : 'clear',
     lamps: false, interior, window: coated, relief: coated,

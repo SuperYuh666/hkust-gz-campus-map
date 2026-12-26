@@ -3,7 +3,7 @@
 // The mirror image goes to the second colour target (alpha 0 marks water there), so that the pipeline can put the
 // banks, trees and buildings seen on the screen into it.
 import * as THREE from 'three';
-import { SHARED, campusLit } from '../render/chunks.js';
+import { SHARED, campusLit, glow } from '../render/chunks.js';
 
 export const RIPPLE_GLSL = /* glsl */`
 // world-space normal of rippled water; p: metres, dist: distance from the eye, k: strength and scale
@@ -24,8 +24,7 @@ vec3 rippleNormal(sampler2D noise, vec2 p, float dist, vec2 k) {
 
 export function waterMaterial({ color = '#33493c', deep = '#1d2f29', ripple = 1, scale = 1 } = {}) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.055, metalness: 0 });
-  const hl = { value: new THREE.Color(0, 0, 0) }, dp = { value: new THREE.Color(deep) }, rp = { value: new THREE.Vector2(ripple, scale) };
-  m.userData.highlight = hl;
+  const hl = glow(m, () => waterMaterial({ color, deep, ripple, scale })), dp = { value: new THREE.Color(deep) }, rp = { value: new THREE.Vector2(ripple, scale) };
   campusLit(m, {
     key: 'water', visOffset: 1.2, mirror: true,
     patch(shader) {

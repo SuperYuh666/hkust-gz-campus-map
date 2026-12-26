@@ -5,7 +5,7 @@
 // A whole building is therefore a single mesh and a single draw call, whatever it is made of.
 import * as THREE from 'three';
 import { bakeTexture } from '../render/bake.js';
-import { SHARED, campusLit } from '../render/chunks.js';
+import { SHARED, campusLit, glow } from '../render/chunks.js';
 
 // tile: size of one repeat in metres · rough: multiplier · metal · bump: normal strength · macro: large-scale brightness variation ·
 // streak: run-off marks on walls · dry: hue variation · hex: laid in hexagons that each show another part of the pattern, turned by up
@@ -551,11 +551,9 @@ const CAVITY = /* glsl */`
     reflectedLight.directDiffuse *= m; reflectedLight.directSpecular *= m;
   }`;
 
-/** Every caller gets its own highlight colour but shares one compiled program. */
+/** Every material made here has its own highlight colour, all share one compiled program. */
 export function surfaceMaterial({ side = THREE.FrontSide, emissive = null, interior = false } = {}) {
-  const m = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 1 });
-  const hl = { value: new THREE.Color(0, 0, 0) };
-  m.userData.highlight = hl;
+  const m = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 1 }), hl = glow(m, () => surfaceMaterial({ side, emissive, interior }));
   if (emissive) m.emissive.set(emissive);
   campusLit(m, {
     key: interior ? 'surface-in' : 'surface', interior,

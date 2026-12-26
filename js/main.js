@@ -260,12 +260,8 @@ class CampusApp {
   }
 
   highlight(key, level) {
-    const objs = this.builder.featureObjects.get(key);
-    if (!objs) return;
-    const f = featureByKey.get(key);
-    const color = new THREE.Color(CATEGORIES[f?.cat]?.color || '#ffcc00');
-    const k = (level === 2 ? 0.15 : level === 1 ? 0.11 : 0) / Math.max(0.4, this.pipe.exposure);
-    for (const o of objs) (o.userData.dress || o.material)?.userData.highlight?.value.copy(color).multiplyScalar(k);
+    const f = featureByKey.get(key), k = [0, 0.11, 0.15][level] / Math.max(0.4, this.pipe.exposure);
+    this.builder.highlight(key, level ? new THREE.Color(CATEGORIES[f?.cat]?.color || '#ffcc00').multiplyScalar(k) : null, level);
   }
 
   select(key, { fly = false, instant = false } = {}) {

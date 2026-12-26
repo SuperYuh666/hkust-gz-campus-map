@@ -167,7 +167,7 @@ export function buildHighBay(C) {
   const solidH = [...arcTL, ...arcBL, ...back, [va1, vb0]], solid = PH(solidH), frontRail = PH([[va1, vb1], [va0 + vr, vb1]]), CURB = Z2 + 0.24;
   slab(I.use(LAYER.PLASTER, TURQ), solid, -0.05, 0.12, UNDER - 0.04, CURB, true); slab(I.use(LAYER.PLASTER, WHITE), frontRail, -0.05, 0.12, UNDER - 0.04, Z2 + 0.1, true); I.walls(slabRing, UNDER, Z2 - 0.02);
   // railings: panels of woven wire in steel frames along the gallery and the stair, glass along the front
-  const wire = netTexture(6, 3.2, true), netMat = (map, color, opacity) => campusLit(new THREE.MeshStandardMaterial({ map, color, transparent: true, opacity, alphaTest: 0.02, depthWrite: false, side: THREE.DoubleSide, roughness: 0.5 }), { key: 'hall', interior: true, lamps: false });
+  const wire = netTexture(6, 3.2, true), netMat = (map, color, opacity) => campusLit(new THREE.MeshStandardMaterial({ map, color, transparent: true, opacity, alphaTest: 0.02, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.5 }), { key: 'hall', interior: true, lamps: false });
   const beside = (d) => solid.map((p, i) => { const q = solid[Math.min(i + 1, solid.length - 1)], r = solid[Math.max(0, i - 1)], l = Math.hypot(q[0] - r[0], q[1] - r[1]); return [p[0] + ((q[1] - r[1]) / l) * d, p[1] - ((q[0] - r[0]) / l) * d]; });
   I.use(LAYER.POWDER, TURQ); slab(I, solid, 0.015, 0.065, Z2 + 1.1, Z2 + 1.14, true); slab(I, solid, 0.025, 0.055, CURB + 0.07, CURB + 0.095, true); slab(I, solid, 0.025, 0.055, Z2 + 0.98, Z2 + 1.0, true);
   for (const p of along(solid, 1.15)) I.at(p[0], p[1], p[2], p[3], 0).box(-0.02, 0.02, CURB, Z2 + 1.1, 0.02, 0.06, TOP | BOTTOM);

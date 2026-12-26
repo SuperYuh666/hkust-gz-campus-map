@@ -5,25 +5,33 @@
 // beyond RANGE, where the painted grass of the ground takes over. Because the picture comes from the ground itself,
 // blades grow wherever grass is the topmost surface and nowhere else: not on paths, kerbs, covers or under pots.
 import * as THREE from 'three';
-import { probeMaterial } from '../materials/surfaces.js';
+import { LAYER, probeMaterial } from '../materials/surfaces.js';
 import { SHARED, campusLit } from './chunks.js';
 
 const RANGE = 30, TILE = 2.5, WINDOW = 76, SIZE = 760; // metres, metres, metres, pixels
 const PROBE = 7; // layer of the meshes that take part in the picture of the ground
-// nearest distance, blades per m², points along each side of a blade, distances between which they thin out, share left at the end
-const RINGS = [
-  { from: 0, per: 5200, rows: 3, thin: [1.6, 4, 0.48] },
-  { from: 4, per: 2500, rows: 2, thin: [4, 9, 0.4] },
-  { from: 9, per: 1000, rows: 2, thin: [9, 16, 0.4] },
-  { from: 16, per: 400, rows: 2, thin: [16, RANGE, 0.4] },
-];
+const DENSE = 5200, THIN = [[1.6, 1], [4, 0.48], [9, 0.19], [16, 0.077], [RANGE, 0.031]]; // blades per m² close to the eye; the share of them that stands at each distance
+const BENT = 2.6; // up to this distance a blade is drawn with a bend, further out it is one triangle
+const SHARES = [1, 0.8, 0.62, 0.48, 0.34, 0.24, 0.17, 0.12, 0.077, 0.05]; // a tile is drawn with the smallest of these that is enough for it
+const FIELD = 640; // tiles along each side of the ground whose heights are known
+const shareAt = (d) => { let i = 1; while (i < THIN.length - 1 && d > THIN[i][0]) i++; const [a, x] = THIN[i - 1], [b, y] = THIN[i]; return x + (y - x) * Math.min(1, Math.max(0, (d - a) / (b - a))); };
 
-/** Blades of one tile, in mixed order so that any first part of them covers it evenly. position: root across the tile and place along the blade (y); aBlade: side, rank, two random numbers. */
-function tile({ per, rows }) {
+/** Place number i (0 … 1, 0 … 1) of a row of places every beginning of which is spread evenly and yet shows no pattern: B. Burley, "Practical Hash-based Owen Scrambling", JCGT 2020. */
+function place(i) {
+  let r = 0; for (let j = i, u = 1; j; j >>>= 1, u ^= u << 1) if (j & 1) r ^= u;
+  return [i + 4211, r + 90217].map((x) => {
+    for (const k of [0x6c50b47c, 0xb82f1e52, 0xc7afe638, 0x8d22f6e6]) x ^= Math.imul(x, k);
+    for (const [m, s] of [[0x55555555, 1], [0x33333333, 2], [0x0f0f0f0f, 4], [0x00ff00ff, 8]]) x = ((x >>> s) & m) | ((x & m) << s); // back to front
+    return (((x >>> 16) | (x << 16)) >>> 0) / 2 ** 32;
+  });
+}
+
+/** Blades of one tile: any first part of them covers it evenly. position: root across the tile and place along the blade (y); aBlade: side, rank, two random numbers. */
+function tile(per, rows) {
   const n = Math.round(per * TILE * TILE), nv = rows * 2 - 1, pos = new Float32Array(n * nv * 3), ab = new Float32Array(n * nv * 4), idx = new Uint32Array(n * (nv - 2) * 3);
-  let s = 4211; const rand = () => (s = (s * 16807) % 2147483647) / 2147483647, q = Math.ceil(Math.sqrt(n)), step = TILE / q;
+  let s = 4211; const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0, k = 0; i < n; i++) {
-    const c = Math.floor((((i * 7919) % n) * q * q) / n), x = ((c % q) + rand()) * step, z = (Math.floor(c / q) + rand()) * step, a = [rand(), rand(), rand()];
+    const [x, z] = place(i).map((q) => q * TILE), a = [(i + 0.5) / n, rand(), rand()];
     for (let v = 0; v < nv; v++) {
       const last = v === nv - 1, p = i * nv + v;
       pos.set([x, last ? 1 : Math.floor(v / 2) / (rows - 1), z], p * 3);
@@ -31,9 +39,14 @@ function tile({ per, rows }) {
       if (v < nv - 2) { idx.set(v % 2 ? [p + 1, p, p + 2] : [p, p + 1, p + 2], k); k += 3; }
     }
   }
+  return { position: new THREE.BufferAttribute(pos, 3), blade: new THREE.BufferAttribute(ab, 4), index: new THREE.BufferAttribute(idx, 1), n, each: (nv - 2) * 3 };
+}
+
+/** The same blades for all tiles that get this share of them. */
+function ring({ position, blade, index }, most) {
   const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aBlade', new THREE.BufferAttribute(ab, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-  g.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(700 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('position', position); g.setAttribute('aBlade', blade); g.setIndex(index);
+  g.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3).setUsage(THREE.DynamicDrawUsage));
   g.instanceCount = 0;
   return g;
 }
@@ -43,7 +56,6 @@ attribute vec4 aBlade;
 attribute vec3 aTile;
 uniform sampler2D uGround;
 uniform vec3 uGroundAt;
-uniform vec3 uThin;
 uniform sampler2D uNoise;
 varying vec3 vGrass;
 varying vec3 vBladeN;
@@ -60,7 +72,7 @@ const GROW = /* glsl */`
   float bK = floor(bG.a / 1000.0), bT = floor(mod(bG.a, 1000.0) / 100.0) / 9.0, bZ = mod(bG.a, 100.0) - 20.0; // kind, tussock, height of the ground
   vec3 bEye = cameraPosition - vec3(bRoot.x, bZ, bRoot.y);
   float bD = length(bEye), bV = position.y, bA = aBlade.z * 6.2832, bB = fract(aBlade.z * 7.31 + aBlade.w * 3.7), bC = fract(aBlade.w * 5.3);
-  float bKeep = mix(1.0, uThin.z, clamp((bD - uThin.x) / (uThin.y - uThin.x), 0.0, 1.0)), bOut = 1.0 - smoothstep(${(RANGE * 0.7).toFixed(1)}, ${RANGE.toFixed(1)}, bD), bFar = max(1.0, 0.27 * bD);
+  float bKeep = ${THIN.slice(1).map(([d, k], i) => `bD < ${d.toFixed(1)} ? mix(${THIN[i][1].toFixed(3)}, ${k.toFixed(3)}, max(bD - ${THIN[i][0].toFixed(1)}, 0.0) / ${(d - THIN[i][0]).toFixed(1)}) : `).join('')}${THIN.at(-1)[1].toFixed(3)}, bOut = 1.0 - smoothstep(${(RANGE * 0.7).toFixed(1)}, ${RANGE.toFixed(1)}, bD), bFar = max(1.0, 0.27 * bD);
   vec2 bAcross = vec2(cos(bA), sin(bA));
   vec3 bPos, objectNormal;
   if (bK > 3.5) { // leaves lying on the outline of a shrub, also down its steep sides
@@ -105,12 +117,12 @@ void RE_Direct_Blade( const in IncidentLight directLight, const in vec3 geometry
 #define RE_Direct RE_Direct_Blade
 `;
 
-function bladeMaterial(thin, ground) {
+function bladeMaterial(ground) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0 });
   campusLit(m, {
     key: 'blades', visOffset: 1.2, thin: true,
     patch(shader) {
-      Object.assign(shader.uniforms, ground, { uThin: { value: new THREE.Vector3(...thin) }, uNoise: SHARED.uNoise });
+      Object.assign(shader.uniforms, ground, { uNoise: SHARED.uNoise });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${VERT}`)
         .replace('#include <beginnormal_vertex>', GROW)
@@ -138,14 +150,18 @@ export class Blades {
     this.cam.up.set(0, 0, -1); this.cam.layers.set(PROBE);
     this.ground = { uGround: { value: this.target.texture }, uGroundAt: { value: new THREE.Vector3(0, 0, 1 / WINDOW) } };
     this.group = new THREE.Group(); this.group.visible = false; this.group.name = 'blades';
-    this.rings = RINGS.map((r) => { const m = new THREE.Mesh(tile(r), bladeMaterial(r.thin, this.ground)); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); return m; });
+    const bent = tile(DENSE, 3), plain = tile(DENSE, 2), mat = bladeMaterial(this.ground);
+    this.rings = [bent, ...SHARES.map(() => plain)].map((t, i) => {
+      const m = new THREE.Mesh(ring(t, i ? 500 : 40), mat); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData = { t, share: i ? SHARES[i - 1] : 1, most: i ? 500 : 40 };
+      this.group.add(m); return m;
+    });
     scene.add(this.group);
     this.at = null; this.share = 1;
-    this.frustum = new THREE.Frustum(); this.ball = new THREE.Sphere(new THREE.Vector3(), TILE * 0.8);
+    this.frustum = new THREE.Frustum(); this.box = new THREE.Box3();
   }
 
   /** Share of the blades that are drawn: slow devices get fewer. */
-  set share(k) { this._share = k; for (const m of this.rings) m.geometry.setDrawRange(0, Math.round((m.geometry.index.count * k) / 9) * 9); }
+  set share(k) { this._share = k; for (const m of this.rings) m.geometry.setDrawRange(0, Math.round(m.userData.t.n * m.userData.share * k) * m.userData.t.each); }
   get share() { return this._share; }
 
   /** Draw the ground around the eye from above. Everything more than half a metre over the eye is cut away: bridges, canopies, crowns. */
@@ -160,6 +176,20 @@ export class Blades {
     this.at = { x, y: e.y, z };
   }
 
+  /** How low and how high everything planted reaches in each tile, where it has corners of its own: beds, hedges, slopes. */
+  reach() {
+    const low = new Float32Array(FIELD * FIELD).fill(Infinity), high = new Float32Array(FIELD * FIELD).fill(-Infinity), grown = new Uint8Array(256);
+    for (const l of [LAYER.GRASS, LAYER.MEADOW, LAYER.TURF, LAYER.SHRUB]) grown[l] = 1;
+    this.scene.traverse((o) => {
+      const a = o.isMesh && !o.isInstancedMesh && o.geometry.attributes, S = a?.aSurf?.array, P = a?.position?.array; if (!S || !P) return;
+      for (let i = 0, n = P.length / 3; i < n; i++) if (grown[S[i * 4 + 3]]) {
+        const u = Math.floor(P[i * 3] / TILE) + FIELD / 2, v = Math.floor(P[i * 3 + 2] / TILE) + FIELD / 2, y = P[i * 3 + 1]; if (u < 0 || v < 0 || u >= FIELD || v >= FIELD) continue;
+        const k = v * FIELD + u; if (y < low[k]) low[k] = y; if (y > high[k]) high[k] = y;
+      }
+    });
+    return { low, high };
+  }
+
   /** Set the tiles around the camera, or put the blades away. `floor`: height of the ground under the eye. */
   update(cam, on, floor = 0) {
     if (!this.ok) return;
@@ -167,13 +197,16 @@ export class Blades {
     this.group.visible = on; SHARED.uBlades.value.set(e.x, e.y, e.z, on ? RANGE * 0.8 : 0);
     if (!on) { this.at = null; return; }
     if (!A || Math.max(Math.abs(e.x - A.x), Math.abs(e.z - A.z)) > WINDOW / 2 - RANGE - 0.5 || Math.abs(e.y - A.y) > 1) this.survey(e);
+    const H = (this.heights ||= this.reach());
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const n = this.rings.map(() => 0), i0 = Math.floor((e.x - RANGE) / TILE), i1 = Math.floor((e.x + RANGE) / TILE), j0 = Math.floor((e.z - RANGE) / TILE), j1 = Math.floor((e.z + RANGE) / TILE);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const x = (i + 0.5) * TILE, z = (j + 0.5) * TILE, d = Math.hypot(Math.max(0, Math.abs(x - e.x) - TILE / 2), Math.max(0, Math.abs(z - e.z) - TILE / 2));
+      const x = (i + 0.5) * TILE, z = (j + 0.5) * TILE, d = Math.hypot(Math.max(0, Math.abs(x - e.x) - TILE / 2), Math.max(0, Math.abs(z - e.z) - TILE / 2), Math.max(0, e.y - floor - 0.4));
       if (d > RANGE) continue;
-      this.ball.center.set(x, floor, z); if (!this.frustum.intersectsSphere(this.ball)) continue;
-      let r = RINGS.length - 1; while (d < RINGS[r].from) r--;
+      const c = (j + FIELD / 2) * FIELD + i + FIELD / 2, high = Math.min(Math.max(H.high[c] ?? floor, floor), floor + 2); // (a bed can be higher, but not one at the foot of which the eye sees its top)
+      this.box.min.set(x - TILE * 0.52, Math.min(H.low[c] ?? floor, floor - 0.5), z - TILE * 0.52); this.box.max.set(x + TILE * 0.52, high + 0.3, z + TILE * 0.52); if (!this.frustum.intersectsBox(this.box)) continue;
+      const need = shareAt(d); let r = 0; if (d > BENT) { r = SHARES.length; while (SHARES[r - 1] < need) r--; }
+      if (n[r] >= this.rings[r].userData.most) continue;
       const a = this.rings[r].geometry.attributes.aTile, k = n[r]++;
       a.array[k * 3] = x; a.array[k * 3 + 1] = z; a.array[k * 3 + 2] = (i * 7 + j * 13) & 3;
     }

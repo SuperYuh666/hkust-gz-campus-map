@@ -102,7 +102,7 @@ const SKY_VERT = /* glsl */`
 varying vec3 vDir;
 void main() {
   vDir = position;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; // behind everything
 }`;
 
 const SKY_FRAG = /* glsl */`
@@ -158,7 +158,7 @@ void main() {
 
 function skyMaterial(env) {
   return new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
+    side: THREE.BackSide, depthWrite: false, depthTest: !env, fog: false, toneMapped: false,
     uniforms: {
       uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() },
@@ -208,7 +208,7 @@ export class SkyLighting {
     this.skyGroup = new THREE.Group();
     this.skyMat = skyMaterial(false);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(9500, 48, 24), this.skyMat);
-    sky.renderOrder = -2;
+    sky.renderOrder = 2; // last of the opaque things, where nothing else has been drawn
     sky.frustumCulled = false;
     this.stars = makeStars();
     this.skyGroup.add(sky, this.stars);

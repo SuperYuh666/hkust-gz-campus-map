@@ -337,5 +337,15 @@ export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps 
   return mat;
 }
 
+/**
+ * The colour a material glows in while its feature is hovered or chosen (black: not at all). Most of the campus is drawn with a handful of
+ * materials, because changing from one to another costs more than drawing a piece: a feature that glows takes one of its own, made by
+ * `again`, for as long as it does (campus.js highlight).
+ */
+export function glow(mat, again) {
+  mat.userData.again = again;
+  return (mat.userData.highlight = { value: new THREE.Color(0, 0, 0) });
+}
+
 /** Declaration every hand-written fragment shader drawn into the scene needs, plus its companion write. */
 export const OUT_DECL = 'layout(location = 1) out highp vec4 gAmbient;\n';

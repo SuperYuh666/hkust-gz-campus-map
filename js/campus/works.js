@@ -82,16 +82,37 @@ function ruts(C, M, field, ring, holes, step, top, inwards, paint, sand) {
   const keep = [M.cr, M.cg, M.cb, M.cl], draw = (line, off, w, tone) => {
     if (line.length < 4) return;
     const lift = sand ? 0.02 + 0.005 * (lines++ % 7) : 0.022; // on smooth sand lines that cross must not lie in one plane
-    M.grow(line.length * 3, line.length * 12); let last = -1;
+    const write = (rows) => { // without the rows that the ones beside them describe well enough
+      let i = 0, last = -1;
+      while (i < rows.length) {
+        const first = M.nv; M.grow(3, 12); [M.cr, M.cg, M.cb, M.cl] = rows[i].c; const side = [M.cr, M.cg, M.cb];
+        rows[i].v.forEach((v, o) => { const m = o === 1 ? rows[i].k : 1; M.cr = Math.min(255, side[0] * m); M.cg = Math.min(255, side[1] * m); M.cb = Math.min(255, side[2] * m); M.vert(...v); });
+        if (last >= 0) for (const o of [0, 1]) { const A = last + o, B = first + o; for (const v of [A + 1, B + 1, B, A + 1, B, A]) M.idx[M.ni++] = v; }
+        last = first;
+        let j = i + 1; while (j < rows.length - 1 && between(rows, i, j + 1)) j++;
+        i = j;
+      }
+    };
+    let rows = [];
     line.forEach(([x, y], i) => {
       const p = line[Math.max(0, i - 1)], q = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uy = (q[1] - p[1]) / l, cx = x + uy * off, cy = y - ux * off, c = paint(cx, cy);
-      if (c[3] === LAYER.MEADOW || inwards(cx, cy) < 1) { last = -1; return; }
-      const [cr, cg, cb] = c, first = M.nv, e = w * (0.8 + 0.4 * r()), k = Math.sqrt(1 + (tone - 1) * (i && i < line.length - 1 ? 0.75 + 0.5 * r() : 0));
-      for (const t of [-e, 0, e]) { const px = cx + uy * t, py = cy - ux * t, [h, gx, gy] = surface(px, py), n = 1 / Math.hypot(gx, gy, 1), m = t ? 1 : k; M.cr = Math.min(255, cr * m); M.cg = Math.min(255, cg * m); M.cb = Math.min(255, cb * m); M.cl = c[3]; M.vert(px, h + lift, -py, -gx * n, n, gy * n, px, py); }
-      if (last >= 0) for (const o of [0, 1]) { const A = last + o, B = first + o; for (const v of [A + 1, B + 1, B, A + 1, B, A]) M.idx[M.ni++] = v; }
-      last = first;
+      if (c[3] === LAYER.MEADOW || inwards(cx, cy) < 1) { write(rows); rows = []; return; }
+      const e = w * (0.8 + 0.4 * r()), k = Math.sqrt(1 + (tone - 1) * (i && i < line.length - 1 ? 0.75 + 0.5 * r() : 0));
+      rows.push({ c: c.slice(), k, v: [-e, 0, e].map((t) => { const px = cx + uy * t, py = cy - ux * t, [h, gx, gy] = surface(px, py), n = 1 / Math.hypot(gx, gy, 1); return [px, h + lift, -py, -gx * n, n, gy * n, px, py]; }) });
     });
+    write(rows);
     M.mark(2 * w);
+  };
+  // do the rows between a and b lie on a straight strip between the two, a finger's breadth at most above or below it?
+  const between = (rows, a, b) => {
+    const A = rows[a], B = rows[b];
+    for (let i = a + 1; i < b; i++) {
+      const R = rows[i], ax = B.v[1][0] - A.v[1][0], az = B.v[1][2] - A.v[1][2], t = ((R.v[1][0] - A.v[1][0]) * ax + (R.v[1][2] - A.v[1][2]) * az) / (ax * ax + az * az);
+      if (R.c[3] !== A.c[3] || Math.abs(A.k + (B.k - A.k) * t - R.k) > 0.12) return false;
+      for (let o = 0; o < 3; o++) { const p = A.v[o], q = B.v[o], v = R.v[o], d = p[1] + (q[1] - p[1]) * t - v[1]; if (d < -0.014 || d > 0.05 || Math.hypot(p[0] + (q[0] - p[0]) * t - v[0], p[2] + (q[2] - p[2]) * t - v[2]) > 0.15) return false; }
+      for (let o = 0; o < 3; o++) if (Math.abs(A.c[o] + (B.c[o] - A.c[o]) * t - R.c[o]) > 18) return false;
+    }
+    return true;
   };
   for (const [cx, cy, w] of field.cells) {
     if (cx < b.minX || cx > b.maxX || cy < b.minY || cy > b.maxY) continue;

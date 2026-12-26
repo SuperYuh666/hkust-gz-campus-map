@@ -21,6 +21,23 @@ export function encodeColor(c) {
   return out;
 }
 
+/** A line [x, y, height] without the points it can do without: none of them lies further than `tol` metres off what remains. */
+export function lighten(path, closed, tol) {
+  const n = path.length, far = (a, b, p) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 > 0 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0;
+    return t < 0 || t > 1 || Math.hypot(a[0] + dx * t - p[0], a[1] + dy * t - p[1]) > tol || Math.abs((a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * t - (p[2] || 0)) > tol;
+  };
+  if (n < 4) return path;
+  const out = [path[0]], end = closed ? n : n - 1;
+  for (let i = 0; i < end;) {
+    let j = i + 1;
+    step: while (j < end && j - i < 40) { for (let k = i + 1; k <= j; k++) if (far(path[i], path[(j + 1) % n], path[k])) break step; j++; }
+    if (j < n) out.push(path[j]);
+    i = j;
+  }
+  return out.length > 2 ? out : path;
+}
+
 export const FRONT = 1, BACK = 2, LEFT = 4, RIGHT = 8, TOP = 16, BOTTOM = 32; // faces a box can leave out
 
 export class Mesher {
@@ -230,9 +247,11 @@ export class Mesher {
   /**
    * Sweep a cross-section along a path. Profile points are [t, h] (t to the right of the path), listed so that
    * the visible side is on the right when walking up the profile. Corners are mitred; `smooth` rounds the shading.
+   * Points that hardly bend the path are left out: `tol`, how far it may move, metres.
    */
-  sweep(path, profile, { closed = false, smooth = false, caps = false, u0 = 0, flip = false } = {}) {
+  sweep(path, profile, { closed = false, smooth = false, caps = false, u0 = 0, flip = false, tol = 0.0015 } = {}) {
     this.at(0, 0, 1, 0, 0);
+    path = lighten(path, closed, tol);
     const n = path.length, P = [];
     let u = u0;
     for (let i = 0; i < n; i++) {
