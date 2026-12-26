@@ -7,7 +7,16 @@
 // Texture coordinates are metres along the façade and metres above the building's base; the `aRoom` attribute
 // holds room width (dm), storey height (5 cm), room depth (dm) and kind + 16 × seed.
 import * as THREE from 'three';
-import { SHARED, campusLit } from '../render/chunks.js';
+import { SHARED, OUT_DECL, campusLit } from '../render/chunks.js';
+
+const GLOSS_OVER = /* glsl */`
+  {
+    vec3 gS = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+    #ifdef USE_FOG
+      gS *= 1.0 - fogFactor;
+    #endif
+    gl_FragColor.rgb = (gl_FragColor.rgb - gS) * gl_FragColor.a + gS; gAmbient.rgb *= gAmbient.a;
+  }`;
 
 export const ROOM = { OFFICE: 0, CURTAIN: 1, DORM: 2, LIBRARY: 3, LOBBY: 4, STAIR: 5, HALL: 6, SHOP: 7 };
 
@@ -174,14 +183,17 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0
   return m;
 }
 
-/** Clear glass for balustrades, canopies and shop fronts one can look through. The layer byte is the opacity (0: usual clear glass), for nets and screens. */
-export function clearMaterial() {
-  const m = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, color: '#ffffff' });
+/**
+ * Clear glass for balustrades, canopies and shop fronts one can look through. The layer byte is the opacity (0: usual clear glass), for nets
+ * and screens. `coated`: the front of a hall, blue-grey and mirroring from outside, hardly tinted from inside. `interior`: glass inside the hall.
+ */
+export function clearMaterial({ coated = false, interior = false } = {}) {
+  const m = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, color: '#ffffff', premultipliedAlpha: coated || interior });
   const hl = { value: new THREE.Color(0, 0, 0) };
   m.userData.highlight = hl;
   campusLit(m, {
-    key: 'clear',
-    lamps: false,
+    key: coated ? 'window' : interior ? 'clear-in' : 'clear',
+    lamps: false, interior, window: coated, relief: coated,
     patch(shader) {
       shader.uniforms.uHighlight = hl;
       shader.vertexShader = shader.vertexShader
@@ -189,11 +201,24 @@ export function clearMaterial() {
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vTint = aSurf.rgb * aSurf.rgb; vOpa = aSurf.a;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform vec3 uHighlight;\nvarying vec3 vTint;\nvarying float vOpa;')
-        .replace('#include <color_fragment>', 'diffuseColor.rgb = vTint; if (vOpa > 0.002) diffuseColor.a = vOpa;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;')
-        // the more edge-on the view, the more it mirrors and the less it lets through
-        .replace('#include <opaque_fragment>', '{ float cF = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 4.0); diffuseColor.a = mix(diffuseColor.a, 0.75, cF * step(vOpa, 0.002)); }\n#include <opaque_fragment>');
+        .replace('#include <color_fragment>', coated ? 'diffuseColor = gl_FrontFacing ? vec4(vec3(0.05, 0.065, 0.075), 0.5) : vec4(vec3(0.0), 0.1);' : 'diffuseColor.rgb = vTint; if (vOpa > 0.002) diffuseColor.a = vOpa;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;');
+      if (coated) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.specularColor = material.specularColorBlended = vec3(gl_FrontFacing ? 0.13 : 0.06);');
+      // what glass mirrors is added in full to what it lets through
+      if (coated || interior) shader.fragmentShader = shader.fragmentShader.replace('#include <premultiplied_alpha_fragment>', GLOSS_OVER);
+      // the more edge-on the view, the more it mirrors and the less it lets through
+      else shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', '{ float cF = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 4.0); diffuseColor.a = mix(diffuseColor.a, 0.75, cF * step(vOpa, 0.002)); }\n#include <opaque_fragment>');
     },
   });
   return m;
+}
+
+/** Behind the windows of a room: to an eye used to its lamps, the day outside is brighter than the room. Multiplies what has been drawn so far. */
+export function daylightMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uLift: { value: 0 } }, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `${OUT_DECL}uniform float uLift;\nvoid main() { gl_FragColor = vec4(vec3(uLift), 0.0); gAmbient = gl_FragColor; }`,
+  });
 }

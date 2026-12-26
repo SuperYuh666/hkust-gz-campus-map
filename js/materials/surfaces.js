@@ -47,6 +47,12 @@ const DEFS = [
   ['POUR', { tile: [6, 6], rough: 1, bump: 1, macro: 0.18, hex: 0.02, fine: [FINE.CEMENT, 1] }], // poured concrete paving: broomed, stained, hair cracks
   ['STREWN', { tile: [9, 9], rough: 1, bump: 1, macro: 0.14, fine: [FINE.STONE, 1] }], // grey granite paving, narrow white stones strewn in
   ['COURT', { tile: [3, 3], rough: 0.9, bump: 0.6, macro: 0.2, fine: [FINE.CHIPS, 0.5] }], // acrylic paint of ball courts: deep from above, pale at a flat angle
+  ['PLASTER', { tile: [4, 4], rough: 1, bump: 0.7, macro: 0.015, fine: [FINE.PAINT, 0.35] }], // painted walls and ceilings indoors
+  ['EPOXY', { tile: [5, 5], rough: 1, bump: 0.5, macro: 0.03, fine: [FINE.PAINT, 0.2] }], // poured floor with a satin gloss
+  ['POWDER', { tile: [2, 2], rough: 1, bump: 0.6, macro: 0.02, fine: [FINE.PAINT, 0.6] }], // powder-coated steel and aluminium
+  ['BRUSHED', { tile: [1, 1], rough: 1, metal: 1, bump: 0.6, macro: 0.03 }], // brushed stainless steel, the strokes along u
+  ['PERF', { tile: [0.96, 0.96], rough: 1, bump: 1, macro: 0.02 }], // sheet with rows of holes
+  ['FABRIC', { tile: [0.5, 0.5], rough: 1, bump: 1, macro: 0.05 }], // woven upholstery
 ];
 export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
 export const TILE = DEFS.map(([, d]) => d.tile);
@@ -253,6 +259,23 @@ Surf surf(int id, vec2 uv) {
     float tone = hash1(wrap(ivec2(floor(p / vec2(1.2, 0.8))), ivec2(2, 4)), 8) - 0.5;
     s.a *= (1.0 + 0.07 * tone + 0.05 * n1 + 0.06 * n2 + 0.05 * n3) * (1.0 - 0.34 * j);
     s.h = -0.006 * j + 0.0008 * n3; s.o = 1.0 - 0.35 * j; s.r = 0.8 + 0.08 * n2;
+  } else if (id == ${LAYER.PLASTER}) {
+    s.a *= 1.0 + 0.02 * n1 + 0.02 * n3; s.h = 0.0006 * n3 + 0.0008 * n2; s.r = 0.93;
+  } else if (id == ${LAYER.EPOXY}) {
+    float chip = smoothstep(0.86, 0.95, hash1(ivec2(floor(uv * 512.0)), 12)), scuff = smoothstep(0.10, 0.34, fbm(vec2(uv.x * 9.0 + n1, uv.y * 26.0), ivec2(9, 26), 4, 131));
+    s.a *= 1.0 + 0.03 * n1 + 0.02 * n2 - 0.03 * chip; s.h = 0.0012 * n1 + 0.0002 * n2; s.r = 0.27 + 0.04 * n2 + 0.05 * scuff;
+  } else if (id == ${LAYER.POWDER}) {
+    s.a *= 1.0 + 0.015 * n1 + 0.02 * n3; s.h = 0.00012 * n3; s.r = 0.44 + 0.05 * n2;
+  } else if (id == ${LAYER.BRUSHED}) {
+    float b = fbm(vec2(uv.x * 6.0, uv.y * 250.0), ivec2(6, 250), 2, 137);
+    s.a *= 1.0 + 0.16 * b + 0.03 * n1; s.h = 0.00016 * b; s.r = 0.33 + 0.12 * b + 0.05 * n1;
+  } else if (id == ${LAYER.PERF}) {
+    vec2 q = (fract(p / 0.04) - 0.5) * 0.04; float hole = smoothstep(0.0075, 0.0050, length(q));
+    s.a *= (1.0 + 0.02 * n1) * (1.0 - 0.80 * hole); s.h = -0.004 * hole; s.r = 0.46; s.o = 1.0 - 0.7 * hole;
+  } else if (id == ${LAYER.FABRIC}) {
+    vec2 q = uv * 125.0; float over = mod(floor(q.x) + floor(q.y), 2.0), w = over > 0.5 ? sin(fract(q.x) * 3.14159) : sin(fract(q.y) * 3.14159);
+    float yarn = vnoise(uv * 125.0, ivec2(125), 139) - 0.5;
+    s.a *= 0.86 + 0.16 * w + 0.12 * yarn + 0.04 * n1; s.h = 0.0011 * w; s.r = 1.0; s.o = 0.75 + 0.25 * w;
   } else if (id == ${LAYER.SKYLIGHT}) {
     float j = max(groove(edgeDist(p.x, 1.0), 0.07, 0.01), groove(edgeDist(p.y, 1.5), 0.06, 0.01));
     float tone = hash1(wrap(ivec2(floor(p / vec2(1.0, 1.5))), ivec2(3, 2)), 8) - 0.5;
@@ -529,7 +552,7 @@ const CAVITY = /* glsl */`
   }`;
 
 /** Every caller gets its own highlight colour but shares one compiled program. */
-export function surfaceMaterial({ side = THREE.FrontSide, emissive = null, interior = 0 } = {}) {
+export function surfaceMaterial({ side = THREE.FrontSide, emissive = null, interior = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 1 });
   const hl = { value: new THREE.Color(0, 0, 0) };
   m.userData.highlight = hl;
@@ -547,7 +570,7 @@ export function surfaceMaterial({ side = THREE.FrontSide, emissive = null, inter
         .replace('#include <roughnessmap_fragment>', ROUGH)
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * sP.w;')
         .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
-        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;\n  if (vLayer == ${LAYER.GLOW}) totalEmissiveRadiance += vTint * ${interior ? '1.6' : 'uNight * 5.0'};`)
+        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;\n  if (vLayer == ${LAYER.GLOW}) totalEmissiveRadiance += vTint * ${interior ? '1.6 * uRoomLamps' : 'uNight * 5.0'};`)
         .replace('#include <aomap_fragment>', CAVITY);
     },
   });

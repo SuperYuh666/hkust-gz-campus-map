@@ -49,9 +49,10 @@ python3 -m http.server 8000
 - **玻璃倒影**：光线变化时，从正上方给校园拍两张图（一张带高度，一张是向外摊平的墙面）；每块玻璃沿反射方向在高度图上找到映出的东西，再到图里取颜色。所以窗里映着对面的树、草地和楼，位置和光线都对，又不必把场景再画一遍。只在高画质下有。
 - **植物**：树叶图集也是启动时画的；四千多棵树按实例绘制，随距离切换三级细节。高画质下，视点附近的草地会长出一根根草叶。
 - **画质与速度**：窗口尺寸与帧耗时自动调节分辨率。触屏设备默认用低画质；网址后加 `?q=high` 或 `?q=low` 可以指定。
-- **室内（嗨呗天地）**：W1 首层的两层通高展示厅单独建模（`js/campus/highbay.js`），透过玻璃幕墙能看到室内。选中它时，W1 三层以上连同大厅自己的天花一起暂时隐藏（剖切视图），拾取会跳过隐藏的物体。漫游时室内有分层地面：楼梯按坡度升高，看台逐级升高，二层平台边缘有栏杆挡住。LED 屏与地面图案是程序绘制的画布纹理。
+- **室内（嗨呗天地）**：W1 首层的两层通高展示厅单独建模（`js/campus/highbay.js`），透过玻璃幕墙能看到室内。选中它时，W1 三层以上连同大厅自己的天花一起暂时隐藏（剖切视图），拾取会跳过隐藏的物体。漫游时室内有分层地面：楼梯按坡度升高，看台逐级升高，二层平台边缘有栏杆挡住。LED 屏的画面是程序绘制的画布纹理。
+- **室内的光**：大厅有自己的光照，第一次走近时分几十帧算好。先把大厅切成 20 厘米的体素，从发光天花、射灯、屏幕和窗户出发追踪光线，再算几次反弹，得到两张体积图：一张告诉每个位置各方向来多少光（所以白墙挨着青绿楼梯会泛青，平台下面被发光天花照亮），另一张让地坪、不锈钢和玻璃映出周围。白天从里往外看，窗外会比室内亮。
 - 参考了同类三维地图的做法：Mapbox Standard 的光照预设（dawn / day / dusk / night）、ArcGIS Daylight 组件的时间轴与季节切换、CesiumJS 的动态环境光，以及 three.js 社区关于城市与建筑场景布光的讨论。
-- 材质参考的开源项目：[mmikk/hextile-demo](https://github.com/mmikk/hextile-demo)（六边形铺贴）和 [google/filament](https://github.com/google/filament)（法线起伏转粗糙度、微阴影、四次采样的阴影滤波）。着色器都为本项目重写，没有使用它们的贴图。
+- 材质参考的开源项目：[mmikk/hextile-demo](https://github.com/mmikk/hextile-demo)（六边形铺贴）和 [google/filament](https://github.com/google/filament)（法线起伏转粗糙度、微阴影、四次采样的阴影滤波）；嗨呗天地的室内光照参考了 [Godot](https://github.com/godotengine/godot) 的 VoxelGI（体素锥形追踪）。着色器都为本项目重写，没有使用它们的贴图。
 
 ## 文件结构 · Files
 
@@ -77,7 +78,7 @@ js/campus/                 校园的几何，每个地方一个模块；index.js
 
 js/build/                  几何工具：mesher（写网格）、divide（大网格按区域分块）、shape（曲线与轮廓）、facade（立面构件）、letters（文字）、tree（树形）
 js/materials/              材质：surfaces（所有不透明表面）、glass（玻璃与窗后的房间）、water、foliage（树叶）
-js/render/                 渲染：pipeline（一帧的流程）、sun（阴影级联）、sky（天空与环境光）、skyvis（天空可见度）、relief（玻璃倒影）、lamps、blades（草叶）、bake（纹样计算）、chunks（共用着色器）
+js/render/                 渲染：pipeline（一帧的流程）、sun（阴影级联）、sky（天空与环境光）、skyvis（天空可见度）、relief（玻璃倒影）、room（嗨呗天地的室内光照）、lamps、blades（草叶）、bake（纹样计算）、chunks（共用着色器）
 
 js/data/campus-info.js     人工整理的建筑信息、分类与参考来源（每条信息注明出处）
 js/data/campus-geo.js      由 OSM 导出生成的几何数据（ODbL 派生数据库，勿手改）
@@ -182,5 +183,5 @@ python3 -I tools/extract_osm.py /tmp/hkustgz_osm.json js/data/campus-geo.js
 
 - 地图数据 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，依 ODbL 1.0 授权。`js/data/campus-geo.js` 是其派生数据库，同样适用 ODbL。
 - three.js © three.js authors，MIT 许可（见 `vendor/three/LICENSE`）。
-- `js/materials/surfaces.js` 里的六边形铺贴改写自 hextile-demo，Copyright (c) 2022 mmikk，[MIT 许可](https://github.com/mmikk/hextile-demo/blob/main/LICENSE)；微阴影公式和阴影滤波（`js/render/chunks.js`）取自 Filament，© Google，[Apache 2.0 许可](https://github.com/google/filament/blob/main/LICENSE)。
+- `js/materials/surfaces.js` 里的六边形铺贴改写自 hextile-demo，Copyright (c) 2022 mmikk，[MIT 许可](https://github.com/mmikk/hextile-demo/blob/main/LICENSE)；微阴影公式和阴影滤波（`js/render/chunks.js`）取自 Filament，© Google，[Apache 2.0 许可](https://github.com/google/filament/blob/main/LICENSE)；沿锥形采样体素的走法（`roomGlow`，同一文件）改写自 Godot 的 VoxelGI，Copyright (c) 2014-present Godot Engine contributors，[MIT 许可](https://github.com/godotengine/godot/blob/master/LICENSE.txt)。
 - 本项目与香港科技大学（广州）、KPF、Arup 等机构无关联。

@@ -334,6 +334,12 @@ export class SkyLighting {
     return true;
   }
 
+  /** Mean radiance of the sky and the ground in front of a window. */
+  skyLight(out = new THREE.Color()) {
+    const u = this.envMat.uniforms, k = 0.5 * this.scene.environmentIntensity;
+    return out.copy(u.uZenith.value).add(u.uHorizon.value).multiplyScalar(k);
+  }
+
   follow(camera) { this.skyGroup.position.copy(camera.position); }
 
   describe() {

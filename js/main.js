@@ -20,6 +20,7 @@ import { Pipeline, DirectPipeline } from './render/pipeline.js';
 import { SkyLighting } from './render/sky.js';
 import { SkyVisibility } from './render/skyvis.js';
 import { Relief } from './render/relief.js';
+import { RoomLight } from './render/room.js';
 import { CampusSun } from './render/sun.js';
 
 const DEFAULT_VIEW = { target: new THREE.Vector3(175, 0, 105), position: new THREE.Vector3(-305, 760, 935) };
@@ -29,10 +30,10 @@ const media = (q) => window.matchMedia?.(q).matches ?? false;
 const REDUCED_MOTION = media('(prefers-reduced-motion: reduce)');
 const COARSE = media('(pointer: coarse)');
 // What the graphics hardware is asked for. `budget`: pixels drawn per frame at most; `samples`: frames averaged once the view is still;
-// `relief`: size of the map that glass and water look into for what they mirror (0: they mirror the sky only).
+// `relief`: size of the map that glass and water look into for what they mirror (0: they mirror the sky only). `room`: effort for the light in the hall.
 const QUALITY = {
-  high: { detail: 1, surface: 512, shadow: 2048, msaa: 4, ao: 'high', budget: 3.8e6, samples: 32, near: 210, mid: 640, blades: true, relief: 1536 },
-  low: { detail: 0, surface: 256, shadow: 1024, msaa: 4, ao: 'low', budget: 1.5e6, samples: 14, near: 90, mid: 330, relief: 0 },
+  high: { detail: 1, surface: 512, shadow: 2048, msaa: 4, ao: 'high', budget: 3.8e6, samples: 32, near: 210, mid: 640, blades: true, relief: 1536, room: { rays: 128, rounds: 4 } },
+  low: { detail: 0, surface: 256, shadow: 1024, msaa: 4, ao: 'low', budget: 1.5e6, samples: 14, near: 90, mid: 330, relief: 0, room: { rays: 48, rounds: 3 } },
 };
 const FINE = 0; // while the view moves, triangles narrower than this share of a pixel are left out (0: none)
 const SKY_RECT = { minX: -420, minZ: -480, maxX: 680, maxZ: 660 }; // world metres covered by the sky-visibility volume: the campus
@@ -111,6 +112,14 @@ class CampusApp {
     bakeLamps(this.renderer, this.builder.lampSpots);
     if (this.quality.relief && this.pipe instanceof Pipeline) this.relief = new Relief(this.renderer, SKY_RECT, { size: this.quality.relief });
     this.reliefDirty = true; this.lastRelief = -1e9;
+    const { hall } = this.builder;
+    if (hall && this.pipe instanceof Pipeline) {
+      this.room = new RoomLight(this.renderer, hall, this.quality.room);
+      for (const [g, glow] of hall.solids) this.room.add(g, { glow });
+      this.room.spots(hall.spots);
+      this.room.pane(hall.pane);
+      for (const s of hall.screens) this.room.screen(...s);
+    }
     this.fine = FINE; // what is left out while the view moves
     if (this.quality.blades) this.blades = new Blades(this.renderer, this.scene);
     this.buildMs = Math.round(this.builder.computeMs + performance.now() - t0); // pure generation time, without progress frames
@@ -132,7 +141,8 @@ class CampusApp {
     this.lighting.onChange((L) => {
       this.builder.setNight(L.windows, L.lamps);
       this.pipe.exposure = L.exposure;
-      this.shadowDirty = this.reliefDirty = true; // sun moved: refit and re-render the shadow map
+      this.builder.cutMaterial.color.set('#a7adb1').multiplyScalar((0.2 + 0.8 * L.daylight) / L.exposure);
+      this.shadowDirty = this.reliefDirty = this.roomDirty = true; // sun moved: refit and re-render the shadow map
       this.invalidate(150);
       this.ui?.syncLight?.();
     });
@@ -260,7 +270,7 @@ class CampusApp {
     const f = featureByKey.get(key);
     const color = new THREE.Color(CATEGORIES[f?.cat]?.color || '#ffcc00');
     const k = (level === 2 ? 0.15 : level === 1 ? 0.11 : 0) / Math.max(0.4, this.pipe.exposure);
-    for (const o of objs) o.material?.userData.highlight?.value.copy(color).multiplyScalar(k);
+    for (const o of objs) (o.userData.dress || o.material)?.userData.highlight?.value.copy(color).multiplyScalar(k);
   }
 
   select(key, { fly = false, instant = false } = {}) {
@@ -585,6 +595,7 @@ class CampusApp {
     }
     this.labels.lastUpdate = 0;
     this.shadowDirty = true;
+    this.selHalo.mesh.visible = !on && !!this.selHalo.key; // a mark for the map, not for someone standing beside it
     this.applyCutaway();
     this.ui.setWalkUI(on);
     this.invalidate(200);
@@ -679,6 +690,31 @@ class CampusApp {
     this.shadowDirty = true; // the shadow maps were fitted to the whole campus
   }
 
+  /**
+   * The light in the hall is worked out when the eye first comes near it, a share per frame; then it replaces the even light. True while busy.
+   * Its lamps are as bright to the eye by day as at night: the exposure changes, they do not.
+   */
+  lightRoom(now) {
+    const r = this.room, on = SHARED.uRoomOn;
+    if (this.roomDirty) { const k = SHARED.uRoomLamps.value = 0.82 / this.pipe.exposure; for (const [m, e] of this.builder.hall.panels) m.emissiveIntensity = e * k; }
+    if (!r || (!r.done && this.camera.position.distanceTo(r.middle) > 240)) return false;
+    if (!r.done) { if (r.step()) { this.roomDirty = true; this.roomFrom = now; } } else if (!this.roomDirty && on.value === 1) return false;
+    if (r.done) {
+      if (this.roomDirty) { this.roomDirty = false; r.set(this.lighting.skyLight(), SHARED.uRoomLamps.value); }
+      on.value = REDUCED_MOTION ? 1 : Math.min(1, (now - this.roomFrom) / 500);
+    }
+    this.invalidate(60);
+    return true;
+  }
+
+  /** Someone in the hall sees the day outside brighter than the picture is exposed for. */
+  lightWindows(walking) {
+    const { hall } = this.builder, p = this.walk.pos, lift = 1.3 * THREE.MathUtils.smoothstep(SHARED.uRoomLamps.value, 0.45, 0.95);
+    if (!hall) return;
+    hall.day.visible = walking && lift > 0 && hall.contains(p.x, p.y);
+    hall.day.material.uniforms.uLift.value = lift;
+  }
+
   /** Everything that follows the camera: depth range, sky dome, tree detail, shadow cascades. */
   prepareView() {
     const cam = this.camera, walking = this.walk.enabled, dist = walking ? 60 : cam.position.distanceTo(this.controls.target);
@@ -688,6 +724,7 @@ class CampusApp {
     cam.updateMatrixWorld();
     this.lighting.follow(cam);
     this.pipe.adapt = walking ? 1 : 0;
+    this.lightWindows(walking);
     this.blades?.update(cam, cam.position.y < 16, walking ? cam.position.y - this.walk.eye : 0);
     this.builder.thin(this.fine, cam, this.pipe.h || this.host.clientHeight);
     const { near: close, mid } = this.quality, margin = this.shadowsOff ? 10 : THREE.MathUtils.clamp(8 / Math.max(0.03, this.lighting.lightDir.y), 18, 170); // about the length of a tree's shadow
@@ -750,6 +787,7 @@ class CampusApp {
 
     this.lighting.update(now);
     this.bakeRelief(now);
+    this.lightRoom(now);
     const dist = this.prepareView();
     this.builder.animate(now / 1000);
     const w = this.host.clientWidth, hgt = this.host.clientHeight;

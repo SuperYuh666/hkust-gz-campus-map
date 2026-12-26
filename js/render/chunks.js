@@ -38,6 +38,10 @@ export const SHARED = {
   uReliefSide: { value: null }, // its walls, lit; alpha: share
   uReliefRect: { value: new THREE.Vector4(0, 0, 0, 0) }, // minX, maxZ, 1/sizeX, -1/sizeZ (world metres)
   uReliefOn: { value: 0 },
+  uRoom: { value: new THREE.Matrix4() }, // light inside the hall (room.js): world → metres in the room
+  uRoomSoft: { value: null }, uRoomSoftK: { value: new THREE.Vector4() },
+  uRoomGlow: { value: null }, uRoomGlowK: { value: new THREE.Vector4() },
+  uRoomOn: { value: 0 }, uRoomLamps: { value: 1 }, // is that light ready; its strength (falls as the exposure rises)
   uFold: { value: new THREE.Vector2(0, 0) }, // while the walls are drawn from above: how far they are folded out, height of the camera
 };
 
@@ -113,16 +117,53 @@ vec4 reliefTrace(vec3 P, vec3 R, float eye, vec3 dark) {
 }
 `;
 
+// The light inside the hall, read from the volumes that room.js works out.
+const ROOM_GLSL = /* glsl */`
+uniform mat4 uRoom;      // world → metres in the room
+uniform vec4 uRoomSoftK; // 1 / size of the soft light, half a level
+uniform vec4 uRoomGlowK; // 1 / size of the glow, voxels per metre
+uniform float uRoomOn;
+uniform float uRoomLamps;
+uniform mediump sampler3D uRoomSoft;
+uniform mediump sampler3D uRoomGlow;
+vec3 roomSoft(vec3 P, vec3 n) {
+  vec3 q = (uRoom * vec4(P, 1.0)).xyz * uRoomSoftK.xyz;
+  q.z = clamp(q.z, uRoomSoftK.w, 1.0 - uRoomSoftK.w) / 3.0;
+  vec4 s = vec4(n, 1.0);
+  return max(vec3(dot(texture(uRoomSoft, q), s), dot(texture(uRoomSoft, q + vec3(0.0, 0.0, 1.0 / 3.0)), s), dot(texture(uRoomSoft, q + vec3(0.0, 0.0, 2.0 / 3.0)), s)), 0.0);
+}
+// light from direction R; \`wide\`: opening of the cone, per metre; \`outside\`: what is seen through the windows
+vec3 roomGlow(vec3 P, vec3 R, float wide, vec3 outside) {
+  vec3 p = (uRoom * vec4(P, 1.0)).xyz, d = mat3(uRoom) * R;
+  vec4 c = vec4(0.0);
+  float t = 1.4 / uRoomGlowK.w;
+  for (int i = 0; i < 30; i++) {
+    float w = max(1.0 / uRoomGlowK.w, wide * t);
+    vec3 q = (p + d * t) * uRoomGlowK.xyz;
+    if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) break;
+    float big = w * uRoomGlowK.w; vec4 s = textureLod(uRoomGlow, q, log2(big));
+    c += (1.0 - c.a) * s * min(big, 1.0 / max(s.a, 0.001)); // a thin wall fills little of a big voxel, yet it closes the view
+    if (c.a > 0.95) break;
+    t += w;
+  }
+  return c.rgb + max(1.0 - c.a, 0.0) * outside;
+}
+`;
+
 const LIGHT_END = /* glsl */`
 #ifdef CAMPUS_LIT
 {
   vec3 cwN = campusWorldDir(geometryNormal);
   vec3 cwP = campusWorldPos(geometryPosition);
   #ifdef CAMPUS_INTERIOR
-  // a lit room: even light from the ceiling lamps, some daylight reflected by floor and walls, the same all day
-  irradiance = vec3(1.0, 0.975, 0.93) * (1.18 + 0.46 * cwN.y + 0.12 * cwN.x) * CAMPUS_INTERIOR;
+  reflectedLight.directDiffuse *= 0.5; reflectedLight.directSpecular *= 0.5; // the sun comes in through coated glass
+  // a lit room: the light worked out for it (room.js); until that is ready, or on small devices, even light from the ceiling
+  irradiance = vec3(1.0, 0.985, 0.96) * (2.6 + 0.7 * cwN.y + 0.2 * cwN.x) * uRoomLamps;
+  vec3 cR = campusWorldDir(reflect(-geometryViewDir, geometryNormal));
+  if (uRoomOn > 0.0) irradiance = mix(irradiance, roomSoft(cwP + cwN * 0.35, cwN), uRoomOn);
   #if defined( RE_IndirectSpecular )
-    radiance = vec3(0.30, 0.31, 0.31) * (0.6 + 0.6 * smoothstep(-0.2, 0.9, campusWorldDir(reflect(-geometryViewDir, geometryNormal)).y));
+    if (uRoomOn > 0.0) radiance = roomGlow(cwP + campusWorldDir(normalize(vNormal)) * 0.2, cR, clamp(material.roughness * 0.55, 0.09, 0.7), radiance * 0.75);
+    else radiance = vec3(0.7) * uRoomLamps * (0.6 + 0.6 * smoothstep(-0.2, 0.9, cR.y));
   #endif
   #else
   vec4 cVis = skyVisibility(cwP + cwN * CAMPUS_VIS_OFFSET);
@@ -151,6 +192,12 @@ const LIGHT_END = /* glsl */`
     cSpec = mix(cSpec, 1.0, smoothstep(0.93, 1.0, cVis.w));
     radiance = mix(irradiance * 0.11, radiance, cSpec);
     }
+  #endif
+  #ifdef CAMPUS_WINDOW
+  if (!gl_FrontFacing) { // seen from inside the hall
+    irradiance = vec3(0.0);
+    radiance = uRoomOn > 0.0 ? roomGlow(cwP + cwN * 0.3, cR, 0.16, vec3(0.0)) : vec3(0.3) * uRoomLamps;
+  }
   #endif
   #ifdef USE_LAMPS
   if (uLamps > 0.0) {
@@ -263,24 +310,27 @@ function thinVaryings(C) {
 }
 
 const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uFold'];
+const ROOM_KEYS = ['uRoom', 'uRoomSoft', 'uRoomSoftK', 'uRoomGlow', 'uRoomGlowK', 'uRoomOn', 'uRoomLamps'];
 const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn'];
 
 /**
  * Prepare a MeshStandardMaterial for the campus lighting. `patch(shader)` may edit the shader further;
  * `key` must identify the patch, because programs are cached by it.
  */
-export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps = true, interior = 0, mirror = false, thin = false, relief = false } = {}) {
+export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps = true, interior = false, mirror = false, thin = false, relief = false, window = false } = {}) {
   mat.defines = { ...(mat.defines || {}), CAMPUS_LIT: 1, CAMPUS_VIS_OFFSET: visOffset.toFixed(2) };
   if (lamps) mat.defines.USE_LAMPS = 1;
   if (mirror) mat.defines.CAMPUS_MIRROR = 1;
   if (relief) mat.defines.CAMPUS_RELIEF = 1; // mirrors the campus, not only the sky
   if (thin) mat.defines.CAMPUS_THIN = 1; // leaves and grass: lit through from behind
-  if (interior) mat.defines.CAMPUS_INTERIOR = interior.toFixed(2); // strength of the room's own light
+  if (interior) mat.defines.CAMPUS_INTERIOR = 1; // stands in the hall that has its own light (room.js)
+  if (window) mat.defines.CAMPUS_WINDOW = 1; // closes it off: campus on one side, hall on the other
   mat.onBeforeCompile = (shader) => {
     for (const k of SHARED_KEYS) shader.uniforms[k] = SHARED[k];
     if (relief) for (const k of RELIEF_KEYS) shader.uniforms[k] = SHARED[k];
+    if (interior || window) for (const k of ROOM_KEYS) shader.uniforms[k] = SHARED[k];
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uFold;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON_GLSL}${relief ? RELIEF_GLSL : ''}`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON_GLSL}${relief ? RELIEF_GLSL : ''}${interior || window ? ROOM_GLSL : ''}`);
     patch?.(shader);
   };
   mat.customProgramCacheKey = () => `campus|${key}`;

@@ -46,6 +46,7 @@ export class Campus {
     this.views = new Map();
     this.cutaway = []; // hidden while an interior is shown cut open
     this.cutOnly = []; // visible only then
+    this.cutMaterial = new THREE.MeshBasicMaterial({ color: '#a7adb1', fog: false }); // faces of the cut: an even tone in any light, as in an architect's section
     this.cutawayOn = false;
     this.tickers = []; // functions called every drawn frame
     this.nightHooks = []; // (windows, lamps) => void
@@ -190,7 +191,10 @@ export class Campus {
   setCutaway(on) {
     if (on === this.cutawayOn || !this.cutaway.length) return false;
     this.cutawayOn = on;
-    for (const o of this.cutaway) o.visible = !on;
+    this._unseen ||= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    for (const o of this.cutaway) { // walls taken away go on casting their shadow: the hall below keeps its own light
+      if (o.castShadow && o.parent) { o.userData.dress ||= o.material; o.material = on ? this._unseen : o.userData.dress; } else o.visible = !on;
+    }
     for (const o of this.cutOnly) o.visible = on;
     return true;
   }

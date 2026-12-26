@@ -3,6 +3,7 @@
 // Everything follows the measured plan in data/wing-plan.js. A wing consists of the garden end (wing-ends.js), two long
 // sides above a glazed storey and a planted podium (wing-bays.js), the outer end with tower, stair and balconies
 // (wing-ends.js) and a roof full of plant (wing-roofs.js). The courts have their own module (courts.js).
+import { Mesher } from '../build/mesher.js';
 import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, railing } from '../build/facade.js';
 import { ccw } from './campus.js';
 import { LEVEL, BAYS, WINGS, LINKS, COURTS, DECK_PAINT } from '../data/wing-plan.js';
@@ -103,7 +104,8 @@ export class Wing {
     if (step) up.M.walls(inner(s0, (step.back?.[0] ?? step.from) - 1), main.roof - 0.3, this.roof - 0.2);
     if (open) {
       low.M.use(LAYER.PLAIN, TONE.core).walls(inner(hall, s1), 0.05, WALL);
-      low.M.use(LAYER.PLAIN, '#c9ced0').cap(this.body(hall), [], WALL - 0.02); // cut face, seen only in the cutaway view
+      const cut = new Mesher({ cap: 256 }).use(0, '#ffffff').cap(this.body(hall), [], WALL - 0.02).mesh(C.cutMaterial, { cast: false, name: `${key}:cut` }); // seen only in the cutaway view
+      cut.visible = false; C.groups.buildings.add(cut); C.cutOnly.push(cut);
     }
 
     gardenEnd(C, this, up, low);
