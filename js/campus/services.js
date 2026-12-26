@@ -5,8 +5,7 @@
 import { LAYER, ROOM, FRONT, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, railing, parapet, stairs, hedge } from '../build/facade.js';
 import { ccw } from './campus.js';
 import { ribbon } from './ground.js';
-import { obb } from '../geo-utils.js';
-import { airHandler, condensers, duct, pipe, tanks, ventPipe, hatch } from './plant.js';
+import { condensers, duct, pipe, hatch } from './plant.js';
 
 const WALL = '#eceeee', FRAME = '#f3f4f3', DECK = '#c6c6c2', BRONZE = '#8b6c42', INK = '#33393e', RAIL = '#9ba1a5';
 

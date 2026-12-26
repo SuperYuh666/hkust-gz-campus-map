@@ -107,15 +107,15 @@ export const GYM_BANKS = [
 ]; // low cream-coloured retaining walls beside the paths
 export const GYM_STEPS = [[427.5, -332.7], [421.8, -341.4]]; // stretch of the path with steps
 export const GYM_ISLE = [400.3, -251.1, 4.55]; // planted circle round one of the vents: centre, radius
-/** Trees on the lawns beside the northern lane: x, y, radius of the crown, 1 = yellow-green. */
+/** Trees on the lawns beside the northern lane: x, y, radius of the crown, height, 1 = yellow-green. */
 export const GYM_TREES = [
-  [434.9, -254.2, 2.8, 0], [440.9, -258.6, 2.5, 1], [446.6, -262.65, 1.9, 1], [452.3, -267.1, 1.9, 0], [458.1, -271.4, 1.8, 1], [463.2, -275.8, 1.9, 0], [467.8, -279.9, 1.8, 0], [473.2, -284.5, 1.8, 0],
-  [418.2, -225.6, 2.4, 1], [412.6, -229, 1.7, 1], [416.5, -231.8, 1.8, 1], [420.7, -234.6, 2.2, 1], [425.4, -234.3, 1.7, 1], [430, -232.9, 2.3, 1], [429.3, -236.5, 1.7, 1], [437, -237, 1.8, 1],
-  [433.2, -239.3, 2, 0], [432.5, -243, 1.9, 0], [438.5, -241.3, 2.1, 0], [437.2, -245.3, 1.7, 1], [440.8, -248.5, 2.4, 1], [408.8, -237.6, 2.6, 0], [413, -241.7, 1.9, 1], [419.2, -244.3, 2.1, 1],
-  [421.3, -248.3, 2.3, 0],
+  [434.2, -254, 2.7, 7.7, 0], [440.8, -258.5, 2.5, 10.7, 1], [446.8, -262.6, 2, 9.1, 1], [452.2, -267, 2, 7.5, 0], [457.9, -271.3, 2, 7.7, 1], [463.2, -275.8, 2, 7.4, 0], [467.7, -279.8, 1.9, 4.8, 0], [473.2, -284.5, 1.8, 8.2, 0],
+  [418.1, -225.8, 2.7, 7.9, 1], [412.6, -229, 1.7, 8.4, 1], [416.5, -231.9, 1.9, 11.2, 1], [420.7, -234.7, 2.2, 8.8, 1], [425.4, -234.3, 1.8, 9.3, 1], [430, -232.8, 2.4, 9.9, 1], [429.3, -236.6, 1.9, 9.8, 1], [437, -237.1, 1.9, 9.2, 1],
+  [432.9, -239.4, 2.1, 7.9, 0], [432.6, -243, 2.1, 8.9, 0], [438.8, -241.4, 2.1, 6.2, 0], [437, -245.2, 1.8, 8.7, 1], [440.7, -248.5, 2.4, 8, 1], [408.8, -237.6, 2.6, 8.6, 0], [413, -241.7, 1.9, 10.9, 1], [419.2, -244.3, 2.1, 8.9, 1],
+  [421.3, -248.3, 2.3, 9, 0],
 ];
-/** Feathery conical trees (their look suggests bald cypresses) line the lane between hall and field: its north-eastern kerb, how far the row reaches from it. */
-export const CYPRESSES = [[[408, -229.1], [414.2, -233], [421.4, -237.7], [429.8, -243.4], [438, -249.3], [455, -262.1], [465.7, -270.2], [478, -281], [486, -289]], 7.5];
+/** Slender trees with airy crowns in layers line the lane between hall and field: its north-eastern kerb, how far the row reaches from it. */
+export const LANE_TREES = [[[408, -229.1], [414.2, -233], [421.4, -237.7], [429.8, -243.4], [438, -249.3], [455, -262.1], [465.7, -270.2], [478, -281], [486, -289]], 7.5];
 export const GYM_LINKS = [[1, [[298.4, -267.6], [297.1, -271], [297.5, -272.1]]], [0.4, [[294.7, -217.7], [296.3, -221.7]]], [0.4, [[362.2, -218.8], [359.5, -225]]]]; // small paths across the strip beside the hall: width, line
 
 /** Athletics field: centre, direction of the long axis (from the north to the south end), straights, inner radius. */

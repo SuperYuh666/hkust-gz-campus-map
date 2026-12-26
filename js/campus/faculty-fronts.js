@@ -2,7 +2,7 @@
 // of small windows between grey spandrels, loggias, grey cladding. White frames two storeys high stand in front of them;
 // open galleries have no frames. Order and widths of the strips are read off the reference views where those show the wall
 // (FRONTS in data/faculty-plan.js), elsewhere they are typical.
-import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT } from '../build/facade.js';
+import { LAYER, ROOM, FRONT, BACK, TOP, BOTTOM, LEFT, RIGHT } from '../build/facade.js';
 
 export const WHITE = '#e9ebec', OLIVE = '#93958e', LEDGE = '#aeafa6', RUST = '#836361', INK = '#3a4045', BEIGE = '#bab6af', BAND = '#d9d0c4';
 const GROOVE = '#8b9093', SLATE = '#54606b', CLAD = '#7d7c81', SPANDREL = '#8f8a8c', BEAM = '#99a0a5', SHELL = '#5a595b', LIGHT = '#9ca1a3', RAIL = '#8f9698', DEEP = '#2c3034';
@@ -12,8 +12,8 @@ const G = 0.1, W = 0.34, D = 0.62; // half the groove between two frames, width 
 /**
  * Strips along a wall of length L: [kind, from, to]. spec: 'r2.4 w1.1 o6.3 …', letters and widths in metres; a last one
  * without a width takes what is left. r rust, k slate, c grey cladding, l narrow lights in the cladding, w windows, o loggia,
- * G open gallery, P broad pier, W wall with windows between slab edges, O front of open decks, f light frame, C cladding
- * without frames.
+ * G open gallery, P broad pier, W wall with windows between slab edges, O front of open decks, f light frame, q light
+ * plaster, C cladding without frames, D deck two storeys high with galleries above it.
  */
 export function strips(spec, L, seed) {
   const out = []; let s = 0;
@@ -31,7 +31,7 @@ function recess(F, a, b, z0, z1, t, seed, room = ROOM.DORM) {
   for (let i = k; i < n; i += 3) F.glass(a + i * u, a + (i + 1) * u, z0, z1, t + 0.03, { room, w: u, sh: z1 - z0, base: z0, d: 4.5, tint: '#4f595e', seed: Math.floor(seed * 40) + i });
 }
 
-const PANEL = { r: [LAYER.STUCCO, RUST, -0.24], k: [LAYER.STUCCO, SLATE, -0.24], c: [LAYER.STUCCO, CLAD, -0.3], l: [LAYER.STUCCO, CLAD, -0.3], f: [LAYER.STUCCO, LIGHT, 0.08] };
+const PANEL = { r: [LAYER.STUCCO, RUST, -0.24], k: [LAYER.STUCCO, SLATE, -0.24], c: [LAYER.STUCCO, CLAD, -0.3], l: [LAYER.STUCCO, CLAD, -0.3], f: [LAYER.STUCCO, LIGHT, 0.08], q: [LAYER.STUCCO, '#8f9b9f', 0] };
 
 /** One strip between two heights; sh: storey height, open: it stands free above the roof terrace, low: it is part of the ground floor. */
 export function strip(F, kind, a, b, z0, z1, { sh, open = false, low = false, seed = 0 }) {
@@ -135,13 +135,13 @@ export function crown(F, a, b, z0, z1, seed) {
   guard(F, a, b, z0);
 }
 
-/** Balcony stack: a portal frame from the first floor to above the last balcony in front of the façade; flip: the shaft lies on the right. */
+/** Balcony stack: a portal frame from the first floor to above the last balcony in front of the façade, open at the top; flip: the shaft lies on the right. */
 export function stack(F, { s: [s0, s1], d, top, base, flip }, row) {
   const M = F.M, w = 0.62, sh = row / 2, x = (s) => (flip ? s0 + s1 - s : s), box = (a, b, ...r) => M.box(Math.min(x(a), x(b)), Math.max(x(a), x(b)), ...r);
   const a = s0 + w, m = a + 1.9, e = s1 - w, n = Math.round((top - 0.6 - base) / sh);
-  M.use(LAYER.STUCCO, OLIVE); box(s0, a, base - 1.1, top, 0, d, TOP | BOTTOM); box(e, s1, base - 1.1, top, 0, d, TOP | BOTTOM); box(s0, s1, top - 0.62, top, 0, d, BOTTOM); box(s0, s1, base - 1.15, base, 0, d, 0); box(m, m + 1.05, base, top - 0.6, d - 1.6, d - 0.35, TOP | BOTTOM);
+  M.use(LAYER.STUCCO, OLIVE); box(s0, a, base - 1.1, top, 0, d, TOP | BOTTOM); box(e, s1, base - 1.1, top, 0, d, TOP | BOTTOM); M.use(LAYER.STUCCO, LEDGE); box(a, e, top - 0.62, top, d - 0.55, d, LEFT | RIGHT); box(s0, a, top, top + 0.05, 0, d, BOTTOM); box(e, s1, top, top + 0.05, 0, d, BOTTOM); box(a, e, top - 0.5, top - 0.03, d - 2.95, d - 2.55, LEFT | RIGHT); box(m + 0.3, m + 0.72, top - 0.5, top - 0.05, 0, d - 0.5, BACK | FRONT); M.use(LAYER.STUCCO, OLIVE); box(s0, s1, base - 1.15, base, 0, d, 0); box(m, m + 1.05, base, top - 0.6, d - 1.6, d - 0.35, TOP | BOTTOM);
   const g = (p, q, h0, h1, t, o) => F.glass(Math.min(x(p), x(q)), Math.max(x(p), x(q)), h0, h1, t, o);
-  M.use(LAYER.PLAIN, '#47494a').rect(s0 + w, e, base, top - 0.6, 0.12);
+  M.use(LAYER.PLAIN, '#47494a').rect(s0 + w, e, base, top - 0.6, 0.12); M.use(LAYER.SCREED, '#8f8983'); box(a, m + 1.05, top - 3.6, top - 3.4, 0.1, d - 0.4, 0);
   g(a, m, base, top - 3.4, d - 1.3, { room: ROOM.STAIR, w: 1.9, sh, base, d: 3, tint: '#566065' });
   g(m + 1.05, e, base, base + n * sh, d - 3.4, { room: ROOM.DORM, w: (e - m - 1) / 2, sh, base, d: 5, tint: '#6b757b', seed: 9 });
   for (let k = 0; k <= n; k++) {

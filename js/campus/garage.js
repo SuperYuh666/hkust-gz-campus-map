@@ -1,9 +1,10 @@
 // Garage ramp north of W4 and the low annex in the corner of its podium. Traced plan and measured heights:
 // data/yard-plan.js; below the white beams the capture shows nothing, the lower end is assumed.
-import { LAYER, BOTTOM, TOP, Face } from '../build/facade.js';
+import { LAYER, BOTTOM, Face } from '../build/facade.js';
+import { shift } from '../build/shape.js';
 import { ccw } from './campus.js';
 import { bbox, pointInRing } from '../geo-utils.js';
-import { GARAGE as G, ANNEX } from '../data/yard-plan.js';
+import { GARAGE as G, ANNEX, PEN } from '../data/yard-plan.js';
 
 const LEN = Math.hypot(G.b[0] - G.a[0], G.b[1] - G.a[1]), U = [(G.b[0] - G.a[0]) / LEN, (G.b[1] - G.a[1]) / LEN], W = G.w / 2, T = 0.3, DEEP = G.level[G.level.length - 1][1];
 const pt = (s, t) => [G.a[0] + U[0] * s + U[1] * t, G.a[1] + U[1] * s - U[0] * t]; // t: to the right on the way down
@@ -21,7 +22,7 @@ export const underRamp = (x, y) => { const s = (x - G.a[0]) * U[0] + (y - G.a[1]
 
 export function buildGarage(C) {
   ramp(C);
-  annex(C);
+  annex(C); pen(C);
 }
 
 function ramp(C) {
@@ -59,6 +60,17 @@ function ramp(C) {
 }
 
 /** The annex: ribbed white walls below a parapet; half of its roof is dark, with vent pipes along the two free sides. */
+/** Ribbed walls with a white coping round a sunken roof with cowls. */
+function pen(C) {
+  const { ring, top, floor, strip, cowls } = PEN, P = C.part('E3', 'pen'), M = P.M, r = ccw(ring), cope = (l, closed) => M.use(LAYER.PLAIN, '#eff0ee').sweep(l, [[0.05, top - 0.12], [0.05, top], [-0.3, top], [-0.3, top - 0.12]], { closed, caps: !closed });
+  M.use(LAYER.RIB, '#cfd0ce').walls(r, 0.2, top - 0.1).walls(shift(r, -0.24, { closed: true }).reverse(), floor, top - 0.1).use(LAYER.CONCRETE, '#b5b4b0').walls(r, 0, 0.2); cope(r, true);
+  const [a, b] = strip, west = ccw([ring[0], a, b, ring[3]]);
+  M.use(LAYER.RIB, '#cfd0ce').walls([b, a], floor, top - 0.1, { closed: false }).use(LAYER.SCREED, '#a9a8a5').cap(west, [], top - 0.14); cope([b, a], false);
+  M.use(LAYER.SCREED, '#5c5d5c').cap(r, [], floor);
+  for (const [x, y, q, h] of cowls) M.use(LAYER.PLAIN, '#e8eae9', 0.1).cyl(x, y, floor, floor + h * 0.5, q * 0.8, q * 0.8, 20, { top: false }).cyl(x, y, floor + h * 0.45, floor + h * 0.62, q, q, 24, { bottom: true }).cyl(x, y, floor + h * 0.62, floor + h, q, q * 0.3, 24);
+  C.solid('E3', r, 0, floor); C.solid('E3', west, 0, top); C.addBlocker(r, 0, C.walkBlockers, [], { top });
+}
+
 function annex(C) {
   const { ring, top, dark, vents } = ANNEX, P = C.part('W4', 'annex'), M = P.M, r = ccw(ring), roof = top - 0.32;
   M.use(LAYER.RIB, '#e6e7e8').walls(r, 0.22, top - 0.1).use(LAYER.CONCRETE, '#b5b4b0').walls(r.map((p) => p), 0, 0.22);

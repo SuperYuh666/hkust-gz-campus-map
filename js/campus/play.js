@@ -1,9 +1,10 @@
 // Playground between the residences D5A, D5B and DX3: a round square under a ring pergola, the children's garden with a
 // two-lane track, rubber floor with a green ramp, and the striped lane beside DX3. Plan: data/play-plan.js.
+import * as THREE from 'three';
 import { LAYER, BOTTOM, TOP, BACK, Face } from '../build/facade.js';
 import { ellipse, arc, spline, shift, hatchLines } from '../build/shape.js';
 import { ccw } from './campus.js';
-import { ribbon } from './ground.js';
+import { H, ribbon } from './ground.js';
 import { boulder } from './site.js';
 import { WALKS } from '../data/dorm-plan.js';
 import * as D from '../data/play-plan.js';
@@ -57,11 +58,13 @@ function floors(C, M) {
   M.use(LAYER.STUCCO, '#f1ece7').sweep(ellipse(sx, sy, si, si, 0, 40), [[0.16, 0], [0.16, 0.38], [0.12, 0.42], [-0.2, 0.42], [-0.24, 0.38], [-0.24, 0]], { closed: true, smooth: true }).use(LAYER.RUBBER, '#b5a5a4').cap(ellipse(sx, sy, si - 0.2, si - 0.2, 0, 36), [], Z(6));
   M.at(sx + 0.35, sy + 0.1, 0.62, -0.78, 0).use(LAYER.TIMBER, '#6a4c40').box(-0.95, 0.95, 0.06, 0.34, -0.11, 0.11, BOTTOM);
   C.addBlocker(ellipse(sx, sy, si + 0.16, si + 0.16, 0, 16), 0, C.walkBlockers, [], { top: 0.42 });
-  // small things in the garden: stepped arcs, boulders, white bench, clipped balls
+  // small things in the garden: stepped arcs, boulders, white bench and brown seat, small trees and shrubs
   for (const [q, h] of D.STEPS) M.use(LAYER.STUCCO, '#7a6e67').sweep(path({ arc: q }), [[0.2, 0], [0.2, h], [-0.2, h], [-0.2, 0]], { smooth: true, caps: true });
   for (const [x, y, l, w, h] of D.ROCKS) boulder(M.use(LAYER.STUCCO, '#c3c2ba', 0.08).at(x, y, 0.8, 0.6, 0.04), l * 0.55, w * 0.55, h);
   { const [a, b, w, h] = D.BENCH, F = Face.between({ M }, a, b); F.M.use(LAYER.STUCCO, PALE).box(0, F.len, 0, h, -w / 2, w / 2, BOTTOM); }
-  for (const [x, y, q] of D.BALLS) C.tufts.push([x, y, 0.03, q, 2, false, 1]);
+  { const [a, b, w, h] = D.LOG, F = Face.between({ M }, a, b); F.M.use(LAYER.TIMBER, '#6a5446').box(0, F.len, 0, h, -w / 2, w / 2, BOTTOM); }
+  for (const [x, y, h, r, kind, tint] of D.TREES) C.deckTrees.push([x, y, h, r, kind, null, new THREE.Color(tint)]);
+  for (const [x, y, q, h, tint] of D.SHRUBS) C.tufts.push([x, y, H.lawn - 0.05, q, 2, false, h, new THREE.Color(tint)]);
   for (const [x, y, q] of D.HOOPS) M.use(LAYER.STUCCO, PALE).sweep(ellipse(x, y, q, q, 0, 64), [[0.13, 0], [0.13, 0.16], [-0.13, 0.16], [-0.13, 0]], { closed: true, smooth: true });
 }
 const mix = (a, b, f) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('')}`;
@@ -116,7 +119,7 @@ function arch(F, s0, s1, hs, t0, t1, th) {
 /** Planters, pinwheels, curved seats, spinners, the green ramp with its hoop. */
 function pieces(C, M) {
   for (const [x, y, r] of D.BOWLS) {
-    M.use(LAYER.STUCCO, '#7a4f49').sweep(ellipse(x, y, r, r, 0, 36), [[-0.04, 0.03], [0, 0.32], [-0.09, 0.32], [-0.1, 0.12]], { closed: true, smooth: true }).use(LAYER.SHRUB, '#4d5a34').cap(ellipse(x, y, r - 0.08, r - 0.08, 0, 30), [], 0.22);
+    M.use(LAYER.STUCCO, '#5f4a47').sweep(ellipse(x, y, r, r, 0, 36), [[-0.04, 0.03], [0, 0.32], [-0.09, 0.32], [-0.1, 0.12]], { closed: true, smooth: true }).use(LAYER.SHRUB, '#4d5a34').cap(ellipse(x, y, r - 0.08, r - 0.08, 0, 30), [], 0.22);
     for (let i = 0; i < 9; i++) { const a = i * 2.4, q = r * 0.72 * Math.sqrt((i + 0.5) / 9); C.tufts.push([x + Math.cos(a) * q, y + Math.sin(a) * q, 0.16, 0.3 + 0.12 * M.rand(), i % 3 ? 2 : 3, false, 0.35 + 0.25 * M.rand()]); }
     C.addBlocker(ellipse(x, y, r, r, 0, 16), 0, C.walkBlockers, [], { top: 0.4 });
   }

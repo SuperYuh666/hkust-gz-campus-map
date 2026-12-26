@@ -6,7 +6,7 @@
 // (UUV). Positions and sizes are estimates fitted into the garden end of W1; furniture is generic.
 import * as THREE from 'three';
 import { Mesher } from '../build/mesher.js';
-import { LAYER, TONE, LEFT, RIGHT, TOP, BOTTOM, along } from '../build/facade.js';
+import { LAYER, TONE, RIGHT, TOP, BOTTOM, along } from '../build/facade.js';
 import { surfaceMaterial } from '../materials/surfaces.js';
 import { clearMaterial } from '../materials/glass.js';
 import { campusLit } from '../render/chunks.js';

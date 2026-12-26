@@ -46,5 +46,6 @@ export const GARDEN = [
   [498.3, -448.2], [509.7, -419.8],
 ]],
 ];
-/** Pale concrete rings with a dark cover, a metre across. */
-export const WELLS = [[343.2, 292], [-221.2, -166.9], [-191, -167], [-74.4, -244], [-82.2, -285.4]];
+/** Pale concrete rings with a dark cover, a metre across: x, y, height where they do not stand out by 0.3 m. */
+export const WELLS = [[343.2, 292], [-221.2, -166.9], [-191, -167], [-74.4, -244], [-82.2, -285.4],
+  [116.3, 50.1, 0.05], [121.5, 47, 0.05], [126.3, 46.5, 0.05], [125.7, 37.6, 0.2], [141.7, 40.1, 0.05], [167.3, 39.6, 0.1]];

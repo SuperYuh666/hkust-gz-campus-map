@@ -4,5 +4,7 @@ Integrity:      sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+w
 Files copied unmodified:
   build/three.module.js, build/three.core.js
   examples/jsm/controls/OrbitControls.js      -> addons/controls/
+  examples/jsm/lights/SunLight.js             -> addons/lights/
+  examples/jsm/lights/SunLightShadow.js       -> addons/lights/
   examples/jsm/renderers/CSS2DRenderer.js     -> addons/renderers/
   examples/jsm/utils/BufferGeometryUtils.js   -> addons/utils/

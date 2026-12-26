@@ -9,7 +9,7 @@ import { LEVEL, BAYS, WINGS, LINKS, COURTS, DECK_PAINT } from '../data/wing-plan
 import { sideA, sideB, recess, podium, blank, curtain } from './wing-bays.js';
 import { gardenEnd, hubSide, outerEnd } from './wing-ends.js';
 import { roofs } from './wing-roofs.js';
-import { buildCourts, facing } from './courts.js';
+import { buildCourts, facing, gardenDeck } from './courts.js';
 
 const Z1 = LEVEL.first, WALL = LEVEL.soffit, END = LEVEL.end;
 const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -81,10 +81,13 @@ export class Wing {
     return ccw([[from, M[0][1]], ...M, [e, M[M.length - 1][1]], [e, N[N.length - 1][1]], ...N.slice().reverse(), [from, N[0][1]]].map(([s, t]) => this.pt(s, t)));
   }
 
+  /** Level of the roof at (s, t). */
+  roofAt(s, t) { const l = this.low; return l && s > (l.back && t < l.back[1] ? l.back[0] : l.from) ? l.roof : this.roof; }
+
   /** Roof areas as [outline, level]. The part over the garden boxes belongs to them. */
   roofRings() {
     const { hub, low } = this, [m, p] = [this.sideOf(-1), this.sideOf(1)], s0 = this.front.s[3] + 6.5, out = [];
-    if (low) out.push([this.rect(s0, low.from, m.t, p.pre ? p.pre[2] : p.t), this.roof], [this.body(low.from), low.roof]); else out.push([this.body(s0), this.roof]);
+    if (low) { const [b, t1] = low.back || [low.from, m.t], T = p.pre ? p.pre[2] : p.t; if (low.back) out.push([this.rect(b, low.from, m.t, t1), low.roof]); out.push([ccw([[s0, m.t], [b, m.t], [b, t1], [low.from, t1], [low.from, T], [s0, T]].filter((q, i, l) => !i || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.01).map(([s, t]) => this.pt(s, t))), this.roof], [this.body(low.from), low.roof]); } else out.push([this.body(s0), this.roof]);
     if (hub) { const b = hub.side > 0 ? (p.pre ? p.pre[2] : p.t) : m.t; out.push([this.rect(s0, hub.pier[0] + 0.2, Math.min(b, hub.gap[2]), Math.max(b, hub.gap[2])), this.roof + 0.003]); }
     return out;
   }
@@ -97,7 +100,7 @@ export class Wing {
     // dark lining behind all glass, so that no gap ever shows the sky
     const inner = (a, b) => this.rect(a, b, Math.max(m.t, this.front.even[0]) + 4, Math.min(p.t, this.front.even[1]) - 4), s0 = this.front.s[3] + 9, s1 = Math.min(end.tower[0] + 1, (end.path?.[0][0] ?? 1e3) - 1);
     up.M.use(LAYER.PLAIN, TONE.core).walls(inner(s0, s1), open ? WALL : 0.05, main.roof - 0.2);
-    if (step) up.M.walls(inner(s0, step.from - 1), main.roof - 0.3, this.roof - 0.2);
+    if (step) up.M.walls(inner(s0, (step.back?.[0] ?? step.from) - 1), main.roof - 0.3, this.roof - 0.2);
     if (open) {
       low.M.use(LAYER.PLAIN, TONE.core).walls(inner(hall, s1), 0.05, WALL);
       low.M.use(LAYER.PLAIN, '#c9ced0').cap(this.body(hall), [], WALL - 0.02); // cut face, seen only in the cutaway view
@@ -122,9 +125,14 @@ export class Wing {
       this.beside(up, low, q, w);
     }
     if (step) { // wall between the two roof levels
-      const f = this.across(up, 1, step.from, m.t, p.pre ? p.pre[2] : p.t);
+      const [b, t1] = step.back || [step.from, m.t], f = this.across(up, 1, step.from, t1, p.pre ? p.pre[2] : p.t);
       f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, step.roof, END, 0).use(LAYER.PLAIN, TONE.slab).box(0, f.len, END, END + 0.12, -0.35, 0.06, 0);
       railing(up, [f.pt(0.2, -0.2), f.pt(f.len - 0.2, -0.2)], END + 0.1, { glass: false, height: 0.9, post: 2.2 });
+      if (step.back) { // towards the courtyard the plant rooms stand on the edge: their ribbed metal goes down to the lower roof
+        const g = this.across(up, 1, b, m.t, t1);
+        for (const [q, z] of [[g, step.roof], [this.side(up, -1, b, step.from, t1), step.roof], [this.side(up, -1, this.linkOf(-1)[2], b, m.t), step.top]]) q.M.use(LAYER.RIB, TONE.plant, 0.08).rect(0, q.len, z, this.roof + 0.1, 0).use(LAYER.PLAIN, TONE.plantDark).box(0, q.len, this.roof + 0.1, this.roof + 0.24, -0.3, 0.05, 0);
+        for (const [s, w] of [[g.len - 11.8, 1], [g.len - 16.2, 1.7]]) g.M.use(LAYER.PLAIN, '#e2e4e3').box(s, s + w, step.roof, step.roof + 2.2, 0, 0.06, BACK | BOTTOM);
+      }
     }
     outerEnd(C, main, up);
     this.podiums(low);
@@ -166,9 +174,9 @@ export class Wing {
     this.ring = this.outline();
     C.walkItems.set(key, C.solid(key, this.ring, 0, Z1));
     C.addFootprint(key, this.ring);
-    const split = this.low ? this.low.from : 0, tp = p.pre ? p.pre[2] : p.t;
+    const { low } = this, split = low ? low.back?.[0] ?? low.from : 0, tp = p.pre ? p.pre[2] : p.t;
     C.solid(key, this.rect(f, split || f + 9, Math.min(front.even[0], front.odd[0]) + 1, Math.max(front.even[1], front.odd[1]) - 1), WALL, END, { walk: false });
-    if (split) C.solid(key, this.rect(f + 8, split, m.t, tp), WALL, END, { walk: false });
+    if (split) { C.solid(key, this.rect(f + 8, split, m.t, tp), WALL, END, { walk: false }); if (low.back) C.solid(key, this.rect(split, low.from, low.back[1], tp), WALL, END, { walk: false }); }
     C.solid(key, this.rect(f + 8, Math.min(m.s[1], p.s[1]), m.t, p.t), WALL, main.top, { walk: false });
     if (hub) { const [a, b, t] = hub.rear, g = hub.gap[2]; C.solid(key, this.rect(a, b, Math.min(t, g), Math.max(t, g)), WALL + 5, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 4, hub.pier[1], Math.min(hub.pier[2], 0), Math.max(hub.pier[2], 0)), 0, END, { walk: false }); }
     C.solid(key, this.rect(...end.tower), main.roof, LEVEL.tower, { walk: false });
@@ -202,6 +210,7 @@ function link(C, key, [q0, q1, o = {}]) {
   G.M.use(LAYER.PANEL, TONE.white).box(0, g, 4.4, Z1, -2, 0.06, BACK);
   G.glass(0, g, 0.05, 4.4, -2.6, { room: ROOM.LOBBY, w: 5, sh: 5, d: 11, base: 0, tint: '#a9b8b8', seed: 4 });
   fins(G.M.use(LAYER.PLAIN, TONE.frame), 0, g, 0, 4.4, -2.6, -2.44, { step: 1.5, w: 0.06 });
+  if (o.deck) gardenDeck(C, P, key, o.deck, [a0, b0]);
   // towards the court: green glass in a strong white grid
   const h = H.len;
   curtain(H, 0, h, w, { base: Z1, seed: 6, step: h / Math.max(3, Math.round(h / 1.55)), grid: 0.1, coping: false });

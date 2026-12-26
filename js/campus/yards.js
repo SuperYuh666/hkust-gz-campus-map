@@ -30,7 +30,7 @@ const kinds = () => ({
 });
 // the courts between the residences lie above the classified road that runs through them
 const RAISED = { slab: 0.036, lane: 0.04, tarmac: 0.04, road: 0.04, pale: 0.041, patch: 0.045, deck: 0.045, walk: 0.047, rubber: 0.047, apron: 0.0445 };
-const SOFT = new Set(['lawn', 'sward', 'bed', 'rough', 'earth', 'plot']), LAID = new Set(['fleck', 'slab', 'flag', 'deck', 'worn']); // planted; paved with slabs that follow the longest side
+const SOFT = new Set(['lawn', 'sward', 'bed', 'rough', 'scant', 'verge', 'earth', 'plot']), LAID = new Set(['fleck', 'slab', 'flag', 'deck', 'worn']); // planted; paved with slabs that follow the longest side
 const LANE_TINT = { 65: '#a3a29f', 66: '#bdbbb6', 67: '#bdbbb6' };
 
 const hard = [], soft = []; // everything paved, everything planted
@@ -88,15 +88,16 @@ export function yards(C, M) {
   field(C, M);
 }
 
-/** Lawns with a kerb (sward: without one), beds full of shrubs, strips of rough grass. */
+/** Lawns with a kerb (sward: without one), beds full of shrubs, strips of rough grass (verge: with a ragged edge; scant: also with bare ground between it). */
 function planted(C, M) {
   for (const { kind, tint, ring, court } of soft) {
-    const r = kind === 'earth' || kind === 'plot' ? ring : spline(ring, { closed: true, step: 0.9, straight: 7 }), t = new THREE.Color(tint), slim = Math.abs(area(r)) / pathLength(r);
+    const r = kind === 'earth' || kind === 'plot' ? ring : kind === 'scant' || kind === 'verge' ? fray(ring, 0.26, { scale: 0.8 }) : spline(ring, { closed: true, step: 0.9, straight: 7 }), t = new THREE.Color(tint), slim = Math.abs(area(r)) / pathLength(r);
     C.addGrass(r, []);
-    if (kind === 'rough') {
+    if (kind === 'rough' || kind === 'scant' || kind === 'verge') {
+      const bare = kind === 'scant', dry = (x, y) => 1.9 * fbm(x / 3.1 + 2, y / 3.1, 3) - 0.42;
       const pad = (x, y) => UAC_PADS.some(([, o]) => pointInRing(x, y, o) || distToRing(x, y, o) < 0.8); // the ground stays below the paved places in it
-      M.use(LAYER.MEADOW, tint).terrain(r, 1, (x, y) => 0.05 + (pad(x, y) ? 0.01 : 0.16 * fbm(x / 1.9, y / 1.9, 2)), { tones: [tint, `#${t.clone().lerp(new THREE.Color('#8f8a55'), 0.35).getHexString()}`], tint: (x, y) => 1.6 * fbm(x / 3.7, y / 3.7, 3) - 0.3 }).sweep(r, [[0.12, H.base], [0, 0.08]], { closed: true, smooth: true });
-      for (const [x, y] of scatter(r, 1.1, () => M.rand(), { gap: 0.55 })) if (fbm(x / 2.6, y / 2.6, 2) > 0.42 && !pad(x, y)) C.tufts.push([x, y, 0.02, 0.3 + 0.35 * M.rand(), M.rand() < 0.7 ? 3 : 2, false, 0.25 + 0.4 * M.rand(), t]);
+      M.use(LAYER.MEADOW, tint).terrain(r, 1, (x, y) => 0.05 + (pad(x, y) ? 0.01 : 0.16 * fbm(x / 1.9, y / 1.9, 2)), { tones: [tint, `#${t.clone().lerp(new THREE.Color('#8f8a55'), 0.35).getHexString()}`, ...(bare ? ['#a89a80', '#c0b29f'] : [])], tint: bare ? dry : (x, y) => 1.6 * fbm(x / 3.7, y / 3.7, 3) - 0.3 }).sweep(r, [[0.12, H.base], [0, 0.08]], { closed: true, smooth: true });
+      for (const [x, y] of scatter(r, 1.1, () => M.rand(), { gap: 0.55 })) if ((bare ? dry(x, y) < 0.45 : fbm(x / 2.6, y / 2.6, 2) > 0.42) && !pad(x, y)) C.tufts.push([x, y, 0.02, 0.3 + 0.35 * M.rand(), M.rand() < 0.7 ? 3 : 2, false, 0.25 + 0.4 * M.rand(), t]);
       continue;
     }
     const e = court ? 0.07 : 0.12;
@@ -219,8 +220,9 @@ export function buildYards(C) {
     }
     if (kind === 'frame') { F().use(LAYER.PLAIN, tint); for (const s of [-1, 1]) { F().box(-l, l, h - 0.1, h, s > 0 ? w - 0.1 : -w, s > 0 ? w : -w + 0.1).box(s > 0 ? l - 0.1 : -l, s > 0 ? l : -l + 0.1, h - 0.1, h, -w, w); for (const q of [-1, 1]) F().box(s * (l - 0.05) - 0.05, s * (l - 0.05) + 0.05, 0, h - 0.1, q * (w - 0.05) - 0.05, q * (w - 0.05) + 0.05, BOTTOM); } }
     if (kind === 'drum') M.use(LAYER.CONCRETE, tint).cyl(x, y, 0, h, long, long, 26).use(LAYER.METAL, '#7d8184').cyl(x, y, h, h + 0.05, 0.36, 0.36, 18);
+    if (kind === 'tank') M.use(LAYER.PLAIN, tint, 0.12).cyl(x, y, 0, h - 0.3, long, long, 28, { top: false }).cyl(x, y, h - 0.3, h, long, long * 0.3, 28).cyl(x, y, h - 0.02, h + 0.08, long * 0.28, long * 0.28, 16).use(LAYER.PLAIN, '#c9cbc9'), [0.8, 1.6, 2.4].forEach((z) => M.sweep(ellipse(x, y, long, long, 0, 28), [[0, z], [0.03, z + 0.03], [0, z + 0.06]], { closed: true }));
     if (kind === 'ball') M.use(LAYER.STUCCO, tint).grid(16, 9, (u, v) => { const a = u * 6.28319, e = -0.9 + v * 2.47; return [x + Math.cos(a) * Math.cos(e) * long, y + Math.sin(a) * Math.cos(e) * long, long * (0.78 + Math.sin(e))]; });
-    if (h > 0.3 || kind === 'ball') C.addBlocker(kind === 'ball' || kind === 'drum' ? ellipse(x, y, long, long, 0, 10) : [[-l, -w], [l, -w], [l, w], [-l, w]].map(([s, t]) => [x + s * Math.cos(deg * D2R) - t * Math.sin(deg * D2R), y + s * Math.sin(deg * D2R) + t * Math.cos(deg * D2R)]), 0, C.walkBlockers, [], { top: Math.max(h, 0.5) });
+    if (h > 0.3 || kind === 'ball') C.addBlocker(kind === 'ball' || kind === 'drum' || kind === 'tank' ? ellipse(x, y, long, long, 0, 10) : [[-l, -w], [l, -w], [l, w], [-l, w]].map(([s, t]) => [x + s * Math.cos(deg * D2R) - t * Math.sin(deg * D2R), y + s * Math.sin(deg * D2R) + t * Math.cos(deg * D2R)]), 0, C.walkBlockers, [], { top: Math.max(h, 0.5) });
   }
   buildGarage(C);
 }

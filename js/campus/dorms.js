@@ -1,4 +1,4 @@
-// Student residences: slabs of nine to nineteen storeys with grey stair towers and six-storey wings round planted
+// Student residences: slabs of six to eighteen storeys with grey stair towers and six-storey wings round planted
 // courts. Plans, façade rhythm and roofs are measured (data/dorm-plan.js); dorm-fronts.js draws the façades, dorm-roofs.js
 // the roofs. This module puts the buildings together and adds the free-standing roofs between them.
 import { LAYER, ROOM, BACK, TOP, BOTTOM, Face, along } from '../build/facade.js';
@@ -7,9 +7,9 @@ import { ccw } from './campus.js';
 import { ribbon } from './ground.js';
 import { front, SLOT } from './dorm-fronts.js';
 import { core, outline, ringOf, roofs } from './dorm-roofs.js';
-import { DORMS, HALLS, WALKS, COVERED, SKYLIGHT_ROOF, DISCS, DRUM } from '../data/dorm-plan.js';
+import { DORMS, HALLS, WALKS, COVERED, LINKS, SKYLIGHT_ROOF, DISCS, DRUM } from '../data/dorm-plan.js';
 
-const CREAM = '#e3dbca', INK = '#3b4146', SIDES = ['S', 'E', 'N', 'W']; // sides in the order in which they follow each other round a building
+const CREAM = '#e2dad0', INK = '#3b4146', SIDES = ['S', 'E', 'N', 'W']; // sides in the order in which they follow each other round a building
 const DEPTH = { x: SLOT, G: 2.4, q: 2.4, v: 2.4, V: 2.4, B: 2 }; // recesses the light has to know about
 
 /** Frame of a building: local (s, t) → map. */
@@ -85,11 +85,37 @@ function hall(C, { key = '', c, h, well }) {
   if (key) { C.addFootprint(key, r); C.anchors.set(key, { x: (r[0][0] + r[2][0]) / 2, y: (r[0][1] + r[2][1]) / 2, h: h + 4 }); }
 }
 
+const box = (ring) => [Math.min, Math.max].flatMap((f) => [0, 1].map((i) => f(...ring.map((q) => q[i])))); // of a ring: x0, y0, x1, y1
+
+/** Low roofs between the glass walks and the entrances: flat slabs, single beams, and panes between beams, all on square posts. */
+function links(C) {
+  const P = C.part('', 'dormlinks'), M = P.M, mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  const beam = (a, b, h, w, d) => { const F = Face.between(P, a, b); F.M.box(0, F.len, h - d, h, -w / 2, w / 2, 0); };
+  const posts = (a, b, n, h, tone, w = 0.2) => { for (let i = 0; i < n; i++) {
+    const [x, y] = mix(a, b, n > 1 ? 0.03 + (0.94 * i) / (n - 1) : 0.03), F = Face.between(P, [x, y], b); F.M.use(LAYER.STUCCO, tone).box(-w, w, 0, h, -w, w, TOP | BOTTOM);
+    C.addBlocker([[-w, -w], [w, -w], [w, w], [-w, w]].map(([p, q]) => [x + p, y + q]), 0, C.walkBlockers, [], { top: h });
+  } };
+  const roof = (ring, h, d) => { C.solid('', ring, h - d, h, { walk: false, pick: false }); C.noTrees.insertBox(...box(ring), { ring }); C.lampSpots.push({ x: (box(ring)[0] + box(ring)[2]) / 2, y: (box(ring)[1] + box(ring)[3]) / 2, h: h - 0.5, r: 8, color: '#ffe3bd', power: 0.8 }); };
+  for (const { c, w, h, tone, joints = [], joint = '#e4e0da' } of LINKS.slabs) { // a ring, or a centre line with its width
+    const r = ccw(w ? [...shift(c, w / 2), ...shift(c, -w / 2).reverse()] : c);
+    M.use(LAYER.SCREED, tone).cap(r, [], h).use(LAYER.PLAIN, '#cfcac2').cap(r, [], h - 0.38, { up: false }).use(LAYER.STUCCO, w ? '#e2dace' : tone).sweep(r, [[0, h - 0.38], [0, h]], { closed: true });
+    M.use(LAYER.PLAIN, joint); for (const l of joints) ribbon(M, l, 0.07, h + 0.012);
+    roof(r, h, 0.38);
+  }
+  for (const { a, b, h, w, tone, posts: n } of LINKS.beams) { M.use(LAYER.STUCCO, tone); beam(a, b, h, w, Math.min(0.55, w * 1.6)); posts(a, b, n, h - 0.2, tone, Math.min(0.2, w / 2)); }
+  for (const { c: [a, b, e, d], h, n, m, pane, beam: tone, posts: k } of LINKS.bays) {
+    const r = ccw([a, b, e, d]); M.use(LAYER.GLOSS, pane, 0.04).cap(r, [], h - 0.08).use(LAYER.PLAIN, '#d5d3ce').cap(r, [], h - 0.12, { up: false }).use(LAYER.STUCCO, tone);
+    for (let i = 0; i <= n; i++) beam(mix(a, b, i / n), mix(d, e, i / n), h, i % n ? 0.3 : 0.2, 0.36);
+    beam(a, b, h + 0.01, 0.22, 0.4); beam(d, e, h + 0.01, 0.22, 0.4); M.use(LAYER.PLAIN, '#6e6a66'); for (let i = 1; i < m; i++) beam(mix(a, d, i / m), mix(b, e, i / m), h - 0.04, 0.07, 0.1);
+    posts(a, b, k, h - 0.2, '#ddd5ca', 0.16); roof(r, h, 0.12);
+  }
+}
+
 function glassWalks(C) {
   const P = C.part('', 'dormwalks'), M = P.M;
   for (const { line, w, h } of WALKS) {
     const a = shift(line, -w / 2), b = shift(line, w / 2), ring = ccw([...b, ...a.slice().reverse()]);
-    M.use(LAYER.STUCCO, '#eae0cf');
+    M.use(LAYER.STUCCO, '#e9e1d6');
     for (const p of [b, a.slice().reverse()]) M.sweep(p, [[0, h - 0.55], [0, h], [-0.75, h], [-0.75, h - 0.55], [0, h - 0.55]], { caps: true });
     for (const [q, r] of [[a[0], b[0]], [b[b.length - 1], a[a.length - 1]]]) { const F = Face.between(P, q, r); F.M.box(0, F.len, h - 0.55, h + 0.004, -1, 0, 0); }
     // three rows of frosted panes with dark joints, cream ribs below them
@@ -103,21 +129,24 @@ function glassWalks(C) {
     }
     for (const p of along(line, 8, { inset: 3 })) C.lampSpots.push({ x: p[0], y: p[1], h: h - 0.4, r: 9, color: '#ffe3bd', power: 0.9 });
     C.solid('', ring, h - 0.6, h, { walk: false, pick: false });
-    C.noTrees.insertBox(...[0, 1].map((i) => Math.min(...ring.map((q) => q[i]))), ...[0, 1].map((i) => Math.max(...ring.map((q) => q[i]))), { ring });
+    C.noTrees.insertBox(...box(ring), { ring });
   }
   for (const { line, w, h } of COVERED) { // flat grey roofs with a joint every five metres on slim columns
     const a = shift(line, -w / 2), b = shift(line, w / 2), ring = ccw([...b, ...a.slice().reverse()]);
     M.use(LAYER.STUCCO, '#c3c5c6').sweep(ring, [[0, h - 0.5], [0, h], [-0.22, h], [-0.22, h - 0.1]], { closed: true }).use(LAYER.SCREED, '#a4a7aa').cap(ring, [], h - 0.1).use(LAYER.PLAIN, '#d6d7d5').cap(ring, [], h - 0.5, { up: false });
     for (const p of along(line, 5, { inset: 0.6 })) { M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#83878a').box(-0.05, 0.05, h - 0.1, h - 0.07, -w / 2 + 0.25, w / 2 - 0.25, BOTTOM); for (const t of [-w / 2 + 0.45, w / 2 - 0.45]) { const x = p[0] + p[3] * t, y = p[1] - p[2] * t; M.use(LAYER.STUCCO, '#c9cbcb').cyl(x, y, 0, h - 0.5, 0.17, 0.17, 12, { top: false }); C.addBlocker([[x - 0.2, y - 0.2], [x + 0.2, y - 0.2], [x + 0.2, y + 0.2], [x - 0.2, y + 0.2]], 0, C.walkBlockers, [], { top: h }); } }
     C.solid('', ring, h - 0.5, h, { walk: false, pick: false });
-    C.noTrees.insertBox(...[0, 1].map((i) => Math.min(...ring.map((q) => q[i]))), ...[0, 1].map((i) => Math.max(...ring.map((q) => q[i]))), { ring });
+    C.noTrees.insertBox(...box(ring), { ring });
   }
-  { // square glass roof
-    const r = ccw(SKYLIGHT_ROOF), h = 4.2; M.use(LAYER.PLAIN, '#eef0ee').sweep(r, [[0.1, h - 0.3], [0.1, h + 0.1], [-0.15, h + 0.1], [-0.15, h - 0.3], [0.1, h - 0.3]], { closed: true });
-    P.T.use(0, '#bfe0e6').cap(r, [], h);
-    for (const [i, j] of [[0, 1], [1, 2]]) for (let f = 0.17; f < 0.99; f += 0.166) { const o = [r[(i + 3) % 4], r[(j + 1) % 4]], a = [r[i][0] + (r[j][0] - r[i][0]) * f, r[i][1] + (r[j][1] - r[i][1]) * f], b = [o[0][0] + (o[1][0] - o[0][0]) * f, o[0][1] + (o[1][1] - o[0][1]) * f], F = Face.between(P, a, b); F.M.use(LAYER.PLAIN, '#e9ecea').box(0, F.len, h - 0.14, h + 0.04, -0.04, 0.04, 0); }
-    for (const [x, y] of r) M.use(LAYER.PLAIN, '#e6e8e6').cyl(x, y, 0, h - 0.2, 0.14, 0.14, 12, { top: false });
-    C.solid('', r, h - 0.1, h + 0.05, { walk: false, pick: false, sky: false });
+  { // square roof of frosted panes with dark joints and two stout beams, the rows towards D2A bluish
+    const [N, E, S, W] = SKYLIGHT_ROOF, h = 4.3, r = ccw(SKYLIGHT_ROOF), at = (u, v) => { const a = [0, 1].map((i) => N[i] + (E[i] - N[i]) * u), b = [0, 1].map((i) => W[i] + (S[i] - W[i]) * u); return [0, 1].map((i) => a[i] + (b[i] - a[i]) * v); };
+    const rib = (a, b, w, d) => { const F = Face.between(P, a, b); F.M.box(0, F.len, h - d, h + 0.02, -w / 2, w / 2, 0); };
+    M.use(LAYER.GLOSS, '#a9c2ce', 0.05).cap(ccw([at(0, 0), at(0.26, 0), at(0.26, 1), at(0, 1)]), [], h).use(LAYER.GLOSS, '#e3eae9', 0.05).cap(ccw([at(0.26, 0), at(1, 0), at(1, 1), at(0.26, 1)]), [], h).use(LAYER.PLAIN, '#dbe4e4').cap(r, [], h - 0.05, { up: false });
+    M.use(LAYER.PLAIN, '#6d7775').sweep(r, [[0.06, h - 0.3], [0.06, h + 0.05], [-0.08, h + 0.05], [-0.08, h - 0.3], [0.06, h - 0.3]], { closed: true });
+    M.use(LAYER.PLAIN, '#66726f'); for (let i = 1; i < 8; i++) { rib(at(i / 8, 0), at(i / 8, 1), 0.06, 0.12); if (i !== 2 && i !== 5) rib(at(0, i / 8), at(1, i / 8), 0.06, 0.12); }
+    M.use(LAYER.PLAIN, '#55615e'); for (const v of [0.26, 0.64]) rib(at(0, v), at(1, v), 0.2, 0.36);
+    for (const [x, y] of [at(0.02, 0.02), at(0.02, 0.98), at(0.98, 0.98), at(0.02, 0.5)]) { M.use(LAYER.PLAIN, '#8b9391').cyl(x, y, 0, h - 0.2, 0.12, 0.12, 12, { top: false }); C.addBlocker(ellipse(x, y, 0.18, 0.18, 0, 8), 0, C.walkBlockers, [], { top: h }); }
+    C.solid('', r, h - 0.1, h + 0.05, { walk: false, pick: false, sky: false }); C.noTrees.insertBox(...box(r), { ring: r });
   }
   for (const [x, y, r, h, tone] of DISCS) {
     M.use(LAYER.PLAIN, '#dfe5e8').sweep(ellipse(x, y, r, r, 0, 60), [[0, h - 0.32], [0.14, h - 0.28], [0.14, h + 0.02], [-0.1, h + 0.06]], { closed: true, smooth: true });
@@ -158,5 +187,5 @@ export function buildDorms(C) {
     C.anchors.set(key, { x, y, h: high + 8 });
   }
   for (const h of HALLS) hall(C, h);
-  glassWalks(C);
+  glassWalks(C); links(C);
 }

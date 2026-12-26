@@ -209,6 +209,8 @@ export const MUSHROOMS = [ // white canopies on posts: [x, y, a, b, rot, height]
 ];
 export const RING_BENCH = [-17.4, 32.6, 3.1, 1.75]; // white ring attached to the northern canopy: x, y, outer, inner radius
 export const SKYLIGHTS = [[-76.4, -61.4, 2.5], [-14.9, -67, 1.8]];
+/** Strips of low purple plants along the beds in front of W3, E3 and E4. */
+export const PURPLE = [[[-37.9, 54.9], [-35.2, 58.4]], [[46.4, 0.8], [48.3, 5.2]], [[60.8, 42.2], [62.1, 47]]];
 
 // ------------------------------------------------------------------ roof of the library
 /** The roof as it was in the capture: unfinished, bare screed with rows of stacked slabs, an oval platform with a lens of glass,

@@ -1,39 +1,41 @@
-// Faculty housing in the north-east: six- to nine-storey blocks, white ones with picture frames two storeys high and olive
+// Faculty housing in the north-east: six- to eleven-storey blocks, white ones with picture frames two storeys high and olive
 // ones with open galleries, tall balcony stacks and a frame of beams round every roof terrace. Outlines, floor lines and
 // most of the façades are measured (data/faculty-plan.js, campus/faculty-fronts.js); walls without a reference view get a
 // typical order of strips.
+import * as THREE from 'three';
 import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, parapet } from '../build/facade.js';
+import { scatter } from '../build/shape.js';
 import { ccw } from './campus.js';
-import { condensers, tanks, ventPipe } from './plant.js';
-import { WHITE, OLIVE, LEDGE, INK, BEIGE, BAND, hash, strips, strip, rails, post, guard, gallery, pier, crown, stack } from './faculty-fronts.js';
-import { obb, offsetRing, pointInRing, lineRingIntersections, ringArea, clipHalfPlane } from '../geo-utils.js';
+import { cabinet, ventPipe } from './plant.js';
+import { WHITE, LEDGE, INK, BEIGE, BAND, hash, strips, strip, rails, post, guard, gallery, pier, crown, stack } from './faculty-fronts.js';
+import { obb, offsetRing, pointInRing, ringArea, clipHalfPlane } from '../geo-utils.js';
 import { buildVillas } from './villas.js';
-import { FACULTY, FRONTS } from '../data/faculty-plan.js';
+import { FACULTY, FRONTS, ROOFS } from '../data/faculty-plan.js';
 
 const ROOF = '#bcbdba', CONCRETE = '#a9a8a2', EDGE = '#9b9ea0', TOWER = '#62666e';
 
-/** Beams across an open roof at height h, square to the long axis and along it. */
-function beams(M, ring, h, o, color, step = 4.7) {
-  const line = (ox, oy, dx, dy, w, th) => { const t = lineRingIntersections(ox, oy, dx, dy, ring); for (let i = 0; i + 1 < t.length; i += 2) if (t[i + 1] - t[i] > 1) M.at(ox, oy, dx, dy, 0).box(t[i] + 0.3, t[i + 1] - 0.3, h - th, h - 0.04, -w / 2, w / 2, LEFT | RIGHT); };
-  M.use(LAYER.PANEL, color);
-  const n = Math.max(1, Math.round((2 * o.hl) / step));
-  for (let i = 1; i < n; i++) { const s = -o.hl + (2 * o.hl * i) / n; line(o.cx + o.ux * s + o.uy * 60, o.cy + o.uy * s - o.ux * 60, -o.uy, o.ux, 0.24, 0.46); }
-  for (const f of o.hw > 6 ? [-0.24, 0.3] : [0]) { const t = o.hw * f; line(o.cx - o.uy * t - o.ux * 80, o.cy + o.ux * t - o.uy * 80, o.ux, o.uy, 0.26, 0.5); }
-}
-
-/** Terrace: paving with squares of planting between low walls. */
-function terrace(M, ring, h, o, seed, planted = 0.58) {
-  M.use(LAYER.SCREED, '#918e8a').cap(ring, [], h);
-  const inner = offsetRing(ring, -0.8, 1.6), nu = Math.max(1, Math.round((2 * o.hl) / 4.7)), nv = Math.max(1, Math.round((2 * o.hw) / 4.6));
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    const s = -o.hl + (2 * o.hl * (i + 0.5)) / nu, t = -o.hw + (2 * o.hw * (j + 0.5)) / nv, x = o.cx + o.ux * s - o.uy * t, y = o.cy + o.uy * s + o.ux * t, r = hash(seed + i, j);
-    const a = o.hl / nu - 0.28, b = o.hw / nv - 0.28, q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, v]) => [x + o.ux * p - o.uy * v, y + o.uy * p + o.ux * v]);
-    if (!q.every((p) => pointInRing(p[0], p[1], inner))) continue;
-    M.at(x, y, o.ux, o.uy, h);
-    if (r < planted) { M.use(LAYER.STUCCO, '#b9bab6').box(-a, a, 0, 0.42, -b, b, TOP | BOTTOM).use(LAYER.GRASS, r < planted / 2 ? '#7d8450' : '#6c7c48').box(-a + 0.12, a - 0.12, 0.3, 0.34, -b + 0.12, b - 0.12, BOTTOM); }
-    else if (r > 0.8) M.use(LAYER.STUCCO, '#c4c5c1').box(-a, a, 0, 1.5 + r, -0.1, 0.1, BOTTOM);
-    else M.use(LAYER.PAVERS, r > 0.7 ? '#75726f' : '#a29e97').box(-a, a, 0, 0.05, -b, b, BOTTOM);
-  }
+/** Traced roof terrace (data: ROOFS). What stands inside the outline of a plant room goes on the roof of that room. */
+function terrace(C, P, b, { base, beams = [], rows = [] }, rooms, white) {
+  const M = P.M, r = () => M.rand(), bar = (line, w, z0, z1) => line.slice(1).forEach(([x, y], i) => {
+    const [p, q] = line[i], l = Math.hypot(x - p, y - q); M.at(p, q, (x - p) / l, (y - q) / l, 0).box(i ? -w / 2 : 0, i + 2 < line.length ? l + w / 2 : l, z0, z1, -w / 2, w / 2, 0);
+  });
+  M.use(LAYER.SCREED, base).cap(b.ring, [], b.terr);
+  rows.forEach(([kind, tint, o, a, e, u = 0], n) => {
+    const spot = !Array.isArray(o[0]), [x, y] = spot ? o : [0, 1].map((k) => o.reduce((q, p) => q + p[k], 0) / o.length), on = rooms.find((q) => pointInRing(x, y, q.r)), z = (on ? on.h - 0.05 : b.terr) + 0.003 * (n % 5);
+    if (spot) {
+      const F = new Face(P, x, y, b.o.ux, b.o.uy, 0);
+      if (kind === 'case') cabinet(F, 0, 0, z, z + a, { w: 1.2 }); else if (kind === 'pipe') ventPipe(F, 0, 0, z, a); else F.M.use(LAYER.STUCCO, tint).box(-a / 2, a / 2, z, z + e, -a / 2, a / 2, BOTTOM);
+      return;
+    }
+    if (kind === 'bar') { M.use(LAYER.STUCCO, tint); bar(o, a, z + u, z + e); return; }
+    const g = ccw(o), rim = [...g, g[0]], h = z + (a ?? { slab: 0.05, well: 0.03 }[kind] ?? 0.13);
+    if (kind === 'high') M.use(LAYER.STUCCO, tint).cap(g, [], h).cap(g, [], h - 0.22, { up: false }).walls(rim, h - 0.22, h);
+    else if (kind === 'well') M.use(LAYER.PLAIN, tint).cap(g, [], h).use(LAYER.STUCCO, '#c2c4c3').sweep(g, [[0.16, z], [0.16, z + 0.3], [0, z + 0.3], [0, z]], { closed: true });
+    else if (kind === 'slab') { M.use(LAYER.PAVERS, tint).cap(g, [], h); if (a) M.use(LAYER.STUCCO, '#6b6765').walls(rim, z, h); }
+    else M.use(LAYER.STUCCO, a ? '#b9bab7' : '#8f908d').sweep(g, [[0.1, z], [0.1, h + 0.04], [0, h + 0.04], [0, h]], { closed: true }).use(LAYER.GRASS, tint).cap(g, [], h);
+    if (kind === 'bush') { const t = new THREE.Color(tint); for (const [p, q] of scatter(g, 0.45, r, { gap: 0.5, margin: 0.3 })) C.tufts.push([p, q, h, 0.5 + 0.4 * r(), 2, true, 0.5 + 0.5 * r(), t]); }
+  });
+  M.use(LAYER.PANEL, white); beams.forEach((line, i) => bar(line, 0.42, b.H - 0.6, b.H - 0.12 - 0.012 * (i % 3)));
 }
 
 /** Does the outline have a corner between two edges that follow each other? */
@@ -63,6 +65,7 @@ function apartment(C, B) {
     const ring = ccw(b.ring), from = b.from || 0;
     return { ...b, ring, from, H: b.h ?? b.crown ?? B.base + B.row * b.top, z0: B.base + B.row * from, sky: b.open || b.crown, o: obb(ring) };
   });
+  const rooms = (B.rooms || []).map(([h, ring]) => { const r = ccw(ring), c = obb(r); return { h, r, c, b: blocks.filter((q) => pointInRing(c.cx, c.cy, q.ring)).sort((p, q) => p.terr - q.terr)[0] }; });
   // what stands in front of a wall: other blocks up to their terrace, or with their open frames up to the top; balcony stacks; the passage
   const covers = blocks.map((b) => ({ id: b.id, ring: b.ring, a: b.from || b.hang ? b.z0 : 0, b: b.sky ? b.terr : Math.max(b.H, b.terr), top: Math.max(b.H, b.terr) }));
   if (B.passage) covers.push({ ring: B.passage.ring, a: 0, b: B.passage.h, top: B.passage.h });
@@ -81,11 +84,12 @@ function apartment(C, B) {
     for (let i = 0; i <= n; i++) { const on = i < n && seen(F.pt((F.len * (i + 0.5)) / n, 0.7), z0, z1, id, sky); if (on && a === null) a = (F.len * i) / n; if (!on && a !== null) { out.push([a, (F.len * i) / n]); a = null; } }
     return out;
   };
-  const clip = (r, b) => { // the lobby of FAC7 ends at the garage ramp, those of FAC3 at the passage
-    let q = b.west ? clipHalfPlane(r, b.west, 0, -1, 0) : r;
+  const aside = (r, b) => { // what is left of an outline beside the passage
+    let q = r;
     if (B.passage) for (const [p, e] of [[1, 2], [3, 0]]) { const o = B.passage.ring[p], w = B.passage.ring[e], l = Math.hypot(w[0] - o[0], w[1] - o[1]), nx = (w[1] - o[1]) / l, ny = (o[0] - w[0]) / l; if ((b.o.cx - o[0]) * nx + (b.o.cy - o[1]) * ny > 0) q = clipHalfPlane(q, o[0], o[1], nx, ny); }
     return q;
   };
+  const clip = (r, b) => aside(b.west ? clipHalfPlane(r, b.west, 0, -1, 0) : r, b); // the lobby of FAC7 ends at the garage ramp
 
   for (const b of blocks) {
     const edges = b.ring.map((p, i) => Face.between(P, p, b.ring[(i + 1) % b.ring.length])), zt = b.sky ? b.terr : b.H, tall = b.sky ? Math.max(1, Math.ceil(b.open || 1)) : 0;
@@ -93,7 +97,7 @@ function apartment(C, B) {
     for (const wall of walls(edges)) {
       const front = FRONTS[`${B.key}.${b.id}`]?.[wall.first], q0 = wall.parts[0].F.pt(1, 0), seed = hash(q0[0], q0[1]);
       const list = strips(front?.[0] ?? (b.tower || wall.len < 2.6 ? 'C' : B.olive ? 'W' : null), wall.len, seed), sites = uprights(B, wall.len, front?.[1]), ends = front?.[2] || [];
-      const framed = !b.tower && !B.olive ? list.reduce((o, [k, a, e]) => { if ('GC'.includes(k)) return o; const l = o[o.length - 1]; if (l && Math.abs(l[1] - a) < 0.01) l[1] = e; else o.push([a, e]); return o; }, []) : [];
+      const framed = !b.tower && !B.olive ? list.reduce((o, [k, a, e]) => { if ('GCD'.includes(k)) return o; const l = o[o.length - 1]; if (l && Math.abs(l[1] - a) < 0.01) l[1] = e; else o.push([a, e]); return o; }, []) : [];
       for (const { F, s, i } of wall.parts) {
         const last = i === wall.parts[wall.parts.length - 1].i, view = rows.map((r) => ({ low: open(F, r.z0, Math.min(r.z1, zt), b.id), high: b.sky && r.z1 > zt + 0.3 ? open(F, Math.max(r.z0, zt), r.z1, b.id, true) : [] })), meets = (v, a, e) => v.some(([p, q]) => Math.min(q, e) - Math.max(p, a) > 0.15);
         if (B.olive && b.crown) for (const [p, q] of open(F, b.terr, b.crown, b.id, true)) crown(F, p, q, b.terr, b.crown, seed);
@@ -120,7 +124,7 @@ function apartment(C, B) {
           }
           if (framed.length) for (const x of sites(r.k)) if (x > s && x <= s + F.len && framed.some(([p, q]) => x > p + 1 && x < q - 1) && near(x - s)) post(F, x - s, r.z0, r.z1, 0, sky);
           for (const [p, q] of view[j].high) guard(F, p, q, Math.max(r.z0, zt));
-          if (!B.olive && !b.tower && v.length) for (const [kind, a0, e0] of list) if (kind === 'G') { // open galleries only have a frame round the whole wall
+          if (!B.olive && !b.tower && !b.bare && v.length) for (const [kind, a0, e0] of list) if (kind === 'G' || kind === 'D') { // open galleries only have a frame round the whole wall
             const a = Math.max(0, a0 - s), e = Math.min(F.len, e0 - s); if (e - a < 0.3) continue;
             if (a0 < 0.01) post(F, a, r.z0 - 0.1, r.z1 + 0.1, 1, sky);
             if (e0 > wall.len - 0.01) post(F, e, r.z0 - 0.1, r.z1 + 0.1, -1, sky);
@@ -132,9 +136,10 @@ function apartment(C, B) {
       function wallPart(F, kind, a, e, z0, z1, h) {
         const n = Math.max(1, Math.round((z1 - z0) / sh)), g = (z1 - z0) / n, m = Math.max(1, Math.round((e - a) / 3.3)), own = wall.parts.find((q) => q.F === F).s;
         // posts of the olive blocks stand at irregular distances, over each other on all floors, a few are missing
-        const posts = !B.olive ? [[(a + e) / 2, 0.4]] : front?.[1] ? sites(0).map((x) => [x - own, 0.22]) : Array.from({ length: m }, (_, i) => [a + ((e - a) * (i + 0.12 + 0.76 * hash(h, i, 2))) / m, 0.22]);
+        const posts = kind === 'D' || b.bare ? [] : !B.olive ? [[(a + e) / 2, 0.4]] : front?.[1] ? sites(0).map((x) => [x - own, 0.22]) : Array.from({ length: m }, (_, i) => [a + ((e - a) * (i + 0.12 + 0.76 * hash(h, i, 2))) / m, 0.22]);
         const look = B.olive ? {} : { edge: EDGE, out: 0.02, tone: '#d3d6d9' };
-        if (kind === 'G' || kind === 'W') for (let f = 0; f < n; f++) gallery(F, a, e, z0 + f * g, z0 + (f + 1) * g, { ...look, wall: kind === 'W', seed: hash(h, f), top: f === n - 1, posts: B.olive ? posts.filter((_, i) => hash(h + f, i, 3) > 0.14) : posts });
+        if (kind === 'D') gallery(F, a, e, z0, z0 + 2 * g, { ...look, deep: 2.6, seed: h });
+        if ('GWD'.includes(kind)) for (let f = kind === 'D' ? 2 : 0; f < n; f++) gallery(F, a, e, z0 + f * g, z0 + (f + 1) * g, { ...look, wall: kind === 'W', seed: hash(h, f), top: f === n - 1, posts: B.olive ? posts.filter((_, i) => hash(h + f, i, 3) > 0.14) : posts });
         else if (kind === 'P') pier(F, a, e, z0, z1);
         else if (kind === 'C' && b.tower) F.M.use(LAYER.PANEL, TOWER).rect(a, e, z0, z1, 0);
         else if (kind === 'c' && b.tower) F.M.use(LAYER.STUCCO, TOWER, 0.03).box(a, e, z0, z1, -0.5, -0.16, BACK | TOP | BOTTOM);
@@ -144,9 +149,9 @@ function apartment(C, B) {
     if (b.tower) for (const F of edges) for (const [p, q] of open(F, b.H - 1, b.H, b.id)) F.M.use(LAYER.STUCCO, '#9ca1a3').box(p, q, b.H - 0.95, b.H, -0.56, 0.1, BACK);
 
     // underside of the first floor, edge below it, lobby behind the columns
-    const deep = B.olive && b.from ? 1 : 0.42;
-    M.use(LAYER.STUCCO, b.from ? '#a9a8a4' : '#b4b3ae').cap(b.ring, [], b.z0 - (deep > 0.5 ? 0.5 : 0.06), { up: false });
-    if (!b.hang) M.use(LAYER.STUCCO, B.olive ? LEDGE : BAND).sweep(b.ring, [[-0.7, b.z0 - 0.06], [-0.4, b.z0 - deep], [0.04, b.z0 - deep], [0.04, b.z0 + 0.02]], { closed: true });
+    const deep = B.olive && b.from ? 1 : 0.42, under = b.from || b.hang ? b.ring : aside(b.ring, b);
+    M.use(LAYER.STUCCO, b.from ? '#a9a8a4' : '#b4b3ae').cap(under, [], b.z0 - (deep > 0.5 ? 0.5 : 0.06), { up: false });
+    if (!b.hang) M.use(LAYER.STUCCO, B.olive ? LEDGE : BAND).sweep(under, [[-0.7, b.z0 - 0.06], [-0.4, b.z0 - deep], [0.04, b.z0 - deep], [0.04, b.z0 + 0.02]], { closed: true });
     if (b.hollow) {
       const q = ccw(b.hollow), n = Math.round((b.terr - 0.3 - b.z0) / sh), m = q.length;
       for (let f = 0; f < n; f++) { const z = b.z0 + f * sh; M.use(LAYER.SCREED, '#a3a19d').cap(q, [], z + 0.05); if (f) M.use(LAYER.STUCCO, '#77767a').cap(q, [], z - 0.4, { up: false }); }
@@ -170,11 +175,13 @@ function apartment(C, B) {
     }
     C.solid(B.key, b.ring, b.z0 - 0.4, b.terr, { walk: false });
     // roof
-    const tone = B.olive ? LEDGE : WHITE, cap = B.olive ? '#b9b9ae' : '#e6e7e6', seed = hash(b.o.cx, b.o.cy) * 90;
-    if (b.garden) { terrace(M, b.ring, b.terr, b.o, seed, 0.75); parapet(M, b.ring, Math.min(b.H, b.terr) - 0.02, Math.max(b.H, b.terr) + 0.65, { color: tone, cap, w: 0.3 }); }
-    else if (b.sky) { terrace(M, b.ring, b.terr, b.o, seed); beams(M, b.ring, b.H - 0.1, b.o, B.olive ? LEDGE : WHITE); }
-    else if (b.ledge) { M.use(LAYER.GRAVEL, '#8c8580').cap(b.ring, [], b.terr + 0.2); parapet(M, b.ring, b.terr - 0.1, b.terr + 0.5, { color: LEDGE, cap, w: 0.4 }); for (let q = -b.o.hl + 1.2; q < b.o.hl - 1; q += 1.15) { if (hash(q, b.o.cx) < 0.55) continue; const x = b.o.cx + b.o.ux * q, y = b.o.cy + b.o.uy * q; if (pointInRing(x, y, b.ring) && !blocks.some((k) => k.id !== b.id && k.terr >= b.terr - 1 && pointInRing(x, y, k.ring))) C.tufts.push([x, y, b.terr + 0.2, 0.7 + 0.5 * hash(q, x), 0, true]); } }
-    else { M.use(LAYER.SCREED, ROOF).cap(b.ring, [], b.terr); if (b.H > b.terr + 0.1) M.use(LAYER.STUCCO, '#c9cac7').sweep(b.ring, [[-0.56, b.H], [-0.56, b.terr]], { closed: true }); else if (!b.hang) parapet(M, b.ring, Math.min(b.H, b.terr) - 0.02, b.terr + 0.7, { color: tone, cap }); }
+    const tone = B.olive ? LEDGE : WHITE, cap = B.olive ? '#b9b9ae' : '#e6e7e6', traced = ROOFS[`${B.key}.${b.id}`];
+    if (traced) terrace(C, P, b, traced, rooms, tone); else M.use(b.moss ? LAYER.GRASS : LAYER.SCREED, b.moss || ROOF).cap(b.ring, [], b.terr);
+    if (b.ledge) parapet(M, b.ring, b.terr - 0.1, b.terr + 0.5, { color: LEDGE, cap, w: 0.4 });
+    else if (b.garden) parapet(M, b.ring, Math.min(b.H, b.terr) - 0.02, Math.max(b.H, b.terr) + 0.65, { color: tone, cap, w: 0.3 });
+    else if (b.rail) parapet(M, b.ring, b.H - 0.02, b.H + b.rail, { color: '#d3d6d9', cap, w: 0.14 });
+    else if (!b.sky && b.H > b.terr + 0.1) M.use(LAYER.STUCCO, '#c9cac7').sweep(b.ring, [[-0.56, b.H], [-0.56, b.terr]], { closed: true });
+    else if (!b.sky && !b.hang) parapet(M, b.ring, Math.min(b.H, b.terr) - 0.02, b.terr + 0.7, { color: tone, cap });
   }
 
   /** Ground floor along a stretch of wall: columns under the uprights, or closed: the strips go on to the ground, or concrete. */
@@ -201,31 +208,26 @@ function apartment(C, B) {
 
   if (B.passage) { // way through the building: side walls and ceiling
     const { ring: [p, q, e, w], h } = B.passage, M2 = Face.between(P, q, e), M4 = Face.between(P, w, p);
-    for (const F of [M2, M4]) { const G = new Face(P, F.x + F.ux * F.len, F.y + F.uy * F.len, -F.ux, -F.uy, F.len); G.M.use(LAYER.STUCCO, '#aeaca7', 0.04).box(1.2, F.len - 2.4, 0, h, -0.3, 0, BACK | TOP | BOTTOM); }
-    M.use(LAYER.STUCCO, '#8d8c89').cap(ccw([p, q, e, w]), [], h - 0.1, { up: false });
+    for (const [F, s0, s1] of [[M2, 3.3, 1.2], [M4, 1.2, 2.7]]) { const G = new Face(P, F.x + F.ux * F.len, F.y + F.uy * F.len, -F.ux, -F.uy, F.len); G.M.use(LAYER.STUCCO, '#aeaca7', 0.04).box(s0, F.len - s1, 0, h, -0.3, 0, BACK | TOP | BOTTOM); }
+    M.use(LAYER.STUCCO, '#8d8c89').cap(ccw([p, q, e, w]), [], h - 0.1, { up: false }).use(LAYER.PAVERS, '#a8a49c').cap(ccw([p, q, e, w]), [], 0.05);
+    C.paved.push({ ring: ccw([p, q, e, w]), holes: [] });
+    for (const [x, y] of B.passage.posts) M.at(x, y, M2.ux, M2.uy, 0).use(LAYER.STUCCO, '#dcdbd6').box(-0.45, 0.45, 0, h, -0.45, 0.45, TOP | BOTTOM);
   }
-  const rooms = (B.rooms || []).map(([h, ring]) => { const r = ccw(ring), c = obb(r); return { h, r, c, b: blocks.filter((q) => pointInRing(c.cx, c.cy, q.ring)).sort((p, q) => p.terr - q.terr)[0] }; });
   for (const { h, r, c, b } of rooms) {
-    const z = b?.terr ?? 0, dark = B.olive ? '#5c5f60' : '#5f4a46';
-    M.use(B.olive ? LAYER.STUCCO : LAYER.RIB, dark).walls(r, z, h).use(LAYER.SCREED, '#c3c5c4').cap(r, [], h - 0.05);
+    const z = b?.terr ?? 0;
+    M.use(LAYER.STUCCO, '#5f5f62').walls(r, z, h).use(LAYER.SCREED, '#c3c5c4').cap(r, [], h - 0.05);
     parapet(M, r, h - 0.05, h + 0.28, { w: 0.2, color: B.olive ? LEDGE : '#d9dbdb' });
-    const F = new Face(P, c.cx, c.cy, c.ux, c.uy, 0);
-    for (let k = 0; k < 4; k++) ventPipe(F, c.hl * (1.4 * hash(k, c.cx) - 0.7), c.hw * (1.2 * hash(c.cy, k) - 0.6), h, 0.55);
-    if (b) { // condensers beside it where the terrace has room for them
-      const inner = offsetRing(b.ring, -1.1, 1.8), fits = (s0, t0) => [[0, 0], [5.8, 0], [5.8, 1.1], [0, 1.1], [2.9, 0.5]].every(([p, q]) => { const [x, y] = F.pt(s0 + p, t0 + q); return pointInRing(x, y, inner) && !rooms.some((k) => pointInRing(x, y, k.r)); });
-      const site = [[-c.hl * 0.5, -c.hw - 2.2], [-c.hl * 0.5, c.hw + 1.1], [-2.9, -c.hw - 1.7], [-2.9, c.hw + 0.7], [c.hl - 6, -c.hw - 2.2], [c.hl - 6, c.hw + 1.1]].find(([p, q]) => fits(p, q));
-      if (site) condensers(F, site[0], site[1], z + 0.05, 3, {});
-    }
+    const F = new Face(P, c.cx, c.cy, c.ux, c.uy, 0), traced = (ROOFS[`${B.key}.${b?.id}`]?.rows || []).some(([, , o]) => pointInRing(...(Array.isArray(o[0]) ? o[0] : o), r));
+    for (let k = 0; k < 4 && !traced; k++) { const p = c.hl * (1.4 * hash(k, c.cx) - 0.7), q = c.hw * (1.2 * hash(c.cy, k) - 0.6); if (pointInRing(...F.pt(p, q), r)) ventPipe(F, p, q, h, 0.55); }
     C.solid(B.key, r, z, h, { walk: false });
   }
-  for (const [x, y] of B.tanks || []) tanks(new Face(P, x, y, 1, 0, 0), 0, 0, 41, 1, { r: 0.72, H: 2.5 });
-  for (const [h, ring] of B.podium || []) { // glazed ground-floor wings with a white edge
+  for (const [h, ring, blind] of B.podium || []) { // glazed ground-floor wings with a white edge
     const r = ccw(ring);
     r.forEach((p, i) => {
       const F = Face.between(P, p, r[(i + 1) % r.length]); if (blocks.some((q) => pointInRing(...F.pt(F.len / 2, 0.5), q.ring))) return;
-      F.glass(0.3, F.len - 0.3, 0.15, h - 0.9, -0.5, { room: ROOM.SHOP, w: 4.4, sh: h - 0.4, base: 0, d: 8, tint: '#a5b0b2' });
+      if (blind) F.M.use(LAYER.GLOSS, blind).rect(0.3, F.len - 0.3, 0.15, h - 0.9, -0.5); else F.glass(0.3, F.len - 0.3, 0.15, h - 0.9, -0.5, { room: ROOM.SHOP, w: 4.4, sh: h - 0.4, base: 0, d: 8, tint: '#a5b0b2' });
       const n = Math.max(1, Math.round(F.len / 4.4)); F.M.use(LAYER.PANEL, WHITE).box(0, F.len, h - 0.95, h + 0.25, -0.6, 0, 0).box(0, F.len, 0, 0.16, -0.6, 0, BACK); for (let k = 0; k <= n; k++) F.M.box(Math.max(0, (F.len * k) / n - 0.22), Math.min(F.len, (F.len * k) / n + 0.22), 0.1, h - 0.9, -0.6, 0, BACK | TOP | BOTTOM);
-      F.M.use(LAYER.PLAIN, INK); for (let k = 0; k < n; k++) F.M.box((F.len * (k + 0.5)) / n - 0.03, (F.len * (k + 0.5)) / n + 0.03, 0.1, h - 0.9, -0.5, -0.42, BACK | TOP | BOTTOM);
+      F.M.use(LAYER.PLAIN, blind ? '#7f8587' : INK); for (let k = 0; k < n; k++) F.M.box((F.len * (k + 0.5)) / n - 0.03, (F.len * (k + 0.5)) / n + 0.03, 0.1, h - 0.9, -0.5, -0.42, BACK | TOP | BOTTOM);
     });
     M.use(LAYER.SCREED, '#b7b8b6').cap(r, [], h - 0.1);
     C.solid(B.key, r, 0, h);

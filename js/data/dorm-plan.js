@@ -18,6 +18,7 @@
 //            wings with slabs all round: g window · c plaster pier · e brown panel · v open corner bay
 //            L, S: low wing or wing with slabs whose rhythm could not be read (even bays) · - hidden by another volume
 //          bands: storeys with a white band; rot: own turn round the centre; cut: corners taken out of the box
+//          [s0, s1, t0, t1, wall along t?, wall along s?], the two walls left standing there in the letters above
 //   low    one-storey parts · cores: stair and lift towers, + walls with a glazed slot (s), a brown panel (R) or a shaft (f), sheet: white sheet near the top [wall, from, to, heights]; tower: their colour
 //   boxes  raised roof structures, + turn · cabinets: white cabinets on legs on the towers [s, t, roof]
 //   runs   cable channels on the roof [s0, t0, s1, t1, valves from, to] · pipes [s0, t0, s1, t1, colour] · ducts [.., width]
@@ -161,7 +162,7 @@ export const HALLS = [
   { c: [[256.7, -353.2], [271.8, -363.5], [262.2, -379.3], [247.7, -367.6]], h: 4.2 },
   { c: [[211.3, -431.7], [224, -438.6], [218.2, -449.3], [206.1, -442]], h: 5.2, well: [[210, -436.5], [220, -442.5]] },
   { c: [[301.4, -485.4], [326.2, -498.5], [320.7, -508.8], [296.5, -494.3]], h: 5.8 },
-  { c: [[70.8, -308.4], [101.1, -325], [94.2, -334.6], [68.7, -318.1]], h: 4.4 },
+  { c: [[70.8, -308.9], [99.1, -325.2], [94.7, -332.5], [66.6, -316.3]], h: 4.4 },
 ];
 /** Glass roofs on cream portal frames along the central street: centre line, width, top. */
 export const WALKS = [
@@ -171,7 +172,30 @@ export const WALKS = [
 ];
 /** Covered ways with a flat grey roof between D4B, D6A and D6B: centre line, width, top. */
 export const COVERED = [{ line: [[304.5, -463.3], [292.4, -484.4]], w: 5.1, h: 5.3 }, { line: [[306, -465.5], [340.6, -485.2]], w: 3.2, h: 4.2 }];
-export const SKYLIGHT_ROOF = [[63.9, -302.9], [70.5, -307], [66, -317.6], [56.6, -312]]; // square glass roof beside D2A
+/** Low roofs that join the walks to the entrances: slabs (ring, top, colour, joints), single beams (line, top, width, colour, number of posts) and roofs of
+ * panes between beams (ring that starts along a long side, top, bays, rows of panes, colours of pane and beam, posts per long side). */
+export const LINKS = {
+  slabs: [
+    { c: [[233.4, -352.7], [229.1, -360.4], [237.6, -365.7], [241.7, -358.8], [235.6, -355.3], [236.2, -353.4]], h: 4.55, tone: '#c9c4bd', joints: [[[235.1, -354.6], [231.8, -361.5]]] }, // D3
+    { c: [[223, -360.5], [227.1, -363]], w: 5.2, h: 4.7, tone: '#c5beb9' },
+    { c: [[169.1, -316.5], [165.3, -323], [173.7, -328.1], [178.2, -320.5], [177.1, -320.3], [174.9, -319.95]], h: 4.45, tone: '#c4bfb8', joints: [[[174.9, -320], [171.3, -326.5]]] }, // D1B
+    { c: [[172.8, -331.3], [174.9, -332.5]], w: 5.3, h: 4.6, tone: '#c6c0b7' }, { c: [[175.6, -332.9], [176.9, -333.6]], w: 5.3, h: 4.6, tone: '#cfc8bd' },
+    { c: [[380.4, -431.5], [378.3, -439.4], [382.3, -441.5], [385.1, -432.8]], h: 4.5, tone: '#a79e98', joints: [[[379.9, -433.5], [384.4, -435]], [[379.4, -435.4], [383.8, -437]], [[378.8, -437.4], [383.1, -439.1]]], joint: '#5f5954' }, // DX3
+    { c: [[64.2, -299], [66.2, -300.3], [63.6, -304.3], [62, -302.9]], h: 3.9, tone: '#85888c' }, // D2A
+  ],
+  beams: [
+    { a: [225.6, -358.8], b: [237.6, -365.8], h: 4.72, w: 0.42, tone: '#ebe9e6', posts: 3 }, { a: [241.6, -360.3], b: [239.4, -364.3], h: 4.6, w: 0.35, tone: '#e2d8cb', posts: 1 },
+    { a: [169.1, -316.5], b: [165.2, -323.2], h: 4.62, w: 0.32, tone: '#ebe9e6', posts: 1 }, { a: [165.2, -323.2], b: [173.8, -328.3], h: 4.62, w: 0.28, tone: '#ebe9e6', posts: 2 }, { a: [178.1, -320.5], b: [173.9, -328.3], h: 4.62, w: 0.32, tone: '#ebe9e6', posts: 1 }, { a: [174.1, -328.8], b: [177.1, -330.6], h: 4.4, w: 0.42, tone: '#ebe9e6', posts: 1 },
+    { a: [376.8, -439.8], b: [382.3, -441.5], h: 4.6, w: 0.5, tone: '#c9c0b7', posts: 1 }, { a: [380.6, -431.9], b: [384.2, -433], h: 4.75, w: 0.9, tone: '#dccfc2', posts: 0 },
+    { a: [62.8, -298.2], b: [53.4, -314], h: 4.75, w: 0.18, tone: '#8d857c', posts: 4 }, { a: [58.2, -296.4], b: [62.6, -299], h: 4.75, w: 0.14, tone: '#8d857c', posts: 0 }, { a: [56.9, -300], b: [61.7, -302.7], h: 4.75, w: 0.18, tone: '#7c766f', posts: 0 }, { a: [52.6, -308.3], b: [56.3, -310.4], h: 4.75, w: 0.14, tone: '#8d857c', posts: 0 },
+  ],
+  bays: [
+    { c: [[229.4, -351.6], [225.7, -358.6], [229.2, -360.4], [233.2, -353]], h: 4.5, n: 4, m: 2, pane: '#c3bcb7', beam: '#8a8580', posts: 2 }, // D3
+    { c: [[180.9, -323.2], [177.2, -330.4], [174.3, -328.6], [178.2, -321.6]], h: 4, n: 4, m: 2, pane: '#c0b9b4', beam: '#8f8a87', posts: 2 }, // D1B
+    { c: [[69.6, -318.6], [93.7, -332.3], [92.6, -334.6], [68.4, -320.7]], h: 4.1, n: 7, m: 1, pane: '#cdc3bb', beam: '#d6bd9c', posts: 4 }, // behind the hall beside D2A
+  ],
+};
+export const SKYLIGHT_ROOF = [[61.7, -303.3], [70.5, -308.7], [64.7, -318.5], [55.9, -313.5]]; // square roof of frosted panes beside D2A, the two western rows bluish
 export const DISCS = [[71.1, -266, 7.5, 4, '#a3c7e4'], [275, -439, 10.4, 6.3, '#5fa6e2']]; // round roofs: x, y, radius, height, colour
 export const DRUM = [416.7, -482.1, 7.8, 4.5]; // round pavilion beside the turning circle: x, y, radius, height
 export const TURN = [453.4, -477.4, 6.85]; // planted island of the turning circle

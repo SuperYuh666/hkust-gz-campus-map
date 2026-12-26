@@ -97,7 +97,7 @@ export class UI {
         b.addEventListener('pointerleave', () => this.app.setHover(null));
         li.appendChild(b);
         ul.appendChild(li);
-        this.listItems.set(f.key, { f, li, b, zh, en, sec, text: norm(`${f.zh} ${f.en} ${f.code || ''} ${f.key}`) });
+        this.listItems.set(f.key, { f, li, b, zh, en, sec, text: norm(`${f.zh} ${f.en} ${f.code || ''} ${f.key} ${f.alias || ''}`) });
       }
       sec.appendChild(ul);
       list.appendChild(sec);
@@ -215,7 +215,7 @@ export class UI {
     meta.replaceChildren();
     const add = (label, value, cls = '') => { const m = el('span', `meta ${cls}`); m.append(label, el('b', null, value)); meta.appendChild(m); };
     if (f.code) add('编号', f.code, 'code');
-    if (f.levels) add('层数', `${f.levels} 层`);
+    if (f.floors || f.levels) add('层数', `${f.floors || f.levels} 层`);
     const isBuilding = BUILDING_TYPES.has(f.type);
     const info = this.app.featureInfo(f.key);
     if (isBuilding && info.height) add('建模高度', `≈ ${Math.round(info.height)} m`);

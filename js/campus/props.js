@@ -64,7 +64,7 @@ function lamps(C, P) {
   for (const [k, s, t] of ROADSIDE) { const [x, y, ux, uy] = onRoad(k, s, t); post(x, y, t < 0 ? Math.atan2(-ux, uy) : Math.atan2(ux, -uy), 9.95, { reach: 2.4, bar: true, tint: PALE }); } // the arm points to the road
   for (const L of C.roadLines) if (isAvenue(L)) for (const [x, y, a] of avenueLamps(C, L)) post(x, y, a, 7.7, { reach: 2, low: 5.8 });
   for (const [h, places] of GARDEN) for (const [x, y] of places) { gardenLamp(M, x, y, h); n++; C.lampSpots.push({ x, y, h: h - 0.1, r: 2 + 1.9 * h, color: '#ffdcb0', power: 0.85 }); }
-  for (const [x, y] of WELLS) M.use(LAYER.CONCRETE, '#bdb9b2').cyl(x, y, H.base, 0.3, 0.5, 0.5, 18).use(LAYER.PLAIN, '#4a4c4b').cyl(x, y, 0.3, 0.32, 0.36, 0.36, 14);
+  for (const [x, y, h = 0.3] of WELLS) M.use(LAYER.CONCRETE, h < 0.3 ? '#f0ece4' : '#bdb9b2').cyl(x, y, H.base, h, 0.5, 0.5, 18).use(LAYER.PLAIN, h < 0.3 ? '#a3a19d' : '#4a4c4b').cyl(x, y, h, h + 0.02, 0.36, 0.36, 14);
   // beyond the capture: both sides in turn
   const free = (x, y, gap) => {
     if (ROADS.some(([, r, ...hs]) => pointInRing(x, y, r) && !hs.some((h) => pointInRing(x, y, h))) || onLane(x, y)) return false;

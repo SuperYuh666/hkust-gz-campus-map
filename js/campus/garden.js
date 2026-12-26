@@ -1,10 +1,10 @@
 // The garden between the wings: lawns and beds in the pale paving, the water channel with its planted footbridges,
 // timber benches along the water, white mushroom canopies, the small round amphitheatre. Traced: data/core-plan.js.
 import * as THREE from 'three';
-import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM } from '../build/facade.js';
+import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM, along } from '../build/facade.js';
 import { spline, ellipse, shift, scatter } from '../build/shape.js';
 import { waterMaterial } from '../materials/water.js';
-import { ccw, cw } from './campus.js';
+import { ccw } from './campus.js';
 import { pointInRing } from '../geo-utils.js';
 import { lawn, seating } from './hub.js';
 import * as PLAN from '../data/core-plan.js';
@@ -102,12 +102,13 @@ export function buildGarden(C) {
   }
 
   // ---- planted beds in front of the garden ends of the wings
-  for (const w of Object.values(C.wings || {})) for (const [s0, s1, t0, t1] of w.beds) {
-    const r = w.rect(s0, s1, t0, t1);
+  for (const w of Object.values(C.wings || {})) for (const q of w.beds) {
+    const r = Array.isArray(q[0]) ? ccw(q.map(([s, t]) => w.pt(s, t))) : w.rect(...q);
     if (r.some((p) => pointInRing(p[0], p[1], ring))) continue;
     lawn(M, r, -0.02, { tone: '#6b7f4a', kerb: 0.12 });
     for (const [x, y] of scatter(r, 1.5, () => M.rand(), { gap: 0.8 })) C.tufts.push([x, y, 0.08, 0.38 + 0.4 * M.rand(), M.rand() < 0.35 ? 3 : 0]);
   }
+  for (const line of PLAN.PURPLE) for (const p of along(line, 0.36)) for (const t of [-0.17, 0.17]) C.tufts.push([p[0] + p[3] * t + 0.1 * (M.rand() - 0.5), p[1] - p[2] * t, 0.05, 0.27 + 0.08 * M.rand(), 2, false, 0.3 + 0.12 * M.rand(), new THREE.Color('#6e2058')]);
 }
 
 /** White elliptical roof on slim posts, some with a kiosk underneath. */

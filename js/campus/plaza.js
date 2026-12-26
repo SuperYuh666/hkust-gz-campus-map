@@ -1,12 +1,12 @@
 // Circular plaza in front of the administration building with the Red Bird sundial, and the palm forecourt of the main
 // gate. Traced from the reference (data/south-plan.js); the profile of the sculpture is read off three close views.
 import * as THREE from 'three';
-import { LAYER, BOTTOM, TOP, Face } from '../build/facade.js';
+import { LAYER, BOTTOM, Face } from '../build/facade.js';
 import { spline, ellipse, arc, resample, scatter, strip } from '../build/shape.js';
 import { ccw } from './campus.js';
 import { shrubs } from './site.js';
 import { lawn } from './hub.js';
-import { PLAZA as Q, PLAZA_BREAKS, PLAZA_BEDS, PLAZA_TERRACES, PLAZA_CHANNELS, PLAZA_WALKS, CASCADE, PLAZA_TREES, PLAZA_COVER, GATE_LAWN, GATE_TREES, GATE_GROVES, GATE_SHRUBS } from '../data/south-plan.js';
+import { PLAZA as Q, PLAZA_BREAKS, PLAZA_BEDS, PLAZA_TERRACES, PLAZA_CHANNELS, PLAZA_WALKS, CASCADE, PLAZA_TREES, PLAZA_COVER, GATE_LAWN, GATE_TREES, GATE_GROVES, GATE_SHRUBS, GATE_THICKET } from '../data/south-plan.js';
 import { ADMIN_FOOT } from '../data/yard-plan.js';
 import { bbox } from '../geo-utils.js';
 import { PLAZA_DRIVE, run } from '../data/boulevard-plan.js';
@@ -57,6 +57,8 @@ export function buildPlaza(C) {
     for (const [x, y, h, r, kind, tint] of [...PLAZA_TREES, ...GATE_TREES]) C.deckTrees.push([x, y, h, r, kind, null, new THREE.Color(tint)]);
   }
   for (const [tint, h, o] of GATE_SHRUBS) shrubs(C, M, o, h, new THREE.Color(tint), () => M.rand(), 2.2);
+  shrubs(C, M, GATE_THICKET.low[1], 0.42, new THREE.Color(GATE_THICKET.low[0]), () => M.rand(), 1.2);
+  for (const [x, y, a, b, h, tint] of GATE_THICKET.masses) shrubs(C, M, ellipse(x, y, a, b, 0, 16), h, new THREE.Color(tint), () => M.rand(), 1.4);
   for (const [r, a0, a1, w] of [[24.8, 198, 243, 0.09]]) { const l = A(r, a0, a1); M.use(LAYER.STONE, '#5b5e60'); strip(M, A(r + w, a0, a1), l, 0.052); }
   { // stepped basin of dark stone
     const r = ccw(CASCADE), F = Face.between(P, CASCADE[0], CASCADE[1]), L = F.len;

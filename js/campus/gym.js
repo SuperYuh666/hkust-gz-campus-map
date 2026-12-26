@@ -240,7 +240,7 @@ function forecourt(C) {
   }
   { const F = Face.between(P, [409.1, -225.6], [412, -227.4]); F.M.use(LAYER.PLAIN, '#3a4247').box(0, F.len, 1, 1.06, -0.03, 0.03, 0).box(0, F.len, 0.12, 0.17, -0.02, 0.02, 0); for (let q = 0; q <= F.len; q += F.len / 14) F.M.box(q - 0.015, q + 0.015, 0, 1.02, -0.015, 0.015, TOP | BOTTOM); C.addBlocker([[409.1, -225.5], [412, -227.3], [411.9, -227.6], [409, -225.8]], 0, C.walkBlockers, [], { top: 1 }); }
   { const F = Face.between(P, [412, -227], [415.6, -224.7]); F.M.use(LAYER.PLAIN, '#56cfd2').box(0, F.len, 2.5, 2.62, -1.5, 0.05, 0).use(LAYER.PLAIN, '#dfe4e4'); for (const q of [0.25, F.len - 0.25]) for (const t of [-1.3, -0.15]) F.M.box(q - 0.05, q + 0.05, 0, 2.5, t - 0.05, t + 0.05, BOTTOM | TOP); F.M.use(LAYER.PLAIN, '#8a5f3c').box(0.5, F.len - 0.5, 0.42, 0.48, -1.35, -0.95, 0); }
-  for (const [x, y, r, k] of G.GYM_TREES) C.deckTrees.push([x, y, 6.2 + r * 1.3, Math.min(2, 0.7 + r * 0.52), 'cypress', null, new THREE.Color(k ? '#77853f' : '#4d6436')]);
+  for (const [x, y, r, h, k] of G.GYM_TREES) C.deckTrees.push([x, y, h, r, h / r > 4.6 ? 'oval' : 'tiered', null, new THREE.Color(k ? '#77853f' : '#4d6436')]);
 }
 
 /** White letters lying on the roof: each one at its measured place, turned along the line of its neighbours. */

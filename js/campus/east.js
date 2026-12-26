@@ -28,7 +28,8 @@ export function buildEast(C) {
   }
   for (const [x, y] of E.TREES) C.deckTrees.push([x, y, 4.6 + 1.6 * r(), 1.85 + 0.55 * r(), r() < 0.4 ? 'round' : r() < 0.5 ? 'open' : 'umbrella', null, LEAF[Math.floor(r() * 3)]]);
   for (const [x, y, q, kind] of E.BUSHES) C.tufts.push([x, y, 0.05, q * 1.05, 2, false, q * (kind === 'dark' ? 1.5 : 1.2), BUSH[kind]]);
-  for (const [x, y, h] of E.PALMS) C.deckTrees.push([x, y, h, h * 0.62, 'date', null, LEAF[2]]);
+  for (const [x, y, h, q = h * 0.62, kind = 'date', tint] of E.PALMS) C.deckTrees.push([x, y, h, q, kind, null, tint ? new THREE.Color(tint) : LEAF[2]]);
+  for (const [x, y, h, q, kind, tint] of E.PAVED_TREES) C.deckTrees.push([x, y, h, q, kind, null, new THREE.Color(tint)]);
   for (const [x, y, q] of E.CREAM) C.deckTrees.push([x, y, 5.4 + 1.1 * r(), q * 1.04, 'round', null, CREAM]);
   for (const [x, y] of E.SLIM) C.deckTrees.push([x, y, 5 + 1.2 * r(), 1.5 + 0.3 * r(), 'open', null, LEAF[Math.floor(r() * 3)]]);
   for (const [x, y, size, tint] of E.ROCKS) { const a = 6.28 * r(); boulder(M.use(LAYER.STUCCO, tint, 0.06).at(x, y, Math.cos(a), Math.sin(a), 0), size * 0.62, size * 0.5, size * (0.42 + 0.2 * r()) + 0.1); }

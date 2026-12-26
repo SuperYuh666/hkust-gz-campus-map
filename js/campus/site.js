@@ -1,6 +1,6 @@
 // Grounds outside the paved zones: park paths, play areas, the riverside track, small shelters, garage ramps.
 // Traced plan: data/site-plan.js.
-import { LAYER, BOTTOM, TOP, Face, along } from '../build/facade.js';
+import { LAYER, BOTTOM, TOP, along } from '../build/facade.js';
 import { spline, ellipse, shift, edgeDistance, fbm, scatter } from '../build/shape.js';
 import { bbox } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';

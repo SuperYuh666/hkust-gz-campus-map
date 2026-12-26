@@ -4,7 +4,7 @@
 
 ## 项目
 
-- 港科广（南沙）校园的静态 three.js 三维地图：`index.html` + `js/`，中文界面，没有构建步骤。
+- 港科广（南沙）校园的静态 three.js 三维地图：`index.html` + `js/`，中文界面，没有构建步骤。各目录的作用见 `README.md` 的“文件结构”。
 - 网站在 GitHub Pages 上，由 `main` 分支直接发布：<https://superyuh666.github.io/hkust-gz-campus-map/>。推到 `main` 一两分钟后就上线。仓库是 <https://github.com/SuperYuh666/hkust-gz-campus-map>。
 - `cs2/` 是教学区的 CS2 白模：生成、浏览器预览、导出 Hammer 能导入的 FBX/OBJ。给人看的说明在 `cs2/README.md`。
 - `tools/cs2/` 是无头浏览器里跑的导出和检查脚本。
@@ -19,6 +19,8 @@
   - CS2 里为游戏设计的部分（没有平面图的室内、加的门、调过的高度），写进 `cs2/README.md` 的“哪些是实测，哪些是为游戏设计的”。
 - **不要嵌入照片、卫星图或 3DGS 实景截图。** 几何和纹理全部程序生成。保留 OpenStreetMap 的 ODbL 署名。
 - `js/data/campus-geo.js` 由 `tools/extract_osm.py` 生成，不要手改。
+- 网页地图的形状和位置以 3DGS 实景模型为准，数据在 `js/data/*-plan.js`、`landscape.js` 等文件里，开头写着方法、单位和精度；可以直接改。改完要和实景从同一角度对照着看。
+- `js/data/campus-info.js` 里的 `levels`、`height`、`type`、`osm` 会进入 CS2 白模，改了要重新导出；实景数出的层数写在 `floors`。
 - **查资料时：**
   - archiposition.com、archello.com 和 Valve 开发者 Wiki（developer.valvesoftware.com）会拒绝自动抓取（403）。
   - 改用搜索结果摘要、Steam 社区指南、source2.wiki、gooood、reMIX 和学校官网。
@@ -45,7 +47,8 @@
 | 文件 | 内容 |
 |---|---|
 | `cs2/js/teaching.js` | 布局和生成：实心翼楼、W1 和 LW1 的室内、游戏版嗨呗天地、连廊、地面和水道、地图边界、建议出生点 |
-| `cs2/js/capture.js` | 从网页地图的 `CampusBuilder` 里取中心平台、图书馆、行政楼 |
+| `cs2/js/capture.js` | 从 `cs2/js/model/` 的 `CampusBuilder` 里取中心平台、图书馆、行政楼 |
+| `cs2/js/model/` | 网页地图较早、较简单的一版校园模型，只给白模用；网页地图自己的模型在 `js/campus/` |
 | `cs2/js/mesh.js` | 几何基础件：封闭实体，面朝外；`wall()` 是带门洞的墙 |
 | `cs2/js/writers.js` | FBX 和 OBJ 写出；`HU` 是每米多少 Hammer 单位 |
 | `cs2/js/app.js`、`cs2/index.html` | 预览、下载，以及给 `tools/cs2` 用的 `window.__cs2` 接口 |
@@ -59,7 +62,7 @@
   - `P(a, b)` 把局部坐标换成地图坐标，`H([x, y])` 反过来。
 - 布局常量：
   - W1：`A`、`BAYS`、`CORE`、`W1_DOORS`、`LOBBY_W`、`WEST_LOBBY`
-  - 嗨呗天地：`VOID`、`STAIR`、`BLEACH`、`HALL_DOORS` 等，和网页地图的 `js/highbay.js` 一致
+  - 嗨呗天地：`VOID`、`STAIR`、`BLEACH`、`HALL_DOORS` 等，和 `cs2/js/model/highbay.js` 一致（网页地图的 `js/campus/highbay.js` 是新的布局，两边不同）
 
 **导出格式**
 

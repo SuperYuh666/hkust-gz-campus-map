@@ -1,9 +1,9 @@
 // Grandstand, athletics field and ball courts; the sports hall is in gym.js.
 // Outlines, heights and colours from the reference (data/sports-plan.js); court markings are the usual ones.
 import { Color } from 'three';
-import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along, railing } from '../build/facade.js';
-import { spline, ellipse, shift, scatter, fbm, arc, fray, edgeDistance } from '../build/shape.js';
-import { clipHalfPlane, offsetRing, pointInRing } from '../geo-utils.js';
+import { LAYER, TOP, BOTTOM, Face, along, railing } from '../build/facade.js';
+import { spline, ellipse, shift, fbm, arc, fray, edgeDistance } from '../build/shape.js';
+import { offsetRing, pointInRing } from '../geo-utils.js';
 import { TRACK, FIELD, FLAGS, STAND, MASTS, TENNIS_E, COURTS, BASKET_N } from '../data/sports-plan.js';
 import { GYM_RING, buildGym } from './gym.js';
 

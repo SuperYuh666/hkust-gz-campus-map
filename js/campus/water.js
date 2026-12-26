@@ -1,7 +1,6 @@
 // Rivers: the two that run along the campus lie in carved beds with planted banks, the wide ones further out are flat.
 // Outlines from OpenStreetMap, and along the campus the water's edge read in the capture (river-plan.js, west-plan.js); depth and bank
 // profile are typical values for the tidal creeks here, read off two reference views. Road bridges carry the streets across.
-import * as THREE from 'three';
 import { LAYER, BOTTOM, TOP } from '../build/facade.js';
 import { spline, fbm, shift, pathLength } from '../build/shape.js';
 import { bbox, tidyRing, offsetRing, pointInRing, distToSegment, SpatialGrid } from '../geo-utils.js';

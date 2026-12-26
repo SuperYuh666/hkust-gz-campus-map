@@ -3,7 +3,7 @@
 // like what the capture shows on these roofs, not copied item by item.
 //
 // Everything is written in a Face laid flat over the roof: s along the wing, t across, h up.
-import { Face, LAYER, TONE, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, plate, along, railing } from '../build/facade.js';
+import { Face, LAYER, TONE, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, plate, along } from '../build/facade.js';
 import { rectUnion } from '../build/shape.js';
 import { ccw } from './campus.js';
 
@@ -81,15 +81,15 @@ export function gooseneck(F, s, t, h, { r = 0.34, H = 2.6, dir = 1 } = {}) {
   M.use(LAYER.PLAIN, FAN); F.M.box(s - 0.55, s + 0.55, h, h + 0.9, t - 0.55, t + 0.55, BOTTOM);
 }
 
-/** Row of condensing units: louvred boxes on a frame with two fan guards on top. */
-export function condensers(F, s0, t0, h, n, { along = true, w = 1.7, d = 1.1, H = 1.75, gap = 0.35, stand = 0.25, color = '#8d969b' } = {}) {
+/** Row of condensing units: louvred boxes on a frame with two fan guards on top, side by side or (deep) one behind the other. */
+export function condensers(F, s0, t0, h, n, { along = true, w = 1.7, d = 1.1, H = 1.75, gap = 0.35, stand = 0.25, color = '#8d969b', deep = false } = {}) {
   for (let i = 0; i < n; i++) {
     const s = s0 + (along ? i * (w + gap) : 0), t = t0 + (along ? 0 : i * (d + gap)), M = F.M;
     if (stand > 0.4) { M.use(LAYER.PLAIN, STEEL); for (const a of [s + 0.05, s + w - 0.13]) for (const b of [t + 0.05, t + d - 0.13]) M.box(a, a + 0.08, h, h + stand, b, b + 0.08, TOP | BOTTOM); M.box(s, s + w, h + stand - 0.1, h + stand, t, t + d, 0); } else M.use(LAYER.CONCRETE, '#b7b5b0').box(s - 0.1, s + w + 0.1, h, h + stand, t - 0.1, t + d + 0.1, BOTTOM);
     M.use(LAYER.LOUVER, color, 0.08).box(s + 0.05, s + w - 0.05, h + stand, h + H - 0.22, t + 0.05, t + d - 0.05, TOP | BOTTOM);
     M.use(LAYER.PLAIN, '#d3d8da').box(s, s + w, h + H - 0.22, h + H, t, t + d, 0);
     for (const a of [s, s + w - 0.07]) for (const b of [t, t + d - 0.07]) M.box(a, a + 0.07, h + stand, h + H - 0.22, b, b + 0.07, TOP | BOTTOM);
-    for (const q of [0.27, 0.73]) { const [x, y] = F.pt(s + w * q, t + d / 2), r = Math.min(0.42, w * 0.22); M.use(LAYER.PLAIN, '#59626a').cyl(x, y, h + H, h + H + 0.14, r, r, 12, { top: false }); M.use(LAYER.PLAIN, '#1f2428').cyl(x, y, h + H + 0.06, h + H + 0.08, r * 0.95, r * 0.95, 12); }
+    for (const q of [0.27, 0.73]) { const [x, y] = deep ? F.pt(s + w / 2, t + d * q) : F.pt(s + w * q, t + d / 2), r = Math.min(0.42, (deep ? d : w) * 0.22); M.use(LAYER.PLAIN, '#59626a').cyl(x, y, h + H, h + H + 0.14, r, r, 12, { top: false }); M.use(LAYER.PLAIN, '#1f2428').cyl(x, y, h + H + 0.06, h + H + 0.08, r * 0.95, r * 0.95, 12); }
   }
 }
 
@@ -326,6 +326,24 @@ export function airDuct(F, w, h, pts, base) {
   }
 }
 
+const PRIMER = ['#6f4a40', '#c08448', '#67443b', '#c6cacd', '#7d564a', '#9ba2a7', '#bd8a55'];
+/** Big duct of sheet steel that is only partly painted: pale sections beside others in red lead and orange, ribbed joints before the bends. */
+export function primed(F, w, h, pts, base) {
+  const path = flat(F, pts, base), M = F.P.M, k = w / 2, lo = h - 0.6 * w, prof = (e) => [[k + e, lo - e], [k + e, h + e], [-k - e, h + e], [-k - e, lo - e], [k + e, lo - e]];
+  M.use(LAYER.PLAIN, '#b6bcc0', 0.06).sweep(path, prof(0), { caps: true });
+  for (let i = 1; i < path.length; i++) {
+    const [ax, ay] = path[i - 1], [bx, by] = path[i], l = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / l, uy = (by - ay) / l, part = (q0, q1, tone, e) => M.use(LAYER.PLAIN, tone, 0.08).sweep([[ax + ux * q0, ay + uy * q0, base], [ax + ux * q1, ay + uy * q1, base]], prof(e), { caps: true });
+    const a = i > 1 ? k + 0.1 : 0.1, b = l - (i < path.length - 1 ? k + 0.1 : 0.1);
+    for (let q = a; q < b - 0.4;) { const n = Math.min(b - q, 0.55 + 1.6 * M.rand()), t = M.rand(); if (t < 0.62) part(q + 0.03, q + n - 0.03, PRIMER[Math.floor(M.rand() * PRIMER.length)], 0.012); else if (t > 0.86) for (let z = q + 0.1; z < q + n - 0.1; z += 0.2) part(z, z + 0.08, '#5e3a30', 0.05); q += n; }
+    for (let q = a + 0.6; q < b; q += 2.8) for (const g of [-1, 1]) M.at(ax + ux * q, ay + uy * q, ux, uy, base).use(LAYER.PLAIN, STEEL).box(-0.04, 0.04, 0, lo + 0.02, g * (k - 0.1) - 0.04, g * (k - 0.1) + 0.04, TOP | BOTTOM);
+  }
+}
+/** The upright piece of such a duct between two roofs, with a ribbed bend on top. */
+export function primedDrop(F, s0, s1, t0, t1, h0, h1) {
+  F.M.use(LAYER.PLAIN, '#b6bcc0', 0.06).box(s0, s1, h0, h1, t0, t1, 0).use(LAYER.PLAIN, '#7d4233');
+  for (let h = h1 - 0.12; h > h1 - 1.5; h -= 0.26) F.M.box(s0 - 0.04, s1 + 0.04, h - 0.09, h, t0 - 0.04, t1 + 0.04, 0);
+}
+
 /** Wide dark duct with pale flanges. */
 export function plenum(F, w, H, pts, base) {
   const path = flat(F, pts, base), M = F.P.M, k = w / 2, lo = H > 1.6 ? H - 1.25 : 0.1, prof = (e) => [[k + e, lo - e], [k + e, H + e], [-k - e, H + e], [-k - e, lo - e], [k + e, lo - e]];
@@ -368,8 +386,9 @@ export function grille(F, [s0, s1, t0, t1, H = 1], h) {
 
 /** Red-brown steel gangway over the ducts, with steps at both ends; `deck` is the height of its floor. */
 export function rustStair(F, w, deck, pts, base) {
+  const level = deck < 0; deck = Math.abs(deck);
   const path = flat(F, pts, 0), all = along(path, 0.31), M = F.P.M, D = all[all.length - 1][4], up = Math.min(deck * 1.5, D * 0.42);
-  const z = (d) => base + 0.15 + (deck - 0.15) * Math.min(1, Math.max(0, Math.min(d / up, (D - d) / (up * 0.8))));
+  const z = (d) => base + 0.15 + (deck - 0.15) * (level ? 1 : Math.min(1, Math.max(0, Math.min(d / up, (D - d) / (up * 0.8)))));
   M.use(LAYER.PLAIN, '#9a5432');
   for (const p of all) M.at(p[0], p[1], p[2], p[3], 0).box(-0.14, 0.14, z(p[4]) - 0.05, z(p[4]), -w / 2, w / 2, BOTTOM);
   const key = along(path, 0.8);

@@ -104,6 +104,17 @@ function court(C, c) {
   }
 }
 
+/** Planted terrace on the garden side of a glazed block, open underneath: white edge with a glass rail, paving, shrubs towards the block. */
+export function gardenDeck(C, P, key, [p, q], [a, b]) {
+  const M = P.M, h = 10.45, r = ccw([p, q, b, a]), F = Face.between(P, p, q), L = F.len, mix = (u, v, f) => [u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f], bed = ccw([mix(p, a, 0.44), mix(q, b, 0.44), mix(q, b, 0.97), mix(p, a, 0.97)]);
+  M.use(LAYER.SLABS, '#a3a2a4').cap(r, [], h, { ang: Math.atan2(q[1] - p[1], q[0] - p[0]) }).use(LAYER.PLAIN, '#dfe1e0').cap(r, [], 9.5, { up: false });
+  F.M.use(LAYER.PANEL, TONE.white).box(0, L, 9.4, h + 0.25, -0.3, 0, LEFT | RIGHT | TOP).use(LAYER.PLAIN, TONE.slab).box(0, L, h + 0.25, h + 0.36, -0.36, 0.05, 0);
+  railing(P, [F.pt(0.1, -0.15), F.pt(L - 0.1, -0.15)], h + 0.36, { height: 0.75, post: 1.8 });
+  lawn(M, bed, h, { tone: '#4d6038', kerb: 0.14, rise: 0.2, edge: KERB });
+  for (const [x, y] of scatter(bed, 1.7, () => M.rand(), { gap: 0.9, margin: 0.6 })) C.tufts.push([x, y, h + 0.15, 0.75 + 0.45 * M.rand(), M.rand() < 0.2 ? 3 : 2, false, 1.2 + 0.7 * M.rand(), new THREE.Color('#3a5030')]);
+  C.solid(key, r, 9.5, h, { walk: false, pick: false });
+}
+
 /** Open white bridge at the second upper floor: solid parapets with a handrail. */
 function bridge(C, b) {
   const w = C.wings[b.of], P = C.part(b.key), [p, q] = b.line.map(([s, t]) => w.pt(s, t)), l = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];

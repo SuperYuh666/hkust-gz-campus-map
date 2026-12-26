@@ -3,12 +3,12 @@
 // The areas, paths, lawns and crossings of the same plan are drawn by yards.js.
 import { Color } from 'three';
 import { LAYER, TOP, BOTTOM, Face, along, hedge } from '../build/facade.js';
-import { spline, shift, ellipse, strip, scatter } from '../build/shape.js';
+import { spline, shift, ellipse, strip } from '../build/shape.js';
 import { ccw } from './campus.js';
 import { H, ribbon } from './ground.js';
 import { lawn } from './hub.js';
 import { boulder, shrubs } from './site.js';
-import { STREET, HEDGES, TABLES, SEATS, KERBS, CLIPPED, CANOPIES, RED, STONES } from '../data/court-plan.js';
+import { STREET, HEDGES, TABLES, SEATS, KERBS, CLIPPED, CANOPIES, RED, STONES, TREES, STRAPS } from '../data/court-plan.js';
 import { TURN } from '../data/dorm-plan.js';
 
 const D2R = Math.PI / 180;
@@ -25,6 +25,8 @@ export function buildStreet(C) {
   lanes(M);
   for (const [w, h, tint, line] of HEDGES) hedge(C, P, spline(line, { step: 1.2 }), H.lawn - 0.02, h, -w / 2, w / 2, { color: tint, tufts: 0.9, size: 0.42, skipKerb: true });
   for (const [x, y] of CLIPPED) C.tufts.push([x, y, H.lawn - 0.05, 0.86 + 0.12 * M.rand(), 2, false, 1.3 + 0.15 * M.rand(), BALL]);
+  for (const [x, y, h, r, kind, tint] of TREES) C.deckTrees.push([x, y, h, r, kind, null, new Color(tint)]);
+  for (const [x, y, h] of STRAPS) C.tufts.push([x, y, H.lawn - 0.05, h * 0.95, 3, false, h, STRAP]);
   for (const l of KERBS) M.use(LAYER.STONE, WHITE).sweep(spline(l, { step: 1 }), [[0.11, H.base], [0.11, 0.3], [-0.11, 0.3], [-0.11, H.base]], { caps: true, smooth: true });
   for (const [x, y, r, h] of RED) shrubs(C, M, ellipse(x, y, r, r * 0.94, 0, 18), h, new Color('#5a3335'), () => M.rand(), 0.6, new Color(0.15, 0, 0.045));
   for (const [x, y, l, w, h, deg] of STONES) boulder(M.use(LAYER.STUCCO, '#d9d8d2', 0.05).at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), 0), l / 2, w / 2, h, 8);
@@ -37,7 +39,7 @@ export function buildStreet(C) {
   const Q = C.part('', 'canopies'); Q.group = 'buildings';
   for (const q of CANOPIES) canopy(C, Q, q);
 }
-const BALL = { isColor: true, r: 0.27, g: 0.39, b: 0.035 }; // yellow-green, linear
+const BALL = { isColor: true, r: 0.27, g: 0.39, b: 0.035 }, STRAP = new Color('#4d6338'); // the first yellow-green, linear
 
 function carriageway(C, M) {
   M.use(LAYER.ROWS, GRANITE_ROWS);
@@ -54,10 +56,11 @@ function carriageway(C, M) {
     M.use(LAYER.STONE, DARK); ribbon(M, l, 0.34, Z + 0.009);
     for (const p of along(l, 5.9, { inset: 1.4 })) plate(M, p[0] + p[3] * 1.15, p[1] - p[2] * 1.15, p[3], -p[2], 2, 0.17, Z + 0.009);
   }
-  // planted island of the turning circle
-  lawn(M, ellipse(x, y, r, r, 0, 60), 0.04, { tone: '#5f7d3c', kerb: 0.24, rise: 0.2 });
+  // island of the turning circle: lawn under one broad tree, three clipped bushes towards the south-east
+  lawn(M, ellipse(x, y, r, r, 0, 60), 0.04, { tone: '#64783a', kerb: 0.24, rise: 0.2 });
   C.addBlocker(ellipse(x, y, r, r, 0, 24), 0, C.walkBlockers, [], { top: 0.5 });
-  C.tufts.push(...scatter(ellipse(x, y, r - 0.8, r - 0.8, 0, 24), 2.4, () => M.rand(), { gap: 1 }).map(([a, b]) => [a, b, 0.2, 0.7 + 0.6 * M.rand(), M.rand() < 0.3 ? 3 : 2]));
+  C.deckTrees.push([x + 0.5, y - 0.6, 11, 5.3, 'round', null, new Color('#46603a')]);
+  for (const [dx, dy, size, h, tone] of [[4.2, -2.4, 1.35, 2.3, BALL], [2.2, -5, 1.3, 2.1, BALL], [0, -6, 0.75, 1.2, new Color('#4a3a2c')]]) C.tufts.push([x + dx, y + dy, 0.15, size, 2, false, h, tone]);
 }
 
 function lanes(M) {
@@ -100,11 +103,17 @@ function cafe(C, M) {
   for (const p of TABLES.round) table(p, true);
 }
 
-/** Small roof on a frame: glass, sheet or slats; the longest side of the outline carries the beams. */
+/** Small roof on a frame, glass or sheet; the longest side of the outline carries the beams. */
 function canopy(C, P, [kind, h, tone, outline, posts]) {
+  if (kind === 'ring') { // oval roof with a round opening, on thin posts
+    const [x, y, a, b, deg] = outline, o = ellipse(x, y, a, b, deg, 40), hole = ellipse(x, y, posts, posts, 0, 24), M = P.M.use(LAYER.STUCCO, tone);
+    M.cap(o, [hole], h).cap(o, [hole], h - 0.24, { up: false }).sweep(o, [[0, h - 0.24], [0, h]], { closed: true, smooth: true }).sweep([...hole].reverse(), [[0, h - 0.24], [0, h]], { closed: true, smooth: true });
+    for (const [p, q] of ellipse(x, y, a * 0.8, b * 0.8, deg, 6)) { M.use(LAYER.PLAIN, '#a5a8a9').cyl(p, q, 0, h - 0.2, 0.05, 0.05, 10, { top: false }); C.addBlocker(ellipse(p, q, 0.1, 0.1, 0, 6), 0, C.walkBlockers, [], { top: h }); }
+    C.solid('', o, h - 0.24, h, { walk: false, pick: false, sky: true }); C.noTrees.insertBox(x - a, y - a, x + a, y + a, { ring: o }); return;
+  }
   const r = ccw(outline), len = (i) => Math.hypot(r[(i + 1) % 4][0] - r[i][0], r[(i + 1) % 4][1] - r[i][1]);
   while (len(0) < len(1)) r.push(r.shift());
-  const M = P.M, at = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], n = Math.max(2, Math.round(len(0) / (kind === 'slats' ? 0.6 : 1.5))), steel = kind === 'slats' ? tone : '#4a4f52';
+  const M = P.M, at = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], n = Math.max(2, Math.round(len(0) / 1.5)), steel = '#4a4f52';
   M.use(LAYER.PLAIN, kind === 'roof' ? tone : steel).sweep(r, [[0.05, h - 0.16], [0.05, h + 0.06], [-0.07, h + 0.06], [-0.07, h - 0.16], [0.05, h - 0.16]], { closed: true });
   if (kind === 'glass') P.T.use(0, tone).cap(r, [], h + 0.02);
   if (kind === 'roof') M.use(LAYER.SEAM, tone).cap(r, [], h + 0.03, { ang: Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]) }).use(LAYER.PLAIN, '#d9d7d3').cap(r, [], h - 0.1, { up: false });

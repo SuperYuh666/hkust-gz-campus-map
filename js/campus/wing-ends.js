@@ -1,7 +1,7 @@
 // The two ends of the academic wings. Towards the garden: dark glass boxes, one per storey, shifted sideways against each
 // other and stepping back, with planted ledges and sun shades; on the hub side pairs of boxes hanging in front of a tall
 // dark wall. At the outer end: a hollow ribbed tower, the open stair and stacked balconies round the corner.
-import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, along, railing, hedge } from '../build/facade.js';
+import { LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, along, railing, hedge } from '../build/facade.js';
 import * as Plant from './plant.js';
 import { roomAttr } from '../materials/glass.js';
 import { LEVEL } from '../data/wing-plan.js';

@@ -7,7 +7,6 @@ import { spline, ellipse, shift, scatter, cut, pathLength, resample, place, meet
 import { roomAttr } from '../materials/glass.js';
 import { ccw } from './campus.js';
 import { UAC_PLAN as U, UAC_PADS, UAC_CANOPY, UAC_PLANTER } from '../data/south-plan.js';
-import { GROUND } from './tones.js';
 
 const WHITE = '#f1f2f0', lerp = (a, b, f) => a + (b - a) * f;
 /** Linear interpolation in a table sorted from north to south (y falling). */

@@ -18,7 +18,7 @@ import { SPORT_ZONES } from './sports.js';
 import { onPavement } from './yards.js';
 import { YOUNG } from '../data/east-plan.js';
 import { BARE } from '../data/court-plan.js';
-import { CYPRESSES } from '../data/sports-plan.js';
+import { LANE_TREES } from '../data/sports-plan.js';
 
 const SAPLING = new THREE.Color('#8c9d42'), COURT_GREEN = new THREE.Color('#2c4026'), GREY_PALM = new THREE.Color('#75836b');
 const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -41,7 +41,8 @@ function choose(x, y, h, r, tone = -1) {
   return k < 0.45 ? 'umbrella' : k < 0.8 ? 'round' : 'dense';
 }
 
-const row = (x, y) => CYPRESSES[0].some(([ax, ay], i, l) => { if (!i) return false; const [bx, by] = l[i - 1], dx = bx - ax, dy = by - ay, f = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - dx * f, y - ay - dy * f) < CYPRESSES[1]; });
+/** Does this tree stand in the row beside the lane by the gymnasium? */
+const row = (x, y) => LANE_TREES[0].some(([ax, ay], i, l) => { if (!i) return false; const [bx, by] = l[i - 1], dx = bx - ax, dy = by - ay, f = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - dx * f, y - ay - dy * f) < LANE_TREES[1]; });
 
 export function buildTrees(C) {
   const list = [], T = LANDSCAPE.trees, taken = [];
@@ -73,7 +74,7 @@ export function buildTrees(C) {
     for (const p of paths) if (p.open) { const b = p.b; if (x > b.minX - 5 && x < b.maxX + 5 && y > b.minY - 5 && y < b.maxY + 5) gap = Math.min(gap, pointInRing(x, y, p.ring) ? -1 : distToRing(x, y, p.ring)); }
     if (gap < 0) continue;
     for (const p of paths) if (!p.open && pointInRing(x, y, p.ring) && !p.holes.some((o) => pointInRing(x, y, o))) [x, y] = beside(x, y, [p.ring, ...p.holes]);
-    if (row(x, y)) { add(x, y, 7 + 2.2 * hash(x, y), 1.55 + 0.4 * hash(y, x), 'cypress', null, tone < 0 || tone > 7 ? -1 : Math.min(3, tone)); continue; }
+    if (row(x, y)) { add(x, y, h, r, h / r > 4.6 ? 'oval' : 'tiered', null, tone < 0 || tone > 7 ? -1 : Math.min(3, tone)); continue; }
     add(x, y, Math.max(2.4, h), Math.max(0.8, Math.min(gap + 0.7, r)), choose(x, y, h, r * 1.3, tone < 0 || tone > 7 ? -1 : tone), null, tone < 0 || tone > 7 ? -1 : tone);
   }
   C.treeCount = list.length; // the measured ones; what follows is illustrative
