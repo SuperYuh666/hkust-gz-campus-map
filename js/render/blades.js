@@ -92,7 +92,8 @@ const GROW = /* glsl */`
     vec4 bM = textureLod(uNoise, bRoot * 0.21 + 0.4, 0.0);
     bool bWild = bK > 1.5 && bK < 2.5;
     float bTall = bK > 2.5 ? 0.026 : bWild ? mix(0.05, 0.24, bT * smoothstep(0.3, 0.6, bM.x)) * (0.55 + 0.9 * aBlade.w) + 0.05 * smoothstep(0.5, 0.7, bM.y) : (0.030 + 0.034 * bM.y) * (0.7 + 0.6 * aBlade.w);
-    bTall *= bOut * (bK > 0.5 && aBlade.y < bKeep ? 1.0 : 0.0);
+    float bHay = bWild ? smoothstep(0.82, 0.96, bG.r / max(bG.g, 0.001)) : 0.0; // gone to seed: taller, and paler towards the tip
+    bTall *= (1.0 + bHay * (0.35 + 1.3 * bB * bB)) * bOut * (bK > 0.5 && aBlade.y < bKeep ? 1.0 : 0.0);
     vec2 bView = normalize(vec2(bEye.z, -bEye.x) + 1e-4);
     bAcross = normalize(mix(bAcross, bView * (dot(bAcross, bView) < 0.0 ? -1.0 : 1.0), 0.55)); // rather broadside on
     vec2 bLean = vec2(-bAcross.y, bAcross.x) * (bB < 0.5 ? -1.0 : 1.0) * mix(0.35, 0.8, fract(bB * 9.0)) + (bM.zw - 0.5) * 0.9;
@@ -101,7 +102,7 @@ const GROW = /* glsl */`
       + vec3(bLean.x * bV * bV, bV * (1.0 - 0.22 * dot(bLean, bLean) * bV), bLean.y * bV * bV) * bTall;
     vUp = bV;
     // the ground's own tone, brighter and paler here and there: dry blades among the green ones
-    float bDry = bK > 2.5 ? 0.0 : bWild ? smoothstep(0.45, 1.1, aBlade.w * 0.6 + bB * 0.5 + 0.35 * (0.6 - bT)) : 0.8 * step(0.95, bB);
+    float bDry = bK > 2.5 ? 0.0 : bWild ? smoothstep(0.45, 1.1, aBlade.w * 0.6 + bB * 0.5 + 0.35 * (0.6 - bT) + 0.35 * bHay * bV) : 0.8 * step(0.95, bB);
     vGrass = bG.rgb * mix(1.16, 0.84, smoothstep(2.0, 18.0, bD)) * (0.79 + 0.42 * bC) * mix(vec3(1.0), vec3(1.5, 1.3, 1.18), bDry) * (bWild ? 1.0 + 0.6 * bT : 1.0);
     objectNormal = normalize(vec3(0.0, 1.0, 0.0) + 0.5 * vec3(bLean.x, 0.0, bLean.y) + 0.30 * aBlade.x * vec3(bAcross.x, 0.0, bAcross.y));
   }

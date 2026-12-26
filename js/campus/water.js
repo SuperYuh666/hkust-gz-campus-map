@@ -3,7 +3,7 @@
 // profile are typical values for the tidal creeks here, read off two reference views. Road bridges carry the streets across.
 import { LAYER, BOTTOM, TOP } from '../build/facade.js';
 import { spline, fbm, shift, pathLength } from '../build/shape.js';
-import { bbox, tidyRing, offsetRing, pointInRing, distToSegment, SpatialGrid } from '../geo-utils.js';
+import { bbox, tidyRing, offsetRing, pointInRing, distToSegment, distToRing, SpatialGrid } from '../geo-utils.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw, cw } from './campus.js';
 import { GROUND } from './tones.js';
@@ -11,6 +11,8 @@ import { DECKS, DECK_WEST, GORE, run } from '../data/boulevard-plan.js';
 import { DECKS as TRACED } from '../data/east-plan.js';
 import { EDGES, MUD, BEAMS } from '../data/river-plan.js';
 import { EDGES_WEST } from '../data/west-plan.js';
+import { EDGE as BEND } from '../data/bend-plan.js';
+import { terraceFloor, dip, bendNet, TERRACE, BOX } from './terrace.js';
 
 export const LEVEL = -2.2, BANK = 6.6; // water level, width of the bank
 const KEYS = { 1526136013: 'SILONG', 1526136014: 'ZHANTIAN', 65070: 'SHAWAN' };
@@ -27,7 +29,7 @@ function splice(ring, line) {
   return [...line, ...keep];
 }
 
-const WATER = { SILONG: { color: '#87937f', deep: '#728169' }, ZHANTIAN: { color: '#687753', deep: '#55694a' } }; // the western one is clear and green, the eastern one pale with silt
+const WATER = { SILONG: { color: '#808a75', deep: '#6b7761' }, ZHANTIAN: { color: '#606e50', deep: '#4e6046' } }; // the western one is clear and green, the eastern one pale with silt
 
 let cache = null;
 /** Outlines of the two campus rivers and of the hole their banks leave in the ground. */
@@ -35,10 +37,11 @@ export function rivers(GEO) {
   if (cache?.GEO === GEO) return cache;
   const grid = new SpatialGrid(16), list = GEO.water.filter((w) => w.id === 1526136013 || w.id === 1526136014).map((w) => {
     let line = ccw(tidyRing(w.outer, 5));
-    for (const e of w.id === 1526136013 ? EDGES : EDGES_WEST) line = splice(line, e);
+    for (const e of w.id === 1526136013 ? [...EDGES, BEND] : EDGES_WEST) line = splice(line, e);
     const ring = spline(line, { closed: true, step: 7, straight: 1e9 });
     ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], p = BANK + 1; grid.insertBox(Math.min(a[0], b[0]) - p, Math.min(a[1], b[1]) - p, Math.max(a[0], b[0]) + p, Math.max(a[1], b[1]) + p, { ring, a, b }); });
-    return { key: KEYS[w.id], ring, hole: offsetRing(ring, BANK - 0.5), b: bbox(ring) };
+    const hole = offsetRing(ring, BANK - 0.5), bend = w.id === 1526136013 ? bendNet(ring, hole, BANK) : null;
+    return { key: KEYS[w.id], ring, bend, hole: bend?.hole || hole, b: bbox(ring) };
   });
   return (cache = { GEO, list, grid });
 }
@@ -54,11 +57,12 @@ function shore(R, x, y) {
 
 const bank = (d) => { if (d <= PROFILE[0][0]) return PROFILE[0][1]; for (let i = 1; i < PROFILE.length; i++) if (d <= PROFILE[i][0]) { const [a, x] = PROFILE[i - 1], [b, y] = PROFILE[i]; return x + ((y - x) * (d - a)) / (b - a); } return 0; };
 
-/** Set C.groundAt(x, y) and C.shore(x, y); called first, because the ground and the trees need them. */
+/** Set C.groundAt(x, y), C.landAt(x, y) (the same without the deck in the bend) and C.shore(x, y); called first, because the ground and the trees need them. */
 export function riverGround(C) {
   const R = rivers(C.GEO);
   C.shore = (x, y) => shore(R, x, y);
-  C.groundAt = (x, y) => { const d = shore(R, x, y); return d === null ? 0 : bank(d); };
+  C.landAt = (x, y) => { const d = shore(R, x, y); return dip(x, y, d === null ? 0 : bank(d)); };
+  C.groundAt = (x, y) => terraceFloor(x, y) ?? C.landAt(x, y);
   return R;
 }
 
@@ -70,10 +74,11 @@ export function buildWater(C) {
     C.groups.water.add(m);
     if (key) { C.register(key, m, { bounds: false }); C.growBounds(key, m.geometry.boundingBox.clone()); C.pickGeometry(key, m.geometry); }
   };
-  for (const { key, ring } of R.list) {
+  const deck = (x, y) => x > BOX.minX - 0.8 && x < BOX.maxX + 0.8 && y > BOX.minY - 0.8 && y < BOX.maxY + 0.8 && (pointInRing(x, y, TERRACE) || distToRing(x, y, TERRACE) < 0.7);
+  for (const { key, ring, bend } of R.list) {
     const prof = (a, b) => PROFILE.slice(a, b + 1).reverse(); // from the outside to the water, so that it faces up
-    M.use(LAYER.MEADOW, GROUND.bank).sweep(ring, prof(2, 5), { closed: true, smooth: true });
-    M.use(LAYER.SOIL, '#6b634b').sweep(ring, prof(0, 2), { closed: true, smooth: true });
+    M.use(LAYER.MEADOW, GROUND.bank).sweep(bend?.rest || ring, [[BANK + 3, -0.08], ...prof(2, 5)], { closed: !bend, smooth: true }); // it runs on below the land, whose net is coarse
+    M.use(LAYER.SOIL, '#57583f').sweep(ring, prof(0, 2), { closed: true, smooth: true });
     surface(key, offsetRing(ring, 0.9), [], LEVEL, { ...WATER[key], ripple: 0.8, scale: 0.8 });
     // bushes on the slope, reeds at the water
     for (let i = 0; i < ring.length; i++) {
@@ -81,8 +86,8 @@ export function buildWater(C) {
       if (ax < -500 || ax > 690 || ay < -620 || ay > 560) continue;
       for (let s = 0; s < l; s += 1.7) {
         const d = 0.2 + 5.6 * M.rand() ** 1.25, x = ax + ((bx - ax) * s) / l + nx * d, y = ay + ((by - ay) * s) / l + ny * d;
-        if (fbm(x / 11, y / 11, 2) < 0.36) continue;
-        C.tufts.push([x, y, bank(d) - 0.12, d < 1.4 ? 0.7 + 0.5 * M.rand() : 0.5 + 0.8 * M.rand() ** 1.6, d < 1.4 || M.rand() < 0.2 ? 3 : 0]);
+        if (fbm(x / 11, y / 11, 2) < 0.36 || deck(x, y)) continue;
+        C.tufts.push([x, y, dip(x, y, bank(d)) - 0.12, d < 1.4 ? 0.7 + 0.5 * M.rand() : 0.5 + 0.8 * M.rand() ** 1.6, d < 1.4 || M.rand() < 0.2 ? 3 : 0]);
       }
     }
   }

@@ -346,10 +346,10 @@ export const FEATURES = [
   })),
   { key: 'FACA1', osm: [1098450458], code: '', cat: 'faculty', type: 'small', height: 8, label: 3,
     zh: '北区联排小楼（1）', en: 'North row of houses (1)', desc: 'OSM 标注为 2 层建筑，无名称。3DGS 实景模型显示这里是四栋一排、带前院和花园的两层小楼。',
-    src: ['osm', 'hkgz_design', 'gs_tour'], approx: '房屋、花园、围墙与停车位按 3DGS 实景模型描绘（约 ±0.2 m），屋面约 7.8 m；花园里的陈设简化，用途为推测。' },
+    src: ['osm', 'hkgz_design', 'gs_tour'], approx: '房屋、花园、围墙与停车位按 3DGS 实景模型描绘（约 ±0.2 m），女儿墙顶高出花园地面约 9.3 m（正立面图量得，那一带地面比教学区低约 1.3 m）；花园里的陈设简化，用途为推测。' },
   { key: 'FACA2', osm: [1098450457], code: '', cat: 'faculty', type: 'small', height: 8, label: 3,
     zh: '北区联排小楼（2）', en: 'North row of houses (2)', desc: 'OSM 标注为 2 层建筑，无名称。3DGS 实景模型显示这里是四栋一排、带前院和花园的两层小楼。',
-    src: ['osm', 'hkgz_design', 'gs_tour'], approx: '房屋、花园、围墙与停车位按 3DGS 实景模型描绘（约 ±0.2 m），屋面约 7.8 m；花园里的陈设简化，用途为推测。' },
+    src: ['osm', 'hkgz_design', 'gs_tour'], approx: '房屋、花园、围墙与停车位按 3DGS 实景模型描绘（约 ±0.2 m），女儿墙顶高出花园地面约 9.3 m（正立面图量得，那一带地面比教学区低约 1.3 m）；花园里的陈设简化，用途为推测。' },
 
   // ---------------------------------------------------------------- sports
   {

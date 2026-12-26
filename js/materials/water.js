@@ -18,7 +18,7 @@ vec3 rippleNormal(sampler2D noise, vec2 p, float dist, vec2 k) {
     g += a * vec2(texture(noise, q + vec2(e, 0.0)).x - c, texture(noise, q + vec2(0.0, e)).x - c) * (i == 2 ? 1.0 - smoothstep(60.0, 260.0, dist) : 1.0);
     a *= 0.8;
   }
-  g *= 1.1 * k.x / (1.0 + dist * 0.004);
+  g *= 1.1 * k.x * mix(0.35, 1.25, smoothstep(0.34, 0.66, texture(noise, p * 0.0047 + 0.21).y)) / (1.0 + dist * 0.004); // smooth lanes between ruffled ones
   return normalize(vec3(-g.x, 1.0, -g.y));
 }`;
 
@@ -37,7 +37,16 @@ export function waterMaterial({ color = '#33493c', deep = '#1d2f29', ripple = 1,
   diffuseColor.rgb = mix(diffuseColor.rgb, uDeep, smoothstep(0.2, 0.85, wA.x * 0.7 + wB.y * 0.3));`)
         .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * rippleNormal(uNoise, wP.xz, vViewPosition.z, uRipple));')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.specularColor = vec3(0.022); material.specularColorBlended = vec3(0.022);')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uHighlight;');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uHighlight;')
+        // The body is lit through the surface: what the surface mirrors is missing below it, and the light spreads sideways between
+        // the floating silt, so that a shadow on the water is only half as deep as one on the ground.
+        .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
+  {
+    float wF = 0.022 + 0.978 * pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 5.0), wO = skyVisibility(wP + vec3(0.0, 1.2, 0.0)).w;
+    vec3 wL = uSunLit * (max(uSunDirW.y, 0.0) * RECIPROCAL_PI * 0.9) * diffuseColor.rgb * wO * wO;
+    reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, wL, 0.55) * (1.0 - wF);
+    reflectedLight.indirectDiffuse *= 1.0 - wF;
+  }`);
     },
   });
   return m;

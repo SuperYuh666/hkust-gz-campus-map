@@ -6,33 +6,41 @@ import { LAYER, ROOM, BACK, TOP, BOTTOM, Face, parapet, along } from '../build/f
 import { spline, scatter } from '../build/shape.js';
 import { ccw } from './campus.js';
 import { boulder } from './site.js';
-import { INK, RUST } from './faculty-fronts.js';
+import { INK } from './faculty-fronts.js';
 import { offsetRing, bbox } from '../geo-utils.js';
 import { VILLAS, DRIVES, FLOORS, BENCHES, SLATS, WALLS, FENCES, HEDGES, STEPS, PARASOL, SHRUBS, GROVE, TREES, STONES } from '../data/villa-plan.js';
 
-const H = 7.6, F2 = 3.7, WALL = '#cdc6c0', FRAME = '#cbc1ba', D2R = Math.PI / 180;
+// heights above the ground of the gardens, read off straight elevations of the capture: the closed box of the upper floor from
+// F2 to the roof H with a tall opening between SILL and LINTEL
+const H = 8.95, F2 = 3.7, SILL = 4.5, LINTEL = 8.15, WALL = '#d0cdca', FRAME = '#d3d1ce', STONE = '#85888b', RED = '#665350', D2R = Math.PI / 180;
 
 function house(P, [[nw, ne, se, sw], roof], i) {
-  const M = P.M, ring = ccw([nw, sw, se, ne]), N = Face.between(P, ne, nw), S = Face.between(P, sw, se), L = N.len, K = S.len;
-  // side walls between both fronts; on the street side the ground floor lies further back
-  for (const [a, b, s0, s1] of [[nw, sw, 0, 2.4], [se, ne, 2.4, 0]]) { const F = Face.between(P, a, b); F.M.use(LAYER.SPRAY, WALL, 0.06).box(0, F.len, F2 - 0.1, H, -0.32, 0, 0).box(s0, F.len - s1, 0, F2 - 0.1, -0.32, 0, BOTTOM); F.M.use(LAYER.POWDER, '#8d8b86').rect(0.4, F.len - 0.4, F2 - 0.02, F2 + 0.02, 0.006); }
+  const M = P.M, ring = ccw([nw, sw, se, ne]), N = Face.between(P, ne, nw), S = Face.between(P, sw, se), L = N.len, K = S.len, NO = BACK | TOP | BOTTOM;
+  // side walls between both fronts: the pale box above, grey stone below; on the street side the ground floor lies further back
+  for (const [a, b, s0, s1] of [[nw, sw, 0, 2.4], [se, ne, 2.4, 0]]) { const F = Face.between(P, a, b); F.M.use(LAYER.SPRAY, WALL, 0.04).box(0, F.len, F2 - 0.1, H, -0.32, 0, 0).use(LAYER.SPRAY, STONE, 0.05).box(s0, F.len - s1, 0, F2 - 0.1, -0.36, -0.06, BOTTOM); F.M.use(LAYER.POWDER, '#6c6b68').rect(0.4, F.len - 0.4, F2 - 0.1, F2 - 0.04, 0.005); }
   // garden side: a wide opening on each floor, sliding panels in front of the upper one
-  N.glass(0.3, L - 0.3, 0.1, 3.1, -1.7, { room: ROOM.LOBBY, w: 5, sh: 3.4, base: 0, d: 7, tint: '#848e92', seed: i }).glass(0.3, L - 0.3, F2 + 0.1, H - 0.5, -1.2, { room: ROOM.DORM, w: L / 3, sh: H - 0.4 - F2, base: F2, d: 6, tint: '#7e888c', seed: i + 3 });
-  N.M.use(LAYER.SPRAY, FRAME).box(-0.02, L + 0.02, 3.1, F2 + 0.42, -1.8, 0.1, BACK).box(-0.02, L + 0.02, H - 0.5, H, -1.6, 0.1, BACK).box(-0.02, 0.4, F2 + 0.42, H - 0.5, -1.3, 0.1, BACK | TOP | BOTTOM).box(L - 0.4, L + 0.02, F2 + 0.42, H - 0.5, -1.3, 0.1, BACK | TOP | BOTTOM);
-  N.M.use(LAYER.SPRAY, '#a29f9c').box(L * 0.62, L - 0.3, 0, 3.1, -1.7, -1.4, BACK | TOP | BOTTOM).use(LAYER.POWDER, INK);
-  for (let k = 0; k <= 6; k++) { const s = 0.4 + ((L - 0.8) * k) / 6; N.M.box(s - 0.03, s + 0.03, 0.1, 3.1, -1.7, -1.6, BACK | TOP | BOTTOM).box(s - 0.03, s + 0.03, F2 + 0.1, H - 0.5, -1.2, -1.12, BACK | TOP | BOTTOM); }
-  N.M.use(LAYER.SPRAY, RUST, 0.06).box(L * 0.18, L * 0.42, F2 + 0.42, H - 0.5, -1.2, -1, BACK | TOP | BOTTOM).box(L * 0.6, L * 0.86, F2 + 0.42, H - 0.5, -1.2, -1, BACK | TOP | BOTTOM);
-  // street side: the upper floor stands out as a box with rust panels between tall windows, the entrance lies in its shade
-  S.M.use(LAYER.SPRAY, FRAME).box(-0.02, K + 0.02, F2 - 0.1, F2 + 0.42, -1.6, 0.12, BACK).box(-0.02, K + 0.02, H - 0.5, H, -1.6, 0.12, BACK).box(-0.02, 0.4, F2 + 0.42, H - 0.5, -1.2, 0.12, BACK | TOP | BOTTOM).box(K - 0.4, K + 0.02, F2 + 0.42, H - 0.5, -1.2, 0.12, BACK | TOP | BOTTOM);
-  S.glass(0.4, K - 0.4, F2 + 0.42, H - 0.5, -1.05, { room: ROOM.DORM, w: 2.7, sh: 3.4, base: F2, d: 5, tint: '#7e888c', seed: i });
-  const wide = K - 0.8, order = i % 2 ? [['w', 0.2], ['r', 0.17], ['w', 0.12], ['r', 0.26], ['w', 0.1], ['r', 0.15]] : [['r', 0.12], ['w', 0.17], ['r', 0.3], ['w', 0.13], ['r', 0.18], ['w', 0.1]];
-  let q = 0.4;
-  for (const [kind, f] of order) { const e = q + wide * f; if (kind === 'r') S.M.use(LAYER.SPRAY, RUST, 0.06).box(q, e, F2 + 0.42, H - 0.5, -1.05, -0.86, BACK | TOP | BOTTOM); else S.M.use(LAYER.POWDER, INK).box((q + e) / 2 - 0.03, (q + e) / 2 + 0.03, F2 + 0.42, H - 0.5, -1.05, -0.97, BACK | TOP | BOTTOM); q = e; }
-  S.M.use(LAYER.SPRAY, '#6b6e70', 0.05).rect(0.3, K - 0.3, 0, F2 - 0.1, -2.5).use(LAYER.SPRAY, '#8b8884').box(0.3, K - 0.3, F2 - 0.34, F2 - 0.1, -2.6, 0.05, BACK | TOP);
-  S.M.use(LAYER.TIMBER, '#5f4a3e').rect(K * 0.6, K * 0.6 + 1.2, 0.05, 2.5, -2.45); S.glass(0.8, K * 0.36, 0.1, 2.7, -2.45, { room: ROOM.LOBBY, w: 3, sh: 3.2, base: 0, d: 5, tint: '#6d787c' }).glass(K * 0.76, K - 0.7, 0.1, 2.6, -2.45, { room: ROOM.LOBBY, w: 3, sh: 3.2, base: 0, d: 5, tint: '#6d787c' });
+  N.glass(0.3, L - 0.3, 0.1, F2 - 0.1, -1.7, { room: ROOM.LOBBY, w: 5, sh: 3.7, base: 0, d: 7, tint: '#848e92', seed: i }).glass(0.3, L - 0.3, SILL, LINTEL, -1.2, { room: ROOM.DORM, w: L / 3, sh: LINTEL + 0.1 - F2, base: F2, d: 6, tint: '#8b9598', seed: i + 3 });
+  const M1 = N.M; M1.use(LAYER.SPRAY, FRAME, 0.04).box(-0.02, L + 0.02, F2 - 0.1, SILL, -1.8, 0.1, BACK).box(-0.02, L + 0.02, LINTEL, H, -1.6, 0.1, BACK).box(-0.02, 0.45, SILL, LINTEL, -1.3, 0.1, NO).box(L - 0.45, L + 0.02, SILL, LINTEL, -1.3, 0.1, NO);
+  M1.use(LAYER.SPRAY, '#a3a5a7').box(L * 0.62, L - 0.3, 0, F2 - 0.1, -1.7, -1.4, NO).use(LAYER.POWDER, INK);
+  for (let k = 0; k <= 6; k++) { const s = 0.45 + ((L - 0.9) * k) / 6; M1.box(s - 0.03, s + 0.03, 0.1, F2 - 0.1, -1.7, -1.6, NO).box(s - 0.035, s + 0.035, SILL, LINTEL, -1.2, -1.1, NO); }
+  M1.box(0.45, L - 0.45, LINTEL - 0.42, LINTEL, -1.2, -1.08, BACK | TOP).box(0.45, L - 0.45, SILL, SILL + 0.08, -1.2, -1.06, BACK | BOTTOM);
+  M1.use(LAYER.SPRAY, RED, 0.06).box(L * 0.4, L * 0.52, SILL + 0.08, LINTEL - 0.42, -1.2, -1.02, NO).box(L * 0.57, L * 0.69, SILL + 0.08, LINTEL - 0.42, -1.2, -1.02, NO);
+  N.T.use(0, '#cfdcdf').box(0.5, L - 0.5, SILL, SILL + 0.55, -0.06, -0.03, BOTTOM); // low glass rail
+  { // grey wing wall between this garden and the next, its top slopes down away from the house
+    const F = Face.between(P, ne, N.pt(0, 4.1)), l = F.len, out = [[0, 0], [l, 0], [l, 2.15], [0, F2 - 0.15]], G = F.M.use(LAYER.SPRAY, '#8f9296', 0.05), t = 0.13;
+    G.quad(...out.map(([s, h]) => [s, h, t])).quad(...out.slice().reverse().map(([s, h]) => [s, h, -t])).quad([l, 2.15, t], [l, 2.15, -t], [0, F2 - 0.15, -t], [0, F2 - 0.15, t]).quad([l, 0, t], [l, 0, -t], [l, 2.15, -t], [l, 2.15, t]);
+  }
+  // street side: the upper floor stands out as a box with red-brown panels between tall windows, the entrance lies in its shade
+  const M2 = S.M; M2.use(LAYER.SPRAY, FRAME, 0.04).box(-0.02, K + 0.02, F2 - 0.1, SILL, -1.6, 0.12, BACK).box(-0.02, K + 0.02, LINTEL, H, -1.6, 0.12, BACK).box(-0.02, 0.45, SILL, LINTEL, -1.2, 0.12, NO).box(K - 0.45, K + 0.02, SILL, LINTEL, -1.2, 0.12, NO);
+  S.glass(0.45, K - 0.45, SILL, LINTEL, -1.05, { room: ROOM.DORM, w: 2.7, sh: LINTEL + 0.1 - F2, base: F2, d: 5, tint: '#7e888c', seed: i });
+  const wide = K - 0.9, order = i % 2 ? [['w', 0.2], ['r', 0.17], ['w', 0.12], ['r', 0.26], ['w', 0.1], ['r', 0.15]] : [['r', 0.12], ['w', 0.17], ['r', 0.3], ['w', 0.13], ['r', 0.18], ['w', 0.1]];
+  let q = 0.45;
+  for (const [kind, f] of order) { const e = q + wide * f; if (kind === 'r') M2.use(LAYER.SPRAY, RED, 0.06).box(q, e, SILL, LINTEL, -1.05, -0.86, NO); else M2.use(LAYER.POWDER, INK).box((q + e) / 2 - 0.03, (q + e) / 2 + 0.03, SILL, LINTEL, -1.05, -0.95, NO); q = e; }
+  M2.use(LAYER.SPRAY, '#6b6e70', 0.05).rect(0.3, K - 0.3, 0, F2 - 0.1, -2.5).use(LAYER.SPRAY, '#8b8884').box(0.3, K - 0.3, F2 - 0.34, F2 - 0.1, -2.6, 0.05, BACK | TOP);
+  M2.use(LAYER.TIMBER, '#5f4a3e').rect(K * 0.6, K * 0.6 + 1.2, 0.05, 2.6, -2.45); S.glass(0.8, K * 0.36, 0.1, 2.9, -2.45, { room: ROOM.LOBBY, w: 3, sh: 3.4, base: 0, d: 5, tint: '#6d787c' }).glass(K * 0.76, K - 0.7, 0.1, 2.9, -2.45, { room: ROOM.LOBBY, w: 3, sh: 3.4, base: 0, d: 5, tint: '#6d787c' });
   // roof with shallow basins behind the edges towards garden and street, each divided by a low wall
-  M.use(LAYER.SCREED, roof).cap(offsetRing(ring, -0.1, 2), [], H - 0.18); parapet(M, ring, H - 0.18, H + 0.22, { w: 0.24, color: '#c3c1bf' });
-  for (const [F, s0, s1, t] of [[N, 0.2, L * 0.62, 2.7], [N, L * 0.62, L - 0.2, 2.2], [S, 0.2, K * 0.42, 2.1], [S, K * 0.42, K - 0.2, 1.7]]) F.M.use(LAYER.SCREED, '#a3a4a6').box(s0, s1, H - 0.2, H - 0.14, -t, -0.22, BOTTOM).use(LAYER.SPRAY, '#c6c5c4').box(s0, s1, H - 0.2, H + 0.16, -t - 0.2, -t, BOTTOM).box(s1 - 0.1, s1 + 0.1, H - 0.2, H + 0.16, -t, -0.2, BOTTOM);
+  M.use(LAYER.SCREED, roof).cap(offsetRing(ring, -0.1, 2), [], H - 0.02); parapet(M, ring, H - 0.05, H + 0.38, { w: 0.24, color: '#cbc8c4' });
+  for (const [F, s0, s1, t] of [[N, 0.2, L * 0.62, 2.7], [N, L * 0.62, L - 0.2, 2.2], [S, 0.2, K * 0.42, 2.1], [S, K * 0.42, K - 0.2, 1.7]]) F.M.use(LAYER.SCREED, '#a5a29e').box(s0, s1, H - 0.05, H + 0.02, -t, -0.22, BOTTOM).use(LAYER.SPRAY, '#c8c5c1').box(s0, s1, H - 0.05, H + 0.32, -t - 0.2, -t, BOTTOM).box(s1 - 0.1, s1 + 0.1, H - 0.05, H + 0.32, -t, -0.2, BOTTOM);
   return ring;
 }
 
@@ -87,6 +95,6 @@ export function buildVillas(C) {
   for (const [key, list] of Object.entries(VILLAS)) {
     const P = C.part(key), rings = list.map((q, i) => house(P, q, i)), all = rings.flat();
     for (const ring of rings) { C.solid(key, ring, 0, H); C.addFootprint(key, ring); }
-    C.anchors.set(key, { x: all.reduce((s, p) => s + p[0], 0) / all.length, y: all.reduce((s, p) => s + p[1], 0) / all.length, h: 12 });
+    C.anchors.set(key, { x: all.reduce((s, p) => s + p[0], 0) / all.length, y: all.reduce((s, p) => s + p[1], 0) / all.length, h: 13 });
   }
 }

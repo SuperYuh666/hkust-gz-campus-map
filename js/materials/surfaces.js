@@ -528,7 +528,10 @@ ${TONE}
   float sSlant = smoothstep(0.15, 0.6, sFlat) * smoothstep(15.0, 60.0, sEye) * (1.0 - sWall);
   if (vLayer == ${LAYER.COURT}) sCol = mix(sCol, vec3(0.40, 0.42, 0.44), min(0.5 * sFlat, 0.3)); // the paint mirrors the bright sky
   else if (vLayer == ${LAYER.TURF}) sCol = mix(sCol, vec3(0.33, 0.37, 0.34), 0.2 * sFlat);
-  else if (vLayer == ${LAYER.MEADOW} || vLayer == ${LAYER.GRASS}) sCol *= mix(vec3(1.0), vec3(0.62, 0.74, 0.64), sSlant); // from the side one sees stems and their shade
+  else if (vLayer == ${LAYER.MEADOW} || vLayer == ${LAYER.GRASS}) { // from the side one sees stems and their shade; where the grass has gone to seed, a haze of pale straw
+    float sHay = vLayer == ${LAYER.MEADOW} ? smoothstep(0.82, 0.96, sTint.r / max(sTint.g, 0.001)) * (0.55 + 0.9 * m2.w) : 0.0;
+    sCol *= mix(vec3(1.0), mix(vec3(0.62, 0.74, 0.64), vec3(1.16, 1.02, 0.78), min(sHay, 1.0)), sSlant);
+  }
   else if (sWp.y < 1.5 && (${['POUR', 'CONCRETE', 'SLABS', 'PAVERS', 'SETTS', 'FLECK', 'WORN', 'ROWS', 'STREWN'].map((n) => `vLayer == ${LAYER[n]}`).join(' || ')})) sCol *= 1.0 - 0.16 * sSlant; // paving: its pores shade each other
   diffuseColor.rgb = sCol;
 `;

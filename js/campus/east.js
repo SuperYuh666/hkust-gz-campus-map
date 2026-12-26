@@ -12,7 +12,8 @@ import * as E from '../data/east-plan.js';
 import * as W from '../data/river-plan.js';
 
 const BASE = -0.06, ROAD = 0.03, D2R = Math.PI / 180;
-const LEAF = [new THREE.Color('#5f7a34'), new THREE.Color('#4d6a2c'), new THREE.Color('#748a3c')], CREAM = new THREE.Color('#c6cb8a'), BUSH = { dark: new THREE.Color('#4a3330'), lime: new THREE.Color('#a9b62e'), pale: new THREE.Color('#a5b066'), green: new THREE.Color('#55702f'), red: new THREE.Color('#5e2c2b'), rust: new THREE.Color('#8a5a34'), wine: new THREE.Color('#5f3a35'), gold: new THREE.Color('#a3a53c'), moss: new THREE.Color('#3a4527'), cream: new THREE.Color('#c2cb9c') };
+const LEAF = [new THREE.Color('#5f7a34'), new THREE.Color('#4d6a2c'), new THREE.Color('#748a3c')], CREAM = new THREE.Color('#c6cb8a');
+export const BUSH = { dark: new THREE.Color('#4a3330'), lime: new THREE.Color('#a9b62e'), pale: new THREE.Color('#a5b066'), green: new THREE.Color('#55702f'), red: new THREE.Color('#5e2c2b'), rust: new THREE.Color('#8a5a34'), wine: new THREE.Color('#5f3a35'), gold: new THREE.Color('#a3a53c'), moss: new THREE.Color('#3a4527'), cream: new THREE.Color('#c2cb9c') };
 
 export function buildEast(C) {
   const P = C.part('', 'east'), M = P.M, r = () => M.rand();

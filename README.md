@@ -71,7 +71,7 @@ js/effects.js              选中 / 悬停时地面上的光环
 js/geo-utils.js            平面几何工具（投影、多边形、偏移、空间索引）
 
 js/campus/                 校园的几何，每个地方一个模块；index.js 是建造顺序，campus.js 管理场景、拾取、碰撞与信息登记
-  ground.js                地面、铺装、草地、道路与标线（asphalt、tones 管色调）；yards / street / avenues / boulevard / east / west / site 是各处道路、院子与公园的细部
+  ground.js                地面、铺装、草地、道路与标线（asphalt、tones 管色调）；yards / street / avenues / boulevard / east / west / bend / site 是各处道路、院子与公园的细部（bend 是联排小楼北面河湾里的公园，terrace 是那里的临水木平台与台阶在地形里的切口）
   wings.js                 八座翼楼与连接体（wing-ends 两端、wing-bays 立面、wing-roofs 屋顶、plant 设备、courts 庭院）
   hub / library / admin / uac / garden / plaza / bridges / highbay   中枢、图书馆、行政楼、活动中心、花园、礼仪广场、连廊、嗨呗天地
   dorms / faculty / villas / play   宿舍、教职工住宅、联排小楼、游乐场（dorm-fronts、faculty-fronts 立面，dorm-roofs 屋顶）
@@ -88,7 +88,7 @@ js/data/campus-info.js     人工整理的建筑信息、分类与参考来源�
 js/data/campus-geo.js      由 OSM 导出生成的几何数据（ODbL 派生数据库，勿手改）
 js/data/landscape.js       地面分类、道路轮廓、树木与车辆（从实景模型的高度图和颜色图得到）
 js/data/*-plan.js          各处的测绘数据：wing、core（中枢与花园）、south（行政楼、广场、活动中心）、dorm、court、play、faculty、villa、
-                           sports、boulevard（笃学路）、street、east、west、river、yard、site、park、walk（连廊）、lamp、works（工地）
+                           sports、boulevard（笃学路）、street、east、west、river、bend（河湾公园）、yard、site、park、walk（连廊）、lamp、works（工地）
 js/data/grass-map.js、road-tones.js、soil-map.js、track-map.js   草地、沥青、裸土的平均色调与车辙方向（3–5 m 网格）
 
 cs2/                       教学区的 CS2（Hammer）白模：生成、预览与 FBX / OBJ 导出，说明见 cs2/README.md

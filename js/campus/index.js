@@ -17,6 +17,7 @@ import { buildDorms } from './dorms.js';
 import { buildStreet } from './street.js';
 import { buildBoulevard } from './boulevard.js';
 import { buildEast } from './east.js';
+import { buildBend } from './bend.js';
 import { buildWest } from './west.js';
 import { buildPlay } from './play.js';
 import { buildSports } from './sports.js';
@@ -45,6 +46,7 @@ export const STAGES = [
   ['内八路…', buildStreet],
   ['笃学路与校门…', buildBoulevard],
   ['内七路与内二路…', buildEast],
+  ['滨河公园…', buildBend],
   ['西侧河岸…', buildWest],
   ['儿童活动场…', buildPlay],
   ['体育馆与运动场…', buildSports],

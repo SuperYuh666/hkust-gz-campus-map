@@ -27,6 +27,8 @@ import { PLAZA_ZONE } from './plaza.js';
 import { SPORT_ZONES } from './sports.js';
 import { PLAZA } from '../data/south-plan.js';
 import { WINGS, FORECOURTS } from '../data/wing-plan.js';
+import { ZONE as BEND } from '../data/bend-plan.js';
+import { TERRACE } from './terrace.js';
 
 // heights of the flat layers above the paving (metres)
 export const H = { land: -0.2, base: -0.06, area: -0.045, plaza: -0.03, path: 0, road: 0.03, mark: 0.055, lawn: 0.1, kerb: 0.13, court: 0.04 };
@@ -89,7 +91,7 @@ function bands(rings, h = 3) {
 function frame(key) { const { at, dir } = WINGS[key], l = Math.hypot(...dir), u = dir[0] / l, v = dir[1] / l; return (s, t) => [at[0] + u * s + v * t, at[1] + v * s - u * t]; }
 const quad4 = (pt, [s0, s1, t0, t1]) => ccw([pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1)]);
 const ENDS = Object.keys(FORECOURTS).map((k) => { const e = WINGS[k].sides.map((q) => q.edge); return quad4(frame(k), [WINGS[k].end.edge - 1, WINGS[k].end.edge + 9, Math.min(...e) - 4, Math.max(...e) + 4]); });
-const TRACED = [...[GARDEN, PLAZA_ZONE, MEADOW, YARD.zone, ...SITES, ...SPORT_ZONES].map((r) => ({ ...zone(r), share: 0.5 })), ...ENDS.map((r) => ({ ...zone(r), share: 0.4 }))]; // areas with their own traced plan
+const TRACED = [...[GARDEN, PLAZA_ZONE, MEADOW, YARD.zone, BEND, ...SITES, ...SPORT_ZONES].map((r) => ({ ...zone(r), share: 0.5 })), ...ENDS.map((r) => ({ ...zone(r), share: 0.4 }))]; // areas with their own traced plan
 const NET_ZONES = NETS.map(([o]) => zone(o));
 
 function lawns(C, M) {
@@ -132,7 +134,7 @@ function thicket(C, M, ring, tint, h) {
 
 /** Forecourts and smaller paths outside the paved zones. */
 function paving(C, M) {
-  const zones = [...SPORT_ZONES, ...YARD_ZONES, ...C.bare, ...PARK.zones].map(zone);
+  const zones = [...SPORT_ZONES, ...YARD_ZONES, ...C.bare, ...PARK.zones, BEND].map(zone);
   for (const [o, ...hs] of LANDSCAPE.paving) {
     const raw = ccw(decodeRing(o));
     if (covered(raw, zones, 0.6)) continue;
@@ -456,6 +458,11 @@ export function buildGround(C) {
   M.sweep(FINE, [[2, H.land], [0, H.base]], { closed: true });
   M.use(LAYER.MEADOW, GROUND.grass[2]).terrain(FINE, 10, (x, y) => (underRamp(x, y) ? -6.5 : H.base), { holes: [...R.list.map((r) => r.hole), offsetRing(besideRamp(CORE), -7), offsetRing(COURTS, -7), ...PITS.map((q) => offsetRing(q.patch, -7))], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
   for (const { hole, patch } of PITS) M.terrain(patch, 0.8, () => H.base + 0.003, { holes: [cw(hole)], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
+  { // the bend of the river: bank and land in one, with the deck and its steps cut out
+    const pal = GROUND.grass.map(encodeColor), low = encodeColor(GROUND.bank), mix = (a, b, w) => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * w);
+    const paint = (x, y) => { const f = Math.min(0.999, Math.max(0, greenness(C, x, y))) * (pal.length - 1), i = Math.floor(f), d = C.shore(x, y) ?? 9; return [...mix(low, mix(pal[i], pal[i + 1], f - i), Math.min(1, Math.max(0, (d - 5) / 2))), LAYER.MEADOW]; };
+    for (const { bend } of R.list) if (bend) M.terrain(bend.outline, 0.6, (x, y) => Math.min(H.base + 0.003, C.landAt(x, y)), { holes: [cw(TERRACE)], paint });
+  }
   const kinds = {
     farmland: [LAYER.GRASS, '#707d48'], park: [LAYER.GRASS, '#647840'], meadow: [LAYER.GRASS, '#737f4a'], forest: [LAYER.SHRUB, '#4d6135'], residential: [LAYER.PAVERS, '#a3a294'],
     construction: [LAYER.RUBBLE, GROUND.rubble[2]], school: [LAYER.PAVERS, '#aeb0a2'], commercial: [LAYER.PAVERS, '#b0ac9f'], retail: [LAYER.PAVERS, '#b0ac9f'], industrial: [LAYER.POUR, '#a3a29b'], kindergarten: [LAYER.PAVERS, '#b0ac94'],

@@ -25,7 +25,7 @@ const DEEP = { blue: '#5086ba', red: '#9d4a42' }, tone = (kind, line) => (DEEP[k
 export function buildSite(C) {
   const P = C.part('', 'site'), M = P.M; P.group = 'ground';
   // the edgings first and low, so that where paths meet none of them crosses the other's surface
-  const LOW = H.path + 0.005, ways = PATHS.map(([kind, w, pts]) => [kind, w, spline(pts, { step: 1.4, straight: 1e9 })]), pads = PADS.map(([kind, ring]) => [kind, kind === 'walk' ? ccw(ring) : spline(ccw(ring), { closed: true, step: 0.9, straight: 1e9 })]);
+  const LOW = H.path + 0.005, ways = PATHS.map(([kind, w, pts]) => [kind, w, spline(pts, { step: 0.8, straight: 1e9 })]), pads = PADS.map(([kind, ring]) => [kind, kind === 'walk' ? ccw(ring) : spline(ccw(ring), { closed: true, step: 0.9, straight: 1e9 })]);
   for (const [kind, w, line] of ways) if (kind !== 'steps') M.use(LAYER.CONCRETE, PATH[kind][2]).sweep(line, [[w / 2 + 0.13, H.base - 0.02], [w / 2 + 0.13, LOW], [-w / 2 - 0.13, LOW], [-w / 2 - 0.13, H.base - 0.02]], { smooth: true, caps: true });
   for (const [kind, r] of pads) M.use(LAYER.CONCRETE, PATH[kind][2]).sweep(r, [[0.14, H.base], [0.14, LOW], [-0.3, LOW]], { closed: true });
   ways.forEach(([kind, w, line], i) => {
@@ -41,7 +41,7 @@ export function buildSite(C) {
   });
   for (const [kind, r] of pads) { M.use(PATH[kind][0], tone(kind, r)).cap(r, [], H.path + 0.0245, { ang: -0.5 }); C.paved.push({ ring: r, holes: [] }); }
   for (const [x, y, r, tint] of DOTS) M.use(LAYER.RUBBER, tint).cyl(x, y, 0.02, 0.075, r, r * 0.97, 30).use(LAYER.POWDER, '#eceae4').sweep(ellipse(x, y, r * 0.62, r * 0.62, 0, 26), [[0.09, 0.08], [-0.09, 0.08]], { closed: true, smooth: true });
-  park(C, M); sheds(C); shells(C); spiral(C);
+  park(C, M); sheds(C); shells(C);
   for (const r of RAMPS) openRamp(C, `ramp-${r.key}`, r);
 }
 
@@ -72,8 +72,8 @@ function park(C, M) {
 /** Mass of shrubs grown together: height, colour (THREE.Color), random numbers, distance from its edge over which it rises, tone its leaves are mixed with. */
 export function shrubs(C, M, outline, h, t, r, rise = 0.8, leaf = t) {
   const ring = spline(ccw(outline), { closed: true, step: 0.8, straight: 1e9 }), rim = edgeDistance([ring], rise), tone = (k) => `#${t.clone().multiplyScalar(k).getHexString()}`;
-  M.use(LAYER.SHRUB, tone(1)).terrain(ring, 0.8, (x, y) => 0.02 + h * 0.8 * Math.sqrt(rim(x, y) / rise) * (0.45 + 0.75 * fbm(x / 1.4, y / 1.4, 2)), { tones: [tone(0.5), tone(1.05)], tint: (x, y) => 1.5 * fbm(x / 1.9 + 3, y / 1.9, 3) - 0.25 });
-  for (const [x, y] of scatter(ring, h > 0.5 ? 0.5 : 0.9, r, { gap: 0.62, margin: 0.15 })) { const k = rise > 1 ? 0.45 * h * Math.sqrt(rim(x, y) / rise) : 0; C.tufts.push([x, y, h * 0.12 + k, Math.min(1, h) * (0.95 + 0.5 * r()), 2, false, Math.min(1, h) * (0.8 + 0.5 * r()), leaf]); }
+  M.use(LAYER.SHRUB, tone(1)).terrain(ring, 0.8, (x, y) => C.landAt(x, y) + 0.02 + h * 0.8 * Math.sqrt(rim(x, y) / rise) * (0.45 + 0.75 * fbm(x / 1.4, y / 1.4, 2)), { tones: [tone(0.5), tone(1.05)], tint: (x, y) => 1.5 * fbm(x / 1.9 + 3, y / 1.9, 3) - 0.25 });
+  for (const [x, y] of scatter(ring, h > 0.5 ? 0.5 : 0.9, r, { gap: 0.62, margin: 0.15 })) { const k = rise > 1 ? 0.45 * h * Math.sqrt(rim(x, y) / rise) : 0; C.tufts.push([x, y, C.landAt(x, y) + h * 0.12 + k, Math.min(1, h) * (0.95 + 0.5 * r()), 2, false, Math.min(1, h) * (0.8 + 0.5 * r()), leaf]); }
 }
 
 /** Broken stone: an uneven prism with a smaller, tilted top; flat faces. Written in the frame set on the mesher. */
@@ -127,23 +127,4 @@ function shells(C) {
     for (const t of [40, 160, 280]) { const c = Math.cos((t + rot) * D2R), n = Math.sin((t + rot) * D2R); M.tube([[x + c * a * 0.4, y + n * b * 0.4, 0], [x + c * a * 0.56, y + n * b * 0.56, h - 0.15]], 0.11, 10); }
     C.solid('', ellipse(x, y, a, b, rot, 20), h - 0.2, h + 0.2, { pick: false, walk: false });
   }
-  { // round pavilion with a kidney-shaped court north of the villas
-    const x = 270.6, y = 378.4, O = ellipse(x, y, 11.4, 8.6, -28, 64), I = spline([[265, 382.6], [269.6, 384], [273.4, 381], [272.6, 377.6], [276.8, 374.6], [274.6, 371.8], [269.6, 373.4], [265.4, 377.6]], { closed: true, step: 0.7, straight: 99 }), h = 3.4;
-    M.use(LAYER.POWDER, '#eff0ee').cap(O, [I.slice().reverse()], h + 0.3).cap(O, [I.slice().reverse()], h, { up: false }).sweep(O, [[0, h], [0.12, h + 0.15], [0, h + 0.3]], { closed: true, smooth: true }).sweep(ccw(I), [[0, h + 0.3], [0, h]], { closed: true, smooth: true });
-    for (let k = 0; k < 14; k++) { const [px, py] = ellipse(x, y, 10.2, 7.5, -28, 14)[k]; M.use(LAYER.POWDER, '#e2e4e2').cyl(px, py, 0, h, 0.13, 0.13, 10, { top: false }); }
-    M.use(LAYER.SLABS, '#c9c7c0').cap(ellipse(x, y, 11, 8.3, -28, 48), [], 0.05);
-    M.use(LAYER.POWDER, '#3a4c5c').at(274.4, 370.4, 0.94, 0.34, 0).box(-2.2, 2.2, h + 0.3, h + 0.42, -1.3, 1.3, BOTTOM);
-    C.solid('', O, h, h + 0.3, { pick: false, walk: false });
-    C.paved.push({ ring: O, holes: [] });
-  }
-}
-
-/** Play spiral beside the river: blue ground between white curling walls. */
-function spiral(C) {
-  const P = C.part('', 'spiral'), M = P.M, x = 235.6, y = 387.6;
-  M.use(LAYER.RUBBER, '#74a0cd').cap(ellipse(x, y, 9.4, 8.6, 0, 48), [], 0.03);
-  M.use(LAYER.RUBBER, '#cfdbe2').cap(ellipse(x + 0.6, y - 0.4, 4, 3.6, 0, 36), [], 0.045).use(LAYER.GRASS, '#6f8747').cap(ellipse(x + 6.2, y + 1.6, 1.8, 2.6, 20, 26), [], 0.09);
-  const curl = (r0, r1, a0, a1, h) => { const l = []; for (let i = 0; i <= 40; i++) { const t = (a0 + ((a1 - a0) * i) / 40) * D2R, r = r0 + ((r1 - r0) * i) / 40; l.push([x + Math.cos(t) * r, y + Math.sin(t) * r * 0.94]); } M.use(LAYER.POWDER, '#f0f1ef').sweep(l, [[0.16, 0], [0.16, h], [-0.16, h], [-0.16, 0]], { smooth: true, caps: true }); C.addBlocker([...shift(l, 0.2), ...shift(l, -0.2).reverse()], 0, C.walkBlockers, [], { top: h }); };
-  curl(10.4, 9, 140, 330, 1.1); curl(3.2, 4.4, 200, 470, 0.6); curl(13, 15.5, 262, 348, 0.7);
-  C.paved.push({ ring: ellipse(x, y, 10, 9, 0, 24), holes: [] });
 }
