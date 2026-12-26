@@ -13,6 +13,7 @@ import { ccw } from './campus.js';
 import { H, shiftLine, ribbon } from './ground.js';
 import { entryGate } from './boulevard.js';
 import { ROADS, BANDS, CARS, KERBSIDE, LAMPS as ROADSIDE, LAMPS_SIDE, COACH, run, onRoad } from '../data/boulevard-plan.js';
+import { PARKED } from '../data/east-plan.js';
 import { onPavement, onLane } from './yards.js';
 import { isAvenue, avenueLamps } from './avenues.js';
 
@@ -49,7 +50,7 @@ function gardenLamp(M, x, y, h) {
 }
 
 const WIDE = new Set([51, 72]); // here beds and cycle lanes lie between the kerb and the row of lamps
-const SEEN = (x, y) => x > -428 && x < 560 && y < 320; // the ground the capture covers: every campus lamp there is listed
+const SEEN = (x, y) => x > -428 && x < 560 && y < (Math.abs(x) < 75 ? 385 : 320); // the ground the capture covers: every campus lamp there is listed
 function lamps(C, P) {
   const M = P.M, near = new SpatialGrid(20);
   let n = 0;
@@ -154,6 +155,7 @@ function cars(C) {
   };
   for (const [x, y, a, b] of LANDSCAPE.cars) if (rows.some((q) => pointInRing(x, y, q.ring)) || onPavement(x, y)) continue; else if (inBay(x, y) || inLane(x, y, a) || (!C.onGrass(x, y) && !C.nearRoad(x, y, 0) && !(x < -125 && y < -220))) add(x, y, a, b < 95 ? 0 : b < 148 ? 1 : 2);
   add(236.8, 198.9, -0.58, 0); // read in the top view
+  for (const [x, y, deg, tint] of PARKED) { car(M, x, y, deg * D2R, x * 1.3 + y * 0.7, { tint }); put.push([x, y]); } // some stand close to a hoarding
   truck(M, 350.6, 101.2, -0.56);
   for (const line of COURT_ROWS) { // marked places south of D2A
     M.use(LAYER.PLAIN, '#e4e2dc'); ribbon(M, line, 0.08, H.mark);

@@ -176,8 +176,8 @@ export function hatching(M, rect, tint = '#e0bb6c', step = 1.57) {
   }
 }
 
-const PLANNED = new Set([63, 65, 21, 30, 31, 166, 172, 36, 56, 59, 73, 94, 102, 103, 104, 108, 109, 128, 129, 167, 192, 193, 47, 51, 52, 53, 55, 72, 96, 105, 106, 156]); // their markings are traced: data/boulevard-plan.js, data/east-plan.js
-const UNTRACED = { 70: (x) => x < 48, 100: (x) => x < -158 }; // of these roads only the western end is not in a plan
+const PLANNED = new Set([70, 63, 65, 21, 30, 31, 166, 172, 36, 56, 59, 73, 94, 102, 103, 104, 108, 109, 128, 129, 167, 192, 193, 47, 51, 52, 53, 55, 72, 96, 105, 106, 156]); // their markings are traced: data/boulevard-plan.js, data/east-plan.js
+const UNTRACED = { 100: (x) => x < -158 }; // of this road only the western end is not in a plan
 function roads(C, M) {
   const lines = LANDSCAPE.lines.map(([i, w, l]) => ({ i, w, line: decodeRing(l), r: C.GEO.roads[i] }));
   C.roadLines = lines;

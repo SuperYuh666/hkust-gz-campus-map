@@ -119,10 +119,10 @@ function open(F, a, b, L, h, [ea, eb]) {
  * Stack of deep balconies beside a stair slot: one gold jamb, a gold beam over the top, a thin dark post at the other end.
  * `jamb`: end with the jamb (a, b), `out`: how far it stands out, `back`: how far it reaches over the roof, `top`: its height.
  */
-function portal(F, a, b, L, h, { out = 1.5, back = 1.9, top = h, color = '#c99a62', jamb = 'b' } = {}) {
+function portal(F, a, b, L, h, { out = 1.5, back = 1.9, top = h, color = '#c99a62', jamb = 'b', lid = 1.9 } = {}) {
   const M = F.M, w = 0.75, d = 1.9, foot = L.base - 0.55, over = top > h + 0.5, left = jamb === 'a', p = left ? a + w : a, q = left ? b : b - w, j = left ? a : b - w, e = left ? b - 0.12 : a;
   rooms(F, p, q, L.base, Math.min(top, h) - (over ? 0 : 1.1), -d, L, { w: 3.6, tint: '#6f7a82', seed: 9 });
-  M.use(LAYER.PLAIN, color).box(j, j + w, foot, top, -d, out, BACK | BOTTOM).box(a, b, top - 0.8, top, -Math.min(back, 1.9), out, BACK | LEFT | RIGHT);
+  M.use(LAYER.PLAIN, color).box(j, j + w, foot, top, -d, out, BACK | BOTTOM).box(a, b, top - 0.8, top, -Math.min(back, lid), out, BACK | LEFT | RIGHT);
   M.use(LAYER.PLAIN, '#565a5e').box(e, e + 0.12, foot, top - 0.8, out - 0.55, out - 0.4, TOP | BOTTOM).use(LAYER.STUCCO, '#7b7f82').box(e, e + 0.12, 0, top - 0.8, -d, -0.4, SIDES);
   M.use(LAYER.STUCCO, '#b9b3ac').box(p, q, foot, L.base + 0.05, -d, out - 0.3, BACK);
   for (let k = 1; k <= L.n; k++) {
@@ -134,7 +134,7 @@ function portal(F, a, b, L, h, { out = 1.5, back = 1.9, top = h, color = '#c99a6
   if (!over) return;
   // the part above the roof: closed at the back, light slab inside a gold rim
   M.use(LAYER.PLAIN, color).box(a, b, h - 0.5, top, -back, -back + 0.35, 0).box(j, j + w, h - 0.5, top, -back, -d, BOTTOM).box(left ? b - 0.35 : a, left ? b : a + 0.35, h - 0.5, top, -back, -d, BOTTOM);
-  M.use(LAYER.SCREED, '#c6c8ca').box(a + 0.35, b - 0.35, top - 0.5, top - 0.12, -back + 0.3, -Math.min(back, 1.9) + 0.02, FRONT | BACK | LEFT | RIGHT);
+  M.use(LAYER.SCREED, '#c6c8ca').box(a + 0.35, b - 0.35, top - 0.5, top - 0.12, -back + 0.3, -Math.min(back, lid) + 0.02, FRONT | BACK | LEFT | RIGHT);
   M.use(LAYER.STUCCO, '#8d9294').box(p, q, h - 0.5, top - 0.75, -d - 0.1, -d + 0.02, SIDES | LEFT | RIGHT);
 }
 

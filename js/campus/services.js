@@ -67,15 +67,6 @@ function walkway(L, pieces) {
   }
 }
 
-/** White open frame: posts on a grid, beams both ways at the top, a lower ring beam. */
-function frame(L, [a0, a1, b0, b1], h0, h1, { na, nb, mid = null, inner = true, w = 0.42, th = 0.6 } = {}) {
-  const F = L.F, at = (i, n, p, q) => p + ((q - p) * i) / n, B = (s0, s1, y0, y1, t0, t1, skip = 0) => F.M.use(LAYER.STUCCO, FRAME).box(s0, s1, y0, y1, -t1, -t0, skip);
-  for (let i = 0; i <= na; i++) B(at(i, na, a0, a1) - w / 2, at(i, na, a0, a1) + w / 2, h1 - th, h1, b0, b1, 0);
-  for (let j = 0; j <= nb; j++) B(a0, a1, h1 - th + 0.04, h1 - 0.02, at(j, nb, b0, b1) - w / 2, at(j, nb, b0, b1) + w / 2, 0);
-  for (let i = 0; i <= na; i++) for (let j = 0; j <= nb; j++) { if (!inner && i % na && j % nb) continue; const a = at(i, na, a0, a1), b = at(j, nb, b0, b1); B(a - w / 2, a + w / 2, h0, h1 - th, b - w / 2, b + w / 2, TOP | BOTTOM); }
-  if (mid) for (const [p0, p1, q0, q1] of [[a0, a1, b0 - w / 2, b0 + w / 2], [a0, a1, b1 - w / 2, b1 + w / 2], [a0 - w / 2, a0 + w / 2, b0, b1], [a1 - w / 2, a1 + w / 2, b0, b1]]) B(p0, p1, mid - 0.45, mid, q0, q1, 0);
-}
-
 /** Round fan with blades in a low ring, lying on height h. */
 function fan(L, a, b, r, h) {
   const M = L.F.M, [x, y] = L.pt(a, b);

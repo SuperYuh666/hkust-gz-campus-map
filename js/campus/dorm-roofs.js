@@ -81,8 +81,8 @@ function line(R, pts, z, { r = 0.07, color = '#dfe2e3', h = 0.34 } = {}) {
 function bed(C, P, ring, z) {
   const M = P.M;
   M.use(LAYER.STUCCO, '#c4c5c0').sweep(ring, [[0.14, z], [0.14, z + 0.26], [0, z + 0.26], [0, z + 0.1]], { closed: true });
-  M.use(LAYER.GRASS, '#6d6b36', 0.12).cap(ring, [], z + 0.2);
-  for (const [x, y] of scatter(ring, 5, () => M.rand(), { margin: 0.4, gap: 0.8 })) C.tufts.push([x, y, z + 0.18, 0.28 + 0.2 * M.rand(), 2, false, 0, { isColor: true, r: 0.15, g: 0.16, b: 0.05 }]);
+  M.use(LAYER.GRASS, '#59573e', 0.12).cap(ring, [], z + 0.2);
+  for (const [x, y] of scatter(ring, 5, () => M.rand(), { margin: 0.4, gap: 0.8 })) C.tufts.push([x, y, z + 0.18, 0.28 + 0.2 * M.rand(), 2, false, 0, { isColor: true, r: 0.11, g: 0.12, b: 0.05 }]);
 }
 
 /** Stair and lift tower: plain plaster; `sides` names the walls that have a brown panel (R), a glazed slot with the landings showing (s) or a dark shaft (f), and `sheet`: [wall, from, to, height from, to]. */

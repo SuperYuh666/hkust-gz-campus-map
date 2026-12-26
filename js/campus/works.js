@@ -11,7 +11,7 @@ import { bbox, distToSegment, pointInRing, ringArea, SpatialGrid } from '../geo-
 import { LANDSCAPE, decodeRing } from '../data/landscape.js';
 import { SOIL_MAP } from '../data/soil-map.js';
 import { TRACK_MAP } from '../data/track-map.js';
-import { SITES, BARE, FLOORS, PATCHES, WEEDY, PLATES, DUST, CONCRETE, TRENCHES, PUDDLES, SHEETS, FILM, NETS, PILES, BASIN, BROKEN, THINGS, HOARDINGS, BARRIERS } from '../data/works-plan.js';
+import { SITES, BARE, FLOORS, PATCHES, WEEDY, PLATES, DUST, CONCRETE, TRENCHES, PUDDLES, PONDS, SHEETS, FILM, NETS, PILES, BASIN, BROKEN, THINGS, HOARDINGS, BARRIERS } from '../data/works-plan.js';
 import { ccw, cw } from './campus.js';
 import { besideAvenue } from './avenues.js';
 import { SPORT_ZONES } from './sports.js';
@@ -126,7 +126,8 @@ export function worksGround(C, M) {
   const floors = FLOORS.map(([r, tones]) => { put([...r, r[0]], 1); return { ring: ccw(r), b: bbox(r), tones }; });
   for (const [x, y, a] of PUDDLES) put([[x - 0.1, y], [x + 0.1, y]], a);
   // the ground is level along roads and trenches; pits are left out, the land around lies at height 0
-  const level = (x, y) => { if (floors.some(({ ring, b }) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && pointInRing(x, y, ring))) return 1; let k = 0; for (const e of lines.query(x, y)) { const d = distToSegment(x, y, e.ax, e.ay, e.bx, e.by); if (d < e.R) k = Math.max(k, Math.min(1, (e.R - d) / 2.4)); } return k; };
+  const ponds = PONDS.map(([tone, r]) => { put([...r, r[0]], 0.6); return { tone, ring: ccw(spline(r, { closed: true, step: 1, straight: 1e9 })), b: bbox(r) }; });
+  const level = (x, y) => { if ([...floors, ...ponds].some(({ ring, b }) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && pointInRing(x, y, ring))) return 1; let k = 0; for (const e of lines.query(x, y)) { const d = distToSegment(x, y, e.ax, e.ay, e.bx, e.by); if (d < e.R) k = Math.max(k, Math.min(1, (e.R - d) / 2.4)); } return k; };
   const lie = (C.siteTop = (x, y) => Math.max(-0.01, 0.02 + (1 - level(x, y)) * (0.12 + Math.max(-0.12, net.height(x, y)) + 0.34 * (fbm(x / 4.3, y / 4.3, 3) - 0.4)))); // (never below the ground around)
   const sport = (r) => { const p = r.reduce((s, q) => [s[0] + q[0] / r.length, s[1] + q[1] / r.length], [0, 0]); return SPORT_ZONES.some((z) => pointInRing(p[0], p[1], z)); };
   C.bare = []; const field = trackField();
@@ -157,6 +158,7 @@ export function worksGround(C, M) {
   roads(M, plated, dust, strips);
   for (const [w, tone, l] of wet) { const k = Math.min(1, w / 1.5), a = w / 2 + 0.42 * k, b = w / 2 + 1.1 * k; M.use(LAYER.RUBBLE, '#937563').sweep(l, [[b, 0], [a, 0.2 * k], [w / 2, 0.045]], {}).sweep(l, [[-w / 2, 0.045], [-a, 0.2 * k], [-b, 0]], {}).use(LAYER.GLOSS, tone).sweep(l, [[w / 2, 0.05], [-w / 2, 0.05]], {}); }
   for (const [x, y, a, b, deg, tone] of PUDDLES) M.use(LAYER.GLOSS, tone).cap(ellipse(x, y, a, b, deg, 22).map((p) => { const k = 0.75 + 0.5 * fbm(p[0] / 1.7, p[1] / 1.7, 2); return [x + (p[0] - x) * k, y + (p[1] - y) * k]; }), [], 0.055);
+  for (const { tone, ring } of ponds) M.use(LAYER.GLOSS, tone).cap(ring, [], 0.17);
   // ---- sheets and nets follow the ground under them
   const edged = (ring, step) => ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / step)); return Array.from({ length: n }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); }); // whole sheets keep their corners
   const drape = (ring, step, up, rough, tones, tint, layer = LAYER.STUCCO, rag = 1.6) => { const r = ccw(rag < 1 ? edged(ring, step) : spline(ring, { closed: true, step, straight: 1e9 })).map(([x, y]) => [x + rag * (fbm(x / 1.7, y / 1.7, 2) - 0.5), y + rag * (fbm(x / 1.7 + 9, y / 1.7, 2) - 0.5)]); M.use(layer, tones[0]).terrain(r, step, (x, y) => lie(x, y) + up + rough * fbm(x / 1.9, y / 1.9, 3), { tones, tint }); };
@@ -258,6 +260,36 @@ const MAKE = {
     rails(M.use(LAYER.PLAIN, '#dd9f2c'), [...r, r[0]], z, 1.15, 0.055);
   },
   tank(M, F, C, { x, y, z, p: [r] }) { M.use(LAYER.PLAIN, '#e9ebeb').cyl(x, y, z - 0.1, z + 1.7, r, r, 20, { top: false }).cyl(x, y, z + 1.7, z + 2, r, 0.25, 20); },
+  /** Cement silo lying on a frame, with the drum of its dust filter at one end. */
+  silo(M, F, C, { x, y, z, deg, p: [a, b, tint] }) {
+    const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s) => [x + c * s, y + n * s], w = b / 2, lo = z + 2.3, hi = z + 4.65, e = 0.35;
+    for (const s of [-0.42, -0.14, 0.14, 0.42]) for (const t of [-1, 1]) F.use(LAYER.PLAIN, '#7c8388').box(s * a - 0.09, s * a + 0.09, -0.1, 2.35, t * (w - 0.25) - 0.09, t * (w - 0.25) + 0.09, TOP | BOTTOM);
+    for (const h of [0.35, 2.2]) for (const t of [-1, 1]) F.box(-a * 0.44, a * 0.44, h - 0.07, h + 0.07, t * (w - 0.25) - 0.06, t * (w - 0.25) + 0.06, 0);
+    F.use(LAYER.PANEL, new THREE.Color(tint).multiplyScalar(0.8)); for (let s = -a / 2 + 0.7; s < a / 2; s += 1.56) F.box(s - 0.05, s + 0.05, 2.62, 4.32, -w - 0.05, w + 0.05, 0);
+    M.use(LAYER.PANEL, tint).sweep([at(-a / 2), at(a / 2)], [[w, lo + e], [w, hi - e], [w - e, hi], [e - w, hi], [-w, hi - e], [-w, lo + e], [e - w, lo], [w - e, lo], [w, lo + e]], { caps: true });
+    M.use(LAYER.PLAIN, '#aeb4b8').cyl(...at(a / 2 - 0.9), hi - 0.02, hi + 0.95, 0.52, 0.52, 16).use(LAYER.PLAIN, '#8b9297').cyl(...at(-a / 2 + 1.2), hi - 0.02, hi + 0.12, 0.3, 0.3, 14);
+    C.solid('', box(x, y, a, b, deg), 0, hi, { pick: false });
+  },
+  /** Pipe of a screw conveyor between points relative to x, y. */
+  screw(M, F, C, { x, y, z, p: [path, tint] }) { M.use(LAYER.PLAIN, tint).tube(path.map(([u, v, h]) => [x + u, y + v, z + h]), 0.15, 8); },
+  /** Mixer on a blue frame. */
+  mixer(M, F, C, { x, y, z, deg, p: [a, b, tint] }) {
+    F.use(LAYER.PLAIN, tint); for (const s of [-1, 1]) for (const t of [-1, 1]) F.box(s * (a / 2 - 0.08) - 0.08, s * (a / 2 - 0.08) + 0.08, -0.1, 1.9, t * (b / 2 - 0.08) - 0.08, t * (b / 2 - 0.08) + 0.08, BOTTOM);
+    F.box(-a / 2, a / 2, 1.05, 1.25, -b / 2, b / 2, 0).box(-a / 2, a * 0.05, 1.25, 2.2, -b / 2 + 0.1, b / 2 - 0.1, BOTTOM).use(LAYER.PLAIN, '#39424a').box(a * 0.1, a / 2 - 0.1, 1.25, 1.8, -b * 0.3, b * 0.3, BOTTOM).box(-a * 0.3, a * 0.3, 0.1, 1.05, -b * 0.32, b * 0.32, BOTTOM);
+    C.solid('', box(x, y, a, b, deg), 0, z + 2, { pick: false });
+  },
+  /** Glazed box of a gatekeeper: pale frame, a bar across the roof. */
+  kiosk(M, F, C, { x, y, z, deg, p: [a, b, tint, h = 2.1] }) {
+    const u = a / 2, v = b / 2;
+    F.use(LAYER.GLOSS, tint).box(-u + 0.05, u - 0.05, 0, h - 0.04, -v + 0.05, v - 0.05, BOTTOM).use(LAYER.PLAIN, '#cdd1d1');
+    for (const s of [-1, 1]) F.box(s * (u - 0.05) - 0.05, s * (u - 0.05) + 0.05, h - 0.12, h, -v, v, 0).box(-u, u, h - 0.12, h, s * (v - 0.05) - 0.05, s * (v - 0.05) + 0.05, 0).box(-u, u, 0.85, 0.93, s * v - 0.02, s * v + 0.02, 0);
+    F.box(-u, u, h - 0.06, h + 0.02, -0.05, 0.05, BOTTOM); for (const s of [-1, 1]) for (const t of [-1, 1]) F.box(s * (u - 0.05) - 0.05, s * (u - 0.05) + 0.05, 0, h, t * (v - 0.05) - 0.05, t * (v - 0.05) + 0.05, TOP | BOTTOM);
+    C.solid('', box(x, y, a, b, deg), 0, z + h, { pick: false });
+  },
+  /** Square opening in the paving with a pale rim. */
+  pit(M, F, C, { p: [a, b] }) { F.use(LAYER.CONCRETE, '#cfccc5').box(-a / 2, a / 2, -0.05, 0.12, -b / 2, b / 2, BOTTOM).use(LAYER.SOIL, '#5b4c3f').box(-a / 2 + 0.2, a / 2 - 0.2, 0.1, 0.135, -b / 2 + 0.2, b / 2 - 0.2, BOTTOM); },
+  parasol(M, F, C, { x, y, z, p: [r, tint, h = 2.1] }) { M.use(LAYER.PLAIN, '#8d9395').cyl(x, y, z, z + h, 0.03, 0.03, 6, { top: false }).use(LAYER.STUCCO, tint).cyl(x, y, z + h - 0.3, z + h, r, 0.05, 8); },
+  slab(M, F, C, { p: [a, b, tint, h] }) { F.use(LAYER.CONCRETE, tint).box(-a / 2, a / 2, -0.1, h, -b / 2, b / 2, BOTTOM); },
   coil(M, F, C, { x, y, z, p: [r] }) { for (let i = 0; i < 3; i++) M.use(LAYER.PLAIN, '#d8d9d6').sweep(ellipse(x, y, r - i * 0.3, r - i * 0.3, 0, 28), [[0.16, 0], [0.22, 0.4 + i * 0.12], [0, 0.62 + i * 0.12], [-0.22, 0.4 + i * 0.12]].map(([t, h]) => [t, h + z]), { closed: true, smooth: true }); },
   rings(M, F, C, { x, y, z, p: [list] }) { for (const [u, v] of list) M.use(LAYER.CONCRETE, '#cfcdc6').sweep(ellipse(x + u, y + v, 0.85, 0.85, 0, 20), [[0.02, -0.05], [0.02, 0.6], [-0.16, 0.6], [-0.16, 0]].map(([t, h]) => [t, h + z]), { closed: true, smooth: false }); },
   rail(M, F, C, { x, y, z, p: [path] }) { rails(M.use(LAYER.PLAIN, '#7c3a34'), path.map(([u, v]) => [x + u, y + v]), z, 1.15, 0.05); },
@@ -280,9 +312,9 @@ const MAKE = {
     for (const t of [-0.38, 0.38]) for (const h of [0.12, 0.85]) M.tube([at(-len / 2, t, h), at(len / 2, t, h)], 0.06, 5);
     for (let i = 0; i < N; i++) { const a = -len / 2 + (i * len) / N, b = a + len / N, s = i % 2 ? 1 : -1; M.tube([at(a, 0.38 * s, 0.85), at(b, -0.38 * s, 0.85)], 0.035, 4).tube([at(a, 0.38, i % 2 ? 0.12 : 0.85), at(b, 0.38, i % 2 ? 0.85 : 0.12)], 0.035, 4); }
   },
-  truck(M, F, C, { p: [a, b, tint] }) {
+  truck(M, F, C, { p: [a, b, tint, bed = tint] }) {
     const h = a > 6 ? 2.5 : 1.35, cab = a > 6 ? 1.9 : a * 0.42;
-    F.use(LAYER.GLOSS, tint).box(-a / 2, a / 2 - cab, 0.5, h, -b / 2, b / 2, BOTTOM).box(a / 2 - cab - 0.05, a / 2, 0.45, a > 6 ? 2.3 : 0.95, -b / 2, b / 2, BOTTOM).use(LAYER.PLAIN, '#22292d').box(a / 2 - cab * 0.95, a / 2 - 0.12, a > 6 ? 1.3 : 0.95, a > 6 ? 2.15 : 1.4, -b / 2 - 0.02, b / 2 + 0.02, BOTTOM);
+    F.use(LAYER.GLOSS, bed).box(-a / 2, a / 2 - cab, 0.5, bed === tint ? h : 1.3, -b / 2, b / 2, BOTTOM).use(LAYER.GLOSS, tint).box(a / 2 - cab - 0.05, a / 2, 0.45, a > 6 ? 2.3 : 0.95, -b / 2, b / 2, BOTTOM).use(LAYER.PLAIN, '#22292d').box(a / 2 - cab * 0.95, a / 2 - 0.12, a > 6 ? 1.3 : 0.95, a > 6 ? 2.15 : 1.4, -b / 2 - 0.02, b / 2 + 0.02, BOTTOM);
     for (const s of [-a * 0.32, a * 0.32]) F.box(s - 0.34, s + 0.34, 0, 0.62, -b / 2 - 0.03, b / 2 + 0.03, BOTTOM | TOP);
   },
   /** Tank lying on a chassis, with a round vessel at its end. */
@@ -303,9 +335,9 @@ const MAKE = {
     for (const s of [-a * 0.33, -a * 0.24, a * 0.3]) F.use(LAYER.PLAIN, '#26282a').box(s - 0.5, s + 0.5, 0, 0.95, -b / 2 + 0.1, b / 2 - 0.1, BOTTOM | TOP);
     C.solid('', box(x, y, a, b, deg), 0, z + 1.6, { pick: false });
   },
-  gantry(M, F, C, { p: [a, tint] }) { // entrance of a building site
-    F.use(LAYER.PANEL, tint).box(-a / 2, a / 2, 5, 6.5, -0.65, 0.65, 0);
-    for (const s of [-a / 2 + 0.5, a / 2 - 0.5]) F.use(LAYER.PLAIN, '#d7dbdc').box(s - 0.35, s + 0.35, -0.1, 5, -0.35, 0.35, TOP | BOTTOM);
+  gantry(M, F, C, { p: [a, tint, h] }) { // entrance of a building site
+    F.use(LAYER.PANEL, tint).box(-a / 2, a / 2, h - 1.5, h, -0.65, 0.65, 0);
+    for (const s of [-a / 2 + 0.5, a / 2 - 0.5]) F.use(LAYER.PLAIN, '#d7dbdc').box(s - 0.35, s + 0.35, -0.1, h - 1.5, -0.35, 0.35, TOP | BOTTOM);
   },
   digger(M, F, C, { x, y, z, deg, p: [tone] }) {
     const D = '#33383a'; F = M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), z);

@@ -96,7 +96,10 @@ function sheds(C) {
   for (const [x, y, l, d, deg, h, wall, roof, kind] of SHEDS) {
     const F = M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), 0), a = l / 2, b = d / 2;
     C.solid('', box(x, y, l, d, deg), ['pavilion', 'slots'].includes(kind) ? h - 0.3 : 0, h, { pick: false, walk: !['pavilion', 'slots'].includes(kind) });
-    if (kind === 'planter') { F.use(LAYER.STONE, wall).box(-a, a, -0.05, 0.62, -b, b, BOTTOM).use(LAYER.STONE, '#8f938f').box(-a + 0.35, a - 0.35, 0.6, h * 0.62, -b + 0.35, b - 0.35, BOTTOM).use(LAYER.SHRUB, '#5f7a3f').box(-a + 0.7, a - 0.7, 0.7, h, -b + 0.7, b - 0.7, BOTTOM); continue; }
+    if (kind === 'well') { // covered light well: pale rim, the cover a little lower
+      F.use(LAYER.CONCRETE, wall); for (const s of [-1, 1]) F.box(-a, a, -0.05, h, s * (b - 0.16) - 0.16, s * (b - 0.16) + 0.16, BOTTOM).box(s * (a - 0.16) - 0.16, s * (a - 0.16) + 0.16, -0.05, h, -b + 0.32, b - 0.32, BOTTOM);
+      F.use(LAYER.STUCCO, roof).box(-a + 0.32, a - 0.32, 0, h - 0.17, -b + 0.32, b - 0.32, BOTTOM); continue;
+    }
     if (kind === 'pavilion') { // white frame; dark panes over its northern end, ribbed sheet over the rest
       F.use(LAYER.PANEL, wall).box(-a, a, h - 0.32, h, -b, b);
       for (let i = 0; i < 2; i++) for (let k = 0; k < 4; k++) F.use(LAYER.GLOSS, roof).box(i ? 0.06 : -a + 0.3, i ? a - 0.3 : -0.06, h, h + 0.03, -b + 0.8 + k * 1.1, -b + 1.8 + k * 1.1, BOTTOM);
@@ -109,13 +112,6 @@ function sheds(C) {
       for (const [s, w, k] of [[-2.55, 0.5, 1.5], [-1.2, 0.75, 1.1], [-0.05, 0.95, 1.35], [1.25, 1.05, 1.35], [2.5, 0.85, 1.1]]) F.use(LAYER.GLOSS, roof).box(s - w / 2, s + w / 2, h, h + 0.02, -k / 2 - 0.15, k / 2 - 0.15, BOTTOM);
       for (const s of [-1, 0, 1]) for (const t of [-1, 1]) F.use(LAYER.PLAIN, '#dfe2e2').box(s * (a - 0.5) - 0.07, s * (a - 0.5) + 0.07, 0, h - 0.2, t * (b - 0.5) - 0.07, t * (b - 0.5) + 0.07, TOP | BOTTOM);
       F.use(LAYER.SLABS, '#c9c4ba').box(-a + 0.2, a - 0.2, -0.05, 0.04, -b + 0.2, b - 0.2, BOTTOM);
-      continue;
-    }
-    if (kind === 'canopy') {
-      F.use(LAYER.PANEL, roof).box(-a - 0.3, a + 0.3, h - 0.28, h, -b - 0.3, b + 0.3).use(LAYER.PLAIN, '#c9cccc').box(-a, a, h - 0.36, h - 0.28, -b, b, TOP);
-      const long = l > d, n = Math.max(1, Math.round((long ? l : d) / 4.6));
-      for (let i = 0; i <= n; i++) for (const s of [-1, 1]) { const u = -1 + (2 * i) / n; F.use(LAYER.PLAIN, wall).box((long ? u * (a - 0.4) : s * (a - 0.4)) - 0.1, (long ? u * (a - 0.4) : s * (a - 0.4)) + 0.1, 0, h - 0.3, (long ? s * (b - 0.4) : u * (b - 0.4)) - 0.1, (long ? s * (b - 0.4) : u * (b - 0.4)) + 0.1, TOP | BOTTOM); }
-      F.use(LAYER.SLABS, '#bdbcb6').box(-a, a, -0.05, 0.04, -b, b, BOTTOM);
       continue;
     }
     F.use(l * d > 100 ? LAYER.RIB : LAYER.PANEL, wall).box(-a, a, 0, h, -b, b, TOP | BOTTOM).use(LAYER.SEAM, roof).box(-a - 0.25, a + 0.25, h, h + 0.24, -b - 0.25, b + 0.25);

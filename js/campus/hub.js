@@ -195,7 +195,6 @@ export function buildHub(C) {
   C.solid(key, ellipse(T.x, T.y, T.a * 0.8, T.b * 0.8, T.rot, 20), 14.8, 16.4, { walk: false });
   C.addFootprint(key, EDGE);
   C.anchors.set(key, { x: 4, y: 4, h: 25 });
-  C.hubEdge = EDGE;
 }
 
 /** Ring of the slabs drawn in a little for their undersides; the corners of the terraces stay where they are. */
@@ -256,7 +255,8 @@ function roofGarden(C, P) {
     M.use(LAYER.PLAIN, '#59636a').cyl(x, y, RF + 0.9, RF + 1.0, 0.84, 0.84, 20);
     for (let k = 0; k < 20; k++) { const a = (k / 20) * Math.PI * 2; M.use(LAYER.PLAIN, '#e2e4e3').at(x + Math.cos(a) * 0.95, y + Math.sin(a) * 0.95, -Math.sin(a), Math.cos(a), 0).box(-0.025, 0.025, RF + 0.1, RF + 1.25, -0.02, 0.04, BACK | TOP | BOTTOM); }
   }
-  M.at(-55.8, -23.6, 1, 0.09, 0).use(LAYER.PLAIN, WHITE).box(-1.3, 1.3, RF, RF + 1.3, -0.85, 0.85, BOTTOM);
+  const hatch = [[-56.5, -24.5], [-54, -24.15], [-53.75, -22.9], [-56, -22.85]];
+  M.use(LAYER.PLAIN, WHITE).sweep(hatch, [[0, RF], [0, RF + 1.5], [-0.13, RF + 1.5], [-0.13, RF + 1.3]], { closed: true }).use(LAYER.STUCCO, '#a2a694').cap(hatch, [], RF + 1.36);
   // planting
   M.use(LAYER.MEADOW, '#8b7d57').cap(S(PLAN.ROOF_DRY), [], RF + 0.072);
   roofShrubs(C, M);

@@ -142,9 +142,9 @@ function plantBox(M, [x, y, hl, hw, deg, r], h0, h1) {
     const a = (a0 + (k / 8) * 90) * D2R, u = sx * (hl - r) + Math.cos(a) * r, v = sy * (hw - r) + Math.sin(a) * r;
     ring.push([x + u * c - v * s, y + u * s + v * c]);
   }
-  M.use(LAYER.SEAM, '#83898f').walls(ring, h0, h1 - 0.4, { smooth: true });
+  M.use(LAYER.SEAM, '#94989b').walls(ring, h0, h1 - 0.4, { smooth: true });
   M.use(LAYER.PLAIN, '#e3e7ea').sweep(ring, [[0.02, h1 - 0.4], [0.16, h1 - 0.36], [0.16, h1 + 0.5], [-0.42, h1 + 0.5], [-0.42, h1]], { closed: true, smooth: true });
-  M.use(LAYER.SCREED, '#b3afac').cap(ring, [], h1, { ang: deg * D2R });
+  M.use(LAYER.SCREED, '#a7a3a0').cap(ring, [], h1, { ang: deg * D2R });
   return ring;
 }
 
@@ -209,7 +209,7 @@ function buildRoof(C, P, roof) {
 
   // plant boxes with a raised light, a hatch, a fan and dark gutters on them
   const top = R.boxTop, boxes = R.boxes.map((b) => [plantBox(M, b, ROOF, top), top + 0.5]);
-  { const [x, y, a, b, deg] = R.light; lie(x, y, deg, top).use(LAYER.PLAIN, '#585d62').box(-a, a, 0, 1.1, -b, b, TOP | BOTTOM).use(LAYER.PLAIN, '#ccced1').box(-a - 0.12, a + 0.12, 1.1, 1.28, -b - 0.12, b + 0.12, 0); }
+  { const [x, y, a, b, deg] = R.light; lie(x, y, deg, top).use(LAYER.PLAIN, '#585d62').box(-a, a, 0, 1.1, -b, b, TOP | BOTTOM).use(LAYER.PLAIN, '#b4b6b9').box(-a - 0.12, a + 0.12, 1.1, 1.28, -b - 0.12, b + 0.12, 0); }
   { const [x, y, a, b, deg] = R.panel; lie(x, y, deg, top).use(LAYER.PLAIN, '#c9c8c9').box(-a, a, 0, 0.12, -b, b, BOTTOM); }
   { const [x, y, a, b, deg] = R.frame; lie(x, y, deg, top).use(LAYER.SCREED, '#a5a19e').box(-a, a, 0, 0.07, -b, b, BOTTOM); }
   M.use(LAYER.PLAIN, '#8d9499').cyl(...R.fan, top, top + 0.55, 0.42, 0.42, 14).cyl(...R.fan, top + 0.55, top + 0.75, 0.3, 0.12, 14);

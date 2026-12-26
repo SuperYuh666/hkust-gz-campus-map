@@ -61,7 +61,7 @@ export const BAYS = [
 
 /** Small buildings: x, y, length, depth, direction (degrees), height, colour of walls, colour of roof, kind. */
 export const SHEDS = [
-  [-7.15, -313.2, 8.25, 3.6, -29.5, 2.9, '#eef0f0', '#6d686b', 'slots'], [-46.6, -305.4, 5.6, 3.8, -30, 1.2, '#c9c7bf', '#6f7a63', 'planter'], [-38.4, -311.8, 5.6, 3.8, -30, 1.2, '#c9c7bf', '#6f7a63', 'planter'],
+  [-7.15, -313.2, 8.25, 3.6, -29.5, 2.9, '#eef0f0', '#6d686b', 'slots'], [-44.4, -305.95, 4.7, 2.1, -32, 0.36, '#dcd6c9', '#7f877e', 'well'], [-36.7, -311.6, 4.9, 2.1, -32.5, 0.36, '#dcd6c9', '#83897f', 'well'],
   [545.08, 89.72, 3.6, 11.9, 19.2, 3.7, '#eef0f0', '#4a565c', 'pavilion'],
   [-70.2, 226.05, 7.6, 29.4, -32.9, 3.2, '#c9ced1', '#d9dcdc', 'box'],
 ];

@@ -14,6 +14,6 @@ export const GROUND = {
   // bare earth: damp, tan, pale, dust, then rubble
   soil: ['#5f4238', '#7e5f51', '#977a6a', '#b2998d', '#948f8a', '#807a75'],
   // building sites: dug-up and damp, red-brown, tan, dust, then broken concrete
-  rubble: ['#6b4e43', '#95705f', '#b08a78', '#c9ac9c', '#c2bab2', '#a8a29c'], plates: ['#b59a7e', '#bda68c', '#ab9076', '#c2ad96'],
+  rubble: ['#6b4e43', '#95705f', '#b08a78', '#c9ac9c', '#c2bab2', '#a8a29c'],
   fields: ['#75824b', '#687a42', '#82855a', '#5d7240', '#7a8154', '#8b7a66', '#8a8660', '#667648'],
 };

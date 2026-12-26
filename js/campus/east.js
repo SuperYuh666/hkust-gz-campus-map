@@ -34,6 +34,7 @@ export function buildEast(C) {
   for (const [x, y] of E.SLIM) C.deckTrees.push([x, y, 5 + 1.2 * r(), 1.5 + 0.3 * r(), 'open', null, LEAF[Math.floor(r() * 3)]]);
   for (const [x, y, size, tint] of E.ROCKS) { const a = 6.28 * r(); boulder(M.use(LAYER.STUCCO, tint, 0.06).at(x, y, Math.cos(a), Math.sin(a), 0), size * 0.62, size * 0.5, size * (0.42 + 0.2 * r()) + 0.1); }
   for (const [x, y] of E.BOLLARDS) M.use(LAYER.PLAIN, '#e6e8e8').cyl(x, y, 0, 0.8, 0.09, 0.09, 10).use(LAYER.PLAIN, '#a5473f').cyl(x, y, 0.6, 0.68, 0.094, 0.094, 10, { top: false });
+  for (const [x, y, h] of E.MASTS) M.use(LAYER.PLAIN, '#8f989c').cyl(x, y, 0, h, 0.12, 0.06, 9).at(x, y, 1, 0, 0).use(LAYER.PANEL, '#a4abae').box(-0.2, 0.2, 2.3, 3, 0.1, 0.36, 0);
   riverside(C, M, r);
   playgrounds(C, M);
   shelter(C);

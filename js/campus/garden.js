@@ -8,6 +8,7 @@ import { ccw } from './campus.js';
 import { pointInRing } from '../geo-utils.js';
 import { lawn, seating } from './hub.js';
 import * as PLAN from '../data/core-plan.js';
+import { GROUND } from './tones.js';
 
 const WL = PLAN.LEVEL.water, GREEN = '#75894f', WHITE = '#f1f2f1', TIMBER = '#6a5650';
 export const channelRing = () => ccw(spline(PLAN.CHANNEL, { closed: true, step: 1, straight: 9 }));
@@ -64,14 +65,15 @@ export function buildGarden(C) {
   seating(C, P, { front: ellipse(gx, gy + 0.6, ga * 0.62, gb * 0.5, 0, 20, 2, 178), back: ellipse(gx, gy + 0.6, ga, gb * 0.94, 0, 20, 2, 178), top: 1.15 }, 0, { rows: 3, reach: 0.62, tone: '#6d5a55', n: 24, guard: false });
 
   // ---- footbridges with planted edges
-  for (const [ax, ay, bx, by, w] of PLAN.FOOTBRIDGES) {
+  for (const [ax, ay, bx, by, w, left, right] of PLAN.FOOTBRIDGES) {
     const F = Face.between(P, [ax, ay], [bx, by]), L = F.len, h = w / 2;
-    F.M.use(LAYER.SLABS, '#cfcfcc').box(-0.6, L + 0.6, -0.42, 0.1, -h, h, BOTTOM);
-    F.M.use(LAYER.PLAIN, WHITE).box(-0.6, L + 0.6, -0.45, 0.02, h, h + 0.08, BACK).box(-0.6, L + 0.6, -0.45, 0.02, -h - 0.08, -h, 0);
+    F.M.use(LAYER.SLABS, GROUND.court).box(-0.4, L + 0.4, -0.42, 0.09, -h, h, BOTTOM);
+    F.M.use(LAYER.PLAIN, WHITE).box(...right, -0.45, 0.08, h, h + 0.08, BACK).box(...left, -0.45, 0.08, -h - 0.08, -h, 0);
     for (const t of [-h + 0.22, h - 0.22]) {
-      F.M.use(LAYER.PLAIN, WHITE).box(0, L, 0.1, 0.3, t - 0.17, t + 0.17, BOTTOM);
-      F.M.use(LAYER.SHRUB, '#4d5f30').box(0.06, L - 0.06, 0.3, 0.42, t - 0.12, t + 0.12, BOTTOM);
-      for (let s = 0.4; s < L; s += 0.74) { const q = F.pt(s, t); C.tufts.push([q[0], q[1], 0.32, 0.3 + 0.12 * M.rand(), 2]); }
+      const [a, b] = t < 0 ? left : right;
+      F.M.use(LAYER.PLAIN, '#8f948e').box(a, b, 0.08, 0.27, t - 0.14, t + 0.14, BOTTOM);
+      F.M.use(LAYER.SHRUB, '#5d6b2f').box(a + 0.06, b - 0.06, 0.27, 0.36, t - 0.1, t + 0.1, BOTTOM);
+      for (let s = a + 0.3; s < b; s += 0.52) { const q = F.pt(s, t); C.tufts.push([q[0], q[1], 0.29, 0.2 + 0.08 * M.rand(), 2]); }
     }
     C.bridgesOver = [...(C.bridgesOver || []), ccw([F.pt(-0.6, h), F.pt(L + 0.6, h), F.pt(L + 0.6, -h), F.pt(-0.6, -h)])];
   }
