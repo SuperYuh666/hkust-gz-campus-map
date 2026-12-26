@@ -249,7 +249,7 @@ const rails = (M, pts, z, h, r) => { for (const k of [0.5, 1]) M.tube(pts.map((p
 
 /** Lattice boom between two points: four chords, lacing on all sides. */
 function lattice(M, a, b, w, tone) {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d = [0, 1, 2].map((i) => (b[i] - a[i]) / L), e = Math.hypot(d[0], d[1]) || 1, u = [-d[1] / e, d[0] / e, 0], v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], N = Math.max(3, Math.round(L / 1.3));
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d = [0, 1, 2].map((i) => (b[i] - a[i]) / L), e = Math.hypot(d[0], d[1]), u = e > 1e-6 ? [-d[1] / e, d[0] / e, 0] : [1, 0, 0], v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], N = Math.max(3, Math.round(L / 1.3));
   const node = (i, q) => { const f = i / N, k = w * Math.min(1, 0.3 + f * 8, 0.3 + (1 - f) * 6), p = q === 0 || q === 3 ? -k : k, r = q < 2 ? -k : k; return [0, 1, 2].map((j) => a[j] + d[j] * L * f + u[j] * p + v[j] * r); };
   M.use(LAYER.PLAIN, tone);
   for (let q = 0; q < 4; q++) M.tube(Array.from({ length: N + 1 }, (_, i) => node(i, q)), 0.06, 5);
@@ -355,13 +355,14 @@ const MAKE = {
   rail(M, F, C, { x, y, z, p: [path, tint = '#7c3a34'] }) { rails(M.use(LAYER.PLAIN, tint), path.map(([u, v]) => [x + u, y + v]), z, 1.15, 0.05); },
   beams(M, F, C, { x, y, p: [list, tint] }) { for (const [a, b, c, d] of list) { const l = Math.hypot(c - a, d - b); M.use(LAYER.CONCRETE, tint).at(x + (a + c) / 2, y + (b + d) / 2, (c - a) / l, (d - b) / l, 0).box(-l / 2, l / 2, -0.05, 0.34, -0.18, 0.18, BOTTOM); } },
   /** Percussion rig: a lattice mast on a sledge of steel beams, held by ropes, with the winch behind it. */
-  piler(M, F, C, { x, y, z, deg, p: [H, tint, feet] }) {
-    const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s, t, h) => [x + c * s - n * t, y + n * s + c * t, z + h], N = Math.round(H / 1.6), wide = (h) => 0.5 - 0.16 * (h / H), node = (i, q) => { const h = 0.35 + (i * (H - 0.35)) / N, w = wide(h); return at(q === 0 || q === 3 ? -w : w, q < 2 ? -w : w, h); };
+  piler(M, F, C, { x, y, z, deg, p: [H, tint, feet, hood] }) {
+    const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s, t, h) => [x + c * s - n * t, y + n * s + c * t, z + h], N = Math.round(H / 1.6), wide = (h) => 0.4 - 0.1 * (h / H), node = (i, q) => { const h = 0.35 + (i * (H - 0.35)) / N, w = wide(h); return at(q === 0 || q === 3 ? -w : w, q < 2 ? -w : w, h); };
     for (const t of [-0.95, 0.95]) F.use(LAYER.PLAIN, '#5a4b45').box(-6.6, 1.3, -0.05, 0.36, t - 0.16, t + 0.16, BOTTOM);
     for (const s of [-6.2, -3.2, 0.9]) F.box(s - 0.14, s + 0.14, 0.05, 0.42, -1.3, 1.3, BOTTOM);
     if (feet) for (const [s, w] of [[1, 2.2], [-5.7, 2.6]]) { F.use(LAYER.PLAIN, '#8d8580').box(s - 0.1, s + 0.1, 0.42, 0.6, -w, w, 0); for (const t of [-w, w]) F.use(LAYER.PLAIN, '#6f6763').box(s - 0.07, s + 0.07, 0.05, 0.5, t - 0.07, t + 0.07, TOP | BOTTOM).box(s - 0.32, s + 0.32, -0.05, 0.08, t - 0.32, t + 0.32, BOTTOM); } // it stands on four feet
     F.use(LAYER.PLAIN, '#2f3838').box(-6.1, -4.3, 0.36, 1.5, -0.85, 0.85, BOTTOM).use(LAYER.PLAIN, '#3f4a47').box(-5.8, -4.7, 1.5, 1.95, -0.5, 0.5, BOTTOM);
-    for (let i = 0; i < N; i++) { M.use(LAYER.PLAIN, i > N * 0.3 && i % 3 === 1 ? '#d9cfcc' : tint); for (let q = 0; q < 4; q++) { const j = (q + 1) % 4; M.tube([node(i, q), node(i + 1, q)], 0.06, 5).tube([node(i + 1, q), node(i + 1, j)], 0.03, 4).tube(i % 2 ? [node(i, q), node(i + 1, j)] : [node(i, j), node(i + 1, q)], 0.028, 4); } }
+    if (hood) heap(F.use(LAYER.STUCCO, hood).at(...at(-4.9, 0, 0).slice(0, 2), c, n, z + 0.5), 3.4, 1.9, 1.9, 0.62); // blue tarpaulin over the winch
+    M.use(LAYER.PLAIN, tint); for (let i = 0; i < N; i++) { for (let q = 0; q < 4; q++) { const j = (q + 1) % 4; M.tube([node(i, q), node(i + 1, q)], 0.06, 5).tube([node(i + 1, q), node(i + 1, j)], 0.03, 4).tube(i % 2 ? [node(i, q), node(i + 1, j)] : [node(i, j), node(i + 1, q)], 0.028, 4); } }
     M.use(LAYER.PLAIN, '#33393b').tube([at(0, 0, H - 0.3), at(-5.2, 0, 1.7)], 0.022, 4);
     for (const t of [-1, 1]) M.tube([at(0, t * 0.3, H * 0.62), at(-6.4, t * 1.1, 0.4)], 0.03, 4);
     C.solid('', [at(-6.6, -1.1, 0), at(1.3, -1.1, 0), at(1.3, 1.1, 0), at(-6.6, 1.1, 0)].map((p) => [p[0], p[1]]), 0, z + 1.6, { pick: false });
@@ -376,7 +377,7 @@ const MAKE = {
     F.use(LAYER.PANEL, '#a9acaa').box(-4.4, -2.3, 0.98, 3.6, -1.7, 1.7, BOTTOM).use(LAYER.PLAIN, '#7d8280').box(-4, -2.8, 3.6, 3.68, -1, 0.4, BOTTOM);
     F.use(LAYER.PLAIN, '#33383a').box(-1.9, -0.4, 0.98, 2, -1.2, 1.2, BOTTOM).box(0.2, 1.4, 0.98, 1.75, -1, 1, BOTTOM);
     M.use(LAYER.PLAIN, '#8b6a4c').tube([at(-1.15, -1.1, 2), at(-1.15, 1.1, 2)], 0.42, 12);
-    lattice(M, at(m, 0, 0.5), at(m, 0, H), 0.42, blue); M.use(LAYER.PLAIN, '#2c3236').tube([at(m + 0.62, 0, 0.8), at(m + 0.62, 0, H * 0.72)], 0.24, 8).use(LAYER.PLAIN, blue).cyl(...at(m, 0, 0).slice(0, 2), z + H - 0.4, z + H + 0.5, 0.95, 0.95, 14); // mast, pile or hammer in front of it, sheaves
+    lattice(M, at(m, 0, 0.5), at(m, 0, H), 0.42, blue); M.use(LAYER.PLAIN, '#263442').tube([at(m, 0, 0.6), at(m, 0, H - 0.4)], 0.28, 8).use(LAYER.PLAIN, '#2c3236').tube([at(m + 0.62, 0, 0.8), at(m + 0.62, 0, H * 0.72)], 0.24, 8).use(LAYER.PLAIN, blue).cyl(...at(m, 0, 0).slice(0, 2), z + H - 0.4, z + H + 0.5, 0.95, 0.95, 14); // mast, pile or hammer in front of it, sheaves
     for (const t of [-1.2, 1.2]) M.use(LAYER.PLAIN, blue).tube([at(-1.6, t, 1.2), at(m - 0.4, t * 0.25, H * 0.6)], 0.15, 7).tube([at(1.8, t, 1), at(m - 0.4, t * 0.3, 2.6)], 0.1, 6);
     M.use(LAYER.PLAIN, '#33393b').tube([at(-1.1, 0, 2.3), at(m - 0.5, 0, H)], 0.022, 4);
     C.solid('', [at(-6.7, -1.8, 0), at(2, -1.8, 0), at(2, 1.8, 0), at(-6.7, 1.8, 0)].map((p) => [p[0], p[1]]), 0, z + 3.7, { pick: false });
@@ -423,24 +424,31 @@ const MAKE = {
     C.solid('', box(x, y, a, b, deg), 0, z + 1.6, { pick: false });
   },
   gantry(M, F, C, { p: [a, tint, h] }) { // entrance of a building site
-    F.use(LAYER.PANEL, tint).box(-a / 2, a / 2, h - 1.5, h, -0.65, 0.65, 0);
-    for (const s of [-a / 2 + 0.5, a / 2 - 0.5]) F.use(LAYER.PLAIN, '#d7dbdc').box(s - 0.35, s + 0.35, -0.1, h - 1.5, -0.35, 0.35, TOP | BOTTOM);
+    const e = a / 2, w = 1.3, g = h - 1.7, t = 0.65, k = 0.45, l = 0.9; // thick posts and lintel of sheet metal, cut at the corners
+    F.use(LAYER.PLAIN, tint).box(-e + k, e - k, g, h, -t, t, 0);
+    for (const s of [-1, 1]) {
+      F.box(Math.min(s * e, s * (e - w)), Math.max(s * e, s * (e - w)), -0.1, g, -t, t, TOP | BOTTOM);
+      const side = (p, q) => F.quad(...(s > 0 ? [[s * p[0], p[1], t], [s * p[0], p[1], -t], [s * q[0], q[1], -t], [s * q[0], q[1], t]] : [[s * p[0], p[1], -t], [s * p[0], p[1], t], [s * q[0], q[1], t], [s * q[0], q[1], -t]])), face = (l4) => { for (const v of [-t, t]) F.quad(...(s * v > 0 ? l4 : l4.slice().reverse()).map(([p, q]) => [s * p, q, v])); };
+      side([e, g], [e, h - k]); side([e, h - k], [e - k, h]); side([e - w - l, g], [e - w, g - l]);
+      face([[e - k, g], [e, g], [e, h - k], [e - k, h]]); face([[e - w - l, g], [e - w, g - l], [e - w, g], [e - w - l / 2, g]]);
+    }
   },
-  digger(M, F, C, { x, y, z, deg, p: [tone, k = 1] }) {
+  digger(M, F, C, { x, y, z, deg, p: [tone, k = 1, arm = tone, far = 1] }) { // far: the arm is stretched out
     const D = '#33383a', G = M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), z), b = (tint, s0, s1, h0, h1, t0, t1, skip) => G.use(LAYER.PLAIN, tint).box(s0 * k, s1 * k, h0 * k, h1 * k, t0 * k, t1 * k, skip), q = (tint, s, t, h0, h1, l, w) => G.use(LAYER.PLAIN, tint).boxAt(s * k, t * k, h0 * k, h1 * k, l * k, w * k, 0.5, 0);
     for (const s of [-1, 1]) b(D, -1.9, 1.9, 0, 0.75, s * 1.15 - 0.3, s * 1.15 + 0.3, BOTTOM);
     b(D, -0.9, 0.9, 0.6, 1, -0.9, 0.9, BOTTOM); q(D, 0, 0, 1, 2.05, 3.8, 2.6); q(tone, -0.5, 0.1, 1.02, 2.1, 2.9, 2.64); q(tone, -1.35, -0.2, 2.05, 2.35, 1.2, 2.3); q(tone, 1.1, 1, 1.9, 2.95, 1.5, 1.05); q('#27323a', 1.14, 1.02, 2.05, 2.75, 1.56, 1.1);
     const c = Math.cos(deg * D2R - 0.5), n = Math.sin(deg * D2R - 0.5), at = (s, h) => [x + c * s * k, y + n * s * k, z + h * k];
-    M.use(LAYER.PLAIN, tone).tube([at(1, 1.7), at(2.8, 3.9), at(4.9, 3.6)], 0.22 * k, 6).tube([at(4.7, 3.8), at(6, 1.4)], 0.17 * k, 6).use(LAYER.PLAIN, D).tube([at(1.5, 1.5), at(3, 3.4)], 0.09 * k, 6).tube([at(5.9, 1.5), at(5.4, 0.5)], 0.42 * k, 6);
+    if (arm !== tone) q('#e8eaea', 1.1, 1, 2.95, 3.02, 1.5, 1.05); // white roof of the cab
+    M.use(LAYER.PLAIN, arm).tube([at(1, 1.7), at(2.8 * far, 3.9), at(4.9 * far, 3.6)], 0.22 * k, 6).tube([at(4.7 * far, 3.8), at(6 * far, 1.4)], 0.17 * k, 6).use(LAYER.PLAIN, D).tube([at(1.5, 1.5), at(3 * far, 3.4)], 0.09 * k, 6).use(LAYER.PLAIN, arm !== tone ? '#7a5a44' : D).tube([at(5.9 * far, 1.5), at(5.9 * far - 0.5, 0.5)], 0.42 * k, 6);
   },
   /** Drilling rig: an excavator that holds an upright mast at the end of its boom. */
-  rig(M, F, C, { x, y, z, deg, p: [tone, H, mast] }) {
+  rig(M, F, C, { x, y, z, deg, p: [tone, H, mast, lean = 0] }) {
     const D = '#2f3436', c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s, h, t = 0) => [x + c * s - n * t, y + n * s + c * t, z + h], m = 7.3;
     for (const t of [-1, 1]) F.use(LAYER.PLAIN, D).box(-2.1, 2.1, 0, 0.85, t * 1.2 - 0.3, t * 1.2 + 0.3, BOTTOM);
     F.box(-1, 1, 0.6, 1.1, -1, 1, BOTTOM).box(-2.4, 1.7, 1.1, 1.75, -1.15, 1.15, BOTTOM).use(LAYER.PLAIN, tone).box(-2.9, -2.2, 1.05, 2.35, -1.4, 1.4, 0).box(-2.2, 0.3, 1.1, 2.05, -1.42, -1, BOTTOM).box(-2.2, 1.6, 1.1, 1.95, 1, 1.42, BOTTOM);
     F.use(LAYER.GLOSS, '#26323a').box(0.4, 1.9, 1.1, 2.7, -1.4, -0.45, BOTTOM).use(LAYER.PLAIN, '#a7abab').box(0.35, 1.95, 2.7, 2.78, -1.45, -0.4, BOTTOM);
     M.use(LAYER.PLAIN, tone).tube([at(1.3, 1.7), at(3.4, 4.7), at(m - 0.3, 4.1)], 0.25, 7).use(LAYER.PLAIN, D).tube([at(1.7, 1.3), at(3.1, 3.7)], 0.1, 6);
-    lattice(M, at(m, 0.1), at(m, H), 0.34, mast); M.use(LAYER.PLAIN, mast).tube([at(m + 0.5, 0.2), at(m + 0.5, H * 0.86)], 0.2, 8).cyl(...at(m + 0.1, 0).slice(0, 2), z + H - 0.2, z + H + 0.5, 0.55, 0.55, 12).use(LAYER.PLAIN, '#d6d6d2').boxAt(m - 0.2, 0.9, 0, 0.9, 0.9, 0.8);
+    lattice(M, at(m, 0.1), at(m, H, lean), 0.32, mast); M.use(LAYER.PLAIN, D).tube([at(m + 0.36, 0.2), at(m + 0.36, H * 0.3, lean * 0.3)], 0.12, 8).tube([at(m + 0.3, H * 0.3, lean * 0.3), at(m + 0.1, H, lean)], 0.022, 4).use(LAYER.PLAIN, '#d6d6d2').boxAt(m - 0.2, 0.9, 0, 0.9, 0.9, 0.8);
     C.solid('', [at(-2.9, 0, -1.5), at(2.1, 0, -1.5), at(2.1, 0, 1.5), at(-2.9, 0, 1.5)].map((p) => [p[0], p[1]]), 0, z + 2.3, { pick: false });
   },
   /** Static pile press: a platform on floats, counterweights stacked on both sides of the clamp, a small crane at one end. */
@@ -463,18 +471,32 @@ const MAKE = {
     if (!jib) { lattice(M, at(0.9, e - 3.4, 2.4), at(0.4, e - 5.6, H), 0.42, '#38565a'); M.use(LAYER.PLAIN, '#33393b').tube([at(0.4, e - 5.6, H), at(0.3, e - 7, 6)], 0.025, 4); }
     C.solid('', box(x, y, 10.4, b, deg), 0, z + 3.6, { pick: false });
   },
-  /** Crawler crane with a lattice boom. */
-  crane(M, F, C, { x, y, z, deg, p: [L, tint = '#b5402f'] }) {
-    for (const s of [-1, 1]) F.use(LAYER.PLAIN, '#2f3436').box(-3.4, 3.4, 0, 1.15, s * 2.4 - 0.45, s * 2.4 + 0.45, BOTTOM);
-    F.box(-1.4, 1.4, 0.7, 1.4, -2.2, 2.2, BOTTOM).use(LAYER.PLAIN, tint).box(-5, 2, 1.4, 3.2, -1.7, 1.7, 0).use(LAYER.PLAIN, '#26323a').box(1.2, 2.9, 1.5, 3.6, 0.7, 1.9, 0).use(LAYER.PLAIN, '#6d7376').box(-6.2, -5, 1.4, 3.6, -1.9, 1.9, 0);
-    const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), up = 42 * D2R, seg = 22, wide = (f) => 0.75 * Math.min(1, 0.25 + f * 9, 0.25 + (1 - f) * 7);
-    const node = (i, q) => { const f = i / seg, w = wide(f), s = 2 + f * L * Math.cos(up), h = z + 2.2 + f * L * Math.sin(up), v = q === 0 || q === 3 ? -w : w, k = q < 2 ? -w : w; return [x + c * (s - k * Math.sin(up)) - n * v, y + n * (s - k * Math.sin(up)) + c * v, h + k * Math.cos(up)]; };
-    M.use(LAYER.PLAIN, '#4c5a66');
-    for (let q = 0; q < 4; q++) M.tube(Array.from({ length: seg + 1 }, (_, i) => node(i, q)), 0.075, 5);
-    for (let i = 0; i < seg; i++) for (let q = 0; q < 4; q++) M.tube(i % 2 ? [node(i, q), node(i + 1, (q + 1) % 4)] : [node(i, (q + 1) % 4), node(i + 1, q)], 0.04, 4);
-    const top = node(seg, 0), mast = [x - c * 3.6, y - n * 3.6, z + 8.4];
-    for (const t of [-1.5, 1.5]) M.use(LAYER.PLAIN, '#3f78ab').tube([[x - c * 2 - n * t, y - n * 2 + c * t, z + 3.3], top], 0.09, 5);
-    M.use(LAYER.PLAIN, '#3b4348').tube([[x + c * 0.5, y + n * 0.5, z + 3], mast], 0.1, 5).tube([mast, top], 0.03, 4).tube([mast, [x - c * 5.4, y - n * 5.4, z + 3.4]], 0.03, 4).tube([top, [top[0] + c * 0.5, top[1] + n * 0.5, 6]], 0.025, 4).use(LAYER.PLAIN, '#c99a2e').cyl(top[0] + c * 0.5, top[1] + n * 0.5, 5, 6, 0.32, 0.2, 10);
+  /** Tall pile rig: a round leader at the head of a long base on feet, held by two stays; winches, an A-frame and the engine
+   *  behind it. back: length of the base behind the leader. down: the leader is a lattice that lies out in front of the base. */
+  leader(M, F, C, { x, y, z, deg, p: [H, tone, body, back, hammer, down] }) {
+    const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s, t, h) => [x + c * s - n * t, y + n * s + c * t, z + h], D = '#343b3d';
+    F.use(LAYER.PLAIN, D); for (const t of [-1.2, 1.2]) F.box(-back, 1, 0.35, 0.85, t - 0.24, t + 0.24, 0);
+    for (const s of [-back * 0.8, -back * 0.2]) F.box(s - 0.55, s + 0.55, -0.05, 0.42, -2.6, 2.6, BOTTOM);
+    F.box(-back, -0.4, 0.85, 1, -1.5, 1.5, BOTTOM);
+    if (down) {
+      F.use(LAYER.PANEL, body).box(-back, -back + 2.6, 1, 4.5, -2.1, 2.1, BOTTOM | TOP).use(LAYER.PLAIN, '#33504c').box(-back - 0.05, -back + 2.65, 4.5, 4.62, -2.15, 2.15, BOTTOM);
+      F.use(LAYER.PLAIN, D).box(-back + 3, -back + 4.6, 1, 2.8, -1.3, 1.1, BOTTOM).box(-back + 5.2, -0.8, 1, 1.9, -1, 1, BOTTOM).box(3.2, 3.6, -0.1, 2.6, -0.8, 0.8, BOTTOM).box(H - 1.2, H - 0.8, -0.1, 1.6, -0.8, 0.8, BOTTOM);
+      M.use(LAYER.PLAIN, '#6b5a4c').tube([at(-back + 5.6, -0.9, 2.3), at(-back + 5.6, 0.9, 2.3)], 0.5, 12);
+      lattice(M, at(0.2, 0, 3.1), at(H, 0, 2.1), 0.46, tone); M.use(LAYER.PLAIN, '#2c4a6c').tube([at(0.6, 0, 3), at(H - 0.6, 0, 2.05)], 0.27, 8).use(LAYER.PLAIN, tone).tube([at(-0.6, 0, 1), at(0.4, 0, 3.1)], 0.2, 8);
+    } else {
+      F.use(LAYER.PANEL, body).box(-back, -back + 2.4, 1, 2.6, -1.4, 1.4, BOTTOM).box(-back * 0.7, -back * 0.7 + 2.2, 1, 2, -1.2, 1.2, BOTTOM);
+      M.use(LAYER.PLAIN, '#23282a').tube([at(-back + 1.2, -0.9, 3.2), at(-back + 1.2, 0.9, 3.2)], 0.72, 14).tube([at(-back * 0.62, -0.9, 2.4), at(-back * 0.62, 0.9, 2.4)], 0.42, 12);
+      const top = at(-back * 0.45, 0, 8.4); for (const t of [-1.2, 1.2]) for (const s of [-back * 0.68, -back * 0.2]) M.use(LAYER.PLAIN, body).tube([at(s, t, 0.9), top], 0.13, 6);
+      for (const t of [-1.4, 1.4]) M.use(LAYER.PLAIN, tone).tube([at(-back * 0.72, t, 0.9), at(-0.3, t * 0.2, H * 0.6)], 0.17, 8);
+      M.tube([at(0, 0, 0.3), at(0, 0, H)], 0.42, 14).tube([at(0.95, 0, H + 0.2), at(-0.9, 0, H + 0.2)], 0.3, 8).use(LAYER.PLAIN, D).tube([at(0.8, 0, 0.1), at(0.8, 0, H * 0.34)], 0.27, 10);
+      M.use(LAYER.PLAIN, hammer).tube([at(0.85, 0, H * 0.53), at(0.85, 0, H * 0.575)], 0.48, 10).use(LAYER.PLAIN, '#33393b'); for (const [p, q] of [[at(0.85, 0, H * 0.57), at(0.85, 0, H)], [at(-0.8, 0, H), at(-back * 0.62, 0, 2.8)], [top, at(-back + 1.2, 0, 3.8)]]) M.tube([p, q], 0.025, 4);
+    }
+    C.solid('', [at(-back, -1.5, 0), at(1, -1.5, 0), at(1, 1.5, 0), at(-back, 1.5, 0)].map((p) => [p[0], p[1]]), 0, z + 2.6, { pick: false });
+  },
+  /** Pole of a power line with two crossarms and their insulators. */
+  pole(M, F, C, { x, y, z, p: [H] }) {
+    F.use(LAYER.PLAIN, '#9aa0a1').box(-0.9, 0.9, H - 4.25, H - 4.15, -0.05, 0.05, 0).box(-0.65, 0.65, H - 0.95, H - 0.85, -0.05, 0.05, 0).use(LAYER.PLAIN, '#dfe2e0'); for (const [s, h] of [[-0.8, H - 4.15], [0.8, H - 4.15], [-0.55, H - 0.85], [0.55, H - 0.85], [-0.24, H - 2], [-0.24, H - 3]]) F.box(s - 0.06, s + 0.06, h, h + 0.26, -0.06, 0.06, BOTTOM);
+    M.use(LAYER.CONCRETE, '#aeb0ab').cyl(x, y, z - 0.1, z + H, 0.19, 0.11, 10); C.addBlocker(ellipse(x, y, 0.25, 0.25, 0, 8), 0, C.walkBlockers, [], { top: 3 });
   },
 };
 

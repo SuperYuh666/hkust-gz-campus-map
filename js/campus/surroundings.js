@@ -5,6 +5,7 @@ import { LAYER, ROOM, BOTTOM, TOP, BACK, Face, along } from '../build/facade.js'
 import { spline, shift, resample, fbm } from '../build/shape.js';
 import { bbox, obb, pointInRing, tidyRing, distToSegment, SpatialGrid } from '../geo-utils.js';
 import { LANDSCAPE, decodeRing } from '../data/landscape.js';
+import { HALL, AREAS } from '../data/west-plan.js';
 import { ccw } from './campus.js';
 import { GROUND } from './tones.js';
 
@@ -15,11 +16,11 @@ export function buildSurroundings(C) {
   neighbours(C);
 }
 
-const FINE = { x0: -640, y0: -1040, x1: 1010, y1: 740 };
+const FINE = { x0: -640, y0: -1040, x1: 1010, y1: 740 }, YARD = AREAS.find((q) => pointInRing(...HALL.ring[0], q[2]))[2]; // the hall on the western bank stands beyond the measured area
 
 /** Is this open land outside the campus, clear of roads, water and other uses? */
 function openLand(C) {
-  const block = new SpatialGrid(60), rings = [C.GEO.campus, ...C.GEO.areas.filter((a) => !a.inCampus).map((a) => a.outer), ...C.GEO.water.map((w) => w.outer), decodeRing(LANDSCAPE.extent[0])].map((r) => ({ r, b: bbox(r) }));
+  const block = new SpatialGrid(60), rings = [C.GEO.campus, ...C.GEO.areas.filter((a) => !a.inCampus).map((a) => a.outer), ...C.GEO.water.map((w) => w.outer), decodeRing(LANDSCAPE.extent[0]), YARD].map((r) => ({ r, b: bbox(r) }));
   const seg = (line, pad) => { for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], [bx, by] = line[i]; block.insertBox(Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad, [ax, ay, bx, by, pad]); } };
   for (const r of C.GEO.roads) seg(r.line, r.hw === 'motorway' ? 24 : 13);
   for (const w of C.GEO.waterways) seg(w.line, 14);
@@ -61,7 +62,7 @@ function treeRows(C) {
   const half = (r) => (r.hw === 'motorway' ? 9.5 : /^(residential|service|track)$/.test(r.hw) ? 4 : /tertiary$/.test(r.hw) ? 7 : 5.5);
   for (const r of C.GEO.roads) { const w = half(r) + 1.5; for (let i = 1; i < r.line.length; i++) { const [ax, ay] = r.line[i - 1], [bx, by] = r.line[i]; road.insertBox(Math.min(ax, bx) - w, Math.min(ay, by) - w, Math.max(ax, bx) + w, Math.max(ay, by) + w, [ax, ay, bx, by, w]); } }
   const add = (x, y, s) => {
-    if (pointInRing(x, y, extent) || road.query(x, y).some((q) => distToSegment(x, y, q[0], q[1], q[2], q[3]) < q[4]) || wet.some(({ r, b }) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && pointInRing(x, y, r))) return;
+    if (pointInRing(x, y, extent) || pointInRing(x, y, YARD) || road.query(x, y).some((q) => distToSegment(x, y, q[0], q[1], q[2], q[3]) < q[4]) || wet.some(({ r, b }) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && pointInRing(x, y, r))) return;
     if (Math.hypot(x - 120, y + 60) < 1150) C.farTrees.push([x, y, 4.2 + 1.7 * s * rand(), 1.6 + 0.75 * s * rand()]);
     else C.tufts.push([x, y, -0.15, s * 1.25, 2]);
   };

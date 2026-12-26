@@ -8,7 +8,7 @@ import { spline, fbm, scatter } from '../build/shape.js';
 import { SpatialGrid, pointInRing, distToRing, distToSegment, ringArea } from '../geo-utils.js';
 import { LANDSCAPE } from '../data/landscape.js';
 import { PATHS, STARTS } from '../data/site-plan.js';
-import { STREET, BARS, GARDEN, WELLS } from '../data/lamp-plan.js';
+import { STREET, BARS, GARDEN, WELLS, CROSSES, POLE_T } from '../data/lamp-plan.js';
 import { SCOOTERS as COURT_ROWS, RIDES, RACKS, YARD_GATE } from '../data/court-plan.js';
 import { ccw } from './campus.js';
 import { H, shiftLine, ribbon } from './ground.js';
@@ -34,11 +34,13 @@ export function buildProps(C) {
 /**
  * Column with an arm over the road. a: direction the arm points to, h: top of the head, reach: from the column to the middle of the head;
  * low: height of a second head over the lane behind the column. bar: the slim luminaire of the public roads instead of a disc, reach is then its tip.
+ * cross: four arms at right angles.
  */
-function streetLamp(M, x, y, a, h, { low = 0, reach = 2, tint = POLE, bar = false } = {}) {
+function streetLamp(M, x, y, a, h, { low = 0, reach = 2, tint = POLE, bar = false, cross = false } = {}) {
   M.use(LAYER.PLAIN, tint).cyl(x, y, 0, 0.5, 0.15, 0.13, 8).cyl(x, y, 0.5, h - 0.17, 0.085, 0.05, 8, { top: false });
-  for (const [s, top, r] of low ? [[1, h, reach], [-1, low, 1.65]] : [[1, h, reach]]) {
-    const c = Math.cos(a) * s, d = Math.sin(a) * s, F = M.at(x, y, c, d, 0), z = top - 0.17, e = bar ? r - 1.25 : r - 0.2;
+  const ca = Math.cos(a), sa = Math.sin(a), heads = [[ca, sa, h, reach]]; if (low) heads.push([-ca, -sa, low, 1.65]); if (cross) heads.push([-sa, ca, h, reach], [-ca, -sa, h, reach], [sa, -ca, h, reach]);
+  for (const [c, d, top, r] of heads) {
+    const F = M.at(x, y, c, d, 0), z = top - 0.17, e = bar ? r - 1.25 : r - 0.2;
     F.use(LAYER.PLAIN, tint).quad([0, z - 0.12, 0.035], [e, z + 0.1, 0.03], [e, z + 0.17, 0.03], [0, z - 0.03, 0.035]).quad([e, z + 0.1, -0.03], [0, z - 0.12, -0.035], [0, z - 0.03, -0.035], [e, z + 0.17, -0.03]).quad([0, z - 0.03, 0.035], [e, z + 0.17, 0.03], [e, z + 0.17, -0.03], [0, z - 0.03, -0.035]);
     if (bar) F.use(LAYER.PLAIN, '#e3e6e6').box(r - 1.35, r, z + 0.08, z + 0.17, -0.15, 0.15, BOTTOM).use(LAYER.GLOW, LIGHT).box(r - 1.2, r - 0.1, z + 0.05, z + 0.08, -0.11, 0.11, TOP);
     else M.use(LAYER.PLAIN, '#c3ced4').cyl(x + c * r, y + d * r, z + 0.09, top, 0.34, 0.31, 14).use(LAYER.GLOW, LIGHT).cyl(x + c * r, y + d * r, z + 0.05, z + 0.09, 0.2, 0.27, 12, { top: false, bottom: true });
@@ -61,6 +63,8 @@ function lamps(C, P) {
     if (o.low) C.lampSpots.push({ x: x - Math.cos(a) * 1.65, y: y - Math.sin(a) * 1.65, h: o.low - 0.2, r: 13, color: WARM, power: 0.7 });
   };
   for (const [x, y, deg, reach, h, second] of STREET) post(x, y, deg * D2R, h, { reach, low: second && 5.8 });
+  for (const [x, y, deg, reach, h] of CROSSES) { streetLamp(M, x, y, deg * D2R, h, { reach, cross: true }); n++; near.insertBox(x - 15, y - 15, x + 15, y + 15, [x, y]); C.lampSpots.push({ x, y, h: h - 0.2, r: 30, color: WARM, power: 1.7 }); }
+  { const [x, y, deg, h] = POLE_T; M.use(LAYER.PLAIN, POLE).cyl(x, y, 0, h, 0.09, 0.045, 8).at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), 0).box(-0.4, 0.4, h - 0.1, h, -0.05, 0.05, 0); }
   for (const [x, y, deg, reach, h] of BARS) post(x, y, deg * D2R, h, { reach, bar: true, tint: PALE });
   for (const [x, y, deg, reach] of LAMPS_SIDE) post(x, y, deg * D2R, 8.2, { reach, bar: true, tint: PALE });
   for (const [k, s, t] of ROADSIDE) { const [x, y, ux, uy] = onRoad(k, s, t); post(x, y, t < 0 ? Math.atan2(-ux, uy) : Math.atan2(ux, -uy), 9.95, { reach: 2.4, bar: true, tint: PALE }); } // the arm points to the road

@@ -127,12 +127,12 @@ export function meshFence(C, P, path, h0, { h = 4, closed = true, tone = '#24453
   P.T.use(opacity, tone).sweep(path, [[0, h0 + 0.12], [0, h0 + h - 0.02]], { closed });
   if (C) for (let i = 0; i < path.length - (closed ? 0 : 1); i++) { const a = path[i], b = path[(i + 1) % path.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = ((b[1] - a[1]) / l) * 0.12, ny = (-(b[0] - a[0]) / l) * 0.12; const cuts = gates.filter((g) => g[0] === i).map((g) => [g[1], g[2]]); let s = 0; for (const [g0, g1] of [...cuts, [l, l]]) { if (g0 > s + 0.1) { const A = [a[0] + ((b[0] - a[0]) * s) / l, a[1] + ((b[1] - a[1]) * s) / l], B = [a[0] + ((b[0] - a[0]) * g0) / l, a[1] + ((b[1] - a[1]) * g0) / l]; C.addBlocker([[A[0] + nx, A[1] + ny], [B[0] + nx, B[1] + ny], [B[0] - nx, B[1] - ny], [A[0] - nx, A[1] - ny]], 0, C.walkBlockers, [], { top: h }); } s = g1; } }
 }
-/** Court light: mast with a cross arm carrying four lamps. */
-function courtLight(C, P, x, y, h0, H = 8) {
+/** Court light: mast with a cross arm carrying four lamps; row: they stand side by side on a longer arm in this direction. */
+function courtLight(C, P, x, y, h0, H = 8, row = null) {
   const M = P.M; M.use(LAYER.PLAIN, '#8f999c').cyl(x, y, h0, h0 + 0.3, 0.2, 0.16, 10).cyl(x, y, h0, H, 0.075, 0.05, 8);
-  const a = (x * 7 + y) % 1; M.at(x, y, Math.cos(a), Math.sin(a), 0).box(-0.75, 0.75, H - 0.04, H + 0.04, -0.035, 0.035, 0);
-  for (const [s, t] of [[-0.7, -0.35], [-0.7, 0.35], [0.7, -0.35], [0.7, 0.35]]) M.use(LAYER.PLAIN, '#d9dcdb').box(s - 0.22, s + 0.22, H + 0.02, H + 0.14, t - 0.3, t + 0.3, BOTTOM).use(LAYER.GLOW, '#f4f7ff').box(s - 0.19, s + 0.19, H, H + 0.03, t - 0.26, t + 0.26, TOP);
-  C.lampSpots.push({ x, y, h: H, r: 13, color: '#eaf2ff', power: 1.5 });
+  const a = row ?? (x * 7 + y) % 1, e = row === null ? 0.75 : 1.45; M.at(x, y, Math.cos(a), Math.sin(a), 0).box(-e, e, H - 0.04, H + 0.04, -0.035, 0.035, 0);
+  for (const [s, t] of row === null ? [[-0.7, -0.35], [-0.7, 0.35], [0.7, -0.35], [0.7, 0.35]] : [[-1.2, 0.1], [-0.42, 0.1], [0.42, 0.1], [1.2, 0.1]]) M.use(LAYER.PLAIN, '#d9dcdb').box(s - 0.22, s + 0.22, H + 0.02, H + 0.14, t - 0.3, t + 0.3, BOTTOM).use(LAYER.GLOW, '#f4f7ff').box(s - 0.19, s + 0.19, H, H + 0.03, t - 0.26, t + 0.26, TOP);
+  C.lampSpots.push({ x, y, h: H, r: H > 10 ? 18 : 13, color: '#eaf2ff', power: 1.5 });
 }
 
 // ------------------------------------------------------------------ athletics field
@@ -282,7 +282,7 @@ function basketNorth(C) {
   const [x, y, deg] = BASKET_N.court, along = new Marks(M, x, y, deg, h); // badminton across it: white with a net in the middle, faint towards both ends
   for (const [s, tone] of [[0, INK], [-9, '#ecc3b0'], [9, '#ecc3b0']]) { const K = new Marks(M, ...along.pt(s, 0), deg + 90, h).ink(tone, 0.06, 0.018); shuttle(K); if (!s) net(P, K, 3.05, 1.52); }
   meshFence(C, P, r, h, { h: 3.6, tone: '#dfe5e2', opacity: 34, post: '#9aa9a4', gates: [[0, 8, 10]] });
-  for (const p of [[469.6, 173], [484, 181.6], [496.4, 154.8], [482.6, 149]]) courtLight(C, P, ...p, h, 7);
+  for (const p of BASKET_N.lights) courtLight(C, P, ...p, h, 11.7, deg * D2R);
   finish(C, key, r);
 }
 void shift; void arc;
