@@ -5,9 +5,9 @@
 // the colours on screen; a layer's texture only varies them.
 export const GROUND = {
   asphalt: '#6c6e71', street: '#838287', gutter: '#c9c7c0',
-  court: '#b5b3b0', paving: '#a5a39c', walk: '#c1bfb8', setts: '#b7b8b6', settsDark: '#a6a7a6',
+  court: '#babec0', paving: '#a5a39c', walk: '#c1bfb8', setts: '#b7b8b6', settsDark: '#a6a7a6',
   // lawns: `turf` is the common green that measured lawns are pulled towards; `lush` is watered grass near buildings
-  turf: '#5f7040', lawn: '#5a6b39', lush: '#6b7f48', roof: '#5a673b',
+  turf: '#5f7040', lawn: '#5a6b39', lush: '#6b7f48', roof: '#6b733e',
   // unmown grass, dry to green
   grass: ['#857f53', '#767e4d', '#667645', '#576c3b', '#4a6032'], grassFar: '#6b7649',
   meadow: ['#8a8455', '#73794a', '#616f3e', '#536438'], bank: '#5e733c',

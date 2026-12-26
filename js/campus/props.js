@@ -2,8 +2,9 @@
 // flagpoles. Cars and lamps stand where the capture shows them (data/landscape.js, data/boulevard-plan.js, data/lamp-plan.js,
 // data/street-plan.js); their models are generic. Outside the capture lamps follow the streets at the usual spacing; they are
 // illustrative, as are barriers and benches.
+import * as THREE from 'three';
 import { LAYER, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along } from '../build/facade.js';
-import { spline } from '../build/shape.js';
+import { spline, fbm, scatter } from '../build/shape.js';
 import { SpatialGrid, pointInRing, distToRing, distToSegment, ringArea } from '../geo-utils.js';
 import { LANDSCAPE } from '../data/landscape.js';
 import { PATHS, STARTS } from '../data/site-plan.js';
@@ -271,16 +272,21 @@ function gateTwo(C, P, key) {
 
 /** Long white roof over the parking bays west of the data centre. */
 function carport(C) {
-  const P = C.part('', 'carport'), M = P.M, line = [[335.2, 51], [351.5, 78.6], [371, 111.4]], lot = ccw([[321.9, 56.2], [342.4, 90.6], [357.6, 116], [361, 118], [374.4, 112], [338, 49], [330, 52.6]]);
+  const P = C.part('', 'carport'), M = P.M, line = [[335.2, 51], [351.5, 78.6], [371, 111.4]], lot = ccw([[321.9, 56.2], [342.4, 90.6], [360.3, 120.7], [365, 118], [374.4, 112], [338, 49], [330, 52.6]]);
   M.use(LAYER.ASPHALT, '#8d9092').cap(lot, [], H.road + 0.012);
-  M.use(LAYER.STONE, '#cfcdc6').sweep([[321.8, 56], [342.3, 90.6], [357.5, 116.2]], [[0.08, 0], [0.08, H.path + 0.05], [-0.08, H.path + 0.05], [-0.08, 0]], { caps: true });
-  M.use(LAYER.GRASS, '#7a8a52'); ribbon(M, [[318.6, 53.4], [331.6, 75.6], [350, 107]], 3.2, H.path + 0.01);
+  M.use(LAYER.STONE, '#cfcdc6').sweep([[321.8, 56], [342.3, 90.6], [360.2, 120.7]], [[0.08, 0], [0.08, H.path + 0.05], [-0.08, H.path + 0.05], [-0.08, 0]], { caps: true });
+  M.use(LAYER.GRASS, '#5f6243'); ribbon(M, [[318.6, 53.4], [329.4, 71.8]], 3.2, H.path + 0.01); // overgrown at both ends, trodden earth between
+  M.use(LAYER.RUBBLE, '#94897f'); ribbon(M, [[329.4, 71.8], [340.6, 90.8], [345.4, 98.9]], 3.2, H.path + 0.01); M.use(LAYER.GRASS, '#5b6041'); ribbon(M, [[345.4, 98.9], [350, 106.6], [356.8, 118]], 3.4, H.path + 0.01);
+  const weed = [new THREE.Color('#5a6236'), new THREE.Color('#6f6a42'), new THREE.Color('#46522c')];
+  for (const [x, y] of scatter(ccw([[319.6, 55], [357.4, 118.4], [359.6, 117.2], [321.4, 54]]), 0.55, () => M.rand(), { gap: 0.4 })) if (fbm(x / 3, y / 3, 2) + 0.012 * Math.abs(y - 84) > 0.62) C.tufts.push([x, y, H.path, 0.2 + 0.35 * M.rand(), M.rand() < 0.6 ? 3 : 0, false, 0.2 + 0.4 * M.rand(), weed[Math.floor(M.rand() * 3)]]);
   C.paved.push({ ring: lot, holes: [] });
-  for (const [x, y] of [[321.3, 58.6], [324.2, 64], [327.2, 69.2], [330.3, 74.4], [333.2, 79.4], [335.7, 83.6], [338.8, 88.8], [341.4, 93], [344.4, 98.2], [347.6, 103.4]]) C.farTrees.push([x, y, 3.1 + 0.9 * hash(x, y), 1 + 0.35 * hash(y, x)]);
-  { // fire lane: no parking
-    const c = Math.cos(-0.52), s = Math.sin(-0.52), at = (u, v) => [331.4 + u * c - v * s, 56.8 + u * s + v * c], o = [[-2, -1.35], [2, -1.35], [2, 1.35], [-2, 1.35]].map((q) => at(...q));
+  for (const [x, y, h, q] of [[322.3, 58.7, 4.6, 1.35], [325.2, 63.6, 4.4, 1.15], [328.3, 69.3, 5, 1.3], [331, 74.2, 3.6, 0.85], [334, 79.1, 3.2, 0.75], [339.7, 89.1, 3.6, 0.95]]) C.deckTrees.push([x, y, h, q, 'round', null, new THREE.Color('#77822f')]);
+  for (const [x, y, q] of [[336.2, 83.7, 0.6], [349.3, 103.4, 1], [350.4, 105.2, 0.8], [354, 110.2, 1.1], [355, 112.4, 1], [355.6, 114.8, 1.2]]) for (let i = 0; i < 9; i++) C.tufts.push([x + q * (M.rand() - 0.5) * 1.4, y + q * (M.rand() - 0.5) * 1.4, H.path, 0.5 * q + 0.3 * M.rand(), 2, false, 0.5 * q + 0.3 * M.rand(), new THREE.Color('#46572f')]);
+  M.use(LAYER.PLAIN, '#e6e6e0'); for (const s of [-4, 0, ...Array.from({ length: 16 }, (_, i) => 4.5 + 4.03 * i), 69.4]) { const x = 330.4 + 0.507 * s, y = 54.15 + 0.862 * s; ribbon(M, [[x - 0.49, y - 0.83], [x + 0.49, y + 0.83]], 0.14, H.mark); } // middle of the lane
+  for (const [x, y] of [[331.65, 56.25], [364.5, 111.8]]) { // fire lane: no parking
+    const c = Math.cos(-0.53), s = Math.sin(-0.53), at = (u, v) => [x + u * c - v * s, y + u * s + v * c], o = [[-2.12, -1.06], [2.12, -1.06], [2.12, 1.06], [-2.12, 1.06]].map((q) => at(...q));
     M.use(LAYER.PLAIN, '#dcb245'); for (let i = 0; i < 4; i++) ribbon(M, [o[i], o[(i + 1) % 4]], 0.14, H.mark + 0.01);
-    [['消防通道', 0.55], ['禁止占用', -0.6]].forEach(([t, v]) => { const p = at(0, v); C.lettering.line(t, { p: [p[0], p[1], H.mark + 0.012], r: [c, s, 0], u: [-s, c, 0], size: 0.86, color: '#dcb245', depth: 0.004 }); });
+    [['消防通道', 0.46], ['禁止占用', -0.44]].forEach(([t, v]) => { const p = at(0, v); C.lettering.line(t, { p: [p[0], p[1], H.mark + 0.012], r: [c, s, 0], u: [-s, c, 0], size: 0.78, color: '#dcb245', depth: 0.004 }); });
   }
   M.use(LAYER.PANEL, '#eceeed').sweep(line, [[2.6, 2.62], [2.6, 2.8], [-2.5, 3.12], [-2.5, 2.94], [2.6, 2.62]], { caps: true });
   for (const p of along(line, 5.4, { inset: 0.6 })) { const F = M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#d5dada').box(-0.08, 0.08, 0, 2.7, 1.6, 1.76, TOP | BOTTOM); F.quad([-0.05, 2.5, 1.7], [0.05, 2.5, 1.7], [0.05, 2.84, -2.1], [-0.05, 2.84, -2.1]); C.addBlocker([[-0.2, 1.5], [0.2, 1.5], [0.2, 1.9], [-0.2, 1.9]].map(([u, t]) => [p[0] + p[2] * u + p[3] * t, p[1] + p[3] * u - p[2] * t]), 0); }

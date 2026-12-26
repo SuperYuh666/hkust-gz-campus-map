@@ -1,7 +1,7 @@
 // The garden between the wings: lawns and beds in the pale paving, the water channel with its planted footbridges,
 // timber benches along the water, white mushroom canopies, the small round amphitheatre. Traced: data/core-plan.js.
 import * as THREE from 'three';
-import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM, along } from '../build/facade.js';
+import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM, along, hedge } from '../build/facade.js';
 import { spline, ellipse, shift, scatter } from '../build/shape.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw } from './campus.js';
@@ -27,7 +27,7 @@ function channel() {
 export const channelRing = () => channel().ring;
 
 /** Area where the hand-traced plan replaces the lawns of the automatic classification. */
-export const GARDEN = [[-90, -52], [-92, -98], [-62, -103], [-30, -104], [-8, -96], [12, -68], [30, -60], [44, -30], [58, -8], [64, 22], [60, 50], [90, 62], [98, 80], [84, 100], [62, 122], [20, 134], [-6, 116], [-18, 96], [-36, 70], [-62, 44], [-76, 16], [-84, -20]];
+export const GARDEN = [[-90, -52], [-109.6, -60], [-109.6, -85], [-92, -98], [-62, -103], [-30, -104], [-19, -106.5], [-8, -107], [-2, -100.5], [-8, -95], [12, -68], [30, -60], [44, -30], [58, -8], [64, 22], [60, 50], [90, 62], [98, 80], [84, 100], [62, 122], [20, 134], [-6, 116], [-18, 96], [-36, 70], [-62, 44], [-76, 16], [-84, -20]];
 
 export function buildGarden(C) {
   const P = C.part('', 'garden'), M = P.M;
@@ -60,6 +60,22 @@ export function buildGarden(C) {
 
   // ---- lawns
   for (const l of PLAN.LAWNS) lawn(M, spline(l, { closed: true, step: 1.2, straight: 14 }), -0.02, { tone: GREEN, kerb: 0.14, rise: 0.1, edge: '#e2e2dd' });
+  const beds = [];
+  for (const [l, dense] of PLAN.BEDS) {
+    const r = ccw(spline(l, { closed: true, step: 1, straight: 14 }));
+    lawn(M, r, -0.02, { tone: dense < 2 ? '#56663a' : '#68763f', kerb: 0.07, rise: 0.1, edge: '#6f7271' }); beds.push(r);
+    if (dense) for (const [x, y] of scatter(r, dense, () => M.rand(), { gap: 0.7, margin: 0.3 })) C.tufts.push([x, y, 0.06, 0.3 + 0.4 * M.rand(), M.rand() < 0.35 ? 3 : 0]);
+  }
+  for (const [l, w, h, tint, closed] of PLAN.RIMS) M.use(LAYER.TIMBER, tint).sweep(spline(l, { closed: !!closed, step: 0.8 }), [[w / 2, -0.05], [w / 2, h], [-w / 2, h], [-w / 2, 0.02]], closed ? { closed: true } : { caps: true });
+  { // rusty planter, the grass in it on a low mound
+    const { ring: l, top, grass: [x, y, r] } = PLAN.PLANTER, o = ccw(spline(l, { closed: true, step: 0.6 })), g = ellipse(x, y, r, r * 0.8, 0, 26);
+    M.use(LAYER.STUCCO, '#4f2f2a').sweep(o, [[0, -0.05], [-0.06, top - 0.5], [-0.2, top - 0.12], [-0.42, top]], { closed: true, smooth: true }).cap(shift(o, -0.42, { closed: true }), [g.slice().reverse()], top).use(LAYER.GRASS, '#6c7c3e').cap(g, [], top + 0.05);
+    for (const [px, py] of scatter(g, 0.5, () => M.rand(), { gap: 0.4, margin: 0.1 })) C.tufts.push([px, py, top, 0.45 + 0.4 * M.rand(), M.rand() < 0.3 ? 3 : 0]);
+    C.addBlocker(o, 0.1, C.walkBlockers, [], { top });
+  }
+  for (const [x, y, r, h] of PLAN.PEBBLES) { M.use(LAYER.METAL, '#dfe3e6'); for (let i = 0; i < 14; i++) { const a = -1.1 + (i * 2.67) / 14, b = a + 2.67 / 14; M.cyl(x, y, (h / 1.9) * (0.9 + Math.sin(a)), (h / 1.9) * (0.9 + Math.sin(b)), r * Math.cos(a), Math.max(0.01, r * Math.cos(b)), 22, { top: i === 13 }); } }
+  for (const [x, y, h, r] of PLAN.PALMS) C.deckTrees.push([x, y, h, r, 'date', null, null]);
+  for (const [x, y, h, r, kind] of PLAN.TREES) C.deckTrees.push([x, y, h, r, kind, null, null]);
   // low ground cover beside the water, bed round the northern basin
   for (const [tint, l] of PLAN.COVERS) {
     const r = ccw(l), t = new THREE.Color(tint);
@@ -67,27 +83,28 @@ export function buildGarden(C) {
     for (const [x, y] of scatter(r, 0.55, () => M.rand(), { gap: 0.5, margin: 0.2 })) C.tufts.push([x, y, 0.06, 0.2 + 0.14 * M.rand(), M.rand() < 0.3 ? 3 : 2, false, 0.16 + 0.16 * M.rand(), t]);
   }
   lawn(M, [...rim, ...PLAN.BASIN_BED], -0.02, { tone: '#696d47', kerb: 0 });
+  { const [l, w, h] = PLAN.CHANNEL_HEDGE; hedge(C, P, l, 0, h, -w / 2, w / 2, { tufts: 0.5, size: 0.34, color: '#4c6128' }); }
   for (const r of [PLAN.PALE_WALK, ...PLAN.TERRACES]) M.use(LAYER.SLABS, '#dcd9d3').cap(ccw(r), [], 0.012, { ang: 0.8 });
   for (const [l, w, h] of PLAN.SEAT_WALLS) M.use(LAYER.CONCRETE, '#d9d7d2').sweep(spline(l, { step: 0.8 }), [[w / 2, -0.05], [w / 2, h], [-w / 2, h], [-w / 2, -0.05]], { caps: true });
   for (const l of PLAN.RED_SEATS) M.use(LAYER.GLOSS, '#c5414b').sweep(spline(l, { step: 0.4 }), [[0.2, 0.36], [0.2, 0.46], [-0.2, 0.46], [-0.2, 0.36], [0.2, 0.36]], { caps: true }).use(LAYER.GLOSS, '#a8353f').sweep(spline(l, { step: 0.4 }), [[0.1, 0], [0.1, 0.36], [-0.1, 0.36], [-0.1, 0]], { caps: true });
   { const [x, y, l, w, deg] = PLAN.RAFT, a = (deg * Math.PI) / 180, F = M.at(x, y, Math.cos(a), Math.sin(a), WL); F.use(LAYER.STUCCO, '#8c4b43').box(-l / 2, l / 2, -0.2, 0.42, -w / 2, w / 2, BOTTOM).use(LAYER.PLAIN, '#e3dedb').box(-l / 2, l / 2, 0.42, 0.44, -0.06, 0.06, BOTTOM); }
   for (const [x, y] of scatter(PLAN.REEDS, 1.7, () => M.rand(), { gap: 0.4 })) C.tufts.push([x, y, 0.06, 0.5 + 0.35 * M.rand(), 3, false, 0.7 + 0.6 * M.rand(), new THREE.Color(M.rand() < 0.5 ? '#7f9467' : '#6b8653')]);
-  for (const s of PLAN.SETTS) M.use(LAYER.SETTS, '#6b6c6c').cap(spline(s, { closed: true, step: 1.2 }), [], 0.0);
+  for (const s of PLAN.SETTS) M.use(LAYER.SETTS, '#6a6a6b').cap(ccw(spline(s, { closed: true, step: 1, straight: 14 })), [], 0.0);
   for (const t of PLAN.TIMBER_PATHS) {
     const r = ccw(t), a = Math.atan2(t[t[0][1] > t[3][1] ? 2 : 3][1] - t[0][1], t[2][0] - t[0][0]);
     M.use(LAYER.TIMBER, '#8a7570').cap(r, [], 0.12, { ang: a + Math.PI / 2 }).sweep(r, [[0, -0.02], [0, 0.12]], { closed: true });
   }
 
-  // ---- small amphitheatre: granite circle, timber steps round its northern half
-  const [gx, gy, ga, gb] = PLAN.ROUND_STAGE;
-  M.use(LAYER.SETTS, '#7b7c7c').cap(ellipse(gx, gy, ga, gb, 0, 56), [], 0.012);
-  M.use(LAYER.TIMBER, '#8a7570').cap(ellipse(gx, gy + 0.6, ga * 0.62, gb * 0.5, 0, 40, 0, 180), [], 0.03, { ang: 0.4 });
-  seating(C, P, { front: ellipse(gx, gy + 0.6, ga * 0.62, gb * 0.5, 0, 20, 2, 178), back: ellipse(gx, gy + 0.6, ga, gb * 0.94, 0, 20, 2, 178), top: 1.15 }, 0, { rows: 3, reach: 0.62, tone: '#6d5a55', n: 24, guard: false });
+  // ---- small amphitheatre: granite oval, timber steps round its north-western half
+  const [gx, gy, ga, gb, gr] = PLAN.ROUND_STAGE, arc = (k, q, n, a = 9, b = 189) => ellipse(gx, gy, ga * k, gb * q, gr, n, a, b);
+  M.use(LAYER.SETTS, '#747475').cap(ellipse(gx, gy, ga, gb, gr, 56), [], 0.012);
+  M.use(LAYER.TIMBER, '#8a7570').cap(arc(0.62, 0.55, 40, 7, 191), [], 0.03, { ang: 0.48 });
+  seating(C, P, { front: arc(0.62, 0.55, 20), back: arc(1, 1, 20), top: 1.15 }, 0, { rows: 3, reach: 0.62, tone: '#6d5a55', n: 24, guard: false });
 
   // ---- footbridges with planted edges
   for (const [ax, ay, bx, by, w, left, right] of PLAN.FOOTBRIDGES) {
     const F = Face.between(P, [ax, ay], [bx, by]), L = F.len, h = w / 2;
-    F.M.use(LAYER.SLABS, GROUND.court).box(-0.4, L + 0.4, -0.42, 0.09, -h, h, BOTTOM);
+    F.M.use(LAYER.STREWN, GROUND.court).box(-0.4, L + 0.4, -0.42, 0.09, -h, h, BOTTOM);
     F.M.use(LAYER.PLAIN, WHITE).box(...right, -0.45, 0.08, h, h + 0.08, BACK).box(...left, -0.45, 0.08, -h - 0.08, -h, 0);
     for (const t of [-h + 0.22, h - 0.22]) {
       const [a, b] = t < 0 ? left : right;
@@ -127,7 +144,7 @@ export function buildGarden(C) {
   for (const w of Object.values(C.wings || {})) for (const q of w.beds) {
     const r = Array.isArray(q[0]) ? ccw(q.map(([s, t]) => w.pt(s, t))) : w.rect(...q);
     if (r.some((p) => pointInRing(p[0], p[1], ring))) continue;
-    lawn(M, r, -0.02, { tone: '#6b7f4a', kerb: 0.12 });
+    lawn(M, r, -0.02, { tone: '#5e6e3a', kerb: 0.07, rise: 0.1, edge: '#6f7271' });
     for (const [x, y] of scatter(r, 1.5, () => M.rand(), { gap: 0.8 })) C.tufts.push([x, y, 0.08, 0.38 + 0.4 * M.rand(), M.rand() < 0.35 ? 3 : 0]);
   }
   for (const line of PLAN.PURPLE) for (const p of along(line, 0.36)) for (const t of [-0.17, 0.17]) C.tufts.push([p[0] + p[3] * t + 0.1 * (M.rand() - 0.5), p[1] - p[2] * t, 0.05, 0.27 + 0.08 * M.rand(), 2, false, 0.3 + 0.12 * M.rand(), new THREE.Color('#6e2058')]);

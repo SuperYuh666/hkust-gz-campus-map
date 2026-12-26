@@ -12,7 +12,7 @@ import * as PLAN from '../data/core-plan.js';
 import { GROUND } from './tones.js';
 
 const { roof: RF, first: F1, drum: DR, lantern: LT, canopy: CN, seats: ST } = PLAN.LEVEL;
-const WHITE = '#f3f3f1', SOFFIT = '#e6e7e5', PAVE = '#c6c7c5', DECK = '#6d5a55', DECK_PALE = '#8f7d74', GRASS = GROUND.roof;
+const WHITE = '#f3f3f1', SOFFIT = '#e6e7e5', PAVE = '#c6c7c5', DECK = '#5f5457', DECK_PALE = '#958983', GRASS = GROUND.roof;
 
 // the lower slab arches up where the channel passes under the building
 const ARCHES = [[-28.5, -23.5, 8.5, 1.35], [-12.6, 8.6, 7, 1.0]];
@@ -78,7 +78,6 @@ function slabEdge(C, P, path, h0, h1, { planted = false, out = 0, ends = false }
   M.use(LAYER.PLAIN, WHITE).sweep(path, [[o - 0.02, h1 + 0.98], [o - 0.02, h1 + 1.05], [o - 0.1, h1 + 1.05], [o - 0.1, h1 + 0.98], [o - 0.02, h1 + 0.98]], { smooth: true });
   for (const p of along(path, 2.5)) {
     M.at(p[0], p[1], p[2], p[3], p[5]).use(LAYER.PLAIN, WHITE).box(-0.03, 0.03, h1 - 0.1, h1 + 1, o - 0.1, o - 0.04, TOP | BOTTOM);
-    M.at(p[0], p[1], p[2], p[3], p[5]).box(0.55, 1.75, h1 - 0.1, h1 + 0.74, o - 1.1, o - 1.0, BOTTOM);
   }
   for (const p of along(path, 0.55)) { // bushes in the trough, some of them trailing over the edge
     const r = M.rand(), hang = r < 0.45, t = hang ? o + 0.02 : o - 0.3 - 0.4 * r;
@@ -121,9 +120,7 @@ export function buildHub(C) {
     }
     for (const t of [[r.ends[0], r.path[0]], [r.path[r.path.length - 1], r.ends[1]]]) { slabEdge(C, P, t, 9.7, 11.42); slabEdge(C, P, t, 4.2, 5.72, { out: 0.12 }); } // short returns to the wings
   }
-  // drains in the lawns, parallel to the edge
-  M.use(LAYER.PLAIN, '#a9aeba');
-  for (const [a, b, r] of [[36, 56, 0], [28, 52, 2]]) { const q = shift(runs[r].body, -2.5), i = Math.round((a / 60) * q.length), j = Math.round((b / 60) * q.length), l = q.slice(i, j); M.sweep(l, [[0.07, RF + 0.075], [-0.07, RF + 0.075]], {}); }
+  for (const l of PLAN.ROOF_DRAINS) M.use(LAYER.PLAIN, '#aab0cb').sweep(spline(l, { step: 0.8 }), [[0.08, RF + 0.075], [-0.08, RF + 0.075]], {}); // drains in the lawns, parallel to the edge
 
   // ---- glazed first floor
   P.G.use(0, '#cbd8d6').roomType(roomAttr(ROOM.LOBBY, 5, 4.1, 9, 4)).sweep(G2, [[0, F1], [0, 9.72]], { closed: true, smooth: true });
@@ -260,7 +257,9 @@ function roofGarden(C, P) {
   // planting
   M.use(LAYER.MEADOW, '#8b7d57').cap(S(PLAN.ROOF_DRY), [], RF + 0.072);
   roofShrubs(C, M);
-  for (const [x, y, h, r] of PLAN.ROOF_SHRUBS) C.tufts.push([x, y, RF + 0.05, Math.max(r, h * 0.62), 2]);
+  const olive = new THREE.Color('#2d3618'), leaf = new THREE.Color('#35501d');
+  for (const [x, y, h, r] of PLAN.ROOF_SHRUBS) C.tufts.push([x, y, RF + 0.05, Math.max(r, h * 0.62), 2, false, h, olive]);
+  for (const t of PLAN.ROOF_THICKETS) for (const [x, y] of scatter(S(t), 0.55, () => M.rand(), { gap: 0.6, margin: 0.1 })) C.tufts.push([x, y, RF + 0.06, 0.6 + 0.45 * M.rand(), M.rand() < 0.2 ? 3 : 2, false, 0.5 + 0.7 * M.rand(), leaf]);
   for (const b of PLAN.ROOF_BEDS) for (const [x, y] of scatter(S(b), 1.6, () => M.rand(), { gap: 0.7 })) C.tufts.push([x, y, RF + 0.1, 0.34 + 0.25 * M.rand(), 0]);
   for (const l of [PLAN.DECK_W_LAWN, PLAN.DECK_SE_LAWN]) for (const [x, y] of scatter(S(l), 14, () => M.rand(), { gap: 1.4, margin: 0.8 })) C.tufts.push([x, y, RF + 0.1, 0.4 + 0.3 * M.rand(), M.rand() < 0.5 ? 3 : 0]);
   for (const l of PLAN.ROOF_LAWNS.slice(0, 7)) for (const [x, y] of scatter(S(l), 26, () => M.rand(), { gap: 2.4, margin: 0.5 })) C.tufts.push([x, y, RF + 0.08, 0.32 + 0.3 * M.rand(), 0]);

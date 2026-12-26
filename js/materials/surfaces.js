@@ -41,6 +41,7 @@ const DEFS = [
   ['WORN', { tile: [8, 8], rough: 1, bump: 1, macro: 0.2, two: 2 }], // old concrete: joints and cracks bled white, chipped
   ['ROWS', { tile: [4, 4], rough: 1, bump: 1, macro: 0.12 }], // street of narrow granite stones laid in rows, pale and grey mixed
   ['POUR', { tile: [6, 6], rough: 1, bump: 1, macro: 0.18, two: 0.5 }], // poured concrete paving: broomed, stained, hair cracks
+  ['STREWN', { tile: [9, 9], rough: 1, bump: 1, macro: 0.14 }], // grey granite paving, narrow white stones strewn in
   ['COURT', { tile: [3, 3], rough: 0.9, bump: 0.6, macro: 0.2 }], // acrylic paint of ball courts: deep from above, pale at a flat angle
 ];
 export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
@@ -139,6 +140,15 @@ Surf surf(int id, vec2 uv) {
     float t = hash1(c, 6), u = hash1(c, 16), tone = t < 0.12 ? mix(0.42, 0.68, u) : t < 0.20 ? 1.14 : mix(0.96, 1.05, u), grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
     s.a *= tone * (1.0 + 0.04 * n1 + 0.06 * n2 + 0.10 * grit) * (1.0 - 0.30 * j);
     s.h = -0.004 * j + 0.0008 * n3 + 0.002 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.3 * j; s.r = 0.78 + 0.1 * n2;
+  } else if (id == ${LAYER.STREWN}) {
+    // one stone in six is split lengthwise: one half white, the other as grey as the rest
+    float row = floor(p.y / 0.3), slip = 0.6 * hash1(wrap(ivec2(5, int(row)), ivec2(30)), 43), x = p.x + slip;
+    ivec2 c = wrap(ivec2(int(floor(x / 0.6)), int(row)), ivec2(15, 30));
+    float t = hash1(c, 6), u = hash1(c, 16), y = p.y - row * 0.3, grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
+    bool split = t < 0.165; float white = split && (u < 0.5 ? y < 0.15 : y > 0.15) ? 1.0 : 0.0;
+    float j = max(groove(edgeDist(x, 0.6), 0.008, 0.009), max(groove(edgeDist(p.y, 0.3), 0.008, 0.009), split ? groove(y - 0.15, 0.008, 0.009) : 0.0));
+    s.a *= mix(0.96 + 0.07 * (hash1(c, 26) - 0.5), 1.40, white) * (1.0 + 0.05 * n1 + 0.06 * n2 + 0.08 * grit) * (1.0 - 0.26 * j);
+    s.h = -0.004 * j + 0.0008 * n3 + 0.002 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.25 * j; s.r = 0.80 + 0.1 * n2;
   } else if (id == ${LAYER.WORN}) {
     float n4 = fbm(uv * 26.0, ivec2(26), 5, 67), n5 = fbm(uv * 96.0, ivec2(96), 3, 69), fray = 0.09 * n2 + 0.05 * n4 + 0.03 * n5;
     float jx = edgeDist(p.x + 0.4 * fray, 4.0), jy = edgeDist(p.y + 0.4 * fray, 4.0), joint = min(jx, jy);
@@ -359,7 +369,7 @@ ${PATTERN}${TONE}
   if (vLayer == ${LAYER.COURT}) sCol = mix(sCol, vec3(0.40, 0.42, 0.44), min(0.5 * sFlat, 0.3)); // the paint mirrors the bright sky
   else if (vLayer == ${LAYER.TURF}) sCol = mix(sCol, vec3(0.33, 0.37, 0.34), 0.2 * sFlat);
   else if (vLayer == ${LAYER.MEADOW} || vLayer == ${LAYER.GRASS}) sCol *= mix(vec3(1.0), vec3(0.62, 0.74, 0.64), sSlant); // from the side one sees stems and their shade
-  else if (sWp.y < 1.5 && (${['POUR', 'CONCRETE', 'SLABS', 'PAVERS', 'SETTS', 'FLECK', 'WORN', 'ROWS'].map((n) => `vLayer == ${LAYER[n]}`).join(' || ')})) sCol *= 1.0 - 0.16 * sSlant; // paving: its pores shade each other
+  else if (sWp.y < 1.5 && (${['POUR', 'CONCRETE', 'SLABS', 'PAVERS', 'SETTS', 'FLECK', 'WORN', 'ROWS', 'STREWN'].map((n) => `vLayer == ${LAYER[n]}`).join(' || ')})) sCol *= 1.0 - 0.16 * sSlant; // paving: its pores shade each other
   diffuseColor.rgb = sCol;
 `;
 const FRAG_NORMAL = /* glsl */`

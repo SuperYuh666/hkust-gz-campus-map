@@ -29,7 +29,7 @@ export function buildAdmin(C) {
     const z = Z[k], roof = k === 7;
     M.use(LAYER.PANEL, WHITE).sweep(r, [[-0.4, z - 0.8], [0.26, z - 0.76], [0.26, z - 0.36], [0.62, z - 0.3], [0.68, z - 0.02], [0.68, z + (roof ? 1.2 : 0.2)], [roof ? 0.3 : -0.2, z + (roof ? 1.2 : 0.2)], ...(roof ? [[0.3, z]] : [])], { closed: true });
     M.use(LAYER.PLAIN, '#dcdfdd').cap(r, [], z - 0.78, { up: false });
-    M.use(LAYER.SLABS, roof ? TONE.roof : '#c5c5c1').cap(r, [], z);
+    M.use(LAYER.SLABS, roof ? TONE.roof : '#96968f').cap(r, [], z);
   }
   { // roof: joints, glass rail
     const r = rings(7, west[7], south[7])[0];
@@ -132,18 +132,18 @@ function glazed(P, path, z0, z1, seed, step = 1.55) {
 
 /** Planted roof terrace over slab k between two angles. */
 function terrace(C, P, k, a0, a1, beds = null) {
-  const M = P.M, z = Z[k], end = a1 > 60 ? a1 : a0, wall = a1 > 60 ? a0 : a1, deep = beds ? -0.85 : -0.35;
+  const M = P.M, z = Z[k], end = a1 > 60 ? a1 : a0, wall = a1 > 60 ? a0 : a1, deep = beds ? -0.5 : -0.3;
   const edge = a1 > 60 ? [...ar(ro, wall, end), ...ar(ri, end, wall)] : [...ar(ri, wall, end), ...ar(ro, end, wall)];
   M.use(LAYER.PANEL, WHITE).sweep(edge, [[0.68, z + 0.18], [0.68, z + 0.62], [0.52, z + 0.62], [0.52, z]], {});
   railing(P, edge, z + 0.62, { t: 0.6, height: 0.55, post: 2.1, glass: false });
   M.use(LAYER.SOIL, '#5c4f40').sweep(edge, [[0.52, z + 0.45], [deep, z + 0.45]], {}).use(LAYER.STUCCO, '#cdcfca').sweep(edge, [[deep, z + 0.5], [deep - 0.1, z + 0.5], [deep - 0.1, z]], {});
-  M.use(LAYER.SHRUB, '#58773a', 0.1).sweep(edge, [[0.5, z + 0.45], [0.42, z + 0.75], [deep + 0.25, z + 0.85], [deep + 0.02, z + 0.45]], { smooth: true });
+  M.use(LAYER.SHRUB, '#414d26', 0.1).sweep(edge, [[0.5, z + 0.45], [0.42, z + 0.75], [deep + 0.25, z + 0.85], [deep + 0.02, z + 0.45]], { smooth: true });
   for (const p of along(edge, 0.62)) { const h = M.rand(), t = h < 0.4 ? 0.62 : 0.05; C.tufts.push([p[0] + p[3] * t, p[1] - p[2] * t, z + (h < 0.4 ? 0.62 : 0.7), 0.42 + 0.3 * M.rand(), h < 0.4 ? 1 : h > 0.86 ? 3 : 0]); }
   if (beds) {
     for (const [i, b] of beds.entries()) {
       const r = ccw(b);
       M.use(LAYER.STUCCO, '#d3d5d1').sweep(r, [[0.1, z], [0.1, z + 0.5], [-0.1, z + 0.5], [-0.1, z + 0.3]], { closed: true });
-      M.use(LAYER.SHRUB, i ? '#5b7a3b' : '#6c8a45', 0.12).cap(r, [], z + 0.6).sweep(r, [[-0.08, z + 0.36], [-0.04, z + 0.5], [-0.12, z + 0.6]], { closed: true });
+      M.use(LAYER.SHRUB, i ? '#475029' : '#545a30', 0.12).cap(r, [], z + 0.6).sweep(r, [[-0.08, z + 0.36], [-0.04, z + 0.5], [-0.12, z + 0.6]], { closed: true });
       for (const [x, y] of scatter(r, 0.8, () => M.rand(), { gap: 0.6, margin: 0.25 })) C.tufts.push([x, y, z + 0.52, 0.45 + 0.45 * M.rand(), M.rand() < 0.3 ? 3 : 0]);
     }
     return;
@@ -153,7 +153,7 @@ function terrace(C, P, k, a0, a1, beds = null) {
   for (let i = 0; i < n; i++) for (const [q0, q1] of i % 2 ? [[0.16, 0.42], [0.62, 0.86]] : [[0.3, 0.72]]) {
     const c = Math.min(wall, end) + (span * (i + 0.6)) / (n + 0.25), da = 0.95, r0 = ri + (ro - ri) * q0, r1 = ri + (ro - ri) * q1, r = ccw([...ar(r1, c - da, c + da), ...ar(r0, c + da, c - da)]);
     M.use(LAYER.STUCCO, '#c9cbc7').sweep(r, [[0.1, z], [0.1, z + 0.5], [-0.08, z + 0.5], [-0.08, z + 0.3]], { closed: true });
-    M.use(LAYER.SHRUB, i % 3 ? '#5b7a3b' : '#76904c', 0.12).cap(r, [], z + 0.62).sweep(r, [[-0.06, z + 0.36], [-0.02, z + 0.5], [-0.1, z + 0.62]], { closed: true });
+    M.use(LAYER.SHRUB, i % 3 ? '#475029' : '#5c5f35', 0.12).cap(r, [], z + 0.62).sweep(r, [[-0.06, z + 0.36], [-0.02, z + 0.5], [-0.1, z + 0.62]], { closed: true });
     for (const p of along([at(r0 + 0.5, c), at(r1 - 0.5, c)], 0.9)) { C.tufts.push([p[0] + (M.rand() - 0.5) * 0.9, p[1] + (M.rand() - 0.5) * 0.9, z + 0.55, 0.5 + 0.5 * M.rand(), M.rand() < 0.35 ? 3 : 0]); }
   }
 }
@@ -195,7 +195,7 @@ function canopies(C, P) {
 
 /** Long basin with water plants in the passage. */
 function pool(C, P) {
-  const M = P.M, r = ccw([[-75.8, -124.4], [-80.6, -121.6], [-71.2, -103.8], [-66.5, -106.6]]);
+  const M = P.M, r = ccw([[-75.8, -124.4], [-80.6, -121.6], [-70.8, -99.9], [-67, -102.3]]);
   const g = new THREE.ShapeGeometry(new THREE.Shape(r.map((p) => new THREE.Vector2(p[0], p[1])))); g.rotateX(-Math.PI / 2); g.translate(0, 0.16, 0);
   const w = new THREE.Mesh(g, waterMaterial({ color: '#4b5f4a', deep: '#2f4234', scale: 1.6 })); w.receiveShadow = true; w.matrixAutoUpdate = false; C.groups.water.add(w);
   M.use(LAYER.STONE, '#8b8d8b').sweep(r, [[0.35, -0.05], [0.35, 0.36], [0, 0.36], [0, 0.1]], { closed: true });
@@ -205,7 +205,8 @@ function pool(C, P) {
     C.tufts.push([x, y, 0.28, 0.62, 3], [x + 0.3, y - 0.2, 0.28, 0.5, 3]);
   }
   C.addBlocker(r, 0.2, C.walkBlockers, [], { top: 0.4 });
-  M.use(LAYER.SHRUB, '#4f6d36').cap(ccw([[-71.4, -102.7], [-66, -105.7], [-65.6, -104.9], [-71, -101.9]]), [], 0.75).sweep(ccw([[-71.4, -102.7], [-66, -105.7], [-65.6, -104.9], [-71, -101.9]]), [[0.02, 0], [0, 0.75]], { closed: true });
+  const row = ccw([[-70.9, -99.5], [-65.5, -102.7], [-65.2, -102.2], [-70.6, -99]]); // clipped hedge across its northern end
+  M.use(LAYER.SHRUB, '#4a5a2a').cap(row, [], 0.75).sweep(row, [[0.02, 0], [0, 0.75]], { closed: true });
   // beds with dark edges; the palms belong to trees.js
   for (const b of PASSAGE_BEDS) {
     const q = spline(ccw(b), { closed: true, step: 0.8, straight: 11 });

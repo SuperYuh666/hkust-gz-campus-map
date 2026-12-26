@@ -55,7 +55,7 @@ export const DOTS = [[542.6, -192.6, 1.5, '#dfe8ee'], [539.4, -212.6, 1.4, '#dfe
 
 /** Rows of parking bays: first and last point on the kerb, depth (to the right), bay width; parallel bays have a small depth. */
 export const BAYS = [
-  { line: [[321.9, 56.2], [342.4, 90.6], [357.6, 116]], d: 5.2, w: 2.55, both: true },
+  { line: [[322.87, 57.65], [342.4, 90.6], [360.1, 120.4]], d: 5.2, w: 2.517, both: true },
 ];
 
 

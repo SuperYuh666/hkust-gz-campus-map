@@ -35,7 +35,7 @@ export function buildUAC(C) {
 
   // ---- lawn, its paths and the gutter walk inside the west rim
   const Y0 = -131.2, Y1 = -243.8;
-  M.use(LAYER.GRASS, '#516134').grid(20, 96, (u, v) => { const y = lerp(Y0, Y1, v), x = lerp(xW(y), xS(y), u); return [x, y, lawnH(x, y)]; }, { flip: true });
+  M.use(LAYER.GRASS, '#5b6a34').grid(20, 96, (u, v) => { const y = lerp(Y0, Y1, v), x = lerp(xW(y), xS(y), u); return [x, y, lawnH(x, y)]; }, { flip: true });
   const ribbon = (line, w, rise) => {
     const n = Math.max(1, Math.ceil(pathLength(line) / 0.9)), c = resample(line, n), L = shift(c, -w / 2), R = shift(c, w / 2), m = Math.min(L.length, R.length), h = (p) => lawnH(p[0], p[1]) + rise;
     M.at(0, 0, 1, 0, 0);

@@ -183,7 +183,7 @@ function roads(C, M) {
   const lines = LANDSCAPE.lines.map(([i, w, l]) => ({ i, w, line: decodeRing(l), r: C.GEO.roads[i] }));
   C.roadLines = lines;
   C.mouths = [...avenueMouths(C), drive()]; // needed before the kerbs are drawn
-  const dips = [...C.mouths, ...avenueDips(C), ...[STREET.clear, ...OPEN].map((r) => ({ ring: r, b: bbox(r) })), ...crossingDips().map((r) => ({ ring: r, b: bbox(r), low: true }))]; // no kerb there
+  const dips = [...C.mouths, ...avenueDips(C), ...[STREET.clear, ...OPEN, ...BAYS.map(({ line, d }) => [...shiftLine(line, 0.5), ...shiftLine(line, d + 1).reverse()])].map((r) => ({ ring: r, b: bbox(r) })), ...crossingDips().map((r) => ({ ring: r, b: bbox(r), low: true }))]; // no kerb there
   /** Runs of an outline along which the kerb stands (k 0) or lies flush with the road, at a crossing (k 2). Only edges near a dip are looked at closely: the public roads have an outline of many kilometres. */
   const kerbs = (r) => {
     const pts = [], runs = [];
@@ -429,7 +429,7 @@ function meadow(C, M) {
 }
 
 // how green the grass is, 0 dry … 1 lush: the two unmown meadows are dry, the river banks lush (centre, radius, amount)
-const SPOTS = [[232, -150, 70, -0.1], [170, -120, 50, -0.06], [-180, -72, 48, -0.3], [-150, -100, 40, -0.2], [330, 350, 60, 0.12], [570, -20, 45, 0.16], [440, -250, 40, 0.14], [-120, -260, 60, 0.08], [250, 300, 50, 0.1]];
+const SPOTS = [[232, -150, 70, -0.1], [170, -120, 50, -0.06], [-180, -72, 48, -0.3], [-150, -100, 40, -0.2], [330, 350, 60, 0.12], [570, -20, 45, 0.16], [440, -250, 40, 0.14], [-120, -260, 60, 0.08], [250, 300, 50, 0.1], [-79, 326, 13, -0.34]];
 function greenness(C, x, y) {
   let t = 0.5 + 0.9 * (fbm(x / 47 + 11, y / 47, 3) - 0.5) + 0.4 * (fbm(x / 9, y / 9 + 5, 2) - 0.5);
   for (const [cx, cy, r, a] of SPOTS) t += a * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
@@ -468,7 +468,7 @@ export function buildGround(C) {
     M.use(k[0], k[1]).cap(ccw(a.outer), (a.holes || []).map(cw), H.area);
   }
   const channel = cw(channelRing());
-  M.use(LAYER.SLABS, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE)], H.plaza, { ang: -0.3 });
+  M.use(LAYER.STREWN, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE)], H.plaza, { ang: -0.45 });
   M.use(LAYER.PAVERS, GROUND.paving).cap(COURTS, [cw(DESCENT_HOLE)], H.plaza, { ang: -0.52 });
   lawns(C, M);
   yard(C, M);

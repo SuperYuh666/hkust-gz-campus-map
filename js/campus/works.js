@@ -120,7 +120,7 @@ export function idleGround(x, y) {
 export function worksGround(C, M) {
   const net = soilNet(), lines = new SpatialGrid(16), put = (line, r) => { for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], [bx, by] = line[i], R = r + 2.4; lines.insertBox(Math.min(ax, bx) - R, Math.min(ay, by) - R, Math.max(ax, bx) + R, Math.max(ay, by) + R, { ax, ay, bx, by, R }); } };
   const road = ([l, w, tone, board]) => { const line = spline(l, { step: 3, straight: 40 }); put(line, w / 2); return { line, w, tone, board }; }, plated = PLATES.map(road), dust = DUST.map(road);
-  const strips = CONCRETE.strips.map(([l, w]) => { put(l, w / 2); return [l, w]; }), wet = TRENCHES.map(([w, tone, l]) => { put(l, w / 2 + 1.1 * Math.min(1, w / 1.5)); return [w, tone, l]; });
+  const strips = CONCRETE.strips.map(([l, w]) => { put(l, w / 2); return [l, w]; }), wet = TRENCHES.map(([w, tone, l, dry]) => { put(l, w / 2 + 1.1 * Math.min(1, w / 1.5)); return [w, tone, l, dry]; });
   for (const r of CONCRETE.areas) put([...r, r[0]], 1);
   put([[307.4, 33.6], [330.5, 22]], 3);
   const floors = FLOORS.map(([r, tones]) => { put([...r, r[0]], 1); return { ring: ccw(r), b: bbox(r), tones }; });
@@ -156,15 +156,22 @@ export function worksGround(C, M) {
   net.cells((x, y) => { const u = M.rand(), v = M.rand(), px = x + 2.6 * (u - 0.5), py = y + 2.6 * (v - 0.5); if (u < 0.75 && level(px, py) < 0.5 && C.bare.some((r) => pointInRing(px, py, r)) && !covers.some((q) => pointInRing(px, py, q.ring))) C.tufts.push([px, py, lie(px, py) - 0.03, 0.45 + 0.5 * v, u < 0.4 ? 0 : 2, false, undefined, WEED]); });
   for (const [ring, tone, n] of WEEDY) { const c = new THREE.Color(tone), g = new THREE.Color('#6b8440'); for (const k of ['r', 'g', 'b']) c[k] = Math.max(0, (c[k] - 0.4 * g[k]) / 0.6); /* takes the green out that every leaf keeps (trees.js) */ for (const [x, y] of scatter(ring, 1 / n, () => M.rand(), { gap: 0.4 })) { const q = M.rand(); if (fbm(x / 2.2, y / 2.2, 2) > 0.36) C.tufts.push([x, y, lie(x, y) - 0.02, 0.3 + 0.45 * M.rand(), q < 0.62 ? 3 : q < 0.8 ? 0 : 2, false, 0.35 + 0.5 * M.rand(), c]); } }
   roads(M, plated, dust, strips);
-  for (const [w, tone, l] of wet) { const k = Math.min(1, w / 1.5), a = w / 2 + 0.42 * k, b = w / 2 + 1.1 * k; M.use(LAYER.RUBBLE, '#937563').sweep(l, [[b, 0], [a, 0.2 * k], [w / 2, 0.045]], {}).sweep(l, [[-w / 2, 0.045], [-a, 0.2 * k], [-b, 0]], {}).use(LAYER.GLOSS, tone).sweep(l, [[w / 2, 0.05], [-w / 2, 0.05]], {}); }
+  for (const [w, tone, l, dry] of wet) { const k = Math.min(1, w / 1.5), a = w / 2 + 0.42 * k, b = w / 2 + 1.1 * k; M.use(LAYER.RUBBLE, '#937563').sweep(l, [[b, 0], [a, 0.2 * k], [w / 2, 0.045]], {}).sweep(l, [[-w / 2, 0.045], [-a, 0.2 * k], [-b, 0]], {}).use(dry ? LAYER.RUBBLE : LAYER.GLOSS, tone).sweep(l, [[w / 2, 0.05], [-w / 2, 0.05]], {}); }
   for (const [x, y, a, b, deg, tone] of PUDDLES) M.use(LAYER.GLOSS, tone).cap(ellipse(x, y, a, b, deg, 22).map((p) => { const k = 0.75 + 0.5 * fbm(p[0] / 1.7, p[1] / 1.7, 2); return [x + (p[0] - x) * k, y + (p[1] - y) * k]; }), [], 0.055);
   for (const { tone, ring } of ponds) M.use(LAYER.GLOSS, tone).cap(ring, [], 0.17);
   // ---- sheets and nets follow the ground under them
   const edged = (ring, step) => ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / step)); return Array.from({ length: n }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); }); // whole sheets keep their corners
   const drape = (ring, step, up, rough, tones, tint, layer = LAYER.STUCCO, rag = 1.6) => { const r = ccw(rag < 1 ? edged(ring, step) : spline(ring, { closed: true, step, straight: 1e9 })).map(([x, y]) => [x + rag * (fbm(x / 1.7, y / 1.7, 2) - 0.5), y + rag * (fbm(x / 1.7 + 9, y / 1.7, 2) - 0.5)]); M.use(layer, tones[0]).terrain(r, step, (x, y) => lie(x, y) + up + rough * fbm(x / 1.9, y / 1.9, 3), { tones, tint }); };
-  for (const q of SHEETS) { const [r, tones] = q.length === 2 ? q : [q, ['#474a50', '#676b72', '#959ba3']]; drape(r, 1.3, 0.05, 0.3, tones, (x, y) => 1.9 * fbm(x / 1.4, y / 3.2, 3) - 0.45); }
-  for (const r of FILM) drape(r, 1.9, 0.12, 0.34, ['#cdd2d5', '#e9ecee', '#f0f2f3'], (x, y) => 0.3 + 0.9 * fbm(x / 3, y / 3, 2), LAYER.STUCCO, 0.7);
   const crease = (s, t) => 1 - Math.abs(2 * fbm(s, t, 3) - 1); // sharp ridges
+  for (const q of SHEETS) { const [r, tones] = q.length === 2 ? q : [q, ['#474a50', '#676b72', '#959ba3']]; drape(r, 0.7, 0.05, 0.3, tones, (x, y) => { const s = 0.87 * x - 0.5 * y, t = 0.5 * x + 0.87 * y; return 0.12 + 0.9 * (fbm(s / 7 + 3, t / 3, 3) - 0.2); });
+    const b = bbox(r), n = Math.min(4500, 5 * (b.maxX - b.minX) * (b.maxY - b.minY)), mid = new THREE.Color(tones[tones.length >> 1]), pale = mid.clone().lerp(new THREE.Color(tones[tones.length - 1]), 0.75), deep = mid.clone().lerp(new THREE.Color(tones[0]), 0.7); // creases catch the light
+    for (let i = 0; i < n; i++) {
+      let x = b.minX + (b.maxX - b.minX) * M.rand(), y = b.minY + (b.maxY - b.minY) * M.rand(), g = -0.5 + 0.9 * (M.rand() - 0.5); const line = [], len = 0.9 + 1.7 * M.rand();
+      for (let u = 0; u <= len; u += 0.45) { if (!pointInRing(x, y, r)) break; line.push([x, y, lie(x, y) + 0.1 + 0.3 * fbm(x / 1.9, y / 1.9, 3)]); x += 0.45 * Math.cos(g); y += 0.45 * Math.sin(g); g += 0.9 * (M.rand() - 0.5); }
+      if (line.length > 2) { const d = 0.015 + 0.03 * M.rand(); M.use(LAYER.STUCCO, `#${(M.rand() < 0.7 ? pale : deep).getHexString()}`, 0.2).sweep(line, [[d, 0], [-d, 0]], { smooth: true }); }
+    }
+  }
+  for (const r of FILM) drape(r, 1.9, 0.12, 0.34, ['#cdd2d5', '#e9ecee', '#f0f2f3'], (x, y) => 0.3 + 0.9 * fbm(x / 3, y / 3, 2), LAYER.STUCCO, 0.7);
   for (const [ring, tones, thin, deg = 62] of NETS) { // strips laid side by side, crumpled along their length
     const w = thin ? 6 : 3.6, a = Math.cos(deg * D2R), c = Math.sin(deg * D2R);
     drape(ring, thin ? 1.15 : 0.8, thin ? 0.05 : 0.08, thin ? 0.25 : 0.34, thin ? ['#7d766b', ...tones] : [tones[0], ...tones, new THREE.Color(tones[tones.length - 1]).lerp(new THREE.Color('#d8f0e4'), 0.35)], (x, y) => {
@@ -173,11 +180,11 @@ export function worksGround(C, M) {
     }, thin ? LAYER.RUBBLE : LAYER.STUCCO, thin ? 1.6 : 0.8);
     { // seams and torn threads: pale lines along the strips, some across
       const b = bbox(ring), R = Math.hypot(b.maxX - b.minX, b.maxY - b.minY) / 2, mx = (b.minX + b.maxX) / 2, my = (b.minY + b.maxY) / 2, bright = new THREE.Color(tones[tones.length - 1]).lerp(new THREE.Color(thin ? '#36ad8f' : '#58c4a2'), thin ? 0.85 : 0.35), up = thin ? 0.3 : 0.36;
-      for (let q = -R; q < R; q += w * (thin ? 0.05 + 0.2 * M.rand() : 0.12 + 0.4 * M.rand())) {
+      for (let pass = thin ? Math.ceil(R / 11) : 1; pass > 0; pass--) for (let q = -R; q < R; q += w * (thin ? 0.05 + 0.2 * M.rand() : 0.12 + 0.4 * M.rand())) {
         M.use(LAYER.STUCCO, !thin && M.rand() < 0.6 ? tones[0] : `#${bright.getHexString()}`, 0.2);
-        const over = M.rand() < 0.3, [ux, uy] = over ? [c, -a] : [a, c], from = -R + 2 * R * M.rand(), len = 5 + 22 * M.rand(), path = [];
+        const over = M.rand() < 0.3, turn = thin ? 0.8 * (M.rand() - 0.5) : 0, [ux, uy] = [Math.cos(deg * D2R + turn - (over ? Math.PI / 2 : 0)), Math.sin(deg * D2R + turn - (over ? Math.PI / 2 : 0))], from = -R + 2 * R * M.rand(), len = 5 + 22 * M.rand(), path = [];
         for (let u = from; u < from + len; u += 1.1) { const o = q + 1.6 * (fbm(u / 6, q, 2) - 0.5), x = mx + ux * u + uy * o, y = my + uy * u - ux * o; if (!pointInRing(x, y, ring)) { if (path.length) break; continue; } path.push([x, y, lie(x, y)]); }
-        if (path.length > 3) { const d = (0.03 + 0.06 * M.rand()) * (thin ? 1.7 : 1); M.sweep(path, [[d, up], [-d, up]], { smooth: true }); }
+        if (path.length > 3) { const d = thin ? 0.03 + 0.09 * M.rand() ** 2 : 0.03 + 0.06 * M.rand(); M.sweep(path, [[d, up], [-d, up]], { smooth: true }); }
       }
     }
     const b = bbox(ring); C.noTrees.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring });
@@ -255,8 +262,9 @@ const MAKE = {
     C.solid('', box(x, y, a, b, deg), 0, 2.8, { pick: false });
   },
   /** Generator or pump inside a yellow fence. */
-  gen(M, F, C, { x, y, z, deg, p: [a, b, tint] }) {
+  gen(M, F, C, { x, y, z, deg, p: [a, b, tint, cloth] }) { // generator behind a yellow railing, or behind yellow cloth along these lines
     F.use(LAYER.PANEL, tint).box(-a / 2, a / 2, 0.25, 1.95, -b / 2, b / 2, BOTTOM).use(LAYER.PLAIN, '#2c3132').box(-a / 2 - 0.02, -a / 2 + 0.5, 0.5, 1.6, -b / 2 - 0.02, b / 2 + 0.02, BACK).box(-a * 0.1, a * 0.3, 1.95, 2.05, -b * 0.3, b * 0.3, BOTTOM).box(-a / 2, a / 2, 0, 0.26, -b / 2 + 0.15, b / 2 - 0.15, BOTTOM);
+    if (cloth) { M.use(LAYER.STUCCO, '#dfa22c'); for (const l of cloth) M.sweep(l, [[0.05, z], [0.03, z + 1.1], [-0.03, z + 1.1], [-0.05, z]], { caps: true }); return; }
     const c = box(x, y, a + 2.8, b + 2.6, deg), r = c.flatMap((p, i) => { const q = c[(i + 3) % 4], s = c[(i + 1) % 4], to = (o) => { const l = Math.hypot(o[0] - p[0], o[1] - p[1]); return [p[0] + ((o[0] - p[0]) * 1.1) / l, p[1] + ((o[1] - p[1]) * 1.1) / l]; }; return [to(q), to(s)]; });
     rails(M.use(LAYER.PLAIN, '#dd9f2c'), [...r, r[0]], z, 1.15, 0.055);
   },
@@ -409,10 +417,13 @@ const MAKE = {
 export function buildWorks(C) {
   const P = C.part('', 'works'), M = P.M, lie = (x, y) => Math.max(0.02, C.siteTop(x, y));
   for (const [kind, x, y, deg, ...p] of THINGS) { const z = lie(x, y), F = M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), z); MAKE[kind](M, F, C, { x, y, z, deg, p }); }
-  for (const [ring, step, deg, tone] of PILES) {
+  for (const [ring, step, deg, tone, thin] of PILES) {
     const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), b = bbox(ring), r = Math.hypot(b.maxX - b.minX, b.maxY - b.minY) / 2, cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
     M.use(LAYER.PLAIN, tone);
-    for (let i = -Math.ceil(r / step); i * step < r; i++) for (let j = -Math.ceil(r / step); j * step < r; j++) { const x = cx + (i * c - j * n) * step, y = cy + (i * n + j * c) * step; if (!pointInRing(x, y, ring) || M.rand() < 0.08) continue; const z = lie(x, y); M.cyl(x, y, z - 0.2, z + 0.12 + 0.2 * M.rand(), 0.17, 0.17, 6); }
+    for (let i = -Math.ceil(r / step); i * step < r; i++) for (let j = -Math.ceil((r / step) * 1.2); j * step < r * 1.2; j++) {
+      const u = thin ? i + (j & 1) / 2 : i, v = thin ? j * 0.866 : j, x = cx + (u * c - v * n) * step + (thin ? 0.12 * (M.rand() - 0.5) : 0), y = cy + (u * n + v * c) * step + (thin ? 0.12 * (M.rand() - 0.5) : 0); if (!pointInRing(x, y, ring) || M.rand() < (thin ? 0.14 : 0.08)) continue;
+      const z = lie(x, y); if (thin) M.cyl(x, y, z - 0.1, z + 0.07 + 0.14 * M.rand(), 0.13, 0.12, 6); else M.cyl(x, y, z - 0.2, z + 0.12 + 0.2 * M.rand(), 0.17, 0.17, 6);
+    }
   }
   for (const [ring, , tones, size, n] of BROKEN) for (const [px, py] of scatter(ring, 1 / n, () => M.rand())) { const a = 6.28 * M.rand(), q = size * (0.45 + 1.1 * M.rand() ** 2); boulder(M.use(LAYER.STUCCO, tones[Math.floor(M.rand() * tones.length)], 0.1).at(px, py, Math.cos(a), Math.sin(a), lie(px, py) - 0.05), q, q * 0.72, q * (0.45 + 0.5 * M.rand()), 5); }
   for (const l of BASIN.walls) M.use(LAYER.CONCRETE, '#d3d2d0').sweep(l, [[0.13, 0.1], [0.13, 0.62], [-0.13, 0.62], [-0.13, 0.1]], { caps: true });

@@ -8,23 +8,24 @@ import { LEVEL } from '../data/wing-plan.js';
 import { ccw } from './campus.js';
 import { blank, corner } from './wing-bays.js';
 
+const COPING = 0.72; // width of the white coping round the roof
 const S = LEVEL.storey, DARK = '#687b8e', DARKER = '#5c6d7e', FIN = '#c3cbd2', RIM = '#ccd3d8'; // blue-grey glass, pale uprights and rims
 const Z = LEVEL.floors, END = LEVEL.end, WALL = LEVEL.soffit, SLAB = LEVEL.slab;
 
 /** Straight stretch of dark glass with white uprights, a coping and a sill band. */
-export function pane(F, a, b, z0, z1, { step = 0.95, fin = 0.22, w = 0.06, tint = DARK, seed = 0, base = z0, cap = 0.14, sill = 0.14, t = 0, ends = true } = {}) {
+export function pane(F, a, b, z0, z1, { step = 0.95, fin = 0.22, w = 0.06, tint = DARK, seed = 0, base = z0, cap = 0.14, sill = 0.14, t = 0, ends = true, lip = 0.26 } = {}) {
   if (b - a < 0.05) return;
   F.glass(a, b, z0, z1, t, { room: ROOM.CURTAIN, w: 4.4, sh: S, d: 8, base, tint, seed });
   if (b - a > 0.5) fins(F.M.use(LAYER.PLAIN, FIN), a, b, z0, z1, t, t + fin, { step, w, ends });
-  if (cap) F.M.use(LAYER.PLAIN, TONE.slab).box(a - 0.04, b + 0.04, z1, z1 + cap, t - 0.26, t + fin + 0.03, 0);
+  if (cap) F.M.use(LAYER.PLAIN, TONE.slab).box(a - 0.04, b + 0.04, z1, z1 + cap, t - lip, t + fin + 0.03, 0);
   if (sill) F.M.use(LAYER.PLAIN, RIM).box(a - 0.04, b + 0.04, z0 - sill, z0, t - 0.3, t + fin + 0.03, BACK);
 }
 
 /** Glass box [s0, s1] x [t0, t1] standing out from a wall: `faces` names its glazed sides (g garden, o outer end, m -t, p +t). */
-function glassBox(w, P, [s0, s1, t0, t1], z0, z1, faces, { seed = 0, base = z0, roof = null, step = 0.95 } = {}) {
+function glassBox(w, P, [s0, s1, t0, t1], z0, z1, faces, { seed = 0, base = z0, roof = null, step = 0.95, lip = 0.26 } = {}) {
   for (const f of faces) {
     const F = f === 'g' ? w.across(P, -1, s0, t0, t1) : f === 'o' ? w.across(P, 1, s1, t0, t1) : w.side(P, f === 'p' ? 1 : -1, s0, s1, f === 'p' ? t1 : t0);
-    pane(F, 0, F.len, z0, z1, { seed: seed + f.charCodeAt(0) % 7, base, step });
+    pane(F, 0, F.len, z0, z1, { seed: seed + f.charCodeAt(0) % 7, base, step, lip });
   }
   const ring = w.rect(s0, s1, t0, t1);
   P.M.use(LAYER.PLAIN, '#c9cfd1').cap(ring, [], z0 - 0.13, { up: false });
@@ -49,7 +50,7 @@ export function gardenEnd(C, w, up, low) {
     up.G.use(0, DARK).roomType(roomAttr(ROOM.CURTAIN, 5, S, 8, (k * 5 + w.seed) & 15)).sweep(line, [[0, z0], [0, z1]], { smooth: true, u0: w.seed * 13 });
     M.use(LAYER.PLAIN, FIN);
     for (const p of along(line, 0.92)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.025, 0.025, z0, z1, 0, 0.25, BACK | TOP | BOTTOM);
-    M.use(LAYER.PLAIN, TONE.slab).sweep(line, [[0.27, z1], [0.27, z1 + 0.14], [-0.2, z1 + 0.14], [-0.2, z1]], { caps: true });
+    M.use(LAYER.PLAIN, TONE.slab).sweep(line, [[0.27, z1], [0.27, z1 + 0.14], [k < last ? -0.2 : -COPING, z1 + 0.14], [k < last ? -0.2 : -COPING, z1]], { caps: true });
     M.use(LAYER.PLAIN, RIM).sweep(line, [[-0.3, z0 - 0.14], [0.26, z0 - 0.14], [0.26, z0], [0, z0]], { caps: true });
     if (k === last) M.use(LAYER.PLAIN, '#77848f').sweep(line, [[0.03, z1 - 1.5], [0.03, z1]]); // edge of the roof slab behind the top panes
     // sun shade in front of the upper third: translucent white panels on brackets, falling slightly outwards
@@ -58,7 +59,9 @@ export function gardenEnd(C, w, up, low) {
     M.use(LAYER.PLAIN, '#dfe7ec').sweep(cut, [[2.04, hs - 0.34], [2.09, hs - 0.34], [2.09, hs - 0.17], [2.04, hs - 0.17]]).lit(from);
     for (const p of along(cut, 1.84)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#a9b5bd').quad([-0.03, hs - 0.02, 0.05], [0.03, hs - 0.02, 0.05], [0.03, hs - 0.3, 2.04], [-0.03, hs - 0.3, 2.04]).box(-0.022, 0.022, hs + 0.055, hs + 0.085, 0.42, 0.5, BACK | BOTTOM).quad([-0.02, hs - 0.18, 2.06], [0.02, hs - 0.18, 2.06], [0.02, hs + 0.08, 0.42], [-0.02, hs + 0.08, 0.42]);
     // the storey's floor over what steps back below it, and the ledge in front of the next one
-    const inner = path(k, 9.5, a, b).reverse(), ring = [...line, ...inner];
+    // (beside the hub the gap between the two pairs of boxes stays open down to the ground)
+    const hs0 = hub?.side, hg = hub?.gap[2], deep = (t) => w.pt(w.frontAt(k, hs0 < 0 ? a : b) + 6.5, t);
+    const inner = !hub ? path(k, 9.5, a, b).reverse() : hs0 < 0 ? [...path(k, 9.5, hg, b).reverse(), deep(hg), deep(a)] : [deep(b), deep(hg), ...path(k, 9.5, a, hg).reverse()], ring = [...line, ...inner];
     M.use(LAYER.PLAIN, '#c9cfd1').cap(ring, [], z0 - 0.135, { up: false });
     if (k < last) {
       M.use(LAYER.SCREED, TONE.deck).cap(ring, [], z1 + 0.02);
@@ -73,16 +76,16 @@ export function gardenEnd(C, w, up, low) {
       if (hub && hub.side === sg) {
         const g = hub.gap[2], hang = k % 2 ? 1.35 : 0, odd = front.odd[sg < 0 ? 0 : 1];
         if (hang) { // box hanging over the storey below: the part beyond that storey reaches lower
-          glassBox(w, up, box(f + 0.02, f + 6.5, T, g), z0 - hang, z1, `${o}o`, { seed: k * 3, base: z, roof: k < last ? z1 : w.roof + 0.01 });
+          glassBox(w, up, box(f + 0.02, f + 6.5, T, g), z0 - hang, z1, `${o}o`, { seed: k * 3, base: z, roof: k < last ? z1 : w.roof + 0.01, lip: k < last ? 0.26 : COPING });
           const e = w.across(up, -1, f, Math.min(T, odd), Math.max(T, odd)); pane(e, 0, e.len, z0 - hang, z0, { cap: 0, base: z, seed: k, step: 1.02 });
-          glassBox(w, up, box(hub.rear[0], hub.rear[1], hub.rear[2], g), z0 - hang, z1, `g${o}o`, { seed: k * 3 + 1, base: z, roof: k < last ? z1 : w.roof + 0.01 });
+          glassBox(w, up, box(hub.rear[0], hub.rear[1], hub.rear[2], g), z0 - hang, z1, `g${o}o`, { seed: k * 3 + 1, base: z, roof: k < last ? z1 : w.roof + 0.01, lip: k < last ? 0.26 : COPING });
           if (k < last) for (const r of [box(f, f + 6.5, T, g), box(hub.rear[0], hub.rear[1], hub.rear[2], g)]) roofRail(w, up, r, z1 + 0.14, sg);
         } else glassBox(w, up, box(f + 0.02, f + 6.5, T, g), z0, z1, `${o}o`, { seed: k * 3 });
       } else {
         const B = w.bar[sg], n = T - 0.7 * sg, e = T + 2.9 * sg, x = f + 4.7, y = f + 6.2, q = f + 9.3, hang = 1.2, F = (s0, s1, t) => w.side(up, sg, s0, s1, t);
         pane(F(f, x, T), 0, 4.7, z0, z1, { seed: k + 2, base: z });
         pane(F(x, y, n), 0, 1.5, z0, z1, { seed: k + 4, base: z });
-        glassBox(w, up, box(y, q, e, Math.abs(n) < Math.abs(B) ? n : B), z0 - hang, z1, `g${o}o`, { seed: k * 3 + 2, base: z, roof: k < last ? z1 : w.roof + 0.01 });
+        glassBox(w, up, box(y, q, e, Math.abs(n) < Math.abs(B) ? n : B), z0 - hang, z1, `g${o}o`, { seed: k * 3 + 2, base: z, roof: k < last ? z1 : w.roof + 0.01, lip: k < last ? 0.26 : COPING });
         if (k < last) roofRail(w, up, box(y, q, e, n), z1 + 0.14, sg);
         const L = (w.link[0] === sg ? w.link : w.link2)[1] + 0.6;
         if (L > q) pane(F(q, L, B), 0, L - q, z0 - 0.14, z1 + 0.14, { seed: k + 6, base: z, cap: 0, sill: 0, step: 1.5 });
@@ -90,7 +93,15 @@ export function gardenEnd(C, w, up, low) {
       }
     }
   });
-  railing(up, path(last, 1.2, front.even[0] + 1, front.even[1] - 1), w.roof, { glass: false, post: 2.2, height: 1.35 });
+  { // rail on the roof, a good metre behind the edge; beside the hub it follows the boxes and the gap
+    const d = 1.4, [e0, e1] = front.even, rail = path(last, d, e0 + d, e1 - d);
+    if (hub) {
+      const sg = hub.side, g = hub.gap[2] - sg * d, r = hub.rear, f = w.frontAt(last, sg < 0 ? e0 : e1) + 6.5 - d, t = (sg < 0 ? e0 : e1) - sg * d, u = r[2] - sg * d, side = w.sideOf(sg), end = side.pre ? side.pre[2] : side.t;
+      const round = [[f, t], [f, g], [r[0] + d, g], [r[0] + d, u], [r[1] - d, u], [r[1] - d, end - sg]].map(([s, q]) => w.pt(s, q));
+      if (sg < 0) rail.unshift(...round.reverse()); else rail.push(...round);
+    }
+    railing(up, rail, w.roof, { glass: false, post: 2.2, height: 1.2 });
+  }
 
   // ---- white slab under the boxes: planted trough along its edge
   const [a, b] = front.odd, L0 = front.ledge - front.s[0], edge = (d, p = a - 0.35, q = b + 0.35) => path(0, L0 + d, p, q);
@@ -143,7 +154,7 @@ export function hubSide(C, w, up, low) {
     fins(f.M.use(LAYER.PLAIN, '#a3aeb6'), 0, f.len, z0, z1, 0, 0.12, { step: 1.5, w: 0.05, ends: true });
   }
   for (const z of [5.3, ...Z]) (z < WALL ? D : T).M.use(LAYER.PLAIN, '#8d979c').box(0, (z < WALL ? D : T).len, z - 0.04, z + 0.04, 0, 0.06, BACK);
-  T.M.use(LAYER.PLAIN, TONE.slab).box(0, T.len, END - 0.14, END, -0.3, 0.25, 0);
+  for (const [x, y] of [[hub.gap[0] - COPING, hub.gap[1] + COPING], [hub.rear[1] - COPING, p0 + 0.3]]) T.M.use(LAYER.PLAIN, TONE.slab).box(...(sg > 0 ? [x - s0, y - s0] : [p0 + 0.3 - y, p0 + 0.3 - x]), END - 0.14, END, -COPING, 0.25, 0); // coping only where nothing is built in front
   if (hub.blades) { // shades along the outer side of the rear box
     const [a, b, t0, t1] = hub.blades;
     for (const z of [14.6, 19.6, 24.6, 29.6]) up.M.use(LAYER.PLAIN, '#e9eef1').at(...w.pt(0, 0), w.ux, w.uy, 0).box(a, b, z, z + 0.09, Math.min(t0, t1), Math.max(t0, t1), 0);
