@@ -45,6 +45,7 @@ export function buildGarden(C) {
   M.use(LAYER.STONE, '#7d8079').sweep(ring, [[0, 0.08], [0, WL - 0.3]], { closed: true });
   C.addBlocker(ring, 0, C.walkBlockers, [], { top: 0.5 });
   C.channel = ring;
+  for (const [from, to] of [[[-44.5, -51.4], [-6.3, 10.8]], [[-15.9, 13.8], [-54, -45]]]) C.shine.line(shift(pick(ring, from, to), -0.05).map(([x, y]) => [x, y, -0.16]), () => [0, 0, 1], 0.09, '#ffc872', 1.7); // under the hub a golden line follows both banks
 
   // broad coping of the pool and of the basin, frames level with the water
   for (const l of PLAN.COPINGS) M.use(LAYER.CONCRETE, '#d9d8d2').sweep(l, [[0.95, -0.05], [0.95, 0.085], [0, 0.085]], {});

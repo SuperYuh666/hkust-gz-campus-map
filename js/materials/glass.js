@@ -25,6 +25,7 @@ export const roomAttr = (kind, w = 5, h = 4.2, d = 7, seed = 0) => [
   Math.round(Math.min(25.5, w) * 10), Math.round(Math.min(12.75, h) * 20), Math.round(Math.min(25.5, d) * 10), kind + 16 * (seed & 15)];
 
 const DECL = /* glsl */`
+#define LIBRARY_LIGHT vec3(0.66, 0.56, 0.40) // reading lamps between the shelves, dimmer and yellower than an office
 uniform float uNight;
 uniform vec3 uHighlight;
 uniform sampler2D uNoise;
@@ -106,12 +107,16 @@ void room(vec2 uvm, vec4 rp, vec3 rd, out vec3 alb, out vec3 emi, out float day)
   }
   emi += alb * lamp * (kind == ${ROOM.LIBRARY} || kind == ${ROOM.LOBBY} ? 1.15 : 0.85) * (0.6 + 0.6 * h3) * glow;
   emi *= on;
+  if (kind == ${ROOM.LIBRARY}) emi *= LIBRARY_LIGHT;
   // roller blinds in the offices, curtains in the residences
   if (kind == ${ROOM.OFFICE}) {
     float bw = W / max(1.0, floor(W / 1.6 + 0.5)); vec2 p = f + rd.xy * (0.12 * inv.z);
     float hb = gh(vec2(floor(p.x / bw) + id.x * 9.0, id.y + 3.0) + seed);
     float drop = hb > 0.62 ? (hb - 0.62) * 2.3 : 0.0;
     if (p.y > (H - slab) - drop * (H - slab - 0.9)) { alb = vec3(0.70, 0.71, 0.70); day = 0.95; emi = lamp * on * 0.30; }
+  } else if (kind == ${ROOM.LIBRARY}) { // orange blinds in some rooms
+    vec2 p = f + rd.xy * (0.10 * inv.z);
+    if (h2 > 0.62 && gh(vec2(floor(p.x / 1.2) + id.x * 9.0, id.y + 5.0) + seed) > 0.45) { alb = vec3(0.62, 0.24, 0.06); day = 0.7; emi = alb * lamp * on * vec3(1.1, 0.9, 0.7); }
   } else if (kind == ${ROOM.DORM}) {
     vec2 p = f + rd.xy * (0.10 * inv.z);
     float open = h3 > 0.8 ? 0.0 : 0.22 + 0.5 * h2;
@@ -150,7 +155,7 @@ const ROOMS = /* glsl */`
     // far away, single rooms are smaller than a pixel: fade to their mean
     vec2 fw = fwidth(vMuv) / vec2(vRoom.x * 0.1, vRoom.y * 0.05);
     float far = smoothstep(0.30, 1.1, max(fw.x, fw.y));
-    rAlb = mix(rAlb, vec3(0.42, 0.42, 0.41), far); rEmi = mix(rEmi, vec3(0.34, 0.29, 0.22), far); rDay = mix(rDay, 0.36, far);
+    rAlb = mix(rAlb, vec3(0.42, 0.42, 0.41), far); rEmi = mix(rEmi, vec3(0.34, 0.29, 0.22) * (int(mod(vRoom.w, 16.0) + 0.5) == ${ROOM.LIBRARY} ? LIBRARY_LIGHT : vec3(1.0)), far); rDay = mix(rDay, 0.36, far);
     float gF = GLASS_F0 * 0.7 + (1.0 - GLASS_F0 * 0.7) * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 5.0);
     vec3 inside = rAlb * irradiance * RECIPROCAL_PI * (0.10 + 0.62 * rDay) + rEmi * mix(vec3(0.05), vec3(1.76, 1.62, 1.36), uNight);
     // coated glass is never clear: a thin blue-grey veil scatters some of the light that falls on it
@@ -182,18 +187,19 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0
 }
 
 /** Layer bytes of see-through metalwork drawn on single sheets by the clear glass material: rows of bars (see BARS_GLSL). */
-export const OPEN = { BARS: 240, GRATE: 241, MESH: 242, RODS: 243 };
+export const OPEN = { BARS: 240, GRATE: 241, MESH: 242, RODS: 243, SLATS: 244 };
 
 // Bars far thinner than a pixel, without a triangle for any of them: a sheet through the middle of the railing asks how much of the
 // pixel its bars hide. Seen at a slant a flat bar shows its broad side, so it covers width + depth × slope; that stripe pattern is
 // integrated over the pixel exactly, which keeps it calm at every distance. Each kind has a row across u and one across v:
 // period, width and depth of the bars in metres.
 const BARS_GLSL = /* glsl */`
-const vec3 ROW[8] = vec3[8](
+const vec3 ROW[10] = vec3[10](
   vec3(0.11, 0.012, 0.05), vec3(0.0),                    // balustrade of upright flat bars
   vec3(0.10, 0.008, 0.012), vec3(0.05, 0.005, 0.03),     // grating
   vec3(0.06, 0.004, 0.004), vec3(0.06, 0.004, 0.004),    // wire mesh
-  vec3(0.12, 0.018, 0.018), vec3(0.0));                  // round rods
+  vec3(0.12, 0.018, 0.018), vec3(0.0),                   // round rods
+  vec3(0.0), vec3(0.14, 0.02, 0.07));                    // level slats
 float rowOf(float x, float w, vec3 b, float slope) {
   if (b.x == 0.0) return 0.0;
   float L = min((b.y + b.z * slope) / b.x, 1.0);
@@ -210,7 +216,7 @@ const BARS = /* glsl */`
     float bN = max(dot(bV, normal), 0.02), sU = dot(bV, bU) / bN, sW = dot(bV, bW) / bN;
     float cU = rowOf(vMuv.x, length(bD.xz), ROW[bK], abs(sU)), cW = rowOf(vMuv.y, length(bD.yw), ROW[bK + 1], abs(sW));
     diffuseColor = vec4(vTint, 1.0 - (1.0 - cU) * (1.0 - cW));
-    vec3 side = (cU >= cW ? bU * ROW[bK].z * sU / ROW[bK].y : bW * ROW[bK + 1].z * sW / max(ROW[bK + 1].y, 1e-4));
+    vec3 side = (cU >= cW ? bU * ROW[bK].z * sU / max(ROW[bK].y, 1e-4) : bW * ROW[bK + 1].z * sW / max(ROW[bK + 1].y, 1e-4));
     normal = normalize(normal + side); roughnessFactor = 0.5; // between the front edge and the broad side, as much as one sees of each
   }
 `;

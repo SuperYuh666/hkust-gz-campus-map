@@ -11,6 +11,7 @@ import { Mesher } from '../build/mesher.js';
 import { thinOut } from '../build/divide.js';
 import { surfaceMaterial } from '../materials/surfaces.js';
 import { glassMaterial, clearMaterial } from '../materials/glass.js';
+import { Shine, shineMaterial } from '../materials/shine.js';
 import { SpatialGrid, bbox, pointInRing, ringArea } from '../geo-utils.js';
 import { SHARED } from '../render/chunks.js';
 import { Lettering } from '../build/letters.js';
@@ -78,6 +79,9 @@ export class Campus {
   }
 
 
+  /** Writer for the light that lamps throw on walls and floors after dark. */
+  get shine() { return (this._shine ||= new Shine({ cap: 4096 })); }
+
   /** Turn the writers of a part into meshes and add them to the scene. */
   flush(p) {
     const mats = (this.mats ||= { surface: surfaceMaterial(), glass: glassMaterial(), clear: clearMaterial() }); // one set for the whole campus
@@ -98,6 +102,11 @@ export class Campus {
   flushAll() {
     for (const p of this.parts.values()) if (p.M) this.flush(p);
     this.lettering?.build();
+    if (this._shine) {
+      const m = this._shine.mesh(shineMaterial(), { cast: false, receive: false, name: 'shine' });
+      m.visible = false; this._shine = null; this.groups.buildings.add(m);
+      this.nightHooks.push((windows, lamps) => { m.visible = lamps > 0.01; });
+    }
   }
 
   /**

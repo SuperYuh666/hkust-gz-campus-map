@@ -91,6 +91,7 @@ function ribbon(C, P, key) {
     for (let i = 0; i <= m; i++) { const s = s0 + ((s1 - s0) * i) / m; M.use(LAYER.POWDER, '#8f5d4b').quad(V(on(s - 0.07, FACE + 0.03, h0)), V(on(s + 0.07, FACE + 0.03, h0)), V(on(s + 0.07, FACE + 0.03, h1)), V(on(s - 0.07, FACE + 0.03, h1))); }
   }
   // raised signs in the tone of the wall: they begin at the given point
+  C.shine.wash(line(FACE + 0.05, (i) => (i < C1 ? FOOT : 3.6), C0, C2), line(FACE + 0.05, (i) => TOPS[i] - 0.16, C0, C2), '#ffab45', 0.6);
   const sign = (text, x, y, h, size) => { const s = place(W, [x, y]), l = []; for (let d = 0; d <= 16; d += 1) { const p = on(s + d, FACE, h); l.push([p[0], p[1]]); } C.lettering.path(text, l, { h, size, start: 0, key, lift: 0.1, depth: 0.2, color: '#7b6156', gap: 0.1 }); };
   sign('体育馆', 323.6, -210.3, 9.0, 2.1); sign('SPORTS HALL', 323.8, -210.3, 6.75, 1.22); sign('体育馆', 306.9, -280.1, 9.95, 2.1); sign('SPORTS HALL', 306.9, -280.1, 7.95, 1.22);
 }
@@ -121,6 +122,10 @@ function canopy(C, P) {
   }
   for (const i of [C0, C2]) { const a = wall(FACE, 0)(i), b = wall(RECESS, 0)(i); for (const q of [[a, b], [b, a]]) M.use(LAYER.POWDER, '#7c5a4d').sweep(q.map(([x, y]) => [x, y]), [[0, -0.1], [0, FOOT]]); }
   for (const p of along(line(1.6, 0, C0 + 2, C1 - 2).map(([x, y]) => [x, y]), 9)) C.lampSpots.push({ x: p[0], y: p[1], h: 2.6, r: 7, color: '#ffe6c4', power: 0.8 });
+  // lamps in the gap behind the canopy, a broken line; light falls out between the columns
+  const L = C.shine, row = (f, e, i0 = C0, i1 = C1) => { const o = []; for (let i = i0; i <= i1; i++) { const [x, y, h] = f(i); o.push([x, y, h + e]); } return o; };
+  for (const [x, y, ux, uy, , h] of along(row(part(0.17), 0.05, C0 + 1, C1 - 1), 1.15)) L.line([[x - ux * 0.42, y - uy * 0.42, h], [x + ux * 0.42, y + uy * 0.42, h]], () => [uy, -ux, 0], 0.09, '#fff6e6', 2.2);
+  L.bars(row(wall(RECESS + 0.1, 0), 0.07), row((i) => out(i, d(i) + 3.2, FOOT), 0.07 - FOOT), 2.4, '#ffe2a6', 0.5).pane(row(wall(RECESS + 0.2, deep), -0.01), row(rim(low), -0.012), '#ffe9c2', 0.42, 0.1);
 }
 
 // ------------------------------------------------------------------ planted roof
@@ -160,16 +165,31 @@ function paths(C, P) {
 
 // ------------------------------------------------------------------ vents and the open stair
 function vents(C, P) {
-  const M = P.M;
-  for (const [x, y] of G.GYM_VENTS) {
-    const z = gymRoof(x, y), ring = (r, h) => ellipse(x, y, r, r, 0, 36).map(([a, b]) => [a, b, h]);
-    M.use(LAYER.STUCCO, '#59636a').cyl(x, y, z - 0.4, z + 0.95, 2.14, 2.06, 36).use(LAYER.POWDER, '#7b858b').cyl(x, y, z + 0.95, z + 1.05, 2.02, 2, 36);
-    M.use(LAYER.LOUVER, '#525c63').cyl(x, y, z + 1.05, z + 2.95, 1.92, 1.6, 36);
-    for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); M.use(LAYER.POWDER, '#79838a').at(0, 0, 1, 0, 0); M.tube([[x + c * 1.95, y + s * 1.95, z + 1], [x + c * 1.64, y + s * 1.64, z + 2.98]], 0.045, 5); }
-    M.use(LAYER.POWDER, '#a3abb0').sweep(ring(1.6, z + 2.9), [[0.1, 0], [0.1, 0.24], [-0.16, 0.24], [-0.16, 0.12]], { closed: true, smooth: true }).use(LAYER.POWDER, '#c6ccd0').cap(ellipse(x, y, 1.46, 1.46, 0, 32), [], z + 3.03);
-    for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI + 0.3; M.use(LAYER.POWDER, '#8b949a').at(x, y, Math.cos(a), Math.sin(a), 0).box(-1.45, 1.45, z + 3.02, z + 3.08, -0.035, 0.035, BOTTOM); }
-    M.cyl(x, y, z + 3.02, z + 3.12, 0.22, 0.2, 12);
-  }
+  const M = P.M, L = C.shine, SLIM = '#2f3b42';
+  G.GYM_VENTS.forEach(([x, y], q) => {
+    const z = gymRoof(x, y), ring = (r, h, n = 36) => ellipse(x, y, r, r, 0, n).map(([a, b]) => [a, b, z + h]), loop = (r, h) => { const o = ring(r, h); return [...o, o[0]]; }, up = () => [0, 0, 1];
+    if (q < 3) { // air outlets: a cone of dark slats, a gap with light in it under the lid
+      M.use(LAYER.STUCCO, '#8b9396').cyl(x, y, z - 0.4, z + 0.14, 2.2, 2.16, 36).use(LAYER.RIB, '#454f57').cyl(x, y, z + 0.14, z + 2.62, 2.06, 1.64, 36).use(LAYER.POWDER, '#272e33').cyl(x, y, z + 2.62, z + 2.92, 1.5, 1.5, 36);
+      for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2, c = Math.cos(a), d = Math.sin(a); M.use(LAYER.POWDER, '#586169').tube([[x + c * 2.08, y + d * 2.08, z + 0.14], [x + c * 1.66, y + d * 1.66, z + 2.66]], 0.028, 4); }
+      M.use(LAYER.POWDER, '#b4bcc0').sweep(ring(1.64, 0), [[-0.16, 2.9], [0.02, 2.9], [0.02, 3.02], [-0.06, 3.03]], { closed: true, smooth: true }).cyl(x, y, z + 3.02, z + 3.09, 1.6, 0.05, 36);
+      L.pane(loop(1.68, 2.64), loop(1.84, 1.7), '#fbf3bd', 0.5, 0).pane(loop(1.52, 2.9), loop(1.52, 2.62), '#fffad8', 1.6, 0.6);
+      return;
+    }
+    // roof lights of the hall below: a plinth, a cone of glass, a lantern of slats under a flat lid
+    const N = 16, at = (k, r, h) => { const a = ((k + 0.5) / N) * Math.PI * 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z + h]; };
+    M.use(LAYER.STUCCO, '#666c70').cyl(x, y, z - 0.4, z + 0.84, 2.14, 2.03, 40).use(LAYER.POUR, '#9ea2a3').sweep(ring(2.03, 0, 40), [[0, 0.8], [0.02, 0.8], [0.02, 0.86], [-0.5, 0.88]], { closed: true, smooth: true });
+    M.use(LAYER.EPOXY, '#4d7f94').cap(ring(1.52, 0).map(([a, b]) => [a, b]), [], z + 0.87); // the blue floor of the courts shines up
+    M.use(LAYER.LOUVER, '#93988e').cyl(x, y, z + 2.26, z + 2.96, 1.24, 1.2, 36);
+    P.T.use(118, '#4f616b');
+    for (let k = 0; k < N; k++) P.T.at(0, 0, 1, 0, 0).quad(...[at(k, 1.54, 0.9), at(k + 1, 1.54, 0.9), at(k + 1, 1.41, 2.24), at(k, 1.41, 2.24)].map(V)).quad(...[at(k, 1.4, 2.3), at(k + 1, 1.4, 2.3), at(k + 1, 1.34, 2.95), at(k, 1.34, 2.95)].map(V));
+    for (let k = 0; k < N; k++) M.use(LAYER.POWDER, SLIM).tube([at(k, 1.56, 0.86), at(k, 1.43, 2.26)], 0.038, 4).use(LAYER.POWDER, '#6d7776').tube([at(k, 1.42, 2.28), at(k, 1.35, 2.96)], 0.022, 4);
+    const hoop = (r, h0, h1, tint) => M.use(LAYER.POWDER, tint).sweep(ring(r, 0, N * 2), [[-0.1, h0], [0.03, h0], [0.03, h1], [-0.1, h1]], { closed: true, smooth: true });
+    hoop(1.55, 0.86, 0.95, SLIM); hoop(1.43, 2.2, 2.31, SLIM); hoop(1.37, 2.94, 3.01, '#9aa2a6');
+    for (let k = 0; k < N; k += 2) M.use(LAYER.POWDER, '#b7bfc2').tube([at(k, 1.44, 2.2), at(k, 1.52, 2.36)], 0.03, 4); // brackets
+    M.use(LAYER.POWDER, '#b9c0c4').cyl(x, y, z + 3.01, z + 3.09, 1.39, 0.04, 36);
+    L.pane(loop(1.25, 2.94), loop(1.27, 2.28), '#fbf6c4', 0.62, 0.42).line(loop(1.36, 2.9), up, 0.05, '#fffbe2', 1.8);
+    const c = ring(1.5, 0.89), f = [...c, c[0]]; L.pane(f, f.map(() => [x, y, z + 0.89]), '#b4e6f2', 0.85).pane(loop(1.5, 0.95), loop(1.39, 2.2), '#6d97a3', 0.12, 0.5);
+  });
   const [x, y, a, b, r, top] = G.GYM_STAIR, e = ellipse(x, y, a, b, r, 48), i = ellipse(x, y, a - 0.7, b - 0.7, r, 48), z = gymRoof(x, y);
   M.use(LAYER.POWDER, '#6b747a').sweep(e, [[0, z - 0.5], [0, top - 0.16]], { closed: true, smooth: true }).use(LAYER.POWDER, '#a4acb1').sweep(e, [[0, top - 0.16], [0.05, top - 0.16], [0.05, top], [-0.72, top], [-0.72, top - 0.2]], { closed: true, smooth: true });
   M.use(LAYER.POWDER, '#828b90').sweep(i, [[0, top - 0.2], [0, z]], { closed: true, smooth: true }).use(LAYER.SCREED, '#a7abab').cap(i, [], z + 0.1);
@@ -181,6 +201,10 @@ function vents(C, P) {
 // ------------------------------------------------------------------ oval hall
 function hall(C, P) {
   const M = P.M, { x, y, a, b, rot, foot, eaves, ridge, gutter, ends } = G.GYM_HALL, K = 160, oval = (d, k = K) => ellipse(x, y, a + d, b + d, rot, k), E = oval(0), R = oval(-gutter), dir = rot * D2R, [r1, r2] = ends;
+  for (const [x0, y0, x1, y1, h0, , kind] of G.GYM_OPENINGS) if (kind === 'door') { // a spot beside every door
+    const l = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / l, uy = (y1 - y0) / l, k = (x0 - x) * uy - (y0 - y) * ux > 0 ? 1 : -1;
+    C.shine.cone([x0 - ux * 0.75 + uy * k * 0.09, y0 - uy * 0.75 - ux * k * 0.09, h0 - 0.05], [ux, uy], 1.7, 2.7, '#ffe08a', 0.9);
+  }
   const angle = (px, py) => { const u = (px - x) * Math.cos(dir) + (py - y) * Math.sin(dir), v = -(px - x) * Math.sin(dir) + (py - y) * Math.cos(dir); return Math.atan2(v / b, u / a) / D2R; };
   const piece = (d, a0, a1) => ellipse(x, y, a + d, b + d, rot, Math.max(2, Math.round((a1 - a0) / 2.4)), a0, a1);
   // wall of grey panels with one joint half way up, rim, sunk gutter

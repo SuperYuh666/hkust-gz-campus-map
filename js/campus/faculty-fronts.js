@@ -4,10 +4,10 @@
 // (FRONTS in data/faculty-plan.js), elsewhere they are typical.
 import { LAYER, ROOM, FRONT, BACK, TOP, BOTTOM, LEFT, RIGHT } from '../build/facade.js';
 
-export const WHITE = '#e9ebec', OLIVE = '#93958e', LEDGE = '#aeafa6', RUST = '#836361', INK = '#3a4045', BEIGE = '#bab6af', BAND = '#d9d0c4';
-const GROOVE = '#8b9093', SLATE = '#54606b', CLAD = '#7d7c81', SPANDREL = '#8f8a8c', BEAM = '#99a0a5', SHELL = '#5a595b', LIGHT = '#9ca1a3', RAIL = '#8f9698', DEEP = '#2c3034';
+export const WHITE = '#eceeed', OLIVE = '#979489', LEDGE = '#b5b2a7', RUST = '#80574c', INK = '#3a4045', BEIGE = '#c4bcb0', BAND = '#dcd4c8';
+const SLATE = '#54606b', CLAD = '#7b7876', SPANDREL = '#8e8d8e', PALE = '#a5a19b', BEAM = '#adb1b2', SHELL = '#5a595b', LIGHT = '#aaa396', RAIL = '#8f9698', DEEP = '#2c3034';
 export const hash = (a, b = 0, c = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return s - Math.floor(s); };
-const G = 0.1, W = 0.34, D = 0.62; // half the groove between two frames, width and depth of a frame
+const G = 0.008, W = 0.45, D = 0.62; // half the joint between two frames (together they read as one white band 0.9 m wide), width and depth of a frame
 
 /**
  * Strips along a wall of length L: [kind, from, to]. spec: 'r2.4 w1.1 o6.3 …', letters and widths in metres; a last one
@@ -34,17 +34,21 @@ function recess(F, a, b, z0, z1, t, seed, room = ROOM.DORM) {
 const PANEL = { r: [LAYER.POWDER, RUST, -0.24], k: [LAYER.POWDER, SLATE, -0.24], c: [LAYER.POWDER, CLAD, -0.3], l: [LAYER.POWDER, CLAD, -0.3], f: [LAYER.SPRAY, LIGHT, 0.08], q: [LAYER.SPRAY, '#8f9b9f', 0] };
 
 /** One strip between two heights; sh: storey height, open: it stands free above the roof terrace, low: it is part of the ground floor. */
-export function strip(F, kind, a, b, z0, z1, { sh, open = false, low = false, seed = 0 }) {
+export function strip(F, kind, a, b, z0, z1, { sh, open = false, low = false, seed = 0, plain }) {
   const M = F.M, n = Math.max(1, Math.round((z1 - z0) / sh)), q = PANEL[kind];
   if (q) {
     if (open && kind === 'l') return;
     M.use(q[0], q[1], kind === 'r' ? 0.08 : 0.03).box(a, b, z0, open ? z1 - 0.44 : z1, kind === 'f' ? -0.5 : -0.56, q[2], (open ? 0 : BACK) | TOP | BOTTOM);
     if (kind === 'l') for (let i = 0; i < n; i++) { const z = z0 + i * sh, m = (a + b) / 2; M.use(LAYER.POWDER, '#a2a6a8').box(m - 0.24, m + 0.24, z + 0.75, z + 2.65, -0.3, -0.2, BACK); F.glass(m - 0.18, m + 0.18, z + 0.85, z + 2.55, -0.19, { room: ROOM.STAIR, w: 2, sh, base: z0, d: 3, tint: '#5f696e' }); }
-    if (kind === 'c' && !open) { M.use(LAYER.POWDER, '#8d8d92'); const k = Math.round((b - a) / 1.75); for (let i = 1; i < k; i++) M.rect(a + ((b - a) * i) / k - 0.02, a + ((b - a) * i) / k + 0.02, z0, z1, -0.295); }
+    if (kind === 'c' && !open) { M.use(LAYER.POWDER, '#9b9fa1'); const k = Math.round((b - a) / 1.75); for (let i = 1; i < k; i++) M.rect(a + ((b - a) * i) / k - 0.03, a + ((b - a) * i) / k + 0.03, z0, z1, -0.295); }
     return;
   }
   if (open) return;
-  if (kind === 'w') windows(F, a, b, z0, z1, n, sh, seed, low ? [0.55, 2.55] : [1.1, 2.65]);
+  if (kind === 'w') {
+    const top = Math.max(z0, Math.min(plain ?? z1, z1)), tone = plain ? PALE : SPANDREL;
+    if (top < z1 - 0.1) M.use(LAYER.SPRAY, tone, 0.04).box(a, b, top, z1, -0.54, -0.36, BACK | LEFT | RIGHT | TOP); // the wall goes on above the last windows
+    if (top > z0 + 0.5) windows(F, a, b, z0, top, Math.max(1, Math.round((top - z0) / sh)), sh, seed, low ? [0.55, 2.55] : [1.1, 2.65], tone);
+  }
   else if (kind === 'o' && low) { // recess under the balconies
     F.glass(a, b, z0, z1, -2.4, { room: ROOM.LOBBY, w: 3, sh, base: z0, d: 5, tint: '#59636a' });
     M.use(LAYER.SPRAY, SHELL).box(a, a + 0.12, z0, z1, -2.4, -0.3, BACK | TOP | BOTTOM).box(b - 0.12, b, z0, z1, -2.4, -0.3, BACK | TOP | BOTTOM).use(LAYER.POWDER, INK);
@@ -57,15 +61,15 @@ export function strip(F, kind, a, b, z0, z1, { sh, open = false, low = false, se
 }
 
 /** Small windows, one above the other between grey spandrels with a light sill: glass on one side, a pale vented panel on the other. */
-function windows(F, a, b, z0, z1, n, sh, seed, [sill, head]) {
+function windows(F, a, b, z0, z1, n, sh, seed, [sill, head], tone) {
   const M = F.M, k = Math.max(1, Math.round((b - a) / 1.7)), u = (b - a) / k;
   F.glass(a, b, z0, z1, -0.54, { room: ROOM.DORM, w: u, sh, base: z0, d: 4.6, tint: '#727c81', seed: Math.floor(seed * 50) });
   for (let i = 0; i <= n; i++) {
     const h0 = i ? z0 + (i - 1) * sh + head : z0, h1 = i < n ? z0 + i * sh + sill : z1; if (h1 < h0 + 0.05) continue;
-    M.use(LAYER.SPRAY, SPANDREL, 0.04).box(a, b, h0, h1, -0.54, -0.36, BACK | LEFT | RIGHT);
-    if (i < n) M.use(LAYER.SPRAY, '#a39d9e').box(a, b, h1 - 0.3, h1 + 0.03, -0.54, -0.33, BACK | LEFT | RIGHT);
+    M.use(LAYER.SPRAY, tone, 0.04).box(a, b, h0, h1, -0.54, -0.36, BACK | LEFT | RIGHT);
+    if (i < n) M.use(LAYER.SPRAY, '#a4a3a3').box(a, b, h1 - 0.3, h1 + 0.03, -0.54, -0.33, BACK | LEFT | RIGHT);
   }
-  if (k > 1) for (let i = 1; i < k; i++) M.use(LAYER.SPRAY, SPANDREL, 0.04).box(a + i * u - 0.18, a + i * u + 0.18, z0, z1, -0.54, -0.37, BACK | TOP | BOTTOM);
+  if (k > 1) for (let i = 1; i < k; i++) M.use(LAYER.SPRAY, tone, 0.04).box(a + i * u - 0.18, a + i * u + 0.18, z0, z1, -0.54, -0.37, BACK | TOP | BOTTOM);
   for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) {
     const z = z0 + i * sh, s0 = a + j * u + (j ? 0.18 : 0.04), s1 = a + (j + 1) * u - (j < k - 1 ? 0.18 : 0.04), side = hash(seed, j) < 0.5, m = side ? s0 + (s1 - s0) * 0.28 : s1 - (s1 - s0) * 0.28;
     M.use(LAYER.POWDER, '#8f9294').box(side ? s0 : m, side ? m : s1, z + sill, z + head, -0.54, -0.46, BACK | TOP | BOTTOM).use(LAYER.POWDER, INK).box(m - 0.03, m + 0.03, z + sill, z + head, -0.54, -0.44, BACK | TOP | BOTTOM);
@@ -89,15 +93,12 @@ function loggia(F, a, b, z0, z1, sh, seed) {
 /** Top and bottom member of a frame (or of the upper ones, open to the sky, which are deeper) along a stretch of wall. */
 export function rails(F, a, b, z0, z1, open) {
   const M = F.M, back = open ? 0 : BACK, d = open ? 0.95 : D;
-  M.use(LAYER.POWDER, GROOVE).rect(a, b, z0, z0 + G, -0.2).rect(a, b, z1 - G, z1, -0.2);
-  M.use(LAYER.PANEL, WHITE).box(a, b, z0 + G, z0 + G + W, -D, 0, back | LEFT | RIGHT).box(a, b, z1 - G - W, z1 - G, -d, 0, back | LEFT | RIGHT);
+  M.use(LAYER.GRC, WHITE).box(a, b, z0 + G, z0 + G + W, -D, 0, back | LEFT | RIGHT).box(a, b, z1 - G - W, z1 - G, -d, 0, back | LEFT | RIGHT);
 }
 /** Uprights at s: of the frame that ends there (side -1), of the one that begins (1) or of both (0). */
 export function post(F, s, z0, z1, side, open) {
   const M = F.M, back = (open ? 0 : BACK) | TOP | BOTTOM;
-  if (side <= 0) M.use(LAYER.PANEL, WHITE).box(s - G - W, s - (side ? 0 : G), z0 + G, z1 - G, -D, 0, back);
-  if (side >= 0) M.use(LAYER.PANEL, WHITE).box(s + (side ? 0 : G), s + G + W, z0 + G, z1 - G, -D, 0, back);
-  if (!side) M.use(LAYER.POWDER, GROOVE).rect(s - G, s + G, z0, z1, -0.2);
+  M.use(LAYER.GRC, WHITE).box(side > 0 ? s : s - W, side < 0 ? s : s + W, z0 + G, z1 - G, -D, 0, back);
 }
 /** Guard rail of a roof terrace behind the open frames. */
 export function guard(F, a, b, z) {
@@ -106,17 +107,18 @@ export function guard(F, a, b, z) {
 }
 
 /**
- * One storey of an open gallery: light slab edge, dark doors and walls far behind, thin posts. deep: metres to the wall,
- * out: how far the slab stands in front of it, wall: windows in a wall right behind the edge, posts: [place, width] each.
+ * One storey of an open gallery: a light band at the edge of the slab, dark doors and walls far behind, thin posts. deep:
+ * metres to the wall, out: how far the slab stands in front of it, wall: windows in a wall right behind the edge, posts:
+ * [place, width] each.
  */
 export function gallery(F, a, b, z0, z1, { deep = 1.5, out = 0.06, wall = false, edge = LEDGE, tone = OLIVE, posts = [], seed = 0, top = false }) {
   const M = F.M, t = wall ? -0.42 : -deep, L = b - a, n = Math.max(1, Math.round(L / 3.3)), u = L / n;
-  M.use(LAYER.SPRAY, edge).box(a, b, z1 - 0.3, z1 + (top ? 0.12 : 0.04), t, out, BACK);
+  M.use(LAYER.SPRAY, edge).box(a, b, z1 - 0.34, z1 + 0.2, top ? t : -0.16, out, top ? BACK : 0).box(a, b, z1 - 0.3, z1 + 0.04, t, -0.16, BACK | FRONT);
   if (wall) F.glass(a, b, z0, z1 - 0.3, t, { room: ROOM.DORM, w: u, sh: z1 - z0, base: z0, d: 5, tint: '#6f797e', seed: Math.floor(seed * 50) });
   else recess(F, a, b, z0, z1 - 0.3, t, seed);
   for (let i = 0; i < n; i++) {
     const s = a + i * u, h = hash(seed, i), w = u * (wall ? 0.36 : 0.3), q = h < 0.5 ? s : s + u - w;
-    M.use(LAYER.SPRAY, wall ? '#5f5f63' : '#59595c', 0.05).box(q, q + w, z0, z1 - 0.3, t, t + 0.12, BACK | TOP | BOTTOM);
+    M.use(LAYER.SPRAY, wall ? '#7e7c79' : '#66655f', 0.05).box(q, q + w, z0, z1 - 0.3, t, t + 0.12, BACK | TOP | BOTTOM);
     if (wall) M.box(s, s + u, z0, z0 + 0.5, t, t + 0.1, BACK | LEFT | RIGHT | BOTTOM);
     else if (h > 0.72 && i) M.box(s - 0.08, s + 0.08, z0, z1 - 0.3, t, -0.35, BACK | TOP | BOTTOM); // wall between two flats
     M.use(LAYER.POWDER, INK).box(s + u * 0.5 - 0.03, s + u * 0.5 + 0.03, z0, z1 - 0.3, t, t + 0.08, BACK | TOP | BOTTOM);
@@ -130,8 +132,8 @@ export const pier = (F, a, b, z0, z1) => F.M.use(LAYER.SPRAY, OLIVE).box(a, b, z
 /** Thin posts of the crown of the olive blocks, a light beam on them. */
 export function crown(F, a, b, z0, z1, seed) {
   const M = F.M;
-  M.use(LAYER.SPRAY, LEDGE).box(a, b, z1 - 0.55, z1 + 0.05, -0.95, 0.12, 0);
-  for (let s = a + 0.12, i = 0; s < b; s += 1.5 + 2.6 * hash(seed, i++)) M.use(LAYER.SPRAY, OLIVE).box(s - 0.12, s + 0.12, z0, z1 - 0.55, -0.42, -0.08, TOP | BOTTOM);
+  M.use(LAYER.SPRAY, LEDGE).box(a, b, z1 - 0.7, z1 + 0.1, -0.95, 0.12, 0);
+  for (let s = a + 0.5, i = 0; s < b; s += 1.3 + 1.6 * hash(seed, i++)) { const w = s < a + 1 || s > b - 1.4 ? 0.5 : 0.18; M.use(LAYER.SPRAY, OLIVE).box(s - w, Math.min(b, s + w), z0, z1 - 0.7, -0.72, -0.04, TOP | BOTTOM); }
   guard(F, a, b, z0);
 }
 
@@ -152,4 +154,17 @@ export function stack(F, { s: [s0, s1], d, top, base, flip }, row) {
     balustrade(F, Math.min(x(m + 1.05), x(e)), Math.max(x(m + 1.05), x(e)), h, d - 0.2);
   }
   for (const s of [s0 + 0.5, m + 0.5, e]) { M.use(LAYER.SPRAY, BEIGE); box(s - 0.4, s + 0.4, 0, base - 1.1, d - 1.3, d - 0.5, TOP | BOTTOM); }
+}
+
+/** Foot of the stepped block at its lower end: a white band, a balustrade with openings on it, pale piers with dark slots below. */
+export function plinth(F, a, b, top) {
+  const M = F.M, n = Math.max(1, Math.round((b - a) / 1.1)), u = (b - a) / n;
+  M.use(LAYER.GRC, WHITE).box(a, b, top - 1.05, top + 0.05, -0.4, 0.12, BACK).box(a, b, top + 1.05, top + 1.45, -0.2, 0.12, 0);
+  for (let i = 0; i <= n; i++) M.box(Math.max(a, a + i * u - 0.13), Math.min(b, a + i * u + 0.13), top + 0.05, top + 1.05, -0.17, 0.09, TOP | BOTTOM);
+  M.use(LAYER.SPRAY, '#dbd6cc'); for (let i = 0; i < n; i++) M.box(a + i * u, a + (i + 1) * u - 0.38, 0, top - 1.05, -0.5, 0.06, BACK | TOP | BOTTOM);
+  F.glass(a, b, 0.05, top - 1.05, -0.36, { room: ROOM.LOBBY, w: 3.3, sh: 3, base: 0, d: 5, tint: '#5c666a' });
+}
+/** Deep brown box under the balconies over the entrances, a pale lip at its lower edge. */
+export function apron(F, a, b, top, h, skip = BACK) {
+  F.M.use(LAYER.SPRAY, '#877b71').box(a, b, top - h, top - 0.02, -0.25, 0.06, skip).use(LAYER.POWDER, '#b9aca0').box(a, b, top - h - 0.06, top - h, -0.25, 0.09, skip);
 }

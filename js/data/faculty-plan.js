@@ -7,7 +7,10 @@
 // low: walls (first edge) whose ground floor is closed: between these two distances the strips go on to the ground, the rest
 // is concrete; shop: wall with a shop on the ground floor; hollow: floor plan of the decks behind a front that is open from
 // both sides; garden: roof one can walk on inside a low parapet; rail: parapet on a bay; bare: galleries without posts; moss: tint of a planted roof. rooms:
-// plant rooms on the roofs, height of their top and outline. podium: height, outline, tint of its panes where they are
+// plant rooms on the roofs, height of their top and outline. plain: height above which the strips of windows are closed. piers:
+// columns of the ground floor, metres from the start of a wall. glazed, plinth: walls whose ground floor is glass behind slim
+// uprights, or a white band and balustrade over pale piers. apron: walls of a bay with a deep brown box below. porch: end of a
+// block (its wall, depth) that stands open on columns. podium: height, outline, tint of its panes where they are
 // covered from inside. passage: way through the block, posts at its mouth.
 // The ground is drawn level at 0; in the capture it lies about a metre lower here, so the ground floors are higher there.
 export const FACULTY = [
@@ -38,17 +41,17 @@ export const FACULTY = [
   ], stacks: [],
   rooms: [[40.8, [[400.2, 142], [403.1, 147.5], [405.7, 145.9], [407.2, 148.9], [413.9, 145.7], [418.5, 144.4], [417.9, 140.6], [419.5, 140.4], [419.4, 135], [413.3, 135.8], [406.6, 138.4]]], [40.7, [[439.3, 168.3], [441.4, 169.5], [442.4, 167.8], [441.9, 167.5], [443.6, 164.9], [446.3, 166.4], [454.2, 151.8], [449.7, 148.9]]], [37, [[435.5, 135.7], [444.4, 138.2], [440.2, 146.6], [432, 143.2]]]] },
   { key: 'FAC3', base: 3.1, row: 6.2, passage: { h: 9.3, ring: [[286.6, 274.2], [290.4, 273.1], [296.9, 290.4], [291.8, 292]], posts: [[296.4, 287.6], [291, 289.6]] }, blocks: [
-    { id: 'a', top: 4, open: 1, terr: 21.9, ring: [[250.5, 283.2], [264.7, 281.5], [266.6, 294.1], [251.9, 295.8]] },
-    { id: 'b', top: 4, open: 0, terr: 25.5, tower: true, ring: [[264.7, 279.8], [271.5, 279], [278.2, 278], [280.9, 293.6], [273.9, 294.8], [266.8, 295.4]] },
-    { id: 'c', top: 4, open: 1, terr: 21.9, ring: [[278.2, 278], [289.6, 275.3], [293.9, 288.4], [280.7, 292]] },
-    { id: 'd', top: 3, open: 0.5, terr: 18.8, ring: [[289.6, 275.3], [299.8, 270.8], [305.9, 283.1], [293.9, 288.4]] },
-    { id: 'e', h: 24.4, top: 4, open: 0, terr: 22.1, tower: true, ring: [[299.8, 270.8], [311.5, 264.5], [319.3, 278.3], [306.6, 284.6]] },
-    { id: 'f', top: 2, open: 0, terr: 15.7, garden: true, low: { 2: [99, 99] }, ring: [[312.3, 265.9], [324.7, 259.2], [330.7, 269.3], [318.4, 276.7]] },
+    { id: 'a', top: 4, open: 1, terr: 21.9, glazed: 2, ring: [[250.5, 283.2], [264.7, 281.5], [266.6, 294.1], [251.9, 295.8]] },
+    { id: 'b', top: 4, open: 0, terr: 25.5, tower: true, plain: 21.7, piers: { 3: [0.6, 6.1, 9.6, 13.8] }, ring: [[264.7, 279.8], [271.5, 279], [278.2, 278], [280.9, 293.6], [273.9, 294.8], [266.8, 295.4]] },
+    { id: 'c', top: 4, open: 1, terr: 21.9, piers: { 2: [3.5, 8.5] }, ring: [[278.2, 278], [289.6, 275.3], [293.9, 288.4], [280.7, 292]] },
+    { id: 'd', top: 3, open: 0.5, terr: 18.8, piers: { 2: [5, 10.2] }, ring: [[289.6, 275.3], [299.8, 270.8], [305.9, 283.1], [293.9, 288.4]] },
+    { id: 'e', h: 24.4, top: 4, open: 0, terr: 22.1, tower: true, plain: 18.6, piers: { 2: [4.6, 8.3, 13.6] }, ring: [[299.8, 270.8], [311.5, 264.5], [319.3, 278.3], [306.6, 284.6]] },
+    { id: 'f', top: 2, open: 0, terr: 15.7, garden: true, plinth: 2, ring: [[312.3, 265.9], [324.7, 259.2], [330.7, 269.3], [318.4, 276.7]] },
     { id: 'fn', top: 2, terr: 15.9, hang: true, moss: '#4f5230', ring: [[330.7, 269.3], [331.5, 270.7], [325.3, 274.3], [324.5, 273]] },
     { id: 'an', top: 3, terr: 21.7, hang: true, bare: true, ring: [[259.3, 295], [259.4, 296.4], [253.2, 297], [253.1, 295.7]] },
-    { id: 'cl', top: 1, h: 6.2, terr: 6.2, hang: true, bare: true, rail: 1, ring: [[288.3, 289.9], [288.8, 292.7], [281.3, 294.3], [280.7, 292]] },
+    { id: 'cl', top: 1, h: 6.2, terr: 6.2, hang: true, bare: true, rail: 0.2, apron: [0, 1, 2], ring: [[288.3, 289.9], [288.8, 292.7], [281.3, 294.3], [280.7, 292]] },
     { id: 'cn', from: 1, top: 3, terr: 21.7, hang: true, bare: true, ring: [[293.9, 288.4], [294.2, 290.2], [287.5, 291.9], [287.1, 290.2]] },
-    { id: 'dl', top: 1, h: 6.2, terr: 6.2, hang: true, bare: true, rail: 1, ring: [[305.9, 283.1], [307.1, 286.1], [299.9, 289], [299.2, 286]] },
+    { id: 'dl', top: 1, h: 6.2, terr: 6.2, hang: true, bare: true, rail: 0.2, apron: [0, 1, 2], ring: [[305.9, 283.1], [307.1, 286.1], [299.9, 289], [299.2, 286]] },
     { id: 'dn', from: 1, top: 3, h: 18.6, terr: 18.6, hang: true, bare: true, rail: 1, ring: [[299.7, 285.8], [300.3, 287.6], [294.4, 290], [293.9, 288.4]] },
   ], stacks: [], podium: [[4, [[241, 279.8], [262.9, 277.2], [264.9, 280.9], [250.4, 283.2], [251.9, 296.6], [243.1, 296.9]]], [4.4, [[311.5, 264.5], [328.5, 255.2], [334.1, 267.7], [330.7, 269.6], [324.7, 259.2], [312.3, 265.9]], '#a7abad']],
   rooms: [[27.1, [[265.4, 280.2], [277.9, 278.6], [278.9, 285], [275.3, 285.6], [275.5, 286.3], [269.5, 287], [269.4, 286.3], [266, 286.6]]], [27.1, [[270.6, 294.5], [280.3, 293.1], [279.6, 288.6], [270.2, 290]]],
@@ -61,9 +64,9 @@ export const FACULTY = [
     { id: 'W', top: 5, terr: 19.8, ledge: true, ring: [[277, 221.3], [279.8, 219.8], [290.2, 237.6], [287.7, 239]] },
   ], rooms: [[24.5, [[283.4, 213.8], [293.2, 230.6], [296, 228.9], [291.2, 220.8], [292.5, 217.6], [288.4, 210.9]]]] },
   { key: 'FAC5', base: 3.3, row: 3.3, olive: true, blocks: [
-    { id: 'A', top: 5, crown: 25.5, terr: 19.8, ring: [[335.5, 214.9], [347.9, 207.7], [371.3, 248.3], [359.3, 255.2]] },
+    { id: 'A', top: 5, crown: 25.5, terr: 19.8, porch: [2, 4.5], legs: [[369.7, 248.4], [363.7, 251.8], [360, 254]], ring: [[335.5, 214.9], [347.9, 207.7], [371.3, 248.3], [359.3, 255.2]] },
     { id: 'S', from: 1, top: 4, terr: 16.6, garden: true, ring: [[329.7, 204.9], [341, 198.7], [347.9, 207.7], [335.5, 214.9]], legs: [[331.7, 205.3], [340.5, 200.5], [336, 212.4], [345.2, 207.2]] },
-    { id: 'W', top: 5, terr: 19.8, ledge: true, ring: [[332.1, 218.3], [336, 215.8], [354.1, 246.2], [350, 248.4]] },
+    { id: 'W', top: 5, terr: 19.8, ledge: true, ring: [[332.1, 218.3], [336, 215.8], [353.4, 245], [349.3, 247.2]] },
     { id: 'E', top: 5, terr: 19.8, ledge: true, ring: [[351.4, 213.8], [355, 211.7], [365.9, 230.4], [362.3, 232.6]] },
   ], rooms: [[24.6, [[353.5, 240.8], [358.3, 238.1], [348.3, 221.7], [346.3, 223], [351.9, 232.9], [349.5, 234.2]]]] },
 ];
@@ -71,7 +74,8 @@ export const FACULTY = [
 /**
  * Strips along the walls (letters: strips() in campus/faculty-fronts.js) with their widths in metres, from the start of an
  * edge of a block along the walls that go on from it without a corner; then the uprights of the frames, metres from the
- * same point: in every row, in the even ones, in the odd ones (without them they stand at equal distances); then the rows
+ * same point: in every row, in the even ones, in the odd ones, or listed row by row (without them they stand at equal
+ * distances); then the rows
  * (0 even, 1 odd, 9 none) in which a frame ends where the wall goes on in the next block, at its start and at its end.
  */
 export const FRONTS = {
@@ -90,17 +94,17 @@ export const FRONTS = {
   'FAC7.M': { 0: ['r0.8 w1.2 r2.2 w2 r2.2 w1.7 r1.8 w2.9 r4.4 o5.5 r0.9 w1.4 r1 w2.3 r1.6 w2.1 r1 w0.5', [[6.5, 28.2], [13.8], [21]], [null, 0]], 6: ['r1.2 w2 r1.4 c'], 8: ['C'], 9: ['C'], 11: ['C'] },
   'FAC7.P': { 0: ['w1.6 r1.3 w2.6 r1 w0.8 O11.3 w0.3', [[7.1], [], [13.8]], [0, null]], 5: ['c3.7 O5.1 w1.4 r1.2 w2.2 r1.1 w1.4', [[9.3], [], []], [null, 0]] },
   'FAC7.N': { 0: ['w1.2 r1.1 w1.1 r1.6 w2.4 r1.1 w1.8 r1.8 w2.4', [[], [7.1], []]], 3: ['o5.7 r1.9 w1.1 r1.1 w1.6 r1.1 w1.4 c2.5 l0.7 c7 l0.7 c2.4 w1.4 r0.9 w1.7 r0.9 w1.4 r1.9 o5.7', [[14, 27], [34], [7.2]]], 9: ['w1 r1 w3 r1.5 w2.3 r1.3 w2.3 r1.4', [[], [], [6.9]]], 11: ['w2 r1.2 o5.5 r1.4 w2.2 r1.2 w2 c6 o5.4'] },
-  'FAC3.a': { 0: ['w5.2 r1.2 w2.3 r1.3 w1.7 r1.4 w1.1', [[], [8], []]], 2: ['w3.5 r1.6 w1.5 r1.4'] },
+  'FAC3.a': { 0: ['w5.2 r1.2 w2.3 r1.3 w1.7 r1.4 w1.1', [[], [8], []]], 2: ['w1.8 r1.3 w1.4 r1.2 w3.1 r1.8 w1 r1.5 w1.6', [[], [], [6.5]], [9, null]] },
   'FAC3.b': { 0: ['f0.7 c12.2 f0.7'], 3: ['f0.7 w2.4 r2.9 w2.1 r1.6 f0.8 G3.1 f0.6'] },
-  'FAC3.c': { 0: ['r1.8 w1.6 r0.9 w3.4 r1.5 w2.5', [[], [8.4], [5.4]]], 2: ['w2.2 r0.8 w4.5 r1.2 w1.8 r1.1 w2', [[6.6]]] },
-  'FAC3.d': { 0: ['w1.5 w0.6 r1 w3.3 r0.9 w2.2 r1.2 w0.4', [[], [], [5.4]]], 2: ['w2.5 r1 w1.7 r1.3 w1 r0.8 w2.7 w2.1', [[6.5]]] },
+  'FAC3.c': { 0: ['r1.8 w1.6 r0.9 w3.4 r1.5 w2.5', [[], [8.4], [5.4]]], 2: ['w2 r1.6 w4 r1.4 w2.1 r1.4 w1.2', { 0: [3.55], 2: [6.9] }, [9, 9]] },
+  'FAC3.d': { 0: ['w1.5 w0.6 r1 w3.3 r0.9 w2.2 r1.2 w0.4', [[], [], [5.4]]], 2: ['w2.4 w1.7 r1.5 w1.8 r0.9 w1.4 r0.9 w2.5', { 0: [10.25], 2: [6.2] }, [9, null]] },
   'FAC3.e': { 0: ['f0.7 c10.2 l0.8 c1 f0.6'], 1: ['q8 w0.8 r0.6 q'], 2: ['f1 G3.3 r1.5 w2 r2.9 w2.3 r0.5 f0.7'], 3: ['q'] },
-  'FAC3.f': { 0: ['r0.6 w8 r1.2 w2.2 r2.1', [[], [6.3], []]], 1: ['r1.45 w1.2 r0.85 w0.7 r3.5 w2 r2.1', [[], [], [5.5]]], 2: ['c7.2 w0.9 r1.6 w1.3 r1.4 w1.7'] }, 'FAC3.fn': { 1: ['D'] },
+  'FAC3.f': { 0: ['r0.6 w8 r1.2 w2.2 r2.1', [[], [6.3], []]], 1: ['r1.45 w1.2 r0.85 w0.7 r3.5 w2 r2.1', [[], [], [5.5]]], 2: ['c7.2 w1.1 r1.2 w2 r1.1 w1.75', { 1: [7.35] }, [null, 9]] }, 'FAC3.fn': { 1: ['D'] },
   'FAC3.an': { 1: ['G'] }, 'FAC3.cl': { 0: ['G'], 1: ['G'] }, 'FAC3.dl': { 1: ['G'], 2: ['G'] }, 'FAC3.cn': { 1: ['G'] }, 'FAC3.dn': { 1: ['G'] },
   'FAC2.A': { 1: ['W'], 3: ['G'] }, 'FAC2.S': { 0: ['P1.7 W'], 1: ['W'], 3: ['G2.6 P1.8 G'] }, 'FAC2.N': { 1: ['W'], 2: ['G4 P1.4 G4 P1.4 G'], 3: ['G7 P1.8 G'] },
-  'FAC2.E': { 1: ['G10 P1.6 G11.2 P1.6 G'] }, 'FAC2.W': { 3: ['W', [[3.5, 9.8, 11.1, 17.1]]] },
-  'FAC5.A': { 1: ['G38.9 P1.7 G'], 3: ['W'] }, 'FAC5.S': { 0: ['G'], 1: ['G6.6 P1.8 G'], 3: ['W'] },
-  'FAC5.W': { 3: ['G11.1 P1.5 G11.6 P1.5 G'] }, 'FAC5.E': { 1: ['W', [[4.3, 10.3, 11.7, 17.6]]] },
+  'FAC2.E': { 0: ['P'], 1: ['G10 P1.6 G11.2 P1.6 G'], 2: ['P'] }, 'FAC2.W': { 0: ['P'], 2: ['P'], 3: ['W', [[3.5, 9.8, 11.1, 17.1]]] },
+  'FAC5.A': { 1: ['G38.9 P1.7 G'], 2: ['P1.2 W11.2 P'], 3: ['W'] }, 'FAC5.S': { 0: ['P0.6 W11.7 P'], 1: ['G6.6 P1.8 G'], 3: ['W'] },
+  'FAC5.W': { 0: ['P'], 2: ['P'], 3: ['P0.8 G8.9 P1.5 G11.6 P1.5 G8.5 P'] }, 'FAC5.E': { 0: ['P'], 2: ['P'], 1: ['W', [[4.3, 10.3, 11.7, 17.6]]] },
 };
 
 /**

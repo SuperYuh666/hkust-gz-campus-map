@@ -76,7 +76,7 @@ export function buildAdmin(C) {
   // ---- roof boxes
   for (const [a0, a1, r0, r1, top] of A.plant) {
     const r = ccw([...ar(r1, a0, a1), ...ar(r0, a1, a0)]);
-    M.use(LAYER.SEAM, TONE.plant).walls(r, Z[7], top - 0.35);
+    M.use(LAYER.SEAM, '#929494').walls(r, Z[7], top - 0.35);
     M.use(LAYER.POWDER, '#7f878d').sweep(r, [[0.02, top - 0.4], [0.18, top - 0.36], [0.18, top + 0.12], [-0.3, top + 0.12], [-0.3, top - 0.1]], { closed: true });
     M.use(LAYER.SCREED, TONE.roof).cap(r, [], top - 0.1);
     for (const p of along(ar(r1, a0 + 2, a1 - 2), 5.5)) { M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.LOUVER, '#8d979e').box(-1.1, 1.1, Z[7] + 1.4, top - 1.1, -0.05, 0.05, BACK); }

@@ -1,18 +1,18 @@
-// Library: six storeys of dark glass behind white fins that grow towards the top of every storey and shift from storey to
-// storey; large lattice windows, and a parabolic arch through which the water channel passes. The roof is shown unfinished,
+// Library: six storeys behind white fins that grow towards the top of every storey and shift from storey to storey: the upper
+// half of a storey is glass with slats before its head, the lower half a dark slatted panel; large lattice windows, and a parabolic arch through which the water channel passes. The roof is shown unfinished,
 // as in the capture (data/core-plan.js, LIB_ROOF). Shapes and heights are read off the reference views; the rooms behind the
 // glass are invented.
 import { Face, LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, along, fins } from '../build/facade.js';
 import { spline, ellipse, shift, scatter, pathLength, fbm } from '../build/shape.js';
 import { encodeColor } from '../build/mesher.js';
-import { roomAttr } from '../materials/glass.js';
+import { roomAttr, OPEN } from '../materials/glass.js';
 import { LIB_ROOF } from '../data/core-plan.js';
 import { ccw } from './campus.js';
 import { lawn } from './hub.js';
 import { boulder } from './site.js';
 
 const Z = [0, 4.7, 9.3, 13.9, 18.6, 23.3, 27.1], ROOF = 27, TOP_H = 27.85, STEP = 1.2, D2R = Math.PI / 180;
-const WHITE = '#eef0f0', FIN = '#e8eaea';
+const WHITE = '#eef0f0', FIN = '#e8eaea', SLATE = '#66717e';
 const arch = (W, H, p) => (x) => (Math.abs(x) >= W ? -1 : H * (1 - (Math.abs(x) / W) ** p));
 
 /** A façade along a curved line: positions by distance s, height and depth. */
@@ -40,18 +40,22 @@ function side(C, P, path, S) {
     if (small && Math.abs(s - small.s) < small.a) o.push([-1, small.b * (1 - ((s - small.s) / small.a) ** 2)]);
     return o;
   };
+  const rim = (s) => (Math.abs(s - S.bowl.s) < S.bowl.a ? TOP_H - S.bowl.b * (1 - Math.abs((s - S.bowl.s) / S.bowl.a) ** 2.3) ** 0.62 : 1e3); // lower edge of the half ellipse
   const floorTo = (s) => Math.max(0.05, INNER(x(s)) > 0 ? INNER(x(s)) + 0.35 : 0.05);
 
   for (let i = 0; i < 6; i++) {
     const z0 = Z[i], z1 = Z[i + 1];
     // glass in modules, cut out along the arch
-    const n = Math.round(L / STEP), d = L / n;
+    const n = Math.round(L / STEP), d = L / n, head = i === 0 ? z0 : i === 5 ? z1 : z0 + 0.52 * (z1 - z0); // the ground floor is all glass, the top storey only in the half ellipse
     G.use(0, i === 5 ? '#93a2a8' : '#9aa9ad').roomType(roomAttr(ROOM.LIBRARY, 7.2, z1 - z0, 12, i + 2));
     for (let k = 0; k < n; k++) {
       const h0 = Math.max(z0, Math.min(floorTo(k * d), floorTo((k + 1) * d)));
       if (h0 >= z1 - 0.05) continue;
       const [ax, ay] = K.p(k * d), [bx, by] = K.p((k + 1) * d), l = Math.hypot(bx - ax, by - ay);
-      G.at(ax, ay, (bx - ax) / l, (by - ay) / l, 0).rect(0, l, h0, z1, 0, k * d, -z0);
+      const ux = (bx - ax) / l, uy = (by - ay) / l, a = Math.max(h0, Math.min(head, rim(k * d))), b = Math.max(h0, Math.min(head, rim((k + 1) * d))), u = k * d;
+      if (Math.max(a, b) > h0 + 0.02) M.at(ax, ay, ux, uy, 0).use(LAYER.LOUVER, SLATE).quad([0, h0, 0.03], [l, h0, 0.03], [l, b, 0.03], [0, a, 0.03]);
+      if (Math.min(a, b) < z1 - 0.02) G.at(ax, ay, ux, uy, 0).quad([0, a, 0], [l, b, 0], [l, z1, 0], [0, z1, 0], [[u, a - z0], [u + l, b - z0], [u + l, z1 - z0], [u, z1 - z0]]);
+      if (i && i < 5 && rim(u) > z1 && rim(u + d) > z1) P.T.at(ax, ay, ux, uy, 0).use(OPEN.SLATS, '#a9b2b8').quad([0, z1 - 1.35, 0.13], [l, z1 - 1.35, 0.13], [l, z1 - 0.42, 0.13], [0, z1 - 0.42, 0.13]);
     }
     // dark spandrel on the slab edge
     if (i) for (let k = 0; k < n; k++) if (floorTo((k + 0.5) * d) < z0) { const [ax, ay] = K.p(k * d), [bx, by] = K.p((k + 1) * d), l = Math.hypot(bx - ax, by - ay); M.at(ax, ay, (bx - ax) / l, (by - ay) / l, 0).use(LAYER.POWDER, '#4b5259').box(0, l, z0 - 0.42, z0 + 0.12, 0, 0.1, BACK | LEFT | RIGHT); }
@@ -65,7 +69,7 @@ function side(C, P, path, S) {
       for (const [c0, c1] of cuts(s)) seg = seg.flatMap(([a, b]) => (c1 <= a || c0 >= b ? [[a, b]] : [[a, c0], [c1, b]].filter(([p, q]) => q - p > 0.12)));
       K.frame(M, s);
       for (const [a, b] of seg) {
-        const ta = 0.2 + 0.62 * ((a - z0) / H), tb = 0.2 + 0.62 * ((b - z0) / H), w = 0.075;
+        const ta = 0.2 + 0.62 * ((a - z0) / H), tb = 0.2 + 0.62 * ((b - z0) / H), w = 0.11;
         M.quad([-w, a, ta], [w, a, ta], [w, b, tb], [-w, b, tb]);
         M.quad([-w, a, 0], [-w, a, ta], [-w, b, tb], [-w, b, 0]);
         M.quad([w, a, ta], [w, a, 0], [w, b, 0], [w, b, tb]);
@@ -80,24 +84,31 @@ function side(C, P, path, S) {
     for (let k = 0; k <= n; k++) pts.push(K.p(s0 + ((s1 - s0) * k) / n));
     M.sweep(pts, [[t - 0.12, h - r], [t, h - r], [t, h + r], [t - 0.12, h + r]], {});
   };
-  const post = (s, h0, h1) => { if (h1 - h0 > 0.15) K.frame(M, s).box(-0.05, 0.05, h0, h1, 0.05, 0.38, BACK | TOP | BOTTOM); };
+  const post = (s, h0, h1, w = 0.05) => { if (h1 - h0 > 0.15) K.frame(M, s).box(-w, w, h0, h1, 0.05, 0.38, BACK | TOP | BOTTOM); };
   const { oval, bowl, small } = S;
   M.use(LAYER.POWDER, FIN);
-  for (let s = oval.s - oval.a + 0.6; s < oval.s + oval.a; s += STEP) { const d = oval.b * Math.sqrt(1 - ((s - oval.s) / oval.a) ** 2); post(s, oval.h - d, oval.h + d); }
-  for (let h = oval.h - oval.b + 0.35; h < oval.h + oval.b; h += h < oval.h ? 0.62 : 0.8) { const d = oval.a * Math.sqrt(Math.max(0, 1 - ((h - oval.h) / oval.b) ** 2)); if (d > 0.4) bar(oval.s - d, oval.s + d, h); }
+  for (let s = oval.s - oval.a + 0.6; s < oval.s + oval.a; s += STEP) { const d = oval.b * Math.sqrt(1 - ((s - oval.s) / oval.a) ** 2); post(s, oval.h - d, oval.h + d, 0.08); }
+  M.use(LAYER.POWDER, '#b4bbc0');
+  for (let h = oval.h - oval.b + 0.35; h < oval.h + oval.b; h += h < oval.h ? 0.62 : 0.8) { const d = oval.a * Math.sqrt(Math.max(0, 1 - ((h - oval.h) / oval.b) ** 2)); if (d > 0.4) bar(oval.s - d, oval.s + d, h, 0.4, 0.025); }
   const rimO = [];
   for (let k = 0; k <= 60; k++) { const a = (k / 60) * Math.PI * 2, s = oval.s + Math.cos(a) * oval.a; const [x0, y0] = K.p(s, 0.42); rimO.push([x0, y0, oval.h + Math.sin(a) * oval.b]); }
   M.use(LAYER.POWDER, WHITE).tube(rimO, 0.2, 8, { caps: false });
+  // after dark the outlines glow: a strip of light in front of every rim
+  const LIGHT = '#ffedc4', glowing = (pts, w, power) => C.shine.line(pts, (p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], [, , ux, uy] = K.at(at[i]), s = (b[0] - a[0]) * ux + (b[1] - a[1]) * uy, h = b[2] - a[2], l = Math.hypot(s, h) || 1; return [(-h / l) * ux, (-h / l) * uy, s / l]; }, w, LIGHT, power);
+  let at = [];
+  { const o = []; for (let k = 0; k <= 72; k++) { const a = (k / 72) * Math.PI * 2, s = oval.s + Math.cos(a) * oval.a, [x0, y0] = K.p(s, 0.66); o.push([x0, y0, oval.h + Math.sin(a) * oval.b]); at.push(s); } o[72] = o[0]; glowing(o, 0.2, 1.7); }
   const bh = (s) => TOP_H - bowl.b * (1 - Math.abs((s - bowl.s) / bowl.a) ** 2.3) ** 0.62;
   M.use(LAYER.POWDER, FIN);
-  for (let s = bowl.s - bowl.a + 0.6; s < bowl.s + bowl.a; s += STEP) post(s, bh(s), TOP_H);
-  for (let h = TOP_H - bowl.b + 0.4; h < TOP_H; h += 0.62) { // widest at the top
+  for (let s = bowl.s - bowl.a + 0.6; s < bowl.s + bowl.a; s += STEP) post(s, bh(s), TOP_H, 0.09);
+  M.use(LAYER.POWDER, '#c6ccd0');
+  for (let h = TOP_H - bowl.b + 0.4; h < TOP_H; h += 0.54) { // widest at the top
     const f = (TOP_H - h) / bowl.b, d = bowl.a * (1 - f ** (1 / 0.62)) ** (1 / 2.3);
     if (d > 0.4) bar(bowl.s - d, bowl.s + d, h);
   }
   const rimB = [];
   for (let k = 0; k <= 40; k++) { const s = bowl.s - bowl.a + (2 * bowl.a * (0.5 - 0.5 * Math.cos((k / 40) * Math.PI))), [x0, y0] = K.p(s, 0.4); rimB.push([x0, y0, bh(s)]); }
   M.use(LAYER.POWDER, WHITE).tube(rimB, (f) => 0.14 + 0.26 * Math.sin(f * Math.PI), 8);
+  { at = []; const o = []; for (let k = 0; k <= 56; k++) { const s = bowl.s - bowl.a + (2 * bowl.a * (0.5 - 0.5 * Math.cos((k / 56) * Math.PI))), [x0, y0] = K.p(s, 0.84); o.push([x0, y0, bh(s)]); at.push(s); } glowing(o, 0.2, 1.7); }
 
   // ---- thin arc and the lattice between it and the arch
   const line = (f, a, r, t) => { const o = []; for (let k = 0; k <= 48; k++) { const u = -Math.cos((k / 48) * Math.PI) * a, [x0, y0] = K.p(S.arch + u, t); o.push([x0, y0, Math.max(0, f(u))]); } M.use(LAYER.POWDER, WHITE).tube(o, r, 7); };
@@ -142,7 +153,7 @@ function plantBox(M, [x, y, hl, hw, deg, r], h0, h1) {
     const a = (a0 + (k / 8) * 90) * D2R, u = sx * (hl - r) + Math.cos(a) * r, v = sy * (hw - r) + Math.sin(a) * r;
     ring.push([x + u * c - v * s, y + u * s + v * c]);
   }
-  M.use(LAYER.SEAM, '#84888c').walls(ring, h0, h1 - 0.4, { smooth: true });
+  M.use(LAYER.SEAM, '#a0a6ab').walls(ring, h0, h1 - 0.4, { smooth: true });
   M.use(LAYER.POWDER, '#e3e7ea').sweep(ring, [[0.02, h1 - 0.4], [0.16, h1 - 0.36], [0.16, h1 + 0.5], [-0.42, h1 + 0.5], [-0.42, h1]], { closed: true, smooth: true });
   M.use(LAYER.SCREED, '#a7a3a0').cap(ring, [], h1, { ang: deg * D2R });
   return ring;

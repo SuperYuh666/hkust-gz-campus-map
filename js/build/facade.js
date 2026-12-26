@@ -9,7 +9,7 @@ export { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, ROOM, OPEN };
 /** Tints of the recurring materials, read off the reference views and corrected for daylight. */
 export const TONE = {
   white: '#eef1f3', rib: '#e7ebee', panel: '#ebeef1', slab: '#f3f5f7', pier: '#eff2f4', frame: '#dee3e6', alu: '#b9c0c5',
-  dark: '#343a40', core: '#23272b', plant: '#74818e', plantDark: '#525c67', roof: '#b3b4b2', deck: '#b9b9b6', rail: '#e8ebec',
+  dark: '#343a40', core: '#23272b', plant: '#8d9399', plantDark: '#525c67', roof: '#b3b4b2', deck: '#b9b9b6', rail: '#e8ebec',
   glass: '#e6eeee', glassDark: '#8f9ba1', green: '#6f8f45', hedge: '#5d7f3c', timber: '#7d6456', rust: '#7a4a38',
 };
 

@@ -187,13 +187,13 @@ export function equipment(F, s0, s1, t0, t1, h, { heavy = false, free = () => tr
 const DARK = '#565e64';
 const flat = (F, pts, h) => pts.map(([s, t]) => [...F.pt(s, t), h]);
 
-/** Penthouse over touching rectangles [s0, s1, t0, t1]: one outline with ribbed walls, a light roof behind an upstand, doors and louvres. */
+/** Penthouse over touching rectangles [s0, s1, t0, t1]: one outline with walls of seamed sheet, a light roof behind an upstand, doors and louvres. */
 export function penthouse(F, rects, h0, h1, { color = TONE.plant, lip = 0.28, open = false } = {}) {
   const M = F.P.M, H = h1 - h0;
   for (const r of rectUnion(rects)) {
     const ring = ccw(r.map(([s, t]) => F.pt(s, t)));
-    M.use(LAYER.RIB, color, 0.08).sweep(ring, [[0, h0], [0, h1 - 0.34]], { closed: true });
-    M.use(LAYER.POWDER, TONE.plantDark).sweep(ring, [[0, h1 - 0.34], [lip, h1 - 0.34], [lip, h1 + 0.08]], { closed: true });
+    M.use(LAYER.SEAM, color, 0.08).sweep(ring, [[0, h0], [0, h1 - 0.34]], { closed: true });
+    M.use(LAYER.POWDER, '#6c737a').sweep(ring, [[0, h1 - 0.34], [lip, h1 - 0.34], [lip, h1 + 0.08]], { closed: true });
     M.use(LAYER.POWDER, TONE.alu).sweep(ring, [[lip, h1 + 0.08], [lip, h1 + 0.2], [lip - 0.14, h1 + 0.2], [lip - 0.14, h1]], { closed: true });
     if (open) {
       M.use(LAYER.STUCCO, '#8d9498').sweep(ring, [[-0.2, h1 + 0.1], [-0.2, h1 - 2.6]], { closed: true }).use(LAYER.POWDER, TONE.alu).sweep(ring, [[lip - 0.14, h1 + 0.1], [-0.2, h1 + 0.1]], { closed: true });

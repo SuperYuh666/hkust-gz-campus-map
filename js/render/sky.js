@@ -68,16 +68,16 @@ export const compassWord = (azRad) => DIRS[Math.round((((azRad / RAD) % 360) + 3
 // readable and tinted by the sky. Exposure falls as the sun climbs, as a camera's would.
 const GREY = new THREE.Color();
 const KEYS = [
-  { a: -20, zen: '#081128', hor: '#222b48', gnd: '#0a0c13', sun: '#9fb6ff', sunI: 0, env: 2.3, exp: 2.1, cloud: 0.014 },
-  { a: -8, zen: '#0f1e48', hor: '#3a4070', gnd: '#12131b', sun: '#ff9a6a', sunI: 0, env: 1.8, exp: 2.0, cloud: 0.05 },
-  { a: -2, zen: '#2f5196', hor: '#d9a08a', gnd: '#241f2a', sun: '#ff7f45', sunI: 0.25, env: 1.2, exp: 1.75, cloud: 0.34 },
-  { a: 4, zen: '#3d69a4', hor: '#edb78e', gnd: '#3b342f', sun: '#ff9a50', sunI: 2.6, env: 0.94, exp: 1.28, cloud: 0.85 },
+  { a: -20, zen: '#0a142c', hor: '#263048', gnd: '#0b0d13', sun: '#9fb6ff', sunI: 0, env: 3.1, exp: 2.15, cloud: 0.014 },
+  { a: -8, zen: '#16284f', hor: '#3c4b6e', gnd: '#15161d', sun: '#c79a94', sunI: 0, env: 2.7, exp: 2.05, cloud: 0.04 },
+  { a: -2, zen: '#46659c', hor: '#dabfac', gnd: '#25232a', sun: '#ff8a52', sunI: 0.25, env: 1.55, exp: 1.85, cloud: 0.3 },
+  { a: 4, zen: '#3d69a4', hor: '#ecc3a0', gnd: '#3b342f', sun: '#ff9a50', sunI: 2.6, env: 0.94, exp: 1.28, cloud: 0.85 },
   { a: 12, zen: '#4a7fc0', hor: '#e8dccb', gnd: '#4f4a3e', sun: '#ffcb98', sunI: 3.9, env: 0.96, exp: 1.07, cloud: 1.0 },
   { a: 25, zen: '#4583c9', hor: '#dbe4ea', gnd: '#5a5646', sun: '#ffecd6', sunI: 4.6, env: 1.0, exp: 0.9, cloud: 1.05 },
   { a: 45, zen: '#3f7fcb', hor: '#d3e0ec', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 1.0, exp: 0.82, cloud: 1.1 },
   { a: 90, zen: '#3b7bca', hor: '#d1dfee', gnd: '#5f5b4a', sun: '#fff8ef', sunI: 5.0, env: 1.0, exp: 0.75, cloud: 1.1 },
 ];
-const MOON_COLOR = new THREE.Color('#aebfff');
+const MOON_COLOR = new THREE.Color('#c0cbf4');
 const COLOR_FIELDS = ['zen', 'hor', 'gnd', 'sun'];
 const NUM_FIELDS = ['sunI', 'env', 'exp', 'cloud'];
 const KEYS_LIN = KEYS.map((k) => {
@@ -304,8 +304,9 @@ export class SkyLighting {
     for (const m of [this.skyMat, this.envMat]) {
       const u = m.uniforms;
       u.uZenith.value.copy(S.zen); u.uHorizon.value.copy(S.hor);
-      // the camera balances its white between sun and shade: the light of the sky is less blue than the sky looks
-      if (m === this.envMat) { const l = 0.2126 * S.zen.r + 0.7152 * S.zen.g + 0.0722 * S.zen.b, w = 0.42 * smoothstep(-2, 12, altDeg); u.uZenith.value.lerp(GREY.setRGB(l, l, l), w); }
+      // the camera balances its white between sun and shade: the light of the sky is less blue than the sky looks,
+      // and after sunset less red
+      if (m === this.envMat) { const l = 0.2126 * S.zen.r + 0.7152 * S.zen.g + 0.0722 * S.zen.b, w = 0.42 + 0.16 * smoothstep(4, -5, altDeg), h = 0.2126 * S.hor.r + 0.7152 * S.hor.g + 0.0722 * S.hor.b; u.uZenith.value.lerp(GREY.setRGB(l, l, l), w); u.uHorizon.value.lerp(GREY.setRGB(h, h, h), 0.6 * smoothstep(7, -1, altDeg)); }
       u.uSunDir.value.copy(this.sunDir); u.uSunColor.value.copy(S.sun); u.uSunGlow.value = glow;
       u.uMoonDir.value.copy(this.moonDir); u.uMoon.value = moonF;
       u.uCloud.value = S.cloud;

@@ -7,12 +7,12 @@ import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, parapet } from '../b
 import { scatter } from '../build/shape.js';
 import { ccw } from './campus.js';
 import { cabinet, ventPipe } from './plant.js';
-import { WHITE, LEDGE, INK, BEIGE, BAND, hash, strips, strip, rails, post, guard, gallery, pier, crown, stack } from './faculty-fronts.js';
+import { WHITE, LEDGE, INK, BEIGE, BAND, hash, strips, strip, rails, post, guard, gallery, pier, crown, stack, plinth, apron } from './faculty-fronts.js';
 import { obb, offsetRing, pointInRing, ringArea, clipHalfPlane } from '../geo-utils.js';
 import { buildVillas } from './villas.js';
 import { FACULTY, FRONTS, ROOFS } from '../data/faculty-plan.js';
 
-const ROOF = '#bcbdba', CONCRETE = '#a9a8a2', EDGE = '#9b9ea0', TOWER = '#62666e';
+const ROOF = '#bcbdba', CONCRETE = '#a9a8a2', EDGE = '#b4b8b9', TOWER = '#545860';
 
 /** Traced roof terrace (data: ROOFS). What stands inside the outline of a plant room goes on the roof of that room. */
 function terrace(C, P, b, { base, beams = [], rows = [] }, rooms, white) {
@@ -35,7 +35,7 @@ function terrace(C, P, b, { base, beams = [], rows = [] }, rooms, white) {
     else M.use(LAYER.SPRAY, a ? '#b9bab7' : '#8f908d').sweep(g, [[0.1, z], [0.1, h + 0.04], [0, h + 0.04], [0, h]], { closed: true }).use(LAYER.GRASS, tint).cap(g, [], h);
     if (kind === 'bush') { const t = new THREE.Color(tint); for (const [p, q] of scatter(g, 0.45, r, { gap: 0.5, margin: 0.3 })) C.tufts.push([p, q, h, 0.5 + 0.4 * r(), 2, true, 0.5 + 0.5 * r(), t]); }
   });
-  M.use(LAYER.PANEL, white); beams.forEach((line, i) => bar(line, 0.42, b.H - 0.6, b.H - 0.12 - 0.012 * (i % 3)));
+  M.use(LAYER.GRC, white); beams.forEach((line, i) => bar(line, 0.42, b.H - 0.6, b.H - 0.12 - 0.012 * (i % 3)));
 }
 
 /** Does the outline have a corner between two edges that follow each other? */
@@ -55,7 +55,7 @@ function walls(edges) {
 
 /** Uprights between the frames along a wall: for the row k, metres from its start. */
 function uprights(B, len, list) {
-  if (list) return (k) => [...list[0], ...(list[1 + (k % 2)] || [])];
+  if (list) return Array.isArray(list) ? (k) => [...list[0], ...(list[1 + (k % 2)] || [])] : (k) => list[k] || [];
   const n = Math.max(1, Math.round(len / (B.band ? 6.5 : 5.2))), at = Array.from({ length: n - 1 }, (_, m) => m + 1);
   return (k) => at.filter((m) => !B.band || m % 3 === 0 || (m + k) % 2).map((m) => (len * m) / n);
 }
@@ -128,25 +128,25 @@ function apartment(C, B) {
             const a = Math.max(0, a0 - s), e = Math.min(F.len, e0 - s); if (e - a < 0.3) continue;
             if (a0 < 0.01) post(F, a, r.z0 - 0.1, r.z1 + 0.1, 1, sky);
             if (e0 > wall.len - 0.01) post(F, e, r.z0 - 0.1, r.z1 + 0.1, -1, sky);
-            if (sky) { F.M.use(LAYER.PANEL, WHITE).box(a, e, r.z1 - 0.44, r.z1 - 0.1, -0.95, 0, LEFT | RIGHT); if (e - a > 5) post(F, (a + e) / 2, Math.max(r.z0, zt), r.z1 - 0.3, 0, true); }
+            if (sky) { F.M.use(LAYER.GRC, WHITE).box(a, e, r.z1 - 0.44, r.z1 - 0.1, -0.95, 0, LEFT | RIGHT); if (e - a > 5) post(F, (a + e) / 2, Math.max(r.z0, zt), r.z1 - 0.3, 0, true); }
           }
         });
         groundFloor(b, wall, F, s, list, sites, seed);
       }
       function wallPart(F, kind, a, e, z0, z1, h) {
-        const n = Math.max(1, Math.round((z1 - z0) / sh)), g = (z1 - z0) / n, m = Math.max(1, Math.round((e - a) / 3.3)), own = wall.parts.find((q) => q.F === F).s;
+        const n = Math.max(1, Math.round((z1 - z0) / sh)), g = (z1 - z0) / n, m = Math.max(1, Math.round((e - a) / (kind === 'W' ? 1.75 : 3.3))), own = wall.parts.find((q) => q.F === F).s;
         // posts of the olive blocks stand at irregular distances, over each other on all floors, a few are missing
-        const posts = kind === 'D' || b.bare ? [] : !B.olive ? [[(a + e) / 2, 0.4]] : front?.[1] ? sites(0).map((x) => [x - own, 0.22]) : Array.from({ length: m }, (_, i) => [a + ((e - a) * (i + 0.12 + 0.76 * hash(h, i, 2))) / m, 0.22]);
-        const look = B.olive ? {} : { edge: EDGE, out: 0.02, tone: '#d3d6d9' };
+        const wide = kind === 'W' ? 0.34 : 0.24, posts = kind === 'D' || b.bare || b.tower ? [] : !B.olive ? [[(a + e) / 2, 0.4]] : front?.[1] ? sites(0).map((x) => [x - own, wide]) : Array.from({ length: m }, (_, i) => [a + ((e - a) * (i + (kind === 'W' ? 0.4 + 0.3 * hash(h, i, 2) : 0.12 + 0.76 * hash(h, i, 2)))) / m, wide]);
+        const look = B.olive ? {} : { edge: b.tower ? '#c6c6c0' : EDGE, out: 0.02, tone: '#d3d6d9' };
         if (kind === 'D') gallery(F, a, e, z0, z0 + 2 * g, { ...look, deep: 2.6, seed: h });
         if ('GWD'.includes(kind)) for (let f = kind === 'D' ? 2 : 0; f < n; f++) gallery(F, a, e, z0 + f * g, z0 + (f + 1) * g, { ...look, wall: kind === 'W', seed: hash(h, f), top: f === n - 1, posts: B.olive ? posts.filter((_, i) => hash(h + f, i, 3) > 0.14) : posts });
         else if (kind === 'P') pier(F, a, e, z0, z1);
         else if (kind === 'C' && b.tower) F.M.use(LAYER.PANEL, TOWER).rect(a, e, z0, z1, 0);
         else if (kind === 'c' && b.tower) F.M.use(LAYER.SPRAY, TOWER, 0.03).box(a, e, z0, z1, -0.5, -0.16, BACK | TOP | BOTTOM);
-        else strip(F, kind === 'C' ? 'c' : kind, a, e, z0, z1, { sh, seed: h });
+        else strip(F, kind === 'C' ? 'c' : kind, a, e, z0, z1, { sh, seed: h, plain: b.plain });
       }
     }
-    if (b.tower) for (const F of edges) for (const [p, q] of open(F, b.H - 1, b.H, b.id)) F.M.use(LAYER.SPRAY, '#9ca1a3').box(p, q, b.H - 0.95, b.H, -0.56, 0.1, BACK);
+    if (b.tower) for (const F of edges) for (const [p, q] of open(F, b.H - 1, b.H, b.id)) F.M.use(LAYER.SPRAY, '#b3ac9f').box(p, q, b.H - 0.95, b.H, -0.56, 0.1, BACK);
 
     // underside of the first floor, edge below it, lobby behind the columns
     const deep = B.olive && b.from ? 1 : 0.42, under = b.from || b.hang ? b.ring : aside(b.ring, b);
@@ -161,11 +161,13 @@ function apartment(C, B) {
         if (doors) for (let f = 0; f < n; f++) for (const s of [2.2, F.len * 0.62]) F.glass(s, s + 1.6, b.z0 + f * sh + 0.1, b.z0 + f * sh + 2.4, 0.03, { room: ROOM.STAIR, w: 3, sh, base: b.z0, d: 4, tint: '#59636a' });
       }
     }
-    for (const [x, y] of b.legs || []) M.at(x, y, b.o.ux, b.o.uy, 0).use(LAYER.SPRAY, '#b9b6ae').box(-0.45, 0.45, 0, b.z0 - (B.olive ? 0.5 : 0.05), -0.45, 0.45, TOP | BOTTOM);
+    for (const [x, y] of b.legs || []) M.at(x, y, b.o.ux, b.o.uy, 0).use(LAYER.STONE, BEIGE).box(-0.55, 0.55, 0, b.z0 - (B.olive ? 0.4 : 0.05), -0.45, 0.45, TOP | BOTTOM);
+    if (b.apron) edges.forEach((F, i) => { if (b.apron.includes(i)) apron(F, 0, F.len, b.z0, 1.7); });
     if (!b.from && !b.hang) {
-      const core = clip(offsetRing(b.ring, B.olive ? -1.2 : -3.1, 1.8), b), floor = clip(offsetRing(b.ring, 0.9, 2), b);
+      let core = clip(offsetRing(b.ring, B.olive ? -1.2 : -3.1, 1.8), b); const floor = clip(offsetRing(b.ring, 0.9, 2), b);
       M.use(LAYER.PAVERS, '#bab6ad').cap(floor, [], 0.045).sweep(floor, [[0, -0.06], [0, 0.045]], { closed: true });
       C.paved.push({ ring: clip(offsetRing(b.ring, 1.2, 2), b), holes: [] });
+      if (b.porch) { const F = edges[b.porch[0]], [x, y] = F.pt(0, -b.porch[1]), [p, q] = F.pt(0, -b.porch[1] - 1); core = clipHalfPlane(core, x, y, p - x, q - y); } // open below at one end
       if (!b.stone && Math.abs(ringArea(core)) > 20) core.forEach((p, i) => {
         const F = Face.between(P, p, core[(i + 1) % core.length]); if (F.len < 0.5) return;
         if (B.olive || (i + b.id.charCodeAt(0)) % 3 === 0) { F.M.use(LAYER.SPRAY, '#b5b3ae', 0.04).rect(0, F.len, 0, B.base, 0); if (B.olive) for (let s = 2.4, m = 0; s < F.len - 3; s += 5.2 + 3 * hash(p[0], m++)) { F.glass(s, s + 1.9, 0.1, 2.5, 0.03, { room: ROOM.LOBBY, w: 3, sh: 3, base: 0, d: 5, tint: '#7f8a8e' }); F.M.use(LAYER.POWDER, INK).box(s - 0.08, s + 1.98, 2.5, 2.6, 0, 0.1, BACK); } }
@@ -177,11 +179,11 @@ function apartment(C, B) {
     // roof
     const tone = B.olive ? LEDGE : WHITE, cap = B.olive ? '#b9b9ae' : '#e6e7e6', traced = ROOFS[`${B.key}.${b.id}`];
     if (traced) terrace(C, P, b, traced, rooms, tone); else M.use(b.moss ? LAYER.GRASS : LAYER.SCREED, b.moss || ROOF).cap(b.ring, [], b.terr);
-    if (b.ledge) parapet(M, b.ring, b.terr - 0.1, b.terr + 0.5, { color: LEDGE, cap, w: 0.4 });
-    else if (b.garden) parapet(M, b.ring, Math.min(b.H, b.terr) - 0.02, Math.max(b.H, b.terr) + 0.65, { color: tone, cap, w: 0.3 });
+    if (b.ledge) parapet(M, b.ring, b.terr - 0.1, b.terr + 0.5, { color: LEDGE, cap, w: 0.4, layer: LAYER.SPRAY });
+    else if (b.garden) parapet(M, b.ring, Math.min(b.H, b.terr) - 0.02, Math.max(b.H, b.terr) + 0.65, { color: tone, cap, w: 0.3, layer: B.olive ? LAYER.SPRAY : LAYER.GRC });
     else if (b.rail) parapet(M, b.ring, b.H - 0.02, b.H + b.rail, { color: '#d3d6d9', cap, w: 0.14 });
     else if (!b.sky && b.H > b.terr + 0.1) M.use(LAYER.SPRAY, '#c9cac7').sweep(b.ring, [[-0.56, b.H], [-0.56, b.terr]], { closed: true });
-    else if (!b.sky && !b.hang) parapet(M, b.ring, Math.min(b.H, b.terr) - 0.02, b.terr + 0.7, { color: tone, cap });
+    else if (!b.sky && !b.hang) parapet(M, b.ring, Math.min(b.H, b.terr) - 0.02, b.terr + 0.7, { color: tone, cap, layer: B.olive ? LAYER.SPRAY : LAYER.GRC });
   }
 
   /** Ground floor along a stretch of wall: columns under the uprights, or closed: the strips go on to the ground, or concrete. */
@@ -191,6 +193,10 @@ function apartment(C, B) {
     if (b.shop === wall.first) { // shop under a blue fascia (its lettering is left out)
       M.use(LAYER.STONE, '#a3a4a1').rect(0, F.len, B.base - 0.5, B.base, 0).box(0, 0.7, 0, B.base - 0.5, -0.4, 0, BACK | TOP | BOTTOM).box(F.len - 0.7, F.len, 0, B.base - 0.5, -0.4, 0, BACK | TOP | BOTTOM).use(LAYER.GLOSS, '#3f5fae').box(0.3, F.len - 0.3, 2.45, B.base - 0.1, -0.1, 0.42, BACK);
       F.glass(0.7, F.len - 0.7, 0.05, 2.5, -0.3, { room: ROOM.SHOP, w: 3.6, sh: 3, base: 0, d: 7, tint: '#93a0a4' }); M.use(LAYER.POWDER, INK); for (let x = 0.7; x < F.len - 0.6; x += 1.46) M.box(x - 0.03, x + 0.03, 0, 2.5, -0.3, -0.2, BACK | TOP | BOTTOM);
+    } else if (b.plinth === wall.first) for (const [p, q] of v) plinth(F, p, q, B.base);
+    else if (b.glazed === wall.first) for (const [p, q] of v) { // glass behind slim pale uprights
+      const y = B.base - 0.5, n = Math.max(1, Math.round((q - p) / 1.15)); F.glass(p, q, 0.08, y, -0.45, { room: ROOM.LOBBY, w: 3.4, sh: 3, base: 0, d: 6, tint: '#5f6a6e' });
+      M.use(LAYER.POWDER, '#d5d4cf'); for (let i = 0; i <= n; i++) { const x = Math.min(Math.max(p + ((q - p) * i) / n, p + 0.08), q - 0.08); M.box(x - 0.08, x + 0.08, 0, y, -0.5, -0.06, BACK | TOP | BOTTOM); }
     } else if (b.stone) for (const [p, q] of v) { M.use(LAYER.STONE, '#a3a4a1').rect(p, q, 0, B.base, 0); if (q - p > 4 && seed < 0.6) { F.glass(p + 0.9, q - 0.9, 0.7, 2.5, 0.03, { room: ROOM.LOBBY, w: 3, sh: 3, base: 0, d: 5, tint: '#8c979b' }); F.M.use(LAYER.POWDER, INK).box(p + 0.8, q - 0.8, 2.5, 2.6, 0, 0.1, BACK); } }
     else if (low) {
       const back = new Face(P, ...F.pt(0, -0.35), F.ux, F.uy, F.len), top = B.base - 0.4, cut = (x) => Math.min(Math.max(x - s, 0), F.len);
@@ -201,8 +207,8 @@ function apartment(C, B) {
       }
     } else {
       const k = [0, ...sites(0), wall.len].sort((p, q) => p - q), at = k.flatMap((x, n) => (n && x - k[n - 1] > 9 ? [(x + k[n - 1]) / 2, x] : [x]));
-      M.use(LAYER.SPRAY, BEIGE);
-      for (const x of at) { const c = Math.min(Math.max(x, 0.42), wall.len - 0.42) - s, p = F.pt(c, 0.7); if (c > 0 && c <= F.len && !(b.west && p[0] > b.west - 1) && v.some(([m, n]) => c > m - 0.2 && c < n + 0.2)) M.box(c - 0.42, c + 0.42, 0, B.base, -1.25, -0.45, TOP | BOTTOM); }
+      M.use(LAYER.STONE, BEIGE);
+      for (const x of b.piers?.[wall.first] || at) { const c = Math.min(Math.max(x, 0.42), wall.len - 0.42) - s, p = F.pt(c, 0.7); if (c > 0 && c <= F.len && !(b.west && p[0] > b.west - 1) && v.some(([m, n]) => c > m - 0.2 && c < n + 0.2)) M.box(c - 0.42, c + 0.42, 0, B.base, -1.25, -0.45, TOP | BOTTOM); }
     }
   }
 
