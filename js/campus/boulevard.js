@@ -146,6 +146,7 @@ function planting(C, r) {
   row('A', 44, 128, (s) => 4 + s / 90, 7.6);
   for (const [x, y, q] of B.BUSHES.balls) C.tufts.push([x, y, 0.06, q * 1.05, 2, false, q * 1.55, LIME]);
   for (const [x, y, q] of B.BUSHES.pale) C.tufts.push([x, y, 0.06, q * 1.05, 2, false, q * 1.25, PALE]);
+  for (const [x, y, q, h] of B.BUSHES.clipped) for (let i = 0, n = Math.round(q * q * 9); i < n; i++) { const d = Math.sqrt((i + 0.5) / n), a = i * 2.39996; C.tufts.push([x + Math.cos(a) * d * q * 0.9, y + Math.sin(a) * d * q * 0.9, h * Math.sqrt(1 - d * d) * 0.62, 0.52, 2, false, 0.6, DARK_GREEN]); }
   for (const [x, y, q] of B.BUSHES.loose) for (let i = 0, n = Math.round(q * q * 2.2) + 2; i < n; i++) { const d = q * 0.8 * Math.sqrt((i + 0.5) / n), a = i * 2.4 + x; C.tufts.push([x + Math.cos(a) * d, y + Math.sin(a) * d, 0.04, 0.45 + 0.4 * r(), r() < 0.25 ? 0 : 2, false, 0.7 + 0.7 * r(), GREEN]); }
 }
 

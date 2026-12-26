@@ -34,7 +34,7 @@ function bar(C, P, key, B0, b, d, slots) {
     const list = front(wall(P, B, r, side), b[side], h, { bands: b.bands, flush: d.flush, step: d.step, portal: b.portal?.[side], ends });
     for (const { k, a, b: e } of list) if (DEPTH[k]) { // recesses: open to the sky (x) or only towards the front
       const z = DEPTH[k], q = { S: [s0 + a, s0 + e, t0, t0 + z], E: [s1 - z, s1, t0 + a, t0 + e], N: [s1 - e, s1 - a, t1 - z, t1], W: [s0, s0 + z, t1 - e, t1 - a] }[side];
-      notch.push(q); if (k === 'x') slots.push(q);
+      notch.push(q); if (k === 'x') slots.push(q); else if (k === 'B') slots.push({ S: [q[0], q[1], t0, t0 + 1.7], E: [s1 - 1.7, s1, q[2], q[3]], N: [q[0], q[1], t1 - 1.7, t1], W: [s0, s0 + 1.7, q[2], q[3]] }[side]);
     }
   });
   for (const [a0, a1, b0, b1, kw = 'T', kt = 'T'] of b.cut || []) { // the two walls of a corner taken out of the box
@@ -69,11 +69,17 @@ function corner(C, P, B, [s0, s1, t0, t1, h], bars) {
 }
 
 // ------------------------------------------------------------------ between the buildings
-function hall(C, { key = '', c, h, well }) {
+function hall(C, { key = '', c, h, well, tone = '#d3cdc3', edge, gutter }) {
   const P = C.part(key, key ? '' : 'halls'), M = P.M, r = ccw(c);
   M.use(LAYER.STUCCO, CREAM).sweep(r, [[0.5, h - 0.75], [0.62, h - 0.7], [0.62, h], [0.2, h], [0.2, h - 0.3]], { closed: true });
   M.use(LAYER.PLAIN, '#d9d3c5').sweep(r, [[-0.6, h - 0.75], [0.5, h - 0.75]], { closed: true });
-  M.use(LAYER.SCREED, '#d3cdc3').cap(r, [], h - 0.3);
+  M.use(LAYER.SCREED, tone).cap(r, [], h - 0.3);
+  if (edge) { const F = Face.between(P, c[1], c[0]); F.M.use(LAYER.STUCCO, edge).box(-0.55, F.len + 0.55, h - 0.02, h + 0.012, -0.08, 0.5, BOTTOM); }
+  if (gutter) { // a kerb with a dark gutter beside it divides the roof
+    const F = Face.between(P, c[1], c[0]), [d, joints] = gutter, w = Math.hypot(c[2][0] - c[1][0], c[2][1] - c[1][1]);
+    F.M.use(LAYER.STUCCO, '#c6c2be').box(0.2, F.len - 0.2, h - 0.3, h - 0.06, -d - 0.3, -d + 0.3, BOTTOM).use(LAYER.PLAIN, '#4a4745').box(0.2, F.len - 0.2, h - 0.3, h - 0.28, -d - 0.75, -d - 0.3, BOTTOM);
+    F.M.use(LAYER.PLAIN, '#6f6c6b'); for (const s of joints) F.M.box(s - 0.035, s + 0.035, h - 0.3, h - 0.285, -d + 0.3, -0.2, BOTTOM).box(s - 1.6, s - 1.53, h - 0.3, h - 0.285, 0.2 - w, -d - 0.75, BOTTOM);
+  }
   for (let i = 0; i < r.length; i++) {
     const F = Face.between(P, r[i], r[(i + 1) % r.length]), n = Math.max(1, Math.round(F.len / 4)), d = F.len / n;
     F.glass(0, F.len, 0.3, h - 0.75, -0.6, { room: ROOM.LOBBY, w: d, sh: h, base: 0, tint: '#a6adad', seed: i });
@@ -148,10 +154,10 @@ function glassWalks(C) {
     for (const [x, y] of [at(0.02, 0.02), at(0.02, 0.98), at(0.98, 0.98), at(0.02, 0.5)]) { M.use(LAYER.PLAIN, '#8b9391').cyl(x, y, 0, h - 0.2, 0.12, 0.12, 12, { top: false }); C.addBlocker(ellipse(x, y, 0.18, 0.18, 0, 8), 0, C.walkBlockers, [], { top: h }); }
     C.solid('', r, h - 0.1, h + 0.05, { walk: false, pick: false, sky: false }); C.noTrees.insertBox(...box(r), { ring: r });
   }
-  for (const [x, y, r, h, tone] of DISCS) {
+  for (const [x, y, r, h, tone, rise] of DISCS) {
     M.use(LAYER.PLAIN, '#dfe5e8').sweep(ellipse(x, y, r, r, 0, 60), [[0, h - 0.32], [0.14, h - 0.28], [0.14, h + 0.02], [-0.1, h + 0.06]], { closed: true, smooth: true });
-    if (r < 9) M.use(LAYER.SKYLIGHT, tone).cap(ellipse(x, y, r, r, 0, 60), [], h + 0.05, { ang: -0.27 }); // flat, panes in a square grid
-    else M.use(LAYER.SKYLIGHT, tone).grid(40, 6, (u, v) => { const a = u * Math.PI * 2, q = r * (1 - v * 0.997); return [x + Math.cos(a) * q, y + Math.sin(a) * q, h + 0.05 + (r > 9 ? 0.5 : 0.35) * (1 - (q / r) ** 2)]; }, {});
+    if (!rise) M.use(LAYER.SKYLIGHT, tone).cap(ellipse(x, y, r, r, 0, 60), [], h + 0.05, { ang: -0.27 }); // flat, panes in a square grid
+    else M.use(LAYER.PLAIN, tone).grid(48, 9, (u, v) => { const a = u * Math.PI * 2, q = r * (1 - v * 0.997); return [x + Math.cos(a) * q, y + Math.sin(a) * q, h + 0.05 + rise * (1 - (q / r) ** 1.7)]; });
     M.use(LAYER.PLAIN, '#cfd8dc').cap(ellipse(x, y, r, r, 0, 60), [], h - 0.3, { up: false });
     const n = r > 9 ? 14 : 12; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.2; M.use(LAYER.PLAIN, '#8d979c').cyl(x + Math.cos(a) * (r - 0.9), y + Math.sin(a) * (r - 0.9), 0, h - 0.3, 0.1, 0.1, 10, { top: false }); }
     if (r < 9) { P.G.use(0, '#a9b8bc').roomType([42, 76, 60, ROOM.SHOP]).sweep(ellipse(x, y, r - 1.3, r - 1.3, 0, 44, 20, 250), [[0, 0.1], [0, h - 0.4]], { smooth: true }); C.addBlocker(ellipse(x, y, r - 1.2, r - 1.2, 0, 24), 0, C.walkBlockers, [], { top: h }); }

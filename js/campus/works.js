@@ -144,10 +144,10 @@ export function worksGround(C, M) {
   for (const [ring, tones] of BROKEN) { const r = ccw(spline(ring, { closed: true, step: 1.2, straight: 1e9 })).map(([x, y]) => [x + 2 * (fbm(x / 1.7, y / 1.7, 2) - 0.5), y + 2 * (fbm(x / 1.7 + 9, y / 1.7, 2) - 0.5)]); M.use(LAYER.RUBBLE, tones[0]).terrain(r, 1.4, (x, y) => lie(x, y) + 0.035, { tones, tint: (x, y) => 0.35 + 1.5 * (fbm(x / 2.6, y / 2.6, 3) - 0.35) }); }
   const between = (tones, layer) => { const pal = tones.map(encodeColor), o = [0, 0, 0, layer]; return (f) => { f = Math.max(0, Math.min(0.9999, f)) * (pal.length - 1); const a = pal[Math.floor(f)], b = pal[Math.floor(f) + 1], w = f % 1; for (let i = 0; i < 3; i++) o[i] = a[i] + (b[i] - a[i]) * w; return o; }; };
   for (const f of floors) { const mix = between(f.tones, LAYER.STUCCO); f.paint = (x, y) => mix(0.5 + 1.5 * (fbm(x / 9 + 2, y / 6, 3) - 0.5) + 0.9 * (fbm(x / 1.8, y / 1.8 + 5, 2) - 0.5)); M.use(LAYER.STUCCO, f.tones[0]).terrain(f.ring, 1.7, () => 0.05, { paint: f.paint }); }
-  for (const [ring, tones, flat] of PATCHES) { // ground of another kind with a clear edge
+  for (const [ring, tones, flat, firm = 0] of PATCHES) { // ground of another kind with a clear edge
     const r = ccw(spline(ring, { closed: true, step: 1.1, straight: 1e9 })).map(([x, y]) => [x + 2.2 * (fbm(x / 1.7, y / 1.7, 2) - 0.5), y + 2.2 * (fbm(x / 1.7 + 9, y / 1.7, 2) - 0.5)]), floor = floors.find((f) => pointInRing(...ring[0], f.ring)), mix = between(tones, floor ? LAYER.STUCCO : LAYER.RUBBLE), edge = edgeDistance([r], 5), rim = Math.min(3.4, (2 * Math.abs(ringArea(r))) / r.reduce((s, p, i) => s + Math.hypot(p[0] - r[(i || r.length) - 1][0], p[1] - r[(i || r.length) - 1][1]), 0)), top = flat ? () => flat : (x, y) => lie(x, y) + 0.06;
     const own = (x, y) => { // frays into the ground around, here a hand wide, there several metres
-      const o = mix(0.5 + 1.7 * (fbm(x / 3.1 + 4, y / 3.1, 3) - 0.5)), k = flat ? 1 : Math.max(0, Math.min(1, (edge(x, y) / rim + 2.6 * (fbm(x / 2.7, y / 2.7 + 11, 3) - 0.5)) * 1.6)); if (k >= 1) return o;
+      const o = mix(0.5 + 1.7 * (fbm(x / 3.1 + 4, y / 3.1, 3) - 0.5)), k = flat ? 1 : Math.max(0, Math.min(1, (edge(x, y) / rim + firm + 2.6 * (fbm(x / 2.7, y / 2.7 + 11, 3) - 0.5)) * 1.6)); if (k >= 1) return o;
       const g = floor ? floor.paint(x, y) : paint(x, y); if (g[3] !== o[3]) return o; for (let i = 0; i < 3; i++) o[i] = g[i] + (o[i] - g[i]) * k; return o;
     };
     M.use(LAYER.RUBBLE, tones[0]).terrain(r, 1.3, top, { paint: own }); ruts(C, M, field, r, [], 1.3, top, edge, own);
@@ -162,22 +162,22 @@ export function worksGround(C, M) {
   // ---- sheets and nets follow the ground under them
   const edged = (ring, step) => ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / step)); return Array.from({ length: n }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); }); // whole sheets keep their corners
   const drape = (ring, step, up, rough, tones, tint, layer = LAYER.STUCCO, rag = 1.6) => { const r = ccw(rag < 1 ? edged(ring, step) : spline(ring, { closed: true, step, straight: 1e9 })).map(([x, y]) => [x + rag * (fbm(x / 1.7, y / 1.7, 2) - 0.5), y + rag * (fbm(x / 1.7 + 9, y / 1.7, 2) - 0.5)]); M.use(layer, tones[0]).terrain(r, step, (x, y) => lie(x, y) + up + rough * fbm(x / 1.9, y / 1.9, 3), { tones, tint }); };
-  for (const r of SHEETS) drape(r, 1.3, 0.05, 0.3, ['#4d5259', '#6d747c', '#959da6'], (x, y) => 1.9 * fbm(x / 1.4, y / 3.2, 3) - 0.45);
+  for (const q of SHEETS) { const [r, tones] = q.length === 2 ? q : [q, ['#474a50', '#676b72', '#959ba3']]; drape(r, 1.3, 0.05, 0.3, tones, (x, y) => 1.9 * fbm(x / 1.4, y / 3.2, 3) - 0.45); }
   for (const r of FILM) drape(r, 1.9, 0.12, 0.34, ['#cdd2d5', '#e9ecee', '#f0f2f3'], (x, y) => 0.3 + 0.9 * fbm(x / 3, y / 3, 2), LAYER.STUCCO, 0.7);
   const crease = (s, t) => 1 - Math.abs(2 * fbm(s, t, 3) - 1); // sharp ridges
   for (const [ring, tones, thin, deg = 62] of NETS) { // strips laid side by side, crumpled along their length
     const w = thin ? 6 : 3.6, a = Math.cos(deg * D2R), c = Math.sin(deg * D2R);
-    drape(ring, thin ? 1.15 : 0.8, thin ? 0.05 : 0.08, thin ? 0.25 : 0.34, thin ? [GROUND.rubble[1], ...tones] : [tones[0], ...tones, new THREE.Color(tones[tones.length - 1]).lerp(new THREE.Color('#d8f0e4'), 0.35)], (x, y) => {
+    drape(ring, thin ? 1.15 : 0.8, thin ? 0.05 : 0.08, thin ? 0.25 : 0.34, thin ? ['#7d766b', ...tones] : [tones[0], ...tones, new THREE.Color(tones[tones.length - 1]).lerp(new THREE.Color('#d8f0e4'), 0.35)], (x, y) => {
       const s = a * x + c * y, t = c * x - a * y + 2.2 * (fbm(s / 9, t0(x, y), 2) - 0.5), k = Math.floor(t / w), f = t / w - k, fold = 1.5 * Math.max(-0.12, crease(s / 7 + k * 3.7, t / 1.3) - 0.86);
       return thin && f < 0.09 ? 0.12 : (thin ? 0.36 + 0.5 * fbm(s / 11 + k * 7.3, t / 2.6, 3) : 0.5 + 0.5 * (fbm(s / 9 + 3, t / 5, 2) - 0.5)) + fold - (thin && fbm(s / 9 + 7, t / 1.3, 3) > 0.72 ? 0.4 : 0);
     }, thin ? LAYER.RUBBLE : LAYER.STUCCO, thin ? 1.6 : 0.8);
     { // seams and torn threads: pale lines along the strips, some across
-      const b = bbox(ring), R = Math.hypot(b.maxX - b.minX, b.maxY - b.minY) / 2, mx = (b.minX + b.maxX) / 2, my = (b.minY + b.maxY) / 2, bright = new THREE.Color(tones[tones.length - 1]).lerp(new THREE.Color('#58c4a2'), thin ? 0.75 : 0.35), up = thin ? 0.3 : 0.36;
-      for (let q = -R; q < R; q += w * (0.12 + 0.4 * M.rand())) {
+      const b = bbox(ring), R = Math.hypot(b.maxX - b.minX, b.maxY - b.minY) / 2, mx = (b.minX + b.maxX) / 2, my = (b.minY + b.maxY) / 2, bright = new THREE.Color(tones[tones.length - 1]).lerp(new THREE.Color(thin ? '#36ad8f' : '#58c4a2'), thin ? 0.85 : 0.35), up = thin ? 0.3 : 0.36;
+      for (let q = -R; q < R; q += w * (thin ? 0.05 + 0.2 * M.rand() : 0.12 + 0.4 * M.rand())) {
         M.use(LAYER.STUCCO, !thin && M.rand() < 0.6 ? tones[0] : `#${bright.getHexString()}`, 0.2);
         const over = M.rand() < 0.3, [ux, uy] = over ? [c, -a] : [a, c], from = -R + 2 * R * M.rand(), len = 5 + 22 * M.rand(), path = [];
         for (let u = from; u < from + len; u += 1.1) { const o = q + 1.6 * (fbm(u / 6, q, 2) - 0.5), x = mx + ux * u + uy * o, y = my + uy * u - ux * o; if (!pointInRing(x, y, ring)) { if (path.length) break; continue; } path.push([x, y, lie(x, y)]); }
-        if (path.length > 3) { const d = 0.03 + 0.06 * M.rand(); M.sweep(path, [[d, up], [-d, up]], { smooth: true }); }
+        if (path.length > 3) { const d = (0.03 + 0.06 * M.rand()) * (thin ? 1.7 : 1); M.sweep(path, [[d, up], [-d, up]], { smooth: true }); }
       }
     }
     const b = bbox(ring); C.noTrees.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring });
@@ -206,9 +206,10 @@ function roads(M, plated, dust, strips) {
       s += l;
     }
   }
-  M.use(LAYER.CONCRETE, '#d3d3cf');
+  M.use(LAYER.STUCCO, '#cdc5c4');
   for (const [l, w] of strips) M.sweep(l, [[w / 2, -0.05], [w / 2, 0.18], [-w / 2, 0.18], [-w / 2, -0.05]], { caps: true });
-  for (const r of CONCRETE.areas) M.cap(ccw(r), [], 0.176, { ang: 0.4 }).walls(ccw(r), -0.05, 0.176);
+  for (const l of CONCRETE.rails) rails(M.use(LAYER.PLAIN, '#e3e4e6'), l, 0.16, 0.85, 0.028);
+  M.use(LAYER.CONCRETE, '#d3d3cf'); for (const r of CONCRETE.areas) M.cap(ccw(r), [], 0.176, { ang: 0.4 }).walls(ccw(r), -0.05, 0.176);
 }
 
 // ------------------------------------------------------------------ what stands on the ground
@@ -291,7 +292,7 @@ const MAKE = {
   parasol(M, F, C, { x, y, z, p: [r, tint, h = 2.1] }) { M.use(LAYER.PLAIN, '#8d9395').cyl(x, y, z, z + h, 0.03, 0.03, 6, { top: false }).use(LAYER.STUCCO, tint).cyl(x, y, z + h - 0.3, z + h, r, 0.05, 8); },
   slab(M, F, C, { p: [a, b, tint, h] }) { F.use(LAYER.CONCRETE, tint).box(-a / 2, a / 2, -0.1, h, -b / 2, b / 2, BOTTOM); },
   coil(M, F, C, { x, y, z, p: [r] }) { for (let i = 0; i < 3; i++) M.use(LAYER.PLAIN, '#d8d9d6').sweep(ellipse(x, y, r - i * 0.3, r - i * 0.3, 0, 28), [[0.16, 0], [0.22, 0.4 + i * 0.12], [0, 0.62 + i * 0.12], [-0.22, 0.4 + i * 0.12]].map(([t, h]) => [t, h + z]), { closed: true, smooth: true }); },
-  rings(M, F, C, { x, y, z, p: [list] }) { for (const [u, v] of list) M.use(LAYER.CONCRETE, '#cfcdc6').sweep(ellipse(x + u, y + v, 0.85, 0.85, 0, 20), [[0.02, -0.05], [0.02, 0.6], [-0.16, 0.6], [-0.16, 0]].map(([t, h]) => [t, h + z]), { closed: true, smooth: false }); },
+  rings(M, F, C, { x, y, z, p: [list] }) { for (const [u, v] of list) M.use(LAYER.CONCRETE, '#d5d2cb').sweep(ellipse(x + u, y + v, 0.8, 0.8, 0, 22), [[0.02, -0.05], [0.02, 0.5], [-0.6, 0.5], [-0.6, 0]].map(([t, h]) => [t, h + z]), { closed: true, smooth: false }); },
   rail(M, F, C, { x, y, z, p: [path] }) { rails(M.use(LAYER.PLAIN, '#7c3a34'), path.map(([u, v]) => [x + u, y + v]), z, 1.15, 0.05); },
   beams(M, F, C, { x, y, p: [list, tint] }) { for (const [a, b, c, d] of list) { const l = Math.hypot(c - a, d - b); M.use(LAYER.CONCRETE, tint).at(x + (a + c) / 2, y + (b + d) / 2, (c - a) / l, (d - b) / l, 0).box(-l / 2, l / 2, -0.05, 0.34, -0.18, 0.18, BOTTOM); } },
   /** Percussion rig: a lattice mast on a sledge of steel beams, held by ropes, with the winch behind it. */
@@ -305,6 +306,31 @@ const MAKE = {
     for (const t of [-1, 1]) M.tube([at(0, t * 0.3, H * 0.62), at(-6.4, t * 1.1, 0.4)], 0.03, 4);
     C.solid('', [at(-6.6, -1.1, 0), at(1.3, -1.1, 0), at(1.3, 1.1, 0), at(-6.6, 1.1, 0)].map((p) => [p[0], p[1]]), 0, z + 1.6, { pick: false });
   },
+  /** Pile driver that walks on its long steel base: cabin and engine at one end, winches in the middle, the mast at the other, held by two stays. */
+  walker(M, F, C, { x, y, z, deg, p: [H, tint, blue] }) {
+    const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s, t, h) => [x + c * s + n * t, y + n * s - c * t, z + h], m = 5.6;
+    F.use(LAYER.PLAIN, '#5b463d'); for (const t of [-1.25, 1.25]) F.box(-6.6, m + 1.2, 0.35, 0.85, t - 0.2, t + 0.2, 0);
+    for (const s of [-4.6, 3.4]) F.box(s - 0.55, s + 0.55, -0.05, 0.4, -2.5, 2.5, BOTTOM); // feet
+    F.use(LAYER.PLAIN, '#4b3f3a').box(-6.4, 1.2, 0.85, 0.98, -1.5, 1.5, 0);
+    F.use(LAYER.PANEL, tint).box(-6.7, -4.5, 0.98, 3.75, -1.8, 1.8, BOTTOM).use(LAYER.PLAIN, '#4d7f9b').box(-6.72, -4.48, 0.98, 1.5, -1.82, 1.82, BOTTOM | TOP).use(LAYER.PLAIN, '#2b3a42').box(-4.5, -4.46, 2.2, 3.3, -1.5, 1.5, BACK).box(-6.2, -5, 2.2, 3.3, 1.8, 1.84, BACK).box(-6.2, -5, 2.2, 3.3, -1.84, -1.8, 0);
+    F.use(LAYER.PANEL, '#a9acaa').box(-4.4, -2.3, 0.98, 3.6, -1.7, 1.7, BOTTOM).use(LAYER.PLAIN, '#7d8280').box(-4, -2.8, 3.6, 3.68, -1, 0.4, BOTTOM);
+    F.use(LAYER.PLAIN, '#33383a').box(-1.9, -0.4, 0.98, 2, -1.2, 1.2, BOTTOM).box(0.2, 1.4, 0.98, 1.75, -1, 1, BOTTOM);
+    M.use(LAYER.PLAIN, '#8b6a4c').tube([at(-1.15, -1.1, 2), at(-1.15, 1.1, 2)], 0.42, 12);
+    lattice(M, at(m, 0, 0.5), at(m, 0, H), 0.42, blue); M.use(LAYER.PLAIN, '#2c3236').tube([at(m + 0.62, 0, 0.8), at(m + 0.62, 0, H * 0.72)], 0.24, 8).use(LAYER.PLAIN, blue).cyl(...at(m, 0, 0).slice(0, 2), z + H - 0.4, z + H + 0.5, 0.95, 0.95, 14); // mast, pile or hammer in front of it, sheaves
+    for (const t of [-1.2, 1.2]) M.use(LAYER.PLAIN, blue).tube([at(-1.6, t, 1.2), at(m - 0.4, t * 0.25, H * 0.6)], 0.15, 7).tube([at(1.8, t, 1), at(m - 0.4, t * 0.3, 2.6)], 0.1, 6);
+    M.use(LAYER.PLAIN, '#33393b').tube([at(-1.1, 0, 2.3), at(m - 0.5, 0, H)], 0.022, 4);
+    C.solid('', [at(-6.7, -1.8, 0), at(2, -1.8, 0), at(2, 1.8, 0), at(-6.7, 1.8, 0)].map((p) => [p[0], p[1]]), 0, z + 3.7, { pick: false });
+  },
+  /** Shallow basin for mud: a concrete floor between two steel walls. */
+  tray(M, F, C, { p: [a, b, tint, steel] }) { F.use(LAYER.CONCRETE, tint).box(-a / 2, a / 2, -0.1, 0.12, -b / 2, b / 2, BOTTOM).use(LAYER.PLAIN, steel); for (const s of [-1, 1]) F.box(s * a * 0.5 - 0.22, s * a * 0.5 + 0.22, -0.05, 0.75, -b / 2 - 0.3, b / 2 + 0.3, BOTTOM); },
+  /** Mud pump in a frame of blue tubes. */
+  pump(M, F, C, { x, y, z, deg, p: [a, b, blue, body] }) {
+    F.use(LAYER.PLAIN, body).box(-a * 0.42, a * 0.12, 0.3, 1.5, -b * 0.36, b * 0.36, BOTTOM).use(LAYER.PLAIN, '#2d3438').box(a * 0.16, a * 0.42, 0.3, 1.25, -b * 0.34, b * 0.34, BOTTOM).use(LAYER.PLAIN, blue);
+    for (const s of [-1, 1]) { F.box(-a / 2, a / 2, 0, 0.18, s * b * 0.5 - 0.09, s * b * 0.5 + 0.09, BOTTOM).box(-a / 2, a / 2, 1.85, 1.97, s * b * 0.5 - 0.06, s * b * 0.5 + 0.06, 0).box(s * a * 0.5 - 0.06, s * a * 0.5 + 0.06, 1.85, 1.97, -b / 2, b / 2, 0); for (const t of [-1, 1]) F.box(s * (a / 2 - 0.06) - 0.06, s * (a / 2 - 0.06) + 0.06, 0.1, 1.9, t * (b / 2 - 0.06) - 0.06, t * (b / 2 - 0.06) + 0.06, TOP | BOTTOM); }
+    C.solid('', box(x, y, a, b, deg), 0, z + 1.9, { pick: false });
+  },
+  /** Plastic barriers in a row. */
+  barrier(M, F, C, { z, p: [lines, tint] }) { for (const l of lines) M.use(LAYER.PLAIN, tint).sweep(l, [[0.26, 0], [0.24, 0.3], [0.09, 0.95], [-0.09, 0.95], [-0.24, 0.3], [-0.26, 0]].map(([t, h]) => [t, h + z]), { caps: true }); },
   tent(M, F, C, { p: [a, tint] }) { const q = a / 2, e = [[-q, 2.3, q], [q, 2.3, q], [q, 2.3, -q], [-q, 2.3, -q]], top = [0, 3.3, 0]; for (let i = 0; i < 4; i++) F.use(LAYER.STUCCO, tint).quad(e[i], e[(i + 1) % 4], top, top).use(LAYER.PLAIN, '#9da2a3').boxAt(e[i][0] * 0.96, e[i][2] * 0.96, -0.1, 2.3, 0.08, 0.08); },
   truss(M, F, C, { x, y, z, deg, p: [len] }) {
     const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s, t, h) => [x + c * s - n * t, y + n * s + c * t, z + h], N = Math.round(len / 1.2);

@@ -138,16 +138,16 @@ function courtLight(C, P, x, y, h0, H = 8) {
 // ------------------------------------------------------------------ athletics field
 function athletics(C) {
   const key = 'TRACK', P = C.part(key), M = P.M; P.group = 'ground';
-  const h = 0.12, K = new Marks(M, TRACK.x, TRACK.y, TRACK.dir, h), RED = '#ae504d', DEEP = '#ad4744', TEAL = '#2fa38e', R = TRACK.r, L = TRACK.half, W = R + TRACK.lane * TRACK.lanes; // Marks: t to the right, so the grandstand lies at t > 0; the plan has t to the left
+  const h = 0.12, K = new Marks(M, TRACK.x, TRACK.y, TRACK.dir, h), RED = '#ae504d', DEEP = '#bb3f3d', TEAL = '#2fa38e', R = TRACK.r, L = TRACK.half, W = R + TRACK.lane * TRACK.lanes; // Marks: t to the right, so the grandstand lies at t > 0; the plan has t to the left
   // apron, running surface, infield
   const apron = [...ellipse(L, 0, 1, 1, 0, 40, -90, 90).map(([a, b]) => { const g = Math.atan2(b, a - L) / D2R, r = 47.8 + 2.8 * step01(40, 90, Math.abs(g)); return field(L + (a - L) * r, b * r); }), ...ellipse(-L, 0, 1, 1, 0, 40, 90, 270).map(([a, b]) => { const r = 48.4 + 2.4 * step01(0.72, 0.98, Math.abs(b)); return field(-L + (a + L) * r, b * r); })];
   M.use(LAYER.RUBBER, TEAL).cap(apron, [], h).sweep(apron, [[0.12, -0.02], [0.12, h + 0.02], [0, h + 0.02]], { closed: true, smooth: true });
   for (const q of [[[-73.9, 50.1], [-50, 50.7], [-40, 50.6], [-40, 38], [-77.8, 32.8], [-77.3, 45]], [[40, 50.6], [63.6, 50.3], [68.6, 39.8], [40, 38]], FIELD.corner.map(([s, t]) => [s, -t])]) M.cap(ccwRing(q.map(([s, t]) => field(s, -t))), [], h - 0.004);
   M.use(LAYER.RUBBER, RED).cap(oval(W), [], h + 0.012 * LIFT); K.fill(LAYER.RUBBER, RED, FIELD.sprint[0], FIELD.end, R - 0.3, R + 10 * TRACK.lane + 0.1, 0.014);
   M.use(LAYER.RUBBER, DEEP).cap(oval(R), [], h + 0.018 * LIFT);
-  { // weathered paint in the southern segment
-    const D = [...ellipse(L, 0, R - 0.2, R - 0.2, 0, 26, -69, 69)].map((p) => field(...p)), a = new Color(DEEP), b = new Color('#7a5356'), c = new Color(), o = [0, 0, 0, LAYER.RUBBER];
-    M.use(LAYER.RUBBER, DEEP).terrain(D, 1.4, () => h + 0.021 * LIFT, { paint: (x, y) => { const k = step01(0.06, 0.4, fbm(x / 8 + 3, y / 8, 3) + 0.3 * fbm(x / 2.3, y / 2.3, 2)); c.copy(a).lerp(b, 0.55 * k); o[0] = Math.sqrt(c.r) * 255; o[1] = Math.sqrt(c.g) * 255; o[2] = Math.sqrt(c.b) * 255; return o; } });
+  { // weathered paint in the southern segment, worst in its middle
+    const D = [...ellipse(L, 0, R - 0.2, R - 0.2, 0, 26, -69, 69)].map((p) => field(...p)), a = new Color(DEEP), b = new Color('#74484a'), c = new Color(), o = [0, 0, 0, LAYER.RUBBER];
+    M.use(LAYER.RUBBER, DEEP).terrain(D, 1.4, () => h + 0.021 * LIFT, { paint: (x, y) => { const k = step01(0.52, 0.74, fbm(x / 8 + 3, y / 8, 3) + 0.3 * (fbm(x / 2.3, y / 2.3, 2) - 0.5) + 0.42 * Math.exp(-((x - 456) ** 2 / 130 + (y + 214) ** 2 / 150)) - 0.03); c.copy(a).lerp(b, 0.62 * k); o[0] = Math.sqrt(c.r) * 255; o[1] = Math.sqrt(c.g) * 255; o[2] = Math.sqrt(c.b) * 255; return o; } });
   }
   // grass: mown stripes of four metres between two margins
   const [G0, G1, GW] = FIELD.grass, [S0, SW, SN] = FIELD.stripe, wide = (s) => (Math.abs(s) < L ? GW : Math.sqrt(GW * GW - (Math.abs(s) - L) ** 2)), PALE = '#728a62', DARK = '#495b51';
@@ -245,7 +245,7 @@ function finish(C, key, ring, h = 5) { C.solid(key, ring, -0.05, 0.15, { walk: f
 
 function tennisEast(C) {
   const key = 'TENNIS', P = C.part(key), M = P.M, h = 0.12, r = ccwRing(TENNIS_E.fence); P.group = 'ground';
-  slab(M, r, h, '#5b8f68'); for (const c of TENNIS_E.courts) tennis(P, ...c, h, '#6a96c8');
+  slab(M, r, h, '#477857'); for (const c of TENNIS_E.courts) tennis(P, ...c, h, '#3a77ba');
   meshFence(C, P, r, h, { gates: [[1, 20, 22]], tone: '#22433c', opacity: 200 });
   for (const [x, y] of TENNIS_E.poles) courtLight(C, P, x, y, h);
   for (const [x, y] of [[354.7, -152.2], [357.7, -172.1], [350.6, -134.6], [361, -190]]) { const F = new Face(P, x, y, 0.983, 0.184); F.M.use(LAYER.PLAIN, '#dfe3df').box(-1, 1, h + 1.95, h + 2.02, -0.7, 0.7, 0).use(LAYER.PLAIN, '#2c4b40').box(-0.9, 0.9, h + 0.42, h + 0.48, -0.25, 0.25, 0); for (const s of [-0.9, 0.9]) F.M.use(LAYER.PLAIN, '#7f8a8c').box(s - 0.03, s + 0.03, h, h + 1.95, -0.03, 0.03, 0); }
@@ -254,11 +254,11 @@ function tennisEast(C) {
 
 function courtGroup(C) {
   const key = 'COURTS', P = C.part(key), M = P.M, h = 0.12, r = ccwRing(COURTS.slab); P.group = 'ground';
-  const GREEN = '#22a57c', VOLLEY = '#5a9ac4';
+  const GREEN = '#0a9866', VOLLEY = '#3fa3d5';
   slab(M, r, h, GREEN);
-  for (const c of COURTS.tennis) tennis(P, ...c, h, '#2ba6e4');
-  for (const c of COURTS.basketball) basketball(P, ...c, h, { floor: '#5fa6d3', paint: '#d2474c' });
-  for (const c of COURTS.badminton) badminton(P, ...c, h, '#479bd4');
+  for (const c of COURTS.tennis) tennis(P, ...c, h, '#0ea0e8');
+  for (const c of COURTS.basketball) basketball(P, ...c, h, { floor: '#3c88bc', paint: '#d2353c' });
+  for (const c of COURTS.badminton) badminton(P, ...c, h, '#2e7fb6');
   for (const [x, y, d] of COURTS.volley) new Marks(M, x, y, d, h).fill(LAYER.COURT, VOLLEY, -9.05, 9.05, -4.55, 4.55, 0.006).ink(INK, 0.06).rect(-9, 9, -4.5, 4.5).bar(0, -4.5, 0, 4.5).bar(-3, -4.5, -3, 4.5).bar(3, -4.5, 3, 4.5);
   { // earth washed over the northern courts, and its dust, which thins out towards the south
     const ring = ccwRing(COURTS.earth[0]), [A, B, , D] = COURTS.slab, l = Math.hypot(D[0] - A[0], D[1] - A[1]), u = [(D[0] - A[0]) / l, (D[1] - A[1]) / l], far = (p, d) => [p[0] + u[0] * d, p[1] + u[1] * d];

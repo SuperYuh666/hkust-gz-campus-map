@@ -11,7 +11,20 @@ import * as PLAN from '../data/core-plan.js';
 import { GROUND } from './tones.js';
 
 const WL = PLAN.LEVEL.water, GREEN = '#75894f', WHITE = '#f1f2f1', TIMBER = '#6a5650';
-export const channelRing = () => ccw(spline(PLAN.CHANNEL, { closed: true, step: 1, straight: 9 }));
+let traced = null;
+/** Edge of the water with the shelves beside the deep channel, and the shelves themselves (deep edge, land edge). */
+function channel() {
+  if (traced) return traced;
+  let ring = ccw(spline(PLAN.CHANNEL, { closed: true, step: 1, straight: 9 })); const shelves = [];
+  for (const line of PLAN.SHELVES) {
+    const near = (p) => ring.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1], n = ring.length;
+    let i = near(line[0]), j = near(line[line.length - 1]), land = line.slice(1, -1); if ((j - i + n) % n > n / 2) { [i, j] = [j, i]; land = land.slice().reverse(); }
+    const deep = [], rest = []; for (let k = i; ; k = (k + 1) % n) { deep.push(ring[k]); if (k === j) break; } for (let k = j; ; k = (k + 1) % n) { rest.push(ring[k]); if (k === i) break; }
+    shelves.push({ deep, land }); ring = [...rest, ...land];
+  }
+  return (traced = { ring, shelves });
+}
+export const channelRing = () => channel().ring;
 
 /** Area where the hand-traced plan replaces the lawns of the automatic classification. */
 export const GARDEN = [[-90, -52], [-92, -98], [-62, -103], [-30, -104], [-8, -96], [12, -68], [30, -60], [44, -30], [58, -8], [64, 22], [60, 50], [90, 62], [98, 80], [84, 100], [62, 122], [20, 134], [-6, 116], [-18, 96], [-36, 70], [-62, 44], [-76, 16], [-84, -20]];
@@ -37,6 +50,9 @@ export function buildGarden(C) {
   for (const l of PLAN.COPINGS) M.use(LAYER.CONCRETE, '#d9d8d2').sweep(l, [[0.95, -0.05], [0.95, 0.085], [0, 0.085]], {});
   const basin = pick(ring, [55.6, 107.5], [47.3, 112.9]), rim = shift(basin, 1.05);
   M.sweep(basin, [[1.05, -0.05], [1.05, 0.085], [0, 0.085]], {});
+  for (const { deep, land } of channel().shelves) { // olive gravel close under the surface, its edge towards the deep water dark
+    M.use(LAYER.GLOSS, '#6f6b4b').cap(ccw([...deep, ...land.slice().reverse()]), [], WL + 0.012).use(LAYER.PLAIN, '#3b4034').sweep(deep, [[0.06, WL + 0.02], [-0.06, WL + 0.02]], {});
+  }
   for (const b of PLAN.WATER_BEDS) {
     const r = ccw(b);
     M.use(LAYER.GLOSS, '#3c4c33').cap(r, [], WL + 0.012).use(LAYER.PLAIN, '#a9c0b1').sweep(r, [[0.07, WL - 0.1], [0.07, WL + 0.05], [-0.07, WL + 0.05], [-0.07, WL - 0.1]], { closed: true });
@@ -51,7 +67,11 @@ export function buildGarden(C) {
     for (const [x, y] of scatter(r, 0.55, () => M.rand(), { gap: 0.5, margin: 0.2 })) C.tufts.push([x, y, 0.06, 0.2 + 0.14 * M.rand(), M.rand() < 0.3 ? 3 : 2, false, 0.16 + 0.16 * M.rand(), t]);
   }
   lawn(M, [...rim, ...PLAN.BASIN_BED], -0.02, { tone: '#696d47', kerb: 0 });
-  M.use(LAYER.SLABS, '#dcd9d3').cap(PLAN.PALE_WALK, [], 0.012, { ang: 0.8 });
+  for (const r of [PLAN.PALE_WALK, ...PLAN.TERRACES]) M.use(LAYER.SLABS, '#dcd9d3').cap(ccw(r), [], 0.012, { ang: 0.8 });
+  for (const [l, w, h] of PLAN.SEAT_WALLS) M.use(LAYER.CONCRETE, '#d9d7d2').sweep(spline(l, { step: 0.8 }), [[w / 2, -0.05], [w / 2, h], [-w / 2, h], [-w / 2, -0.05]], { caps: true });
+  for (const l of PLAN.RED_SEATS) M.use(LAYER.GLOSS, '#c5414b').sweep(spline(l, { step: 0.4 }), [[0.2, 0.36], [0.2, 0.46], [-0.2, 0.46], [-0.2, 0.36], [0.2, 0.36]], { caps: true }).use(LAYER.GLOSS, '#a8353f').sweep(spline(l, { step: 0.4 }), [[0.1, 0], [0.1, 0.36], [-0.1, 0.36], [-0.1, 0]], { caps: true });
+  { const [x, y, l, w, deg] = PLAN.RAFT, a = (deg * Math.PI) / 180, F = M.at(x, y, Math.cos(a), Math.sin(a), WL); F.use(LAYER.STUCCO, '#8c4b43').box(-l / 2, l / 2, -0.2, 0.42, -w / 2, w / 2, BOTTOM).use(LAYER.PLAIN, '#e3dedb').box(-l / 2, l / 2, 0.42, 0.44, -0.06, 0.06, BOTTOM); }
+  for (const [x, y] of scatter(PLAN.REEDS, 1.7, () => M.rand(), { gap: 0.4 })) C.tufts.push([x, y, 0.06, 0.5 + 0.35 * M.rand(), 3, false, 0.7 + 0.6 * M.rand(), new THREE.Color(M.rand() < 0.5 ? '#7f9467' : '#6b8653')]);
   for (const s of PLAN.SETTS) M.use(LAYER.SETTS, '#6b6c6c').cap(spline(s, { closed: true, step: 1.2 }), [], 0.0);
   for (const t of PLAN.TIMBER_PATHS) {
     const r = ccw(t), a = Math.atan2(t[t[0][1] > t[3][1] ? 2 : 3][1] - t[0][1], t[2][0] - t[0][0]);
@@ -79,10 +99,10 @@ export function buildGarden(C) {
   }
 
   // ---- timber benches in two steps along the water
-  for (const [l, w, h] of PLAN.BENCHES) {
+  for (const [l, w, h, plain] of PLAN.BENCHES) {
     const path = spline(l, { step: 1.4, straight: 30 });
     M.use(LAYER.TIMBER, TIMBER).sweep(path, [[w / 2, 0], [w / 2, h], [-w / 2, h], [-w / 2, 0]], { caps: true });
-    M.use(LAYER.TIMBER, '#7b655d').sweep(shift(path, -w * 0.28), [[w * 0.2, h], [w * 0.2, h + 0.3], [-w * 0.2, h + 0.3], [-w * 0.2, h]], { caps: true });
+    if (!plain) M.use(LAYER.TIMBER, '#7b655d').sweep(shift(path, -w * 0.28), [[w * 0.2, h], [w * 0.2, h + 0.3], [-w * 0.2, h + 0.3], [-w * 0.2, h]], { caps: true });
   }
 
   // ---- white canopies

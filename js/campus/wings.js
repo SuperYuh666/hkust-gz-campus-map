@@ -179,7 +179,7 @@ export class Wing {
     if (split) { C.solid(key, this.rect(f + 8, split, m.t, tp), WALL, END, { walk: false }); if (low.back) C.solid(key, this.rect(split, low.from, low.back[1], tp), WALL, END, { walk: false }); }
     C.solid(key, this.rect(f + 8, Math.min(m.s[1], p.s[1]), m.t, p.t), WALL, main.top, { walk: false });
     if (hub) { const [a, b, t] = hub.rear, g = hub.gap[2]; C.solid(key, this.rect(a, b, Math.min(t, g), Math.max(t, g)), WALL + 5, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 4, hub.pier[1], Math.min(hub.pier[2], 0), Math.max(hub.pier[2], 0)), 0, END, { walk: false }); }
-    C.solid(key, this.rect(...end.tower), main.roof, LEVEL.tower, { walk: false });
+    C.solid(key, this.rect(...end.tower), main.roof, end.top ?? LEVEL.tower, { walk: false });
     C.solid(key, this.rect(end.tower[0], end.tower[1], Math.min(end.tower[2], ...(end.shafts || []).map((q) => q[2])), Math.max(end.tower[3], ...(end.shafts || []).map((q) => q[3]))), Z1, main.top, { walk: false });
     const c = this.pt((this.front.s[0] + end.edge) * 0.5, (m.t + p.t) / 2);
     C.anchors.set(key, { x: c[0], y: c[1], h: 40 });

@@ -87,6 +87,14 @@ function louvres(F, parts, L, h, bands, out = 0.6) {
   M.use(LAYER.PLAIN, WHITE).box(a - 0.05, b + 0.05, h - 1.05, h - 0.04, -0.1, out + 0.1, BACK).use(LAYER.STUCCO, lip).box(a - 0.05, b + 0.05, L.base - 0.3, L.base, -0.1, out + 0.07, BACK);
 }
 
+/** Top of such a stack: dark slats in a pale frame at height z; above them the recess is open up to the edge of the roof. */
+function slats(F, a, b, z, h) {
+  const M = F.M, e = h - 0.09;
+  M.use(LAYER.PLAIN, '#d2c6b7').box(a, b, z - 0.2, z, -0.1, 0.04, 0).box(a + 0.1, a + 0.2, z - 0.2, z, -1.7, -0.1, 0).box(b - 0.2, b - 0.1, z - 0.2, z, -1.7, -0.1, 0);
+  M.use(LAYER.STUCCO, '#c9c6c1').box(a, b, z - 0.43, e, -1.95, -1.7, BACK | LEFT | RIGHT).box(a, a + 0.1, z - 0.43, e, -1.7, -0.1, BACK | LEFT).box(b - 0.1, b, z - 0.43, e, -1.7, -0.1, BACK | RIGHT);
+  M.use(LAYER.PLAIN, '#4a3f39'); for (let t = -1.62; t < -0.14; t += 0.15) M.box(a + 0.2, b - 0.2, z - 0.16, z - 0.04, t, t + 0.08, BACK | LEFT | RIGHT);
+}
+
 /** Stack of deep balconies between white frames: a pale brown panel at its left end, a gold-brown edge on the right. */
 function stack(F, a, b, L, top, d = 1.7) {
   const M = F.M, e = b - 0.42, n = Math.max(1, Math.round((e - a) / 3.4));
@@ -282,7 +290,7 @@ export function front(F, spec, h, { bands = [], flush = false, step = 4.55, port
     const set = [FRAME, LEDGE].find((q) => q.includes(p.k));
     if (set) { let j = i; while (j + 1 < list.length && set.includes(list[j + 1].k)) j++; const run = list.slice(i, j + 1); if (set === LEDGE) ledges(F, run, L, h); else grid(F, run, L, h, { bands, flush }); i = j; continue; }
     const { a, b } = p, end = [[a, a + 0.4], [b - 0.4, b]];
-    if (p.k === 'B') { stack(F, a, b, L, h - 1.05); F.M.use(LAYER.PLAIN, WHITE).box(a, b, h - 1.05, h, -1.7, 0.05, BACK); foot(F, a, b, end); }
+    if (p.k === 'B') { stack(F, a, b, L, h - 1.05); slats(F, a, b, h - 0.85, h); foot(F, a, b, end); }
     else if (p.k === 'q') { open(F, a, b, L, h, [ends[0] && i === 0, ends[1] && i === list.length - 1]); foot(F, a, b, []); }
     else if (p.k === 'G') { portal(F, a, b, L, h, frame || {}); foot(F, a, b, end); }
     else if (p.k === 'x') slot(F, a, b, L, h);

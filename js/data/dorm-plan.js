@@ -156,13 +156,14 @@ export const DORMS = {
     fans: [[-16, 4.9], [-12.3, 3], [-7.3, 1.4, 1.2], [2.8, 3, 0.9], [6.5, 4.9], [6.2, -1.7], [10.4, -1.7, 1.2], [16, -1.7]], beds: [[-21.7, -16.4, 1.3, 5.8], [6.9, 13.5, -5.2, -3.4]] },
 };
 
-/** Low flat-roofed buildings with a cream edge: four corners, height; the first belongs to feature DX2. */
+/** Low flat-roofed buildings with a cream edge: four corners, height, tone of the roof, tone of the edge along the first side, gutter along that side
+ * (distance, joints across the roof); the first belongs to feature DX2. */
 export const HALLS = [
-  { key: 'DX2', c: [[361, -470], [388.9, -486], [380.4, -500.8], [352.6, -484.8]], h: 5.9 },
+  { key: 'DX2', c: [[361, -470], [388.9, -486], [380.4, -500.8], [352.6, -484.8]], h: 5.9, tone: '#b4b1b0', edge: '#d9cfc2', gutter: [6.2, [6.6, 13, 19.4, 25.8]] },
   { c: [[256.7, -353.2], [271.8, -363.5], [262.2, -379.3], [247.7, -367.6]], h: 4.2 },
-  { c: [[211.3, -431.7], [224, -438.6], [218.2, -449.3], [206.1, -442]], h: 5.2, well: [[210, -436.5], [220, -442.5]] },
-  { c: [[301.4, -485.4], [326.2, -498.5], [320.7, -508.8], [296.5, -494.3]], h: 5.8 },
-  { c: [[70.8, -308.9], [99.1, -325.2], [94.7, -332.5], [66.6, -316.3]], h: 4.4 },
+  { c: [[211.3, -431.7], [224, -438.6], [218.2, -449.3], [206.1, -442]], h: 5.2, tone: '#a29d9c', well: [[210, -436.5], [220, -442.5]] },
+  { c: [[301.4, -485.4], [326.2, -498.5], [320.7, -508.8], [296.5, -494.3]], h: 5.8, tone: '#bab7b6', edge: '#cbab89' },
+  { c: [[70.8, -308.9], [99.1, -325.2], [94.7, -332.5], [66.6, -316.3]], h: 4.4, tone: '#c3bbb1' },
 ];
 /** Glass roofs on cream portal frames along the central street: centre line, width, top. */
 export const WALKS = [
@@ -193,9 +194,10 @@ export const LINKS = {
     { c: [[229.4, -351.6], [225.7, -358.6], [229.2, -360.4], [233.2, -353]], h: 4.5, n: 4, m: 2, pane: '#c3bcb7', beam: '#8a8580', posts: 2 }, // D3
     { c: [[180.9, -323.2], [177.2, -330.4], [174.3, -328.6], [178.2, -321.6]], h: 4, n: 4, m: 2, pane: '#c0b9b4', beam: '#8f8a87', posts: 2 }, // D1B
     { c: [[69.6, -318.6], [93.7, -332.3], [92.6, -334.6], [68.4, -320.7]], h: 4.1, n: 7, m: 1, pane: '#cdc3bb', beam: '#d6bd9c', posts: 4 }, // behind the hall beside D2A
+    { c: [[316.7, -482.5], [324.8, -486.8], [322.9, -490.9], [315.2, -486.8]], h: 2.95, n: 4, m: 3, pane: '#a9b4b1', beam: '#5f6c6a', posts: 3 }, // in the court south of D6A
   ],
 };
 export const SKYLIGHT_ROOF = [[61.7, -303.3], [70.5, -308.7], [64.7, -318.5], [55.9, -313.5]]; // square roof of frosted panes beside D2A, the two western rows bluish
-export const DISCS = [[71.1, -266, 7.5, 4, '#a3c7e4'], [275, -439, 10.4, 6.3, '#5fa6e2']]; // round roofs: x, y, radius, height, colour
+export const DISCS = [[71.1, -266, 7.5, 4, '#a3c7e4', 0], [275, -439, 10.4, 4.7, '#4f9ada', 2.1]]; // round roofs: x, y, radius, height of the rim, colour, rise of the middle (0: flat, glazed)
 export const DRUM = [416.7, -482.1, 7.8, 4.5]; // round pavilion beside the turning circle: x, y, radius, height
 export const TURN = [453.4, -477.4, 6.85]; // planted island of the turning circle

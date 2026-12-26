@@ -178,6 +178,7 @@ export function hatching(M, rect, tint = '#e0bb6c', step = 1.57) {
 
 const PLANNED = new Set([70, 63, 65, 21, 30, 31, 166, 172, 36, 56, 59, 73, 94, 102, 103, 104, 108, 109, 128, 129, 167, 192, 193, 47, 51, 52, 53, 55, 72, 96, 105, 106, 156]); // their markings are traced: data/boulevard-plan.js, data/east-plan.js
 const UNTRACED = { 100: (x) => x < -158 }; // of this road only the western end is not in a plan
+const PAINTED = { 22: (y) => y > -132.5 || y < -164, 160: (y) => y > -134.5 }; // 盛学路: its lines stop at the crossing before the junction
 function roads(C, M) {
   const lines = LANDSCAPE.lines.map(([i, w, l]) => ({ i, w, line: decodeRing(l), r: C.GEO.roads[i] }));
   C.roadLines = lines;
@@ -235,7 +236,7 @@ function roads(C, M) {
     const { w, line, r } = L;
     if (w < 7.5 || r.hw === 'footway' || isAvenue(L) || L.i === 35 || L.i === 54 || PLANNED.has(L.i)) continue; // the granite street carries no paint
     const oneway = r.oneway === 'yes', pts = walkLine(line, 1, 0.5);
-    const free = pts.map((p) => !nearOther(p[0], p[1], L, 2.5, true) && Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.y) > 45 && (UNTRACED[L.i]?.(p[0]) ?? true));
+    const free = pts.map((p) => !nearOther(p[0], p[1], L, 2.5, true) && Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.y) > 45 && (UNTRACED[L.i]?.(p[0]) ?? true) && (PAINTED[L.i]?.(p[1]) ?? true));
     // edge lines and centre line
     for (let k = 0; k < pts.length; k++) {
       if (!free[k]) continue;
