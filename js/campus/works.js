@@ -1,20 +1,23 @@
 // The building sites: bare ground with its measured tones and relief, trenches full of muddy water, the plates and the
 // thin concrete the lorries drive on, dust nets and plastic sheets, and the machines, huts and stacks of the day of the
-// capture. Traced plan: data/works-plan.js, ground: data/soil-map.js; the machines are generic shapes.
+// capture. Traced plan: data/works-plan.js, ground: data/soil-map.js, direction of the wheel tracks: data/track-map.js; the
+// machines are generic shapes.
 import * as THREE from 'three';
 import { LAYER, BOTTOM, TOP, BACK, along } from '../build/facade.js';
 import { encodeColor } from '../build/mesher.js';
-import { spline, ellipse, shift, fbm, edgeDistance } from '../build/shape.js';
+import { spline, ellipse, shift, fbm, edgeDistance, scatter } from '../build/shape.js';
+import { boulder } from './site.js';
 import { bbox, distToSegment, pointInRing, ringArea, SpatialGrid } from '../geo-utils.js';
 import { LANDSCAPE, decodeRing } from '../data/landscape.js';
 import { SOIL_MAP } from '../data/soil-map.js';
-import { SITES, BARE, PLATES, DUST, CONCRETE, TRENCHES, PUDDLES, SHEETS, FILM, NETS, PILES, THINGS, HOARDINGS } from '../data/works-plan.js';
+import { TRACK_MAP } from '../data/track-map.js';
+import { SITES, BARE, FLOORS, PATCHES, PLATES, DUST, CONCRETE, TRENCHES, PUDDLES, SHEETS, FILM, NETS, PILES, BASIN, BROKEN, THINGS, HOARDINGS, BARRIERS } from '../data/works-plan.js';
 import { ccw, cw } from './campus.js';
 import { besideAvenue } from './avenues.js';
 import { SPORT_ZONES } from './sports.js';
 import { GROUND } from './tones.js';
 
-const D2R = Math.PI / 180, CODE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', WEEDS = 1;
+const D2R = Math.PI / 180, WEED = new THREE.Color('#5a7a36'), CODE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', WEEDS = 1;
 export { SITES, NETS };
 
 /** The measured net of the sites as functions of the position: height above the ground around, and tone. */
@@ -49,6 +52,56 @@ function soilNet() {
   };
 }
 
+/** The measured directions of the wheel tracks: cells with marked lines, and the direction (radians, up to half a turn) between them. */
+function trackField() {
+  const { x0, y0, step, rows } = TRACK_MAP, cells = [], net = new Map();
+  rows.split('|').forEach((r, j) => { let i = 0; for (const t of r.match(/\.\d+\.|[^.]/g) || []) { if (t.length > 1) { i += +t.slice(1, -1); continue; } const v = CODE.indexOf(t), a = ((v % 21) / 21) * Math.PI * 2, w = 0.5 + 0.5 * Math.floor(v / 21); net.set(j * 4096 + i, [Math.cos(a) * w, Math.sin(a) * w]); cells.push([x0 + (i + 0.5) * step, y0 + (j + 0.5) * step, w]); i++; } });
+  const along = (x, y) => {
+    const u = (x - x0) / step - 0.5, v = (y - y0) / step - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j; let c = 0, s = 0, w = 0;
+    for (let q = 0; q < 2; q++) for (let p = 0; p < 2; p++) { const n = net.get((j + q) * 4096 + i + p), e = (p ? f : 1 - f) * (q ? g : 1 - g); if (n) { c += n[0] * e; s += n[1] * e; w += e; } }
+    return w > 0.45 ? 0.5 * Math.atan2(s, c) : null;
+  };
+  return { cells, along, step };
+}
+
+/**
+ * Wheel tracks on one piece of bare ground: lines that follow the measured directions, darker or paler than the earth around and
+ * fading into it at their edges. They lie on the triangles of the terrain (same net as in Mesher.terrain), a finger above them.
+ */
+function ruts(C, M, field, ring, holes, step, top, inwards, paint) {
+  const b = bbox(ring), x0 = b.minX - step * 0.51, y0 = b.minY - step * 0.51, nx = Math.ceil((b.maxX - x0) / step) + 2, H = new Map(), r = () => M.rand();
+  const node = (i, j) => { const k = j * nx + i; let h = H.get(k); if (h === undefined) H.set(k, (h = top(x0 + i * step, y0 + j * step))); return h; };
+  const surface = (x, y) => { // height and slope of the terrain
+    const u = (x - x0) / step, v = (y - y0) / step, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, h0 = node(i, j), h1 = node(i + 1, j), h2 = node(i + 1, j + 1), h3 = node(i, j + 1);
+    const h = (i + j) & 1 ? (f >= g ? h0 + f * (h1 - h0) + g * (h2 - h1) : h0 + g * (h3 - h0) + f * (h2 - h3)) : f + g <= 1 ? h0 + f * (h1 - h0) + g * (h3 - h0) : h2 + (1 - f) * (h3 - h2) + (1 - g) * (h1 - h2);
+    return [h, ((h1 - h0) * (1 - g) + (h2 - h3) * g) / step, ((h3 - h0) * (1 - f) + (h2 - h1) * f) / step];
+  };
+  const run = (x, y, turn, len) => { const out = []; let a = null; for (let s = 0; s < len; s += 1.8) { const q = field.along(x, y); if (q === null || inwards(x, y) < 1.4) break; let d = q + turn; if (a !== null && Math.cos(d - a) < 0) d += Math.PI; if (a !== null && Math.cos(d - a) < 0.6) break; a = d; x += Math.cos(d) * 1.8; y += Math.sin(d) * 1.8; out.push([x, y]); } return out; };
+  M.at(0, 0, 1, 0, 0);
+  const keep = [M.cr, M.cg, M.cb, M.cl], draw = (line, off, w, tone) => {
+    if (line.length < 4) return;
+    M.grow(line.length * 3, line.length * 12); let last = -1;
+    line.forEach(([x, y], i) => {
+      const p = line[Math.max(0, i - 1)], q = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uy = (q[1] - p[1]) / l, cx = x + uy * off, cy = y - ux * off, c = paint(cx, cy);
+      if (c[3] !== LAYER.RUBBLE || inwards(cx, cy) < 1) { last = -1; return; }
+      const [cr, cg, cb] = c, first = M.nv, e = w * (0.8 + 0.4 * r()), k = Math.sqrt(1 + (tone - 1) * (i && i < line.length - 1 ? 0.75 + 0.5 * r() : 0));
+      for (const t of [-e, 0, e]) { const px = cx + uy * t, py = cy - ux * t, [h, gx, gy] = surface(px, py), n = 1 / Math.hypot(gx, gy, 1), m = t ? 1 : k; M.cr = Math.min(255, cr * m); M.cg = Math.min(255, cg * m); M.cb = Math.min(255, cb * m); M.cl = LAYER.RUBBLE; M.vert(px, h + 0.022, -py, -gx * n, n, gy * n, px, py); }
+      if (last >= 0) for (const o of [0, 1]) { const A = last + o, B = first + o; for (const v of [A + 1, B + 1, B, A + 1, B, A]) M.idx[M.ni++] = v; }
+      last = first;
+    });
+  };
+  for (const [cx, cy, w] of field.cells) {
+    if (cx < b.minX || cx > b.maxX || cy < b.minY || cy > b.maxY) continue;
+    for (let n = (C.detail ? 1.15 : 0.45) * w + r(); n >= 1; n--) {
+      const x = cx + (r() - 0.5) * field.step, y = cy + (r() - 0.5) * field.step, len = 4 + 13 * w * r();
+      if (inwards(x, y) < 1.5 || !pointInRing(x, y, ring) || holes.some((q) => pointInRing(x, y, q))) continue; // (nor can a line leave the ground: it ends near an edge)
+      const line = [...run(x, y, Math.PI, len).reverse(), [x, y], ...run(x, y, 0, len)], pair = r() < 0.4, tone = r() < 0.68 ? 0.6 + 0.24 * r() : 1.14 + 0.2 * r(), wide = 0.2 + 0.3 * r();
+      for (const off of pair ? [-0.95, 0.95] : [0]) draw(line, off, wide, tone);
+    }
+  }
+  [M.cr, M.cg, M.cb, M.cl] = keep;
+}
+
 /** Tone of bare earth that was not measured (0 dark and damp … 0.62 dust, above that rubble): drawn-out patches, warped out of any regular shape. */
 export function earth(x, y, bias = 0) {
   const wx = x + 15 * (fbm(x / 19 + 3, y / 19, 2) - 0.5), wy = y + 15 * (fbm(x / 19, y / 19 + 8, 2) - 0.5), a = 0.86 * wx - 0.51 * wy, b = 0.51 * wx + 0.86 * wy, g = fbm(a / 9 + 40, b / 6, 3);
@@ -66,15 +119,17 @@ export function idleGround(x, y) {
 
 export function worksGround(C, M) {
   const net = soilNet(), lines = new SpatialGrid(16), put = (line, r) => { for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], [bx, by] = line[i], R = r + 2.4; lines.insertBox(Math.min(ax, bx) - R, Math.min(ay, by) - R, Math.max(ax, bx) + R, Math.max(ay, by) + R, { ax, ay, bx, by, R }); } };
-  const road = ([l, w, tone]) => { const line = spline(l, { step: 3, straight: 40 }); put(line, w / 2); return { line, w, tone }; }, plated = PLATES.map(road), dust = DUST.map(road);
+  const road = ([l, w, tone, board]) => { const line = spline(l, { step: 3, straight: 40 }); put(line, w / 2); return { line, w, tone, board }; }, plated = PLATES.map(road), dust = DUST.map(road);
   const strips = CONCRETE.strips.map(([l, w]) => { put(l, w / 2); return [l, w]; }), wet = TRENCHES.map(([w, tone, l]) => { put(l, w / 2 + 1.1 * Math.min(1, w / 1.5)); return [w, tone, l]; });
   for (const r of CONCRETE.areas) put([...r, r[0]], 1);
+  put([[307.4, 33.6], [330.5, 22]], 3);
+  const floors = FLOORS.map(([r, tones]) => { put([...r, r[0]], 1); return { ring: ccw(r), b: bbox(r), tones }; });
   for (const [x, y, a] of PUDDLES) put([[x - 0.1, y], [x + 0.1, y]], a);
   // the ground is level along roads and trenches; pits are left out, the land around lies at height 0
-  const level = (x, y) => { let k = 0; for (const e of lines.query(x, y)) { const d = distToSegment(x, y, e.ax, e.ay, e.bx, e.by); if (d < e.R) k = Math.max(k, Math.min(1, (e.R - d) / 2.4)); } return k; };
+  const level = (x, y) => { if (floors.some(({ ring, b }) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && pointInRing(x, y, ring))) return 1; let k = 0; for (const e of lines.query(x, y)) { const d = distToSegment(x, y, e.ax, e.ay, e.bx, e.by); if (d < e.R) k = Math.max(k, Math.min(1, (e.R - d) / 2.4)); } return k; };
   const lie = (C.siteTop = (x, y) => 0.02 + (1 - level(x, y)) * (0.12 + Math.max(-0.12, net.height(x, y)) + 0.34 * (fbm(x / 4.3, y / 4.3, 3) - 0.4)));
   const sport = (r) => { const p = r.reduce((s, q) => [s[0] + q[0] / r.length, s[1] + q[1] / r.length], [0, 0]); return SPORT_ZONES.some((z) => pointInRing(p[0], p[1], z)); };
-  C.bare = [];
+  C.bare = []; const field = trackField();
   const wild = GROUND.rubble.map(encodeColor);
   const paint = (C.siteTone = (x, y) => { const p = net.paint(x, y); if (p) return p; const f = earth(x, y) * (wild.length - 1.001), a = wild[Math.floor(f)], b = wild[Math.floor(f) + 1], w = f % 1; return [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w, LAYER.RUBBLE]; });
   for (const [o, ...hs] of [...LANDSCAPE.soil.map(([, ...r]) => r.map((q) => decodeRing(q))), ...SITES.map((r) => [r]), ...BARE.map((r) => [r])]) {
@@ -83,19 +138,44 @@ export function worksGround(C, M) {
     C.bare.push(ring);
     const top = (x, y) => { const d = inwards(x, y); return -0.09 + 0.11 * Math.min(1, d / 1.2) + (lie(x, y) - 0.02) * Math.min(1, d / 5); }; // the rim dips just below the grass
     M.use(LAYER.RUBBLE, GROUND.rubble[1]).terrain(ring, 2.1, top, { paint, holes });
+    ruts(C, M, field, ring, holes, 2.1, top, inwards, paint);
+  }
+  for (const [ring, tones] of BROKEN) { const r = ccw(spline(ring, { closed: true, step: 1.2, straight: 1e9 })).map(([x, y]) => [x + 2 * (fbm(x / 1.7, y / 1.7, 2) - 0.5), y + 2 * (fbm(x / 1.7 + 9, y / 1.7, 2) - 0.5)]); M.use(LAYER.RUBBLE, tones[0]).terrain(r, 1.4, (x, y) => lie(x, y) + 0.035, { tones, tint: (x, y) => 0.35 + 1.5 * (fbm(x / 2.6, y / 2.6, 3) - 0.35) }); }
+  const between = (tones, layer) => { const pal = tones.map(encodeColor), o = [0, 0, 0, layer]; return (f) => { f = Math.max(0, Math.min(0.9999, f)) * (pal.length - 1); const a = pal[Math.floor(f)], b = pal[Math.floor(f) + 1], w = f % 1; for (let i = 0; i < 3; i++) o[i] = a[i] + (b[i] - a[i]) * w; return o; }; };
+  for (const f of floors) { const mix = between(f.tones, LAYER.STUCCO); f.paint = (x, y) => mix(0.5 + 1.5 * (fbm(x / 9 + 2, y / 6, 3) - 0.5) + 0.9 * (fbm(x / 1.8, y / 1.8 + 5, 2) - 0.5)); M.use(LAYER.STUCCO, f.tones[0]).terrain(f.ring, 1.7, () => 0.05, { paint: f.paint }); }
+  for (const [ring, tones, flat] of PATCHES) { // ground of another kind with a clear edge
+    const r = ccw(spline(ring, { closed: true, step: 1.1, straight: 1e9 })).map(([x, y]) => [x + 2.2 * (fbm(x / 1.7, y / 1.7, 2) - 0.5), y + 2.2 * (fbm(x / 1.7 + 9, y / 1.7, 2) - 0.5)]), floor = floors.find((f) => pointInRing(...ring[0], f.ring)), mix = between(tones, floor ? LAYER.STUCCO : LAYER.RUBBLE), edge = edgeDistance([r], 5), top = flat ? () => flat : (x, y) => lie(x, y) + 0.06;
+    const own = (x, y) => { // frays into the ground around, here a hand wide, there several metres
+      const o = mix(0.5 + 1.7 * (fbm(x / 3.1 + 4, y / 3.1, 3) - 0.5)), k = flat ? 1 : Math.max(0, Math.min(1, (edge(x, y) / 3.4 + 2.6 * (fbm(x / 2.7, y / 2.7 + 11, 3) - 0.5)) * 1.6)); if (k >= 1) return o;
+      const g = floor ? floor.paint(x, y) : paint(x, y); if (g[3] !== o[3]) return o; for (let i = 0; i < 3; i++) o[i] = g[i] + (o[i] - g[i]) * k; return o;
+    };
+    M.use(LAYER.RUBBLE, tones[0]).terrain(r, 1.3, top, { paint: own }); ruts(C, M, field, r, [], 1.3, top, edge, own);
   }
   const covers = NETS.map(([o]) => ({ ring: o, b: bbox(o) }));
-  net.cells((x, y) => { const u = M.rand(), v = M.rand(), px = x + 2.6 * (u - 0.5), py = y + 2.6 * (v - 0.5); if (u < 0.75 && level(px, py) < 0.5 && C.bare.some((r) => pointInRing(px, py, r)) && !covers.some((q) => pointInRing(px, py, q.ring))) C.tufts.push([px, py, lie(px, py) - 0.03, 0.45 + 0.5 * v, u < 0.4 ? 0 : 2]); });
+  net.cells((x, y) => { const u = M.rand(), v = M.rand(), px = x + 2.6 * (u - 0.5), py = y + 2.6 * (v - 0.5); if (u < 0.75 && level(px, py) < 0.5 && C.bare.some((r) => pointInRing(px, py, r)) && !covers.some((q) => pointInRing(px, py, q.ring))) C.tufts.push([px, py, lie(px, py) - 0.03, 0.45 + 0.5 * v, u < 0.4 ? 0 : 2, false, undefined, WEED]); });
   roads(M, plated, dust, strips);
-  for (const [w, tone, l] of wet) { const k = Math.min(1, w / 1.5), a = w / 2 + 0.42 * k, b = w / 2 + 1.1 * k; M.use(LAYER.RUBBLE, '#7b6052').sweep(l, [[b, 0], [a, 0.36 * k], [w / 2, 0.045]], {}).sweep(l, [[-w / 2, 0.045], [-a, 0.36 * k], [-b, 0]], {}).use(LAYER.GLOSS, tone).sweep(l, [[w / 2, 0.05], [-w / 2, 0.05]], {}); }
+  for (const [w, tone, l] of wet) { const k = Math.min(1, w / 1.5), a = w / 2 + 0.42 * k, b = w / 2 + 1.1 * k; M.use(LAYER.RUBBLE, '#937563').sweep(l, [[b, 0], [a, 0.2 * k], [w / 2, 0.045]], {}).sweep(l, [[-w / 2, 0.045], [-a, 0.2 * k], [-b, 0]], {}).use(LAYER.GLOSS, tone).sweep(l, [[w / 2, 0.05], [-w / 2, 0.05]], {}); }
   for (const [x, y, a, b, deg, tone] of PUDDLES) M.use(LAYER.GLOSS, tone).cap(ellipse(x, y, a, b, deg, 22).map((p) => { const k = 0.75 + 0.5 * fbm(p[0] / 1.7, p[1] / 1.7, 2); return [x + (p[0] - x) * k, y + (p[1] - y) * k]; }), [], 0.055);
   // ---- sheets and nets follow the ground under them
   const drape = (ring, step, up, rough, tones, tint, layer = LAYER.STUCCO, rag = 1.6) => { const r = ccw(spline(ring, { closed: true, step, straight: 1e9 })).map(([x, y]) => [x + rag * (fbm(x / 1.7, y / 1.7, 2) - 0.5), y + rag * (fbm(x / 1.7 + 9, y / 1.7, 2) - 0.5)]); M.use(layer, tones[0]).terrain(r, step, (x, y) => lie(x, y) + up + rough * fbm(x / 1.9, y / 1.9, 3), { tones, tint }); };
   for (const r of SHEETS) drape(r, 1.3, 0.05, 0.3, ['#4d5259', '#6d747c', '#959da6'], (x, y) => 1.9 * fbm(x / 1.4, y / 3.2, 3) - 0.45);
   for (const r of FILM) drape(r, 1.9, 0.12, 0.34, ['#cdd2d5', '#e9ecee', '#f0f2f3'], (x, y) => 0.3 + 0.9 * fbm(x / 3, y / 3, 2), LAYER.STUCCO, 0.7);
-  for (const [ring, tones, thin] of NETS) { // sheets of 6 m laid side by side
-    if (thin) drape(ring, 1.7, 0.04, 0.22, [GROUND.rubble[1], ...tones], (x, y) => { const s = 0.47 * x + 0.88 * y, t = 0.88 * x - 0.47 * y + 2.2 * (fbm(s / 9, t0(x, y), 2) - 0.5), k = Math.floor(t / 6), f = t / 6 - k; return f < 0.12 ? 0.15 : 0.3 + 0.75 * fbm(s / 11 + k * 7.3, t / 2.6, 3); }, LAYER.RUBBLE);
-    else drape(ring, 1.25, 0.08, 0.42, tones, (x, y) => 0.5 + 1.5 * (fbm(x / 5 + 3, y / 5, 3) - 0.5) + 1.7 * (fbm(x / 1.5, y / 1.5, 2) - 0.5), LAYER.STUCCO, 2.4);
+  const crease = (s, t) => 1 - Math.abs(2 * fbm(s, t, 3) - 1); // sharp ridges
+  for (const [ring, tones, thin, deg = 62] of NETS) { // strips laid side by side, crumpled along their length
+    const w = thin ? 6 : 3.6, a = Math.cos(deg * D2R), c = Math.sin(deg * D2R);
+    drape(ring, thin ? 1.15 : 0.8, thin ? 0.05 : 0.08, thin ? 0.25 : 0.34, thin ? [GROUND.rubble[1], ...tones] : [tones[0], ...tones, new THREE.Color(tones[tones.length - 1]).lerp(new THREE.Color('#d8f0e4'), 0.35)], (x, y) => {
+      const s = a * x + c * y, t = c * x - a * y + 2.2 * (fbm(s / 9, t0(x, y), 2) - 0.5), k = Math.floor(t / w), f = t / w - k, fold = 1.5 * Math.max(-0.12, crease(s / 7 + k * 3.7, t / 1.3) - 0.86);
+      return thin && f < 0.09 ? 0.12 : (thin ? 0.36 + 0.5 * fbm(s / 11 + k * 7.3, t / 2.6, 3) : 0.5 + 0.5 * (fbm(s / 9 + 3, t / 5, 2) - 0.5)) + fold - (thin && fbm(s / 9 + 7, t / 1.3, 3) > 0.72 ? 0.4 : 0);
+    }, thin ? LAYER.RUBBLE : LAYER.STUCCO, thin ? 1.6 : 0.8);
+    { // seams and torn threads: pale lines along the strips, some across
+      const b = bbox(ring), R = Math.hypot(b.maxX - b.minX, b.maxY - b.minY) / 2, mx = (b.minX + b.maxX) / 2, my = (b.minY + b.maxY) / 2, bright = new THREE.Color(tones[tones.length - 1]).lerp(new THREE.Color('#58c4a2'), thin ? 0.75 : 0.35), up = thin ? 0.3 : 0.36;
+      for (let q = -R; q < R; q += w * (0.12 + 0.4 * M.rand())) {
+        M.use(LAYER.STUCCO, !thin && M.rand() < 0.6 ? tones[0] : `#${bright.getHexString()}`, 0.2);
+        const over = M.rand() < 0.3, [ux, uy] = over ? [c, -a] : [a, c], from = -R + 2 * R * M.rand(), len = 5 + 22 * M.rand(), path = [];
+        for (let u = from; u < from + len; u += 1.1) { const o = q + 1.6 * (fbm(u / 6, q, 2) - 0.5), x = mx + ux * u + uy * o, y = my + uy * u - ux * o; if (!pointInRing(x, y, ring)) { if (path.length) break; continue; } path.push([x, y, lie(x, y)]); }
+        if (path.length > 3) { const d = 0.03 + 0.06 * M.rand(); M.sweep(path, [[d, up], [-d, up]], { smooth: true }); }
+      }
+    }
     const b = bbox(ring); C.noTrees.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring });
   }
   for (const [o, ...hs] of LANDSCAPE.tarps) { // nets on the sites outside the campus
@@ -112,11 +192,11 @@ function roads(M, plated, dust, strips) {
     M.use(LAYER.STUCCO, tone).cap(ccw([...rag(w / 2), ...rag(-w / 2).reverse()]), [], 0.075);
     [[-0.3, 0.2], [-0.08, 0.17], [0.12, 0.2], [0.33, 0.2]].forEach(([c, k], i) => M.use(LAYER.STUCCO, tone, 0.16).sweep(shift(line, c * w), [[(k * w) / 2, 0.082 + i * 0.002], [(-k * w) / 2, 0.082 + i * 0.002]], { smooth: true }));
   }
-  for (const { line, w, tone } of plated) { // rows across the line, every plate a little out of place
+  for (const { line, w, tone, board } of plated) { // rows across the line, every plate a little out of place
     const n = Math.max(1, Math.round(w / 2.3)), b = w / n, base = new THREE.Color(tone), L = line.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0);
     const at = (s) => { for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], [bx, by] = line[i], l = Math.hypot(bx - ax, by - ay); if (s <= l || i === line.length - 1) return [ax + ((bx - ax) * s) / l, ay + ((by - ay) * s) / l, (bx - ax) / l, (by - ay) / l]; s -= l; } return null; };
     for (let s = 0; s < L - 2;) {
-      const l = Math.min(L - s, w < 5.5 && n > 1 ? 1.5 + 0.5 * M.rand() : 5.4 + 1.4 * M.rand()), [x, y, ux, uy] = at(s + l / 2);
+      const l = Math.min(L - s, board ? board * (0.9 + 0.2 * M.rand()) : w < 5.5 && n > 1 ? 1.5 + 0.5 * M.rand() : 5.4 + 1.4 * M.rand()), [x, y, ux, uy] = at(s + l / 2);
       const cross = l < 3 ? [[0, w]] : Array.from({ length: n }, (_, k) => [(k + 0.5) * b - w / 2, b]); // short planks lie across the road
       for (const [t, d] of cross) M.use(LAYER.STUCCO, `#${base.clone().multiplyScalar(0.94 + 0.12 * M.rand()).getHexString()}`).at(x, y, ux, uy, 0).boxAt(0.4 * (M.rand() - 0.5) * Math.min(1, l / 5), t + 0.12 * (M.rand() - 0.5), -0.1, 0.12 + 0.05 * M.rand(), l - 0.07, d - 0.07, 0.024 * (M.rand() - 0.5));
       s += l;
@@ -139,7 +219,7 @@ const rails = (M, pts, z, h, r) => { for (const k of [0.5, 1]) M.tube(pts.map((p
 
 const MAKE = {
   box(M, F, C, { x, y, z, deg, p: [a, b, tint, h = 2.75] }) {
-    F.use(LAYER.RIB, tint).box(-a / 2, a / 2, -0.1, h, -b / 2, b / 2, BOTTOM | TOP).use(LAYER.SEAM, new THREE.Color(tint).lerp(new THREE.Color('#dfe2e2'), 0.25)).box(-a / 2 - 0.06, a / 2 + 0.06, h, h + 0.14, -b / 2 - 0.06, b / 2 + 0.06, BOTTOM);
+    F.use(LAYER.RIB, tint).box(-a / 2, a / 2, -0.1, h, -b / 2, b / 2, BOTTOM | TOP).use(LAYER.SEAM, new THREE.Color(tint).lerp(new THREE.Color('#dfe2e2'), 0.08)).box(-a / 2 - 0.06, a / 2 + 0.06, h, h + 0.14, -b / 2 - 0.06, b / 2 + 0.06, BOTTOM);
     for (let s = -a / 2 + 1; s < a / 2 - 1; s += 2.8) F.use(LAYER.PLAIN, '#39464e').box(s, s + 1, 1.1, 2.1, b / 2, b / 2 + 0.03, BACK).box(s, s + 1, 1.1, 2.1, -b / 2 - 0.03, -b / 2, 0);
     C.solid('', box(x, y, a, b, deg), 0, z + h, { pick: false });
   },
@@ -170,6 +250,18 @@ const MAKE = {
   coil(M, F, C, { x, y, z, p: [r] }) { for (let i = 0; i < 3; i++) M.use(LAYER.PLAIN, '#d8d9d6').sweep(ellipse(x, y, r - i * 0.3, r - i * 0.3, 0, 28), [[0.16, 0], [0.22, 0.4 + i * 0.12], [0, 0.62 + i * 0.12], [-0.22, 0.4 + i * 0.12]].map(([t, h]) => [t, h + z]), { closed: true, smooth: true }); },
   rings(M, F, C, { x, y, z, p: [list] }) { for (const [u, v] of list) M.use(LAYER.CONCRETE, '#cfcdc6').sweep(ellipse(x + u, y + v, 0.85, 0.85, 0, 20), [[0.02, -0.05], [0.02, 0.6], [-0.16, 0.6], [-0.16, 0]].map(([t, h]) => [t, h + z]), { closed: true, smooth: false }); },
   rail(M, F, C, { x, y, z, p: [path] }) { rails(M.use(LAYER.PLAIN, '#7c3a34'), path.map(([u, v]) => [x + u, y + v]), z, 1.15, 0.05); },
+  beams(M, F, C, { x, y, p: [list, tint] }) { for (const [a, b, c, d] of list) { const l = Math.hypot(c - a, d - b); M.use(LAYER.CONCRETE, tint).at(x + (a + c) / 2, y + (b + d) / 2, (c - a) / l, (d - b) / l, 0).box(-l / 2, l / 2, -0.05, 0.34, -0.18, 0.18, BOTTOM); } },
+  /** Percussion rig: a lattice mast on a sledge of steel beams, held by ropes, with the winch behind it. */
+  piler(M, F, C, { x, y, z, deg, p: [H, tint] }) {
+    const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s, t, h) => [x + c * s - n * t, y + n * s + c * t, z + h], N = Math.round(H / 1.6), wide = (h) => 0.5 - 0.16 * (h / H), node = (i, q) => { const h = 0.35 + (i * (H - 0.35)) / N, w = wide(h); return at(q === 0 || q === 3 ? -w : w, q < 2 ? -w : w, h); };
+    for (const t of [-0.95, 0.95]) F.use(LAYER.PLAIN, '#5a4b45').box(-6.6, 1.3, -0.05, 0.36, t - 0.16, t + 0.16, BOTTOM);
+    for (const s of [-6.2, -3.2, 0.9]) F.box(s - 0.14, s + 0.14, 0.05, 0.42, -1.3, 1.3, BOTTOM);
+    F.use(LAYER.PLAIN, '#2f3838').box(-6.1, -4.3, 0.36, 1.5, -0.85, 0.85, BOTTOM).use(LAYER.PLAIN, '#3f4a47').box(-5.8, -4.7, 1.5, 1.95, -0.5, 0.5, BOTTOM);
+    for (let i = 0; i < N; i++) { M.use(LAYER.PLAIN, i > N * 0.3 && i % 3 === 1 ? '#d9cfcc' : tint); for (let q = 0; q < 4; q++) { const j = (q + 1) % 4; M.tube([node(i, q), node(i + 1, q)], 0.06, 5).tube([node(i + 1, q), node(i + 1, j)], 0.03, 4).tube(i % 2 ? [node(i, q), node(i + 1, j)] : [node(i, j), node(i + 1, q)], 0.028, 4); } }
+    M.use(LAYER.PLAIN, '#33393b').tube([at(0, 0, H - 0.3), at(-5.2, 0, 1.7)], 0.022, 4);
+    for (const t of [-1, 1]) M.tube([at(0, t * 0.3, H * 0.62), at(-6.4, t * 1.1, 0.4)], 0.03, 4);
+    C.solid('', [at(-6.6, -1.1, 0), at(1.3, -1.1, 0), at(1.3, 1.1, 0), at(-6.6, 1.1, 0)].map((p) => [p[0], p[1]]), 0, z + 1.6, { pick: false });
+  },
   tent(M, F, C, { p: [a, tint] }) { const q = a / 2, e = [[-q, 2.3, q], [q, 2.3, q], [q, 2.3, -q], [-q, 2.3, -q]], top = [0, 3.3, 0]; for (let i = 0; i < 4; i++) F.use(LAYER.STUCCO, tint).quad(e[i], e[(i + 1) % 4], top, top).use(LAYER.PLAIN, '#9da2a3').boxAt(e[i][0] * 0.96, e[i][2] * 0.96, -0.1, 2.3, 0.08, 0.08); },
   truss(M, F, C, { x, y, z, deg, p: [len] }) {
     const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s, t, h) => [x + c * s - n * t, y + n * s + c * t, z + h], N = Math.round(len / 1.2);
@@ -182,8 +274,26 @@ const MAKE = {
     F.use(LAYER.GLOSS, tint).box(-a / 2, a / 2 - cab, 0.5, h, -b / 2, b / 2, BOTTOM).box(a / 2 - cab - 0.05, a / 2, 0.45, a > 6 ? 2.3 : 0.95, -b / 2, b / 2, BOTTOM).use(LAYER.PLAIN, '#22292d').box(a / 2 - cab * 0.95, a / 2 - 0.12, a > 6 ? 1.3 : 0.95, a > 6 ? 2.15 : 1.4, -b / 2 - 0.02, b / 2 + 0.02, BOTTOM);
     for (const s of [-a * 0.32, a * 0.32]) F.box(s - 0.34, s + 0.34, 0, 0.62, -b / 2 - 0.03, b / 2 + 0.03, BOTTOM | TOP);
   },
+  /** Tank lying on a chassis, with a round vessel at its end. */
+  tanker(M, F, C, { x, y, z, deg, p: [a, b, tint] }) {
+    const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), at = (s, h) => [x + c * s, y + n * s, z + h], r = b / 2;
+    F.use(LAYER.PLAIN, '#6f7478').box(-a / 2, a / 2, 0.35, 0.6, -r * 0.7, r * 0.7, BOTTOM);
+    M.use(LAYER.GLOSS, tint).tube([at(-a / 2 + 0.9, 0.5 + r), at(a / 2, 0.5 + r)], r, 18);
+    F.use(LAYER.PLAIN, '#c3c7ca').box(-a / 2 + 1.1, a / 2 - 0.2, 0.5 + 2 * r - 0.04, 0.56 + 2 * r, -0.22, 0.22, BOTTOM);
+    M.use(LAYER.PLAIN, '#dfe1e4').cyl(...at(-a / 2 - 0.2, 0).slice(0, 2), z, z + 1.5, 0.85, 0.85, 20, { top: false }).cyl(...at(-a / 2 - 0.2, 0).slice(0, 2), z + 1.5, z + 1.75, 0.85, 0.2, 20);
+    for (const s of [-a * 0.2, a * 0.36]) F.use(LAYER.PLAIN, '#26282a').box(s - 0.4, s + 0.4, 0, 0.75, -r, r, BOTTOM | TOP);
+    C.solid('', box(x, y, a, b, deg), 0, z + 2.3, { pick: false });
+  },
+  /** Trailer with an empty wooden bed between low sides. */
+  trailer(M, F, C, { x, y, z, deg, p: [a, b, tint] }) {
+    const D = '#4a3733'; F.use(LAYER.TIMBER, tint).box(-a / 2, a / 2, 0.95, 1.1, -b / 2, b / 2, BOTTOM).use(LAYER.PLAIN, D);
+    for (const t of [-1, 1]) { F.box(-a / 2, a / 2, 0.95, 1.55, t * (b / 2 - 0.06) - 0.06, t * (b / 2 - 0.06) + 0.06, BOTTOM); for (let s = -a / 2 + 0.6; s < a / 2; s += 1.5) F.box(s - 0.05, s + 0.05, 0.9, 1.7, t * b * 0.5 - 0.09, t * b * 0.5 + 0.09, BOTTOM); }
+    F.use(LAYER.CONCRETE, '#8f8a88').box(-a / 2 - 0.12, -a / 2, 0.8, 1.75, -b / 2, b / 2, 0).use(LAYER.PLAIN, D).box(a / 2, a / 2 + 0.1, 0.9, 1.6, -b / 2, b / 2, 0);
+    for (const s of [-a * 0.33, -a * 0.24, a * 0.3]) F.use(LAYER.PLAIN, '#26282a').box(s - 0.5, s + 0.5, 0, 0.95, -b / 2 + 0.1, b / 2 - 0.1, BOTTOM | TOP);
+    C.solid('', box(x, y, a, b, deg), 0, z + 1.6, { pick: false });
+  },
   gantry(M, F, C, { p: [a, tint] }) { // entrance of a building site
-    F.use(LAYER.PANEL, tint).box(-a / 2, a / 2, 5, 6.5, -0.45, 0.45, 0).use(LAYER.PANEL, '#e8ebec').box(-a / 2 - 0.1, -a / 2 + Math.min(5.6, a * 0.4), 4.9, 6.8, -0.5, 1.6, 0);
+    F.use(LAYER.PANEL, tint).box(-a / 2, a / 2, 5, 6.5, -0.65, 0.65, 0);
     for (const s of [-a / 2 + 0.5, a / 2 - 0.5]) F.use(LAYER.PLAIN, '#d7dbdc').box(s - 0.35, s + 0.35, -0.1, 5, -0.35, 0.35, TOP | BOTTOM);
   },
   digger(M, F, C, { x, y, z, deg, p: [tone] }) {
@@ -202,9 +312,9 @@ const MAKE = {
     M.use(LAYER.PLAIN, tone).tube([at(2.1, 1), at(8.6, 13)], 0.36, 6).use(LAYER.PLAIN, D).tube([at(2.7, 0.8), at(9.4, 13.4)], 0.15, 6).tube([at(-1, 2.9), at(5.4, 7.2)], 0.09, 5).tube([at(8.6, 13), at(9.6, 13.5)], 0.42, 6).tube([at(3.4, 0.9), at(4.9, 3.6)], 0.4, 7);
   },
   /** Crawler crane with a lattice boom. */
-  crane(M, F, C, { x, y, z, deg, p: [L] }) {
+  crane(M, F, C, { x, y, z, deg, p: [L, tint = '#b5402f'] }) {
     for (const s of [-1, 1]) F.use(LAYER.PLAIN, '#2f3436').box(-3.4, 3.4, 0, 1.15, s * 2.4 - 0.45, s * 2.4 + 0.45, BOTTOM);
-    F.box(-1.4, 1.4, 0.7, 1.4, -2.2, 2.2, BOTTOM).use(LAYER.PLAIN, '#b5402f').box(-5, 2, 1.4, 3.2, -1.7, 1.7, 0).use(LAYER.PLAIN, '#26323a').box(1.2, 2.9, 1.5, 3.6, 0.7, 1.9, 0).use(LAYER.PLAIN, '#6d7376').box(-6.2, -5, 1.4, 3.6, -1.9, 1.9, 0);
+    F.box(-1.4, 1.4, 0.7, 1.4, -2.2, 2.2, BOTTOM).use(LAYER.PLAIN, tint).box(-5, 2, 1.4, 3.2, -1.7, 1.7, 0).use(LAYER.PLAIN, '#26323a').box(1.2, 2.9, 1.5, 3.6, 0.7, 1.9, 0).use(LAYER.PLAIN, '#6d7376').box(-6.2, -5, 1.4, 3.6, -1.9, 1.9, 0);
     const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), up = 42 * D2R, seg = 22, wide = (f) => 0.75 * Math.min(1, 0.25 + f * 9, 0.25 + (1 - f) * 7);
     const node = (i, q) => { const f = i / seg, w = wide(f), s = 2 + f * L * Math.cos(up), h = z + 2.2 + f * L * Math.sin(up), v = q === 0 || q === 3 ? -w : w, k = q < 2 ? -w : w; return [x + c * (s - k * Math.sin(up)) - n * v, y + n * (s - k * Math.sin(up)) + c * v, h + k * Math.cos(up)]; };
     M.use(LAYER.PLAIN, '#4c5a66');
@@ -223,16 +333,40 @@ export function buildWorks(C) {
     M.use(LAYER.PLAIN, tone);
     for (let i = -Math.ceil(r / step); i * step < r; i++) for (let j = -Math.ceil(r / step); j * step < r; j++) { const x = cx + (i * c - j * n) * step, y = cy + (i * n + j * c) * step; if (!pointInRing(x, y, ring) || M.rand() < 0.08) continue; const z = lie(x, y); M.cyl(x, y, z - 0.2, z + 0.12 + 0.2 * M.rand(), 0.17, 0.17, 6); }
   }
+  for (const [ring, , tones, size, n] of BROKEN) for (const [px, py] of scatter(ring, 1 / n, () => M.rand())) { const a = 6.28 * M.rand(), q = size * (0.45 + 1.1 * M.rand() ** 2); boulder(M.use(LAYER.STUCCO, tones[Math.floor(M.rand() * tones.length)], 0.1).at(px, py, Math.cos(a), Math.sin(a), lie(px, py) - 0.05), q, q * 0.72, q * (0.45 + 0.5 * M.rand()), 5); }
+  for (const l of BASIN.walls) M.use(LAYER.CONCRETE, '#d3d2d0').sweep(l, [[0.13, 0.1], [0.13, 0.62], [-0.13, 0.62], [-0.13, 0.1]], { caps: true });
+  M.use(LAYER.GLOSS, '#c2a56c').cap(ccw(BASIN.water), [], 0.2);
+  { const [x, y, a, b, deg] = BASIN.pit, F = M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), lie(x, y)); F.use(LAYER.CONCRETE, '#cfcdca'); for (const s of [-1, 1]) F.box(-a / 2, a / 2, -0.1, 0.35, s * b * 0.5 - 0.1, s * b * 0.5 + 0.1, BOTTOM); for (const s of [-0.5, -1 / 6, 1 / 6, 0.5]) F.box(s * a - 0.08, s * a + 0.08, -0.1, 0.35, -b / 2, b / 2, BOTTOM); F.use(LAYER.PLAIN, '#2c2b2a').quad([-a / 2, 0.12, b / 2], [a / 2, 0.12, b / 2], [a / 2, 0.12, -b / 2], [-a / 2, 0.12, -b / 2]); }
   hoardings(C);
 }
 
 function hoardings(C) {
   const P = C.part('', 'hoarding'), M = P.M;
-  for (const { line, road, h, color } of HOARDINGS) {
+  for (const { line, road, h, color, stripes, boards = [], top = '#e4e6e5' } of HOARDINGS) {
     const l = road ? besideAvenue(C, ...road) : line;
     M.use(LAYER.PANEL, color).sweep(l, [[0.03, 0.1], [0.03, h], [-0.03, h], [-0.03, 0.1]], {});
-    M.use(LAYER.PLAIN, '#e4e6e5').sweep(l, [[0.06, h - 0.05], [0.06, h + 0.06], [-0.06, h + 0.06], [-0.06, h - 0.05]], {}).use(LAYER.CONCRETE, '#b9b8b2').sweep(l, [[0.14, -0.05], [0.14, 0.22], [-0.14, 0.22], [-0.14, -0.05]], {});
+    M.use(LAYER.PLAIN, top).sweep(l, [[0.06, h - 0.05], [0.06, h + 0.06], [-0.06, h + 0.06], [-0.06, h - 0.05]], {}).use(LAYER.CONCRETE, '#b9b8b2').sweep(l, [[0.14, -0.05], [0.14, 0.22], [-0.14, 0.22], [-0.14, -0.05]], {});
     if (h > 1.5) for (const p of along(l, 3)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#9da2a3').box(-0.05, 0.05, 0, h + 0.04, -0.12, 0.08, BOTTOM);
     for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = ((b[1] - a[1]) / d) * 0.12, ny = (-(b[0] - a[0]) / d) * 0.12; C.addBlocker([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], 0, C.walkBlockers, [], { top: h }); }
+    for (const [corner, first, last, text] of boards) {
+      const i = l.findIndex((p) => p[0] === corner[0] && p[1] === corner[1]), n = text.length;
+      const at = (s) => { let k = i + 1, d; while ((d = Math.hypot(l[k][0] - l[k - 1][0], l[k][1] - l[k - 1][1])) < s && k < l.length - 1) { s -= d; k++; } const ux = (l[k][0] - l[k - 1][0]) / d, uy = (l[k][1] - l[k - 1][1]) / d; return [l[k - 1][0] + ux * s, l[k - 1][1] + uy * s, ux, uy]; };
+      [...text].forEach((c, j) => {
+        const [x, y, ux, uy] = at(first + ((last - first) * j) / Math.max(1, n - 1));
+        M.at(x, y, ux, uy, 0).use(LAYER.PLAIN, '#2f62b2').box(-1.2, 1.2, 0.66, 2.84, -0.15, 0.1, BOTTOM);
+        if (c !== '□') C.lettering.line(c, { p: [x - uy * 0.16, y + ux * 0.16, 1.75], r: [-ux, -uy, 0], u: [0, 0, 1], size: 1.42, color: '#eef1f6' });
+      });
+    }
+    if (stripes) for (const p of along(l, 5.4)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, '#c9cdcf').quad([0.03, h - 0.05, -0.06], [0.03, 0.05, -1.75], [-0.03, 0.05, -1.75], [-0.03, h - 0.05, -0.06]).quad([-0.03, h - 0.12, -0.06], [-0.03, 0.02, -1.72], [0.03, 0.02, -1.72], [0.03, h - 0.12, -0.06]); // struts on the side of the site
+    if (stripes) for (const p of along(l, 0.62, { inset: 0.4 })) for (const s of [1, -1]) { // black bars on a yellow plinth, on both faces
+      const F = M.at(p[0], p[1], p[2] * s, p[3] * s, 0); F.use(LAYER.PLAIN, '#d9ae2c').quad([-0.31, 0, 0.15], [0.31, 0, 0.15], [0.31, 0.3, 0.15], [-0.31, 0.3, 0.15]).use(LAYER.PLAIN, '#26282a').quad([-0.26, 0, 0.156], [0.02, 0, 0.156], [0.26, 0.3, 0.156], [-0.02, 0.3, 0.156]);
+    }
+  }
+  for (const l of BARRIERS) for (const p of along(l, 1.36, { inset: 0.7 })) { // red plastic barriers, one beside the other
+    const F = M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, M.rand() < 0.2 ? '#cf5560' : '#d8404f'), b = 0.63, t = 0.6; // broad foot, narrow top
+    F.quad([-b, 0, 0.2], [b, 0, 0.2], [b, 0.2, 0.18], [-b, 0.2, 0.18]).quad([-b, 0.2, 0.18], [b, 0.2, 0.18], [t, 0.62, 0.08], [-t, 0.62, 0.08]).quad([-t, 0.62, 0.08], [t, 0.62, 0.08], [t, 0.62, -0.08], [-t, 0.62, -0.08])
+      .quad([b, 0.2, -0.18], [-b, 0.2, -0.18], [-t, 0.62, -0.08], [t, 0.62, -0.08]).quad([b, 0, -0.2], [-b, 0, -0.2], [-b, 0.2, -0.18], [b, 0.2, -0.18])
+      .quad([b, 0, 0.2], [b, 0, -0.2], [b, 0.2, -0.18], [b, 0.2, 0.18]).quad([b, 0.2, 0.18], [b, 0.2, -0.18], [t, 0.62, -0.08], [t, 0.62, 0.08]).quad([-b, 0, -0.2], [-b, 0, 0.2], [-b, 0.2, 0.18], [-b, 0.2, -0.18]).quad([-b, 0.2, -0.18], [-b, 0.2, 0.18], [-t, 0.62, 0.08], [-t, 0.62, -0.08]);
+    C.addBlocker([[-0.68, -0.2], [0.68, -0.2], [0.68, 0.2], [-0.68, 0.2]].map(([s, t]) => [p[0] + p[2] * s + p[3] * t, p[1] + p[3] * s - p[2] * t]), 0, C.walkBlockers, [], { top: 0.62 });
   }
 }

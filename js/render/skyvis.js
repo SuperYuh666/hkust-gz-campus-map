@@ -33,15 +33,36 @@ const RESOLVE_FRAG = /* glsl */`${HEAD}
 uniform sampler2D tSum;
 uniform float uCount;
 uniform vec2 uTexel;
-vec4 at(vec2 uv) { return textureLod(tSum, uv, 0.0) / uCount; }
+vec2 F; // place within a layer
+vec4 at(int k, vec2 off) { return textureLod(tSum, (vec2(float(k & 3), float(k >> 2)) + clamp(F + off * uTexel * vec2(4.0, 2.0), uTexel * vec2(2.0, 1.0), 1.0 - uTexel * vec2(2.0, 1.0))) * vec2(0.25, 0.5), 0.0) / uCount; }
+const vec2 N[8] = vec2[8](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0));
+// a point inside a wall, or so close to its face that the depth map hides most of the sky from it: far darker than the next one
+float open(int k) { float m = 0.0; for (int i = 0; i < 4; i++) m = max(m, at(k, N[i]).w); return max(0.012, 0.35 * m); }
 void main() {
-  vec4 v = at(vUv);
-  // points inside a solid saw nothing: borrow the first free layer above them (that is where the roof is)
   vec2 g = vUv * vec2(4.0, 2.0);
   int i = int(floor(g.y)) * 4 + int(floor(g.x));
-  vec2 f = fract(g);
-  for (int k = i + 1; k < 8 && v.w < 0.012; k++) v = at((vec2(float(k & 3), float(k >> 2)) + f) * vec2(0.25, 0.5));
+  F = fract(g);
+  vec4 v = at(i, vec2(0.0));
+  // Below a roof just above it, a point borrows from the layer over that roof. Inside something taller it takes the
+  // mean of the free points beside it, so that neither the sky above the roof nor the dark inside shows at the foot of the wall.
+  bool wall = i < 7 && at(i + 1, vec2(0.0)).w < open(i + 1);
+  if (v.w < open(i) && (v.w < 0.012 || wall)) {
+    vec4 s = vec4(0.0); float n = 0.0;
+    if (wall) for (float d = 1.0; d < 2.5 && n < 0.5; d += 1.0) for (int k = 0; k < 8; k++) { vec4 q = at(i, N[k] * d); if (q.w >= max(0.012, 1.6 * v.w)) { s += q; n += 1.0; } }
+    if (n > 0.0) v = s / n;
+    else for (int k = i + 1; k < 8 && v.w < 0.012; k++) v = at(k, vec2(0.0));
+  }
   oCol = vec4(v.xyz * 0.5 + 0.5, v.w);
+}`;
+
+// Light smoothing: walls that run at an angle to the cells would otherwise leave a row of blots along their foot.
+const SMOOTH_FRAG = /* glsl */`${HEAD}
+uniform sampler2D tRaw;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), size = textureSize(tRaw, 0) / ivec2(4, 2), t0 = (p / size) * size;
+  vec4 s = vec4(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texelFetch(tRaw, clamp(p + ivec2(x, y), t0, t0 + size - 1), 0) * (x == 0 && y == 0 ? 0.36 : x * y == 0 ? 0.11 : 0.05);
+  oCol = s;
 }`;
 
 const DEPTH_VERT = /* glsl */`
@@ -74,6 +95,7 @@ export class SkyVisibility {
     const base = { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, format: THREE.RGBAFormat };
     this.sum = new THREE.WebGLRenderTarget(w * 4, h * 2, { ...base, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.out = new THREE.WebGLRenderTarget(w * 4, h * 2, { ...base, type: THREE.UnsignedByteType });
+    this.raw = new THREE.WebGLRenderTarget(w * 4, h * 2, { ...base, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const dt = new THREE.DepthTexture(depthSize, depthSize, THREE.UnsignedIntType);
     dt.minFilter = dt.magFilter = THREE.NearestFilter;
     this.depth = new THREE.WebGLRenderTarget(depthSize, depthSize, { ...base, depthBuffer: true, depthTexture: dt, type: THREE.UnsignedByteType });
@@ -83,6 +105,7 @@ export class SkyVisibility {
     this.acc = raw(VERT, ACC_FRAG, { tDepth: { value: dt }, uLight: this.uLight, uDir: { value: new THREE.Vector3() }, uRect: { value: new THREE.Vector4(rect.minX, rect.minZ, sx, sz) } });
     this.acc.blending = THREE.CustomBlending; this.acc.blendSrc = THREE.OneFactor; this.acc.blendDst = THREE.OneFactor; this.acc.transparent = true;
     this.resolve = raw(VERT, RESOLVE_FRAG, { tSum: { value: this.sum.texture }, uCount: { value: 1 }, uTexel: { value: new THREE.Vector2(1 / (w * 4), 1 / (h * 2)) } });
+    this.smooth = raw(VERT, SMOOTH_FRAG, { tRaw: { value: this.raw.texture } });
     const dfrag = 'precision highp float;\nlayout(location = 0) out vec4 oCol;\nvoid main() { oCol = vec4(1.0); }';
     this.solidMat = raw(DEPTH_VERT, dfrag, { uLight: this.uLight, uIndex: this.uIndex });
     this.treeMat = raw(DEPTH_VERT, dfrag, { uLight: this.uLight, uIndex: this.uIndex }, { INSTANCED: 1 });
@@ -114,7 +137,7 @@ export class SkyVisibility {
 
   get done() { return this.count >= this.dirs; }
 
-  /** Trace `n` more directions and publish the average so far. Returns true while work remains. */
+  /** Trace `n` more directions; after the last one publish the result. Returns true while work remains. */
   step(n = 8) {
     if (this.done) return false;
     const R = this.renderer, old = R.getRenderTarget(), auto = R.autoClear;
@@ -143,12 +166,12 @@ export class SkyVisibility {
     }
     R.autoClear = false;
     this.resolve.uniforms.uCount.value = this.count;
-    drawPass(R, this.resolve, this.out);
+    if (this.done) { drawPass(R, this.resolve, this.raw); drawPass(R, this.smooth, this.out); }
     R.setRenderTarget(old);
     R.autoClear = auto;
     SHARED.uSkyVis.value = this.out.texture;
     SHARED.uSkyVisOn.value = 1;
-    if (this.done) { this.depth.depthTexture.dispose(); this.depth.dispose(); this.sum.dispose(); }
+    if (this.done) { this.depth.depthTexture.dispose(); this.depth.dispose(); this.sum.dispose(); this.raw.dispose(); }
     return !this.done;
   }
 }

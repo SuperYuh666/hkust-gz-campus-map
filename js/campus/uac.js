@@ -166,9 +166,9 @@ export function buildUAC(C) {
   M.use(LAYER.SKYLIGHT, '#b9cfc9').cap(ellipse(lx, ly, lr - 0.42, lr - 0.42, 0, 40), [], z + 2.1);
 
   // ---- garden between building and road
-  for (const [x, y, r] of UAC_PADS) { M.use(LAYER.SLABS, '#d3d4d2').cap(ellipse(x, y, r, r * 0.94, 20, 44), [], 0.13).use(LAYER.CONCRETE, '#dededa').sweep(ellipse(x, y, r, r * 0.94, 20, 44), [[0.14, 0], [0.14, 0.17], [0, 0.17], [0, 0.12]], { closed: true, smooth: true }); }
+  for (const [tint, o] of UAC_PADS) { const r = spline(ccw(o), { closed: true, step: 0.7, straight: 9 }); M.use(LAYER.POUR, tint).cap(r, [], 0.125).use(LAYER.CONCRETE, '#d9d9d5').sweep(r, [[0.12, 0], [0.12, 0.14], [0, 0.14], [0, 0.11]], { closed: true, smooth: true }); C.paved.push({ ring: r, holes: [], park: true }); }
   { const [x, y, a, b, rot, h] = UAC_CANOPY, el = ellipse(x, y, a, b, rot, 40); M.use(LAYER.PLAIN, WHITE).sweep(el, [[-0.7, h - 0.24], [-0.15, h - 0.18], [0, h - 0.08], [0, h], [-0.2, h + 0.06]], { closed: true, smooth: true }).cap(shift(el, -0.2, { closed: true }), [], h + 0.06).cap(shift(el, -0.7, { closed: true }), [], h - 0.24, { up: false }); for (const [u, v] of [[0.6, 0.5], [-0.6, 0.5], [0.6, -0.5], [-0.6, -0.5]]) M.cyl(x + u * a, y + v * b, 0, h - 0.2, 0.07, 0.07, 10, { top: false }); }
-  { const [x, y, r] = UAC_PLANTER, el = ellipse(x, y, r, r, 0, 30); M.use(LAYER.CONCRETE, '#bfc1bd').sweep(el, [[0.12, 0], [0.12, 1.1], [-0.12, 1.1], [-0.12, 0.8]], { closed: true, smooth: true }); M.use(LAYER.SOIL, '#5c4f40').cap(el, [], 0.85); for (let i = 0; i < 9; i++) C.tufts.push([x + (M.rand() - 0.5) * 2.4, y + (M.rand() - 0.5) * 2.4, 0.85, 0.5 + 0.3 * M.rand(), i % 2 ? 3 : 0]); }
+  { const [x, y, r] = UAC_PLANTER, el = ellipse(x, y, r, r, 0, 30); M.use(LAYER.CONCRETE, '#e2e4e2').sweep(el, [[0.12, 0], [0.12, 1.1], [-0.12, 1.1], [-0.12, 0.8]], { closed: true, smooth: true }); M.use(LAYER.SOIL, '#5c4f40').cap(el, [], 0.85); for (let i = 0; i < 9; i++) C.tufts.push([x + (M.rand() - 0.5) * 2.4, y + (M.rand() - 0.5) * 2.4, 0.85, 0.5 + 0.3 * M.rand(), i % 2 ? 3 : 0]); }
 
   // ---- simplified volumes
   const slice = (y0, y1) => ccw([[xW(y0), y0], [xS(y0), y0], [xS(y1), y1], [xW(y1), y1]]);

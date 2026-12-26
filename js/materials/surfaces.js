@@ -40,6 +40,8 @@ const DEFS = [
   ['FLECK', { tile: [6, 6], rough: 1, bump: 1, macro: 0.12 }], // granite paving, darker slabs strewn among the pale ones
   ['WORN', { tile: [8, 8], rough: 1, bump: 1, macro: 0.2, two: 2 }], // old concrete: joints and cracks bled white, chipped
   ['ROWS', { tile: [4, 4], rough: 1, bump: 1, macro: 0.12 }], // street of narrow granite stones laid in rows, pale and grey mixed
+  ['POUR', { tile: [6, 6], rough: 1, bump: 1, macro: 0.18, two: 0.5 }], // poured concrete paving: broomed, stained, hair cracks
+  ['COURT', { tile: [3, 3], rough: 0.9, bump: 0.6, macro: 0.2 }], // acrylic paint of ball courts: deep from above, pale at a flat angle
 ];
 export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
 export const TILE = DEFS.map(([, d]) => d.tile);
@@ -220,7 +222,13 @@ Surf surf(int id, vec2 uv) {
     vec3 w = worley(uv * 70.0, ivec2(70), 13);
     float d = clamp(1.0 - w.x * 1.25, 0.0, 1.0);
     s.a *= (0.55 + 0.5 * d) * (0.82 + 0.4 * w.z); s.h = 0.018 * d; s.o = 0.45 + 0.55 * d; s.r = 0.9;
-  } else if (id == ${LAYER.RUBBER}) {
+  } else if (id == ${LAYER.POUR}) {
+    float broom = fbm(vec2(uv.x * 24.0, uv.y * 260.0), ivec2(24, 260), 3, 81), grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
+    float damp = smoothstep(0.06, 0.40, fbm(uv * 5.0 + 0.3 * n2, ivec2(5), 5, 83));
+    float crack = smoothstep(0.006, 0.0, abs(fbm(uv * 2.0 + 0.25 * vec2(n1, n2), ivec2(2), 5, 85))) * smoothstep(0.0, 0.2, n1);
+    s.a *= 1.03 + 0.10 * n1 + 0.08 * n2 + 0.12 * broom + 0.09 * grit - 0.11 * damp - 0.28 * crack;
+    s.h = 0.0012 * broom + 0.0006 * grit - 0.003 * crack; s.r = 0.9 + 0.06 * n2; s.o = 1.0 - 0.2 * crack;
+  } else if (id == ${LAYER.RUBBER} || id == ${LAYER.COURT}) {
     float g = hash1(ivec2(floor(uv * 512.0)), 9), g2 = vnoise(uv * 220.0, ivec2(220), 15);
     s.a *= 0.98 + 0.05 * n1 + 0.14 * (g - 0.5) + 0.12 * (g2 - 0.5); s.h = 0.0016 * g2; s.r = 0.84 + 0.08 * n2;
   } else if (id == ${LAYER.TURF}) {
@@ -322,6 +330,10 @@ const PATTERN = /* glsl */`
     sA = mix(sA, a2, k); sN = mix(sN, n2, patches ? k : k * 0.7);
   }
   vec4 m1 = texture(uNoise, sMp * 0.0137), m2 = texture(uNoise, sMp * 0.079 + 0.31);
+  if (vLayer == ${LAYER.RUBBLE}) { // stony in places only, trodden smooth between them
+    float k = mix(0.22, 1.0, smoothstep(0.44, 0.62, m1.y * 0.65 + m2.z * 0.35));
+    sA.rgb = mix(vec3(0.594, 0.575, 0.555), sA.rgb, k); sN.xy = mix(vec2(0.5), sN.xy, mix(0.4, 1.0, k));
+  }
 `;
 /** From tint and pattern to colour: measured tone of the unmown grass, large-scale variation, dry patches. */
 const TONE = /* glsl */`
@@ -342,6 +354,12 @@ ${PATTERN}${TONE}
   float sWall = 1.0 - smoothstep(0.15, 0.5, abs(campusWorldDir(normalize(vNormal)).y));
   float sStr = texture(uNoise, vec2(vMuv.x * 0.31, vMuv.y * 0.017 + 0.2)).z * 0.6 + texture(uNoise, vec2(vMuv.x * 1.07, vMuv.y * 0.035)).x * 0.4;
   sCol *= 1.0 - sQ.z * sWall * smoothstep(0.42, 0.86, sStr) * 1.5;
+  float sFlat = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))); // 0 seen from straight above, 1 along the surface
+  float sSlant = smoothstep(0.15, 0.6, sFlat) * smoothstep(15.0, 60.0, length(vViewPosition)) * (1.0 - sWall);
+  if (vLayer == ${LAYER.COURT}) sCol = mix(sCol, vec3(0.40, 0.42, 0.44), min(0.5 * sFlat, 0.3)); // the paint mirrors the bright sky
+  else if (vLayer == ${LAYER.TURF}) sCol = mix(sCol, vec3(0.33, 0.37, 0.34), 0.2 * sFlat);
+  else if (vLayer == ${LAYER.MEADOW} || vLayer == ${LAYER.GRASS}) sCol *= mix(vec3(1.0), vec3(0.62, 0.74, 0.64), sSlant); // from the side one sees stems and their shade
+  else if (sWp.y < 1.5 && (${['POUR', 'CONCRETE', 'SLABS', 'PAVERS', 'SETTS', 'FLECK', 'WORN', 'ROWS'].map((n) => `vLayer == ${LAYER[n]}`).join(' || ')})) sCol *= 1.0 - 0.16 * sSlant; // paving: its pores shade each other
   diffuseColor.rgb = sCol;
 `;
 const FRAG_NORMAL = /* glsl */`

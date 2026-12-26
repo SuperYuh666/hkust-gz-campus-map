@@ -1,6 +1,7 @@
 // Courts between the academic wings: a terrace on the podium along both façades, raised gardens with pale kerbs, winding
 // walks and timber strips, a planted terrace one storey up beside the glazed blocks, slopes down to the street where a
 // court is open, and the white open bridges that cross them. Plan: data/wing-plan.js (COURTS, COURT_BRIDGES).
+import * as THREE from 'three';
 import { Face, LAYER, TONE, ROOM, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, railing } from '../build/facade.js';
 import { spline, scatter } from '../build/shape.js';
 import { LEVEL, COURTS, COURT_BRIDGES } from '../data/wing-plan.js';
@@ -8,7 +9,7 @@ import { lawn } from './hub.js';
 import { podium } from './wing-bays.js';
 import { ccw } from './campus.js';
 
-const Z = LEVEL.first, UP = 11.4, PALE = '#ded8cd', PAVE = '#c6c5c0', KERB = '#e4e4e0';
+const Z = LEVEL.first, UP = 11.4, PALE = '#ded8cd', PAVE = '#c6c5c0', KERB = '#e4e4e0', BANK = '#c2c1bd';
 
 /** A line parallel to wing `v` (its t) as a function t(s) in the frame of wing `w`. */
 export const facing = (w, v, t) => { const a = w.st(v.pt(20, t)), b = w.st(v.pt(100, t)), k = (b[1] - a[1]) / (b[0] - a[0]); return (s) => a[1] + k * (s - a[0]); };
@@ -42,13 +43,23 @@ function court(C, c) {
   for (const d of c.decks) {
     const [a, b] = d.s, r = map([[a, A + d.in[0]], [b, A + d.in[0]], [b, far(b) - d.in[1]], [a, far(a) - d.in[1]]]), h = d.h;
     M.use(LAYER.PANEL, KERB).sweep(r, [[0, Z], [0, h + 0.24]], { closed: true }).use(LAYER.PLAIN, TONE.slab).sweep(r, [[0, h + 0.24], [0.04, h + 0.24], [0.04, h + 0.34], [-0.34, h + 0.34], [-0.34, h]], { closed: true });
-    if (d.turf) { M.use(LAYER.GRASS, '#6f8544').cap(r, [], h + 0.08, { ang }); plants(r, h, 15); } else M.use(LAYER.SLABS, PAVE).cap(r, [], h, { ang: ang + 0.4 });
+    if (d.turf) { M.use(LAYER.GRASS, '#6f8544').cap(r, [], h + 0.08, { ang }); plants(r, h, 15); } else M.use(c.traced ? LAYER.POUR : LAYER.SLABS, c.traced ? BANK : PAVE).cap(r, [], h, { ang: ang + 0.4 });
     if (h > Z + 1.4) railing(P, [...r, r[0]], h + 0.34, { t: -0.17, height: 0.9, post: 2 });
     C.solid(c.key, r, Z, h, { walk: false, pick: false });
     const own = (pts) => pts.some(([s]) => s >= a && s <= b);
     for (const l of (c.lawns || []).filter(own)) { const q = smooth(l); lawn(M, q, h, { tone: '#6d8546', kerb: 0.12, rise: 0.12, edge: KERB }); plants(q, h + 0.1, 5); }
     for (const l of (c.patches || []).filter(own)) M.use(LAYER.PAVERS, '#b39aa0').cap(smooth(l), [], h + 0.112);
     lines((c.paths || []).filter((p) => own(p.line)), h);
+  }
+  if (c.traced) { // read off the registered top view, each part on the level it lies on
+    const { floors, beds, rings, lantern, balls, bushes } = c.traced, level = ([x, y]) => { const s = w.st([x, y])[0]; return s < c.upper[1] ? UP : (c.decks.find((d) => s < d.s[1]) || c.decks[1]).h; };
+    const line = (r, closed) => spline(closed ? ccw(r) : r, { closed, step: 0.6, straight: 3 });
+    for (const r of floors) { const h = level(r[0]), l = line(r, true); M.use(LAYER.STUCCO, '#efe8dc').cap(l, [], h + 0.09).use(LAYER.CONCRETE, KERB).sweep(l, [[0.14, h - 0.02], [0.14, h + 0.1], [0, h + 0.1], [0, h + 0.05]], { closed: true, smooth: true }); }
+    for (const [tint, r] of beds) { const h = level(r[0]), l = line(r, true); lawn(M, l, h, { tone: tint, kerb: 0.12, rise: 0.12, edge: KERB }); plants(l, h + 0.1, 6); }
+    for (const r of rings) { const h = level(r[3]); M.use(LAYER.CONCRETE, '#eeeeea').sweep(line(r, false), [[0.1, h], [0.1, h + 0.34], [-0.1, h + 0.34], [-0.1, h]], { smooth: true, caps: true }); }
+    { const [x, y, l, d, u, deg] = lantern, h = level([x, y]), a = (deg * Math.PI) / 180; M.at(x, y, Math.cos(a), Math.sin(a), h).use(LAYER.PLAIN, '#dcdcd6').box(-l / 2 - 0.1, l / 2 + 0.1, 0, 0.3, -d / 2 - 0.1, d / 2 + 0.1, BOTTOM).use(LAYER.STUCCO, '#f4f6f5').box(-l / 2, l / 2, 0.3, u, -d / 2, d / 2, BOTTOM); }
+    for (const [x, y, h, r, tint] of balls) C.deckTrees.push([x, y, h, r, 'dense', level([x, y]) + 0.1, new THREE.Color(tint)]);
+    for (const [x, y, r, tint] of bushes) C.tufts.push([x, y, level([x, y]) + 0.1, r, 2, false, r * 1.15, new THREE.Color(tint)]);
   }
   if (c.strip) { // dark timber steps between the two levels
     const [a, b] = c.strip, h0 = c.decks[0].h, h1 = c.decks[1].h, n = 5, t0 = A + 1.6, t1 = far(a) - 1;
@@ -58,7 +69,7 @@ function court(C, c) {
   // terrace beside the glazed block
   {
     const [, u] = c.upper, r = map([[s0, A - 1.4], [u, A - 1.4], [u, far(u) + 1.4], [s0v, far(s0v) + 1.4]]), f = w.across(P, 1, u, A, far(u)), L = f.len, back = 2.6;
-    M.use(LAYER.SLABS, PAVE).cap(r, [], UP, { ang }).use(LAYER.PLAIN, '#dfe1e0').cap(r, [], UP - 1.3, { up: false });
+    M.use(c.traced ? LAYER.POUR : LAYER.SLABS, c.traced ? BANK : PAVE).cap(r, [], UP, { ang }).use(LAYER.PLAIN, '#dfe1e0').cap(r, [], UP - 1.3, { up: false });
     f.M.use(LAYER.PANEL, TONE.white).rect(0, L, UP - 1.3, UP - 0.1, 0);
     f.M.use(LAYER.PLAIN, TONE.slab).box(0, L, UP - 0.1, UP + 0.12, -0.3, 0.05, 0);
     railing(P, [f.pt(0.1, -0.1), f.pt(L - 0.1, -0.1)], UP + 0.12, { height: 1.1, post: 1.8 });

@@ -1,0 +1,254 @@
+// Sports hall: ribbon wall of rusty ribs with a canopy at its foot, a planted roof one can walk up from the southern
+// lane, cobbled paths and plank decks on it, and the oval hall on top. Lines, heights and the lean of the wall were
+// measured (data/sports-plan.js); the glazing in the shade of the canopy is a guess.
+import * as THREE from 'three';
+import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along } from '../build/facade.js';
+import { spline, ellipse, scatter, fbm, place } from '../build/shape.js';
+import { clipHalfPlane, pointInRing, ringArea } from '../geo-utils.js';
+import * as G from '../data/sports-plan.js';
+
+const D2R = Math.PI / 180, step01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const table = (T, v) => { if (v <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (v <= T[i][0]) { const [a, x] = T[i - 1], [b, y] = T[i]; return x + ((y - x) * (v - a)) / (b - a); } return T[T.length - 1][1]; };
+/** Outline with points at most `step` metres apart. */
+const dense = (r, step) => r.flatMap(([x, y], i) => { const [a, b] = r[(i + 1) % r.length], k = Math.max(1, Math.ceil(Math.hypot(a - x, b - y) / step)); return Array.from({ length: k }, (_, j) => [x + ((a - x) * j) / k, y + ((b - y) * j) / k]); });
+const ccwRing = (r) => (ringArea(r) < 0 ? r.slice().reverse() : r), cwRing = (r) => (ringArea(r) > 0 ? r.slice().reverse() : r);
+
+// ------------------------------------------------------------------ the wall as a line with everything that changes along it
+const W = spline(G.GYM_WALL.map(([x, y]) => [x, y]), { step: 2, straight: 99 }), n = W.length;
+const S = [0]; for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(W[i][0] - W[i - 1][0], W[i][1] - W[i - 1][1]));
+const AT = G.GYM_WALL.map((p) => place(W, p)), row = (k) => { const T = G.GYM_WALL.map((p, i) => [AT[i], p[k]]); return S.map((s) => table(T, s)); };
+const TOPS = row(2), LEAN = row(3), REACH = row(4), index = (j) => S.findIndex((s) => s > AT[j] - 0.02);
+const N = W.map((p, i) => { const a = W[Math.max(0, i - 1)], b = W[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; });
+const FOOT = 3.9, FACE = 0.5, COPING = 0.55, RECESS = -1; // height of the wall's lower edge over the canopy; distances from the middle of the coping
+const C0 = index(G.GYM_CANOPY.from), CG = index(G.GYM_CANOPY.glass), C1 = index(G.GYM_CANOPY.to), C2 = index(G.GYM_CANOPY.strip);
+/** Point d metres outside the middle of the coping at height h: lower down the wall leans in or out. */
+const out = (i, d, h) => { const k = Math.min(1.1, Math.max(0, (TOPS[i] - h) / Math.max(1, TOPS[i] - FOOT))), e = d + LEAN[i] * k; return [W[i][0] + N[i][0] * e, W[i][1] + N[i][1] * e, h]; };
+const line = (d, h, i0 = 0, i1 = n - 1) => { const o = []; for (let i = i0; i <= i1; i++) o.push(out(i, d, typeof h === 'function' ? h(i) : h)); return o; };
+
+export const GYM_RING = [...W.map(([x, y]) => [x, y]), ...G.GYM_MOUND];
+const INNER = [...W.map((p, i) => [p[0] - N[i][0] * FACE, p[1] - N[i][1] * FACE]), ...G.GYM_MOUND];
+
+/** Height of the planted roof: a table by y, a dip towards the north-eastern wall, a low hump, and the bank at the southern lane. */
+const bank = (x, y) => { let b = 1e9; const E = G.GYM_MOUND; for (let i = 1; i < E.length; i++) { const [ax, ay] = E[i - 1], dx = E[i][0] - ax, dy = E[i][1] - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); b = Math.min(b, Math.hypot(ax + dx * t - x, ay + dy * t - y)); } return b; };
+export function gymRoof(x, y) {
+  const e = x - (480.7 - (y + 354.4) * 0.518) + 22, lee = Math.max(0, e) * 0.05 * step01(-250, -300, y);
+  const h = table(G.GYM_ROOF, y) - lee - 0.35 * step01(384, 366, x) + (0.75 * Math.exp(-(((x - 425) / 17) ** 2) - ((y + 292) / 24) ** 2) + 0.3 * (fbm(x / 15, y / 15) - 0.5)) * step01(-372, -350, y);
+  if (y > -330) return h;
+  const b = 0.1 + 0.46 * bank(x, y), k = Math.max(0, 1 - Math.abs(h - b) / 0.9); return Math.min(h, b) - k * k * 0.22; // rounded where the bank meets the slope
+}
+
+export function buildGym(C) {
+  const key = 'GYM', P = C.part(key), M = P.M, roof = gymRoof;
+  ribbon(C, P, key); canopy(C, P); planting(C, P); paths(C, P); vents(C, P); hall(C, P, key); lettering(C, key); foot(C); forecourt(C);
+
+  // simplified volumes: the hall and slices of the rising roof
+  const H = G.GYM_HALL, slices = [[-377, -361, 1.2], [-361, -345, 4], [-345, -329, 6], [-329, -313, 7.8], [-313, -295, 9.4], [-295, -200, 10.6]], oval = (d, k = 40) => ellipse(H.x, H.y, H.a + d, H.b + d, H.rot, k);
+  for (const [y0, y1, h] of slices) { const r = clipHalfPlane(clipHalfPlane(GYM_RING, 0, y0, 0, 1), 0, y1, 0, -1); if (r.length > 2) C.solid(key, r, 0, h, { walk: false }); }
+  C.solid(key, oval(0), H.foot, H.eaves + 0.4, { walk: false });
+  // the walker climbs the roof from the lane; the wall, the hall, the stair and the vents stand in the way
+  C.addBlocker([...line(FACE + 0.1, 1).map(([x, y]) => [x, y]), ...line(-FACE - 0.3, 12).reverse().map(([x, y]) => [x, y])], 0, C.walkBlockers, [], { key, top: 12 });
+  C.addBlocker(oval(0.1), 0, C.walkBlockers, [], { key, top: H.eaves });
+  { const [x, y, a, b, r, top] = G.GYM_STAIR; C.addBlocker(ellipse(x, y, a, b, r, 20), 0, C.walkBlockers, [], { key, top }); }
+  for (const [x, y] of G.GYM_VENTS) C.addBlocker(ellipse(x, y, 2.1, 2.1, 0, 12), 0, C.walkBlockers, [], { key, top: 14 });
+  C.interiors.push({ key, contains: (x, y) => x > 270 && x < 486 && y > -376 && y < -205 && pointInRing(x, y, INNER), land: roof, floorAt: (x, y, z) => { const h = roof(x, y); return Math.abs(h - z) < 0.9 ? Math.max(0, h) : null; } });
+  C.noTrees.insertBox(272, -380, 486, -204, { ring: GYM_RING });
+  C.addFootprint(key, GYM_RING); C.anchors.set(key, { x: H.x, y: H.y, h: 21 });
+}
+
+// ------------------------------------------------------------------ ribbon wall
+/** Surface between two rows of points along the wall. */
+const band = (M, i0, i1, A, B, o) => M.grid(i1 - i0, 1, (u, v) => { const i = i0 + Math.round(u * (i1 - i0)); return v ? B(i) : A(i); }, o);
+const V = (p) => [p[0], p[2], -p[1]]; // for M.quad after M.at(0, 0, 1, 0, 0)
+
+function ribbon(C, P, key) {
+  const M = P.M, RUST = '#a77661';
+  for (const [a, b] of [[0, C0], [C0, C2], [C2, n - 1]]) { const f = a === C0 ? FOOT : -0.1; M.use(LAYER.RIB, RUST); band(M, a, b, (i) => out(i, FACE, f), (i) => out(i, FACE, TOPS[i] - 0.12), { uvScale: 2.5 }); }
+  // parapet inside, coping
+  M.use(LAYER.PLAIN, '#565d62'); band(M, 0, n - 1, (i) => { const p = out(i, -FACE, TOPS[i]); return [p[0], p[1], gymRoof(p[0], p[1]) - 0.4]; }, (i) => out(i, -FACE, TOPS[i] - 0.1), { flip: true });
+  const at = (d, h) => (i) => { const p = out(i, d, TOPS[i]); return [p[0], p[1], TOPS[i] + h]; };
+  M.use(LAYER.PLAIN, '#989ea3'); band(M, 0, n - 1, at(COPING, -0.16), at(COPING, 0)); band(M, 0, n - 1, at(COPING, 0), at(-COPING, 0)); band(M, 0, n - 1, at(-COPING, 0), at(-COPING, -0.16)); band(M, 0, n - 1, at(-COPING, -0.16), at(COPING, -0.16));
+  for (let i = 3; i < n - 2; i += 3) { const a = out(i, COPING + 0.004, TOPS[i]), b = out(i, -COPING - 0.004, TOPS[i]), u = [N[i][1] * -0.012, N[i][0] * 0.012], z = TOPS[i] + 0.006; M.at(0, 0, 1, 0, 0).use(LAYER.PLAIN, '#767c81').quad(V([a[0] - u[0], a[1] - u[1], z]), V([a[0] + u[0], a[1] + u[1], z]), V([b[0] + u[0], b[1] + u[1], z]), V([b[0] - u[0], b[1] - u[1], z])); } // joints of the coping
+  // ends of the wall
+  for (const [i, k] of [[0, -1], [n - 1, 1]]) { const a = out(i, FACE, -0.1), b = out(i, -FACE, -0.1), t = TOPS[i] - 0.1, q = [a, b, [b[0], b[1], t], [a[0], a[1], t]]; if (k > 0) M.at(0, 0, 1, 0, 0).use(LAYER.PLAIN, '#8d9296').quad(...q.map(V)); else M.at(0, 0, 1, 0, 0).use(LAYER.PLAIN, '#8d9296').quad(V(q[1]), V(q[0]), V(q[3]), V(q[2])); }
+  // some ribs stand out, darker or paler, most of them on the north-western bend
+  const pos = (s) => { let i = 1; while (i < n - 1 && S[i] < s) i++; return [i - 1, (s - S[i - 1]) / (S[i] - S[i - 1])]; }, mix = (a, b, f) => a.map((v, k) => v + (b[k] - v) * f);
+  const on = (s, d, h) => { const [i, f] = pos(s); return mix(out(i, d, h), out(i + 1, d, h), f); }, taken = [...G.GYM_SLOTS.map(([a, b, c, d]) => [place(W, [a, b]), place(W, [c, d])]), [place(W, [326, -210.3]), place(W, [312, -211])], [place(W, [305, -280]), place(W, [320, -282.5])]];
+  const fin = (s, w, tint, f0 = 0, f1 = 1) => {
+    if (s < 1 || s > S[n - 1] - 1 || taken.some(([a, b]) => s > a - 0.5 && s < b + 0.5)) return;
+    const [i] = pos(s), f = i >= C0 && i < C2 ? FOOT : 0, h = TOPS[i] - 0.25 - f; M.at(0, 0, 1, 0, 0).use(LAYER.PLAIN, tint).quad(V(on(s - w, FACE + 0.012, f + h * f0)), V(on(s + w, FACE + 0.012, f + h * f0)), V(on(s + w, FACE + 0.012, f + h * f1)), V(on(s - w, FACE + 0.012, f + h * f1)));
+  };
+  const DARK = ['#6f4537', '#7d4e3e', '#653f33'], PALE = ['#cda58e', '#c0917b', '#d8b7a2'], one = (l) => l[Math.floor(M.rand() * l.length)];
+  for (let k = 0; k < 90; k++) fin(4 + M.rand() * (S[n - 1] - 8), 0.022 + 0.03 * M.rand(), M.rand() < 0.7 ? '#8a5746' : '#b9907c', M.rand() < 0.7 ? 0 : 0.3 * M.rand(), 0.45 + 0.55 * M.rand());
+  for (let s = 196; s < 346;) { // close-set groups: pale, dark or both in turn
+    const m = 3 + Math.floor(M.rand() * 11), gap = 0.42 + 0.5 * M.rand(), kind = M.rand();
+    for (let i = 0; i < m; i++, s += gap * (0.75 + 0.5 * M.rand())) fin(s, 0.02 + 0.022 * M.rand(), one(kind < 0.4 ? PALE : kind < 0.75 ? DARK : i % 2 ? PALE : DARK), M.rand() < 0.8 ? 0 : 0.12, M.rand() < 0.85 ? 1 : 0.6 + 0.4 * M.rand());
+    s += 0.8 + 5.5 * M.rand() ** 1.6;
+  }
+  // barred openings
+  for (const [x0, y0, x1, y1, h0, h1] of G.GYM_SLOTS) {
+    const s0 = place(W, [x0, y0]), s1 = place(W, [x1, y1]), m = Math.max(2, Math.round((s1 - s0) / 0.34));
+    M.at(0, 0, 1, 0, 0).use(LAYER.PLAIN, '#3b2a27').quad(V(on(s0, FACE + 0.01, h0)), V(on(s1, FACE + 0.01, h0)), V(on(s1, FACE + 0.01, h1)), V(on(s0, FACE + 0.01, h1)));
+    for (let i = 0; i <= m; i++) { const s = s0 + ((s1 - s0) * i) / m; M.use(LAYER.PLAIN, '#8f5d4b').quad(V(on(s - 0.07, FACE + 0.03, h0)), V(on(s + 0.07, FACE + 0.03, h0)), V(on(s + 0.07, FACE + 0.03, h1)), V(on(s - 0.07, FACE + 0.03, h1))); }
+  }
+  // raised signs in the tone of the wall: they begin at the given point
+  const sign = (text, x, y, h, size) => { const s = place(W, [x, y]), l = []; for (let d = 0; d <= 16; d += 1) { const p = on(s + d, FACE, h); l.push([p[0], p[1]]); } C.lettering.path(text, l, { h, size, start: 0, key, lift: 0.1, depth: 0.2, color: '#7b6156', gap: 0.1 }); };
+  sign('体育馆', 323.6, -210.3, 9.0, 2.1); sign('SPORTS HALL', 323.8, -210.3, 6.75, 1.22); sign('体育馆', 306.9, -280.1, 9.95, 2.1); sign('SPORTS HALL', 306.9, -280.1, 7.95, 1.22);
+}
+
+// ------------------------------------------------------------------ canopy round the foot of the wall
+function canopy(C, P) {
+  const M = P.M, d = (i) => (i <= C1 ? REACH[Math.min(i, C1)] : 1.2), WHITE = '#eef0ef', top = 3.98, tip = 3.55, low = 3.4, deep = 2.65;
+  // wide part: a wedge, thin at its edge; the eastern third is covered with ribbed glass, the rest is white
+  const rim = (h) => (i) => out(i, d(i) - LEAN[i], h).slice(0, 2).concat(h), wall = (e, h) => (i) => { const p = out(i, e, FOOT); return [p[0], p[1], h]; }, part = (f) => (i) => { const a = wall(FACE, top)(i), b = rim(tip)(i); return a.map((v, k) => v + (b[k] - v) * f); };
+  M.use(LAYER.PLAIN, '#c5cdd4'); band(M, C0, CG, part(0.34), part(0));
+  M.use(LAYER.SEAM, '#bccad6'); band(M, C0, CG, rim(tip), part(0.34)); M.use(LAYER.PLAIN, '#4a555e'); band(M, C0, CG, (i) => { const p = part(0.36)(i); return [p[0], p[1], p[2] + 0.02]; }, (i) => { const p = part(0.32)(i); return [p[0], p[1], p[2] + 0.02]; });
+  M.use(LAYER.PLAIN, WHITE); band(M, CG, C1, rim(tip), part(0));
+  M.use(LAYER.PLAIN, '#aeb6ba'); band(M, CG, C1, (i) => { const p = part(0.4)(i); return [p[0], p[1], p[2] + 0.02]; }, (i) => { const p = part(0.36)(i); return [p[0], p[1], p[2] + 0.02]; }); // gutter, joints of the sheets
+  for (let i = CG; i < C1; i += 1) { const a = rim(tip)(i), b = part(0)(i), u = [N[i][1] * -0.018, N[i][0] * 0.018]; M.at(0, 0, 1, 0, 0).use(LAYER.PLAIN, '#cfd5d6').quad(V([a[0] - u[0], a[1] - u[1], a[2] + 0.012]), V([a[0] + u[0], a[1] + u[1], a[2] + 0.012]), V([b[0] + u[0], b[1] + u[1], b[2] + 0.012]), V([b[0] - u[0], b[1] - u[1], b[2] + 0.012])); }
+  M.use(LAYER.PLAIN, '#e2e6e7'); band(M, C0, C1, rim(low), rim(tip));
+  M.use(LAYER.PLAIN, '#c9ced0'); band(M, C0, C1, rim(low), wall(0.35, deep), { flip: true }); band(M, C0, C1, wall(0.35, deep), wall(RECESS, deep), { flip: true });
+  for (const [i, k] of [[C0, 1], [C1, -1]]) { // cut ends
+    const q = [wall(RECESS, deep)(i), wall(0.35, deep)(i), rim(low)(i), rim(tip)(i), wall(FACE, top)(i), wall(RECESS, top)(i)], T = M.at(0, 0, 1, 0, 0).use(LAYER.PLAIN, '#dfe3e4');
+    for (const [a, b, c, e] of [[0, 1, 4, 5], [1, 2, 3, 4]]) { const v = [q[a], q[b], q[c], q[e]].map(V); T.quad(...(k > 0 ? v : v.reverse())); }
+  }
+  // narrow strip that carries on along the western wall
+  M.use(LAYER.PLAIN, WHITE); band(M, C1, C2, wall(1.2, 3.5), wall(FACE, 3.55)); M.use(LAYER.PLAIN, '#dde1e2'); band(M, C1, C2, wall(1.2, 3.36), wall(1.2, 3.5)); M.use(LAYER.PLAIN, '#b9bfc2'); band(M, C1, C2, wall(1.2, 3.36), wall(RECESS, 3.36), { flip: true });
+  // glazing in the shade, a pier where the wall comes down to the ground
+  for (let i = C0; i < C2; i += 2) {
+    const j = Math.min(C2, i + 2), h = i < C1 ? deep : 3.36, a = wall(RECESS, 0)(i), b = wall(RECESS, 0)(j), F = Face.between(P, a, b);
+    F.glass(0, F.len, 0.35, h, 0, { room: ROOM.HALL, w: 4, sh: 3.6, base: 0, d: 9, tint: '#78848b', seed: i & 7 });
+    F.M.use(LAYER.PLAIN, '#3d4448').box(-0.04, 0.04, 0, h, -0.05, 0.09, BACK | TOP | BOTTOM).box(0, F.len, 0, 0.36, -0.05, 0.05, BACK | LEFT | RIGHT | BOTTOM).box(0, F.len, 2.2, 2.27, -0.02, 0.05, BACK | LEFT | RIGHT);
+  }
+  for (const i of [C0, C2]) { const a = wall(FACE, 0)(i), b = wall(RECESS, 0)(i); for (const q of [[a, b], [b, a]]) M.use(LAYER.PLAIN, '#7c5a4d').sweep(q.map(([x, y]) => [x, y]), [[0, -0.1], [0, FOOT]]); }
+  for (const p of along(line(1.6, 0, C0 + 2, C1 - 2).map(([x, y]) => [x, y]), 9)) C.lampSpots.push({ x: p[0], y: p[1], h: 2.6, r: 7, color: '#ffe6c4', power: 0.8 });
+}
+
+// ------------------------------------------------------------------ planted roof
+function planting(C, P) {
+  const M = P.M, r = () => M.rand(), H = G.GYM_HALL, near = (x, y, d) => Math.hypot((x - H.x) / (H.a + d), (y - H.y) / (H.b + d)) < 1;
+  // straw in the open, deep green where the water runs, duller on the slope to the lane
+  M.use(LAYER.MEADOW, '#6c783f').terrain(INNER, 1.4, gymRoof, { tones: ['#8f8b5b', '#858650', '#717a42', '#5d6f34', '#4c632b'], tint: (x, y) => 0.12 + 0.66 * fbm(x / 21 + 3, y / 21) + 0.42 * Math.exp(-(((x - 428) / 24) ** 2) - ((y + 296) / 32) ** 2) - 0.1 * step01(-335, -360, y) });
+  const [px, py, pr] = G.GYM_ISLE, holes = G.GYM_PAVED.slice(1), paved = (x, y) => pointInRing(x, y, G.GYM_PAVED[0]) && !holes.some((h) => pointInRing(x, y, h)), planks = (x, y) => G.GYM_DECKS.some(([o, ...q]) => pointInRing(x, y, o) && !q.some((h) => pointInRing(x, y, h)));
+  const lime = [0.2, 0.22, 0.055], dry = [0.27, 0.24, 0.1], leaf = [0.09, 0.15, 0.035], tone = (c, k = 0.8 + 0.45 * r()) => ({ isColor: true, r: c[0] * k, g: c[1] * k, b: c[2] * k });
+  for (const [x, y] of scatter(INNER, 9, r, { gap: 1.2, margin: 1.2 })) { // weeds in drifts
+    const f = fbm(x / 7 + 11, y / 7), low = y < -345;
+    if (f < (low ? 0.56 : 0.44) || near(x, y, 3) || paved(x, y) || planks(x, y)) continue;
+    C.tufts.push([x, y, gymRoof(x, y) - 0.08, 0.32 + 0.4 * r() ** 2, r() < 0.45 ? 3 : 0, false, 0.3 + 0.5 * r() ** 2, tone(fbm(x / 13, y / 13 + 7) > 0.52 ? lime : r() < 0.4 ? dry : leaf)]);
+  }
+  for (const [x, y] of scatter(ellipse(px, py, pr - 0.3, pr - 0.3, 0, 20), 0.8, r, { gap: 0.7 })) C.tufts.push([x, y, gymRoof(x, y), 0.55 + 0.45 * r(), r() < 0.25 ? 3 : 2, false, 0.6 + 0.6 * r(), tone(leaf, 0.7 + 0.4 * r())]); // planted ring round one vent
+  for (const [o] of G.GYM_DECKS) for (const p of along(o, 0.9, { closed: true })) { const t = 0.4 + 0.9 * r(), x = p[0] + p[3] * t, y = p[1] - p[2] * t; if (!paved(x, y) && !planks(x, y)) C.tufts.push([x, y, gymRoof(x, y) - 0.05, 0.4 + 0.35 * r(), r() < 0.5 ? 3 : 0, false, 0.45 + 0.4 * r(), tone(lime)]); }
+  for (const p of along(ellipse(H.x, H.y, H.a + 0.85, H.b + 0.85, H.rot, 90), 0.55, { closed: true })) { const t = (r() - 0.5) * 0.7, x = p[0] + p[3] * t, y = p[1] - p[2] * t; if (r() < 0.86) C.tufts.push([x, y, gymRoof(x, y) - 0.05, 0.26 + 0.3 * r(), r() < 0.55 ? 3 : 0, false, 0.3 + 0.45 * r() ** 2, tone(r() < 0.5 ? lime : dry)]); } // strip between hall and track
+}
+
+// ------------------------------------------------------------------ paths, decks, kerbs
+function paths(C, P) {
+  const M = P.M, z = (d) => (x, y) => gymRoof(x, y) + d, lift = (l, d = 0) => l.map(([x, y]) => [x, y, gymRoof(x, y) + d]);
+  const [outer, ...lawns] = G.GYM_PAVED.map((r) => dense(r, 0.9)), edges = [ccwRing(outer), ...lawns.map(cwRing)];
+  M.use(LAYER.SETTS, '#c2beb5').cap(outer, lawns, z(0.12));
+  for (const e of edges) {
+    M.use(LAYER.PLAIN, '#b9b4a6').sweep(lift(e), [[0.13, -0.3], [0.13, 0.13], [0, 0.13], [0, 0.09]], { closed: true, smooth: true });
+    for (const p of along(lift(e), 0.6, { closed: true })) { const q = 0.03 + 0.02 * M.rand(); M.at(p[0], p[1], p[2], p[3], p[5]).use(LAYER.PLAIN, M.rand() < 0.5 ? '#e4e1d6' : '#d3cfc2').quad([-0.1, 0.12 + q, -0.08], [0.1, 0.12 + q, -0.08], [0.09, 0.12 + q, -0.24], [-0.09, 0.12 + q, -0.24]); } // white cobbles along the edges
+  }
+  for (const [o, ...h] of G.GYM_DECKS) M.use(LAYER.TIMBER, '#94877f').terrain(o, 1.2, z(0.14), { holes: h }).use(LAYER.PLAIN, '#6d625c').sweep(lift(ccwRing(o)), [[0.03, -0.2], [0.03, 0.16], [-0.1, 0.16]], { closed: true, smooth: true });
+  for (const k of G.GYM_KERBS) M.use(LAYER.PLAIN, '#c7c2b4').sweep(lift(spline(k, { step: 1.5, straight: 99 })), [[0.15, -0.3], [0.15, 0.1], [-0.15, 0.1], [-0.15, -0.3]], { smooth: true, caps: true });
+  for (const k of G.GYM_BANKS) M.use(LAYER.STUCCO, '#d5d0c0').sweep(lift(spline(k, { step: 1.5, straight: 99 })), [[0.2, -0.4], [0.2, 0.46], [-0.2, 0.46], [-0.2, -0.4]], { smooth: true, caps: true });
+  for (const p of along(lift(G.GYM_STEPS), 0.62)) M.at(p[0], p[1], p[2], p[3], p[5]).use(LAYER.PLAIN, '#ddd8ca').box(-0.05, 0.05, 0.02, 0.18, -0.78, 0.78, BOTTOM);
+  for (const [w, l] of G.GYM_LINKS) M.use(LAYER.PLAIN, '#bdb9ac').sweep(lift(spline(l, { step: 1, straight: 99 })), [[w / 2, -0.2], [w / 2, 0.08], [-w / 2, 0.08], [-w / 2, -0.2]], { smooth: true, caps: true });
+  { const [x, y, a] = G.GYM_ISLE, e = ellipse(x, y, a, a, 0, 40), w = lift(e); M.use(LAYER.SOIL, '#6d6048').cap(e, [], z(0.1)).use(LAYER.PLAIN, '#a9a497').sweep(w, [[0.12, -0.2], [0.12, 0.26], [-0.06, 0.26], [-0.06, 0]], { closed: true, smooth: true }); }
+  void C;
+}
+
+// ------------------------------------------------------------------ vents and the open stair
+function vents(C, P) {
+  const M = P.M;
+  for (const [x, y] of G.GYM_VENTS) {
+    const z = gymRoof(x, y), ring = (r, h) => ellipse(x, y, r, r, 0, 36).map(([a, b]) => [a, b, h]);
+    M.use(LAYER.STUCCO, '#59636a').cyl(x, y, z - 0.4, z + 0.95, 2.14, 2.06, 36).use(LAYER.PLAIN, '#7b858b').cyl(x, y, z + 0.95, z + 1.05, 2.02, 2, 36);
+    M.use(LAYER.LOUVER, '#525c63').cyl(x, y, z + 1.05, z + 2.95, 1.92, 1.6, 36);
+    for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); M.use(LAYER.PLAIN, '#79838a').at(0, 0, 1, 0, 0); M.tube([[x + c * 1.95, y + s * 1.95, z + 1], [x + c * 1.64, y + s * 1.64, z + 2.98]], 0.045, 5); }
+    M.use(LAYER.PLAIN, '#a3abb0').sweep(ring(1.6, z + 2.9), [[0.1, 0], [0.1, 0.24], [-0.16, 0.24], [-0.16, 0.12]], { closed: true, smooth: true }).use(LAYER.PLAIN, '#c6ccd0').cap(ellipse(x, y, 1.46, 1.46, 0, 32), [], z + 3.03);
+    for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI + 0.3; M.use(LAYER.PLAIN, '#8b949a').at(x, y, Math.cos(a), Math.sin(a), 0).box(-1.45, 1.45, z + 3.02, z + 3.08, -0.035, 0.035, BOTTOM); }
+    M.cyl(x, y, z + 3.02, z + 3.12, 0.22, 0.2, 12);
+  }
+  const [x, y, a, b, r, top] = G.GYM_STAIR, e = ellipse(x, y, a, b, r, 48), i = ellipse(x, y, a - 0.7, b - 0.7, r, 48), z = gymRoof(x, y);
+  M.use(LAYER.PLAIN, '#6b747a').sweep(e, [[0, z - 0.5], [0, top - 0.16]], { closed: true, smooth: true }).use(LAYER.PLAIN, '#a4acb1').sweep(e, [[0, top - 0.16], [0.05, top - 0.16], [0.05, top], [-0.72, top], [-0.72, top - 0.2]], { closed: true, smooth: true });
+  M.use(LAYER.PLAIN, '#828b90').sweep(i, [[0, top - 0.2], [0, z]], { closed: true, smooth: true }).use(LAYER.SCREED, '#a7abab').cap(i, [], z + 0.1);
+  M.use(LAYER.PLAIN, '#c3c9cc').at(x, y, Math.sin(r * D2R), -Math.cos(r * D2R), 0).box(-b + 0.5, b - 0.5, top - 0.34, top - 0.06, -0.16, 0.16, 0);
+  { const F = new Face(P, x - Math.cos(r * D2R) * (a + 0.01), y - Math.sin(r * D2R) * (a + 0.01), Math.sin(r * D2R), -Math.cos(r * D2R)); F.M.use(LAYER.PLAIN, '#2b3237').box(-0.6, 0.6, z, z + 2.25, -0.3, 0.05, BOTTOM | BACK).use(LAYER.PLAIN, '#aab2b6').box(-0.7, -0.6, z, z + 2.3, -0.3, 0.09, BOTTOM).box(0.6, 0.7, z, z + 2.3, -0.3, 0.09, BOTTOM).box(-0.7, 0.7, z + 2.25, z + 2.35, -0.3, 0.09, 0); } // its door, towards the west
+  void C;
+}
+
+// ------------------------------------------------------------------ oval hall
+function hall(C, P) {
+  const M = P.M, { x, y, a, b, rot, foot, eaves, ridge, gutter, ends } = G.GYM_HALL, K = 160, oval = (d, k = K) => ellipse(x, y, a + d, b + d, rot, k), E = oval(0), R = oval(-gutter), dir = rot * D2R, [r1, r2] = ends;
+  const angle = (px, py) => { const u = (px - x) * Math.cos(dir) + (py - y) * Math.sin(dir), v = -(px - x) * Math.sin(dir) + (py - y) * Math.cos(dir); return Math.atan2(v / b, u / a) / D2R; };
+  const piece = (d, a0, a1) => ellipse(x, y, a + d, b + d, rot, Math.max(2, Math.round((a1 - a0) / 2.4)), a0, a1);
+  // wall of grey panels with one joint half way up, rim, sunk gutter
+  M.use(LAYER.PANEL, '#89939d').sweep(E, [[0, foot - 0.4], [0, eaves - 0.14]], { closed: true, smooth: true });
+  M.use(LAYER.PLAIN, '#6f7880').sweep(E, [[0.012, 13.42], [0.02, 13.44], [0.02, 13.5], [0.012, 13.52]], { closed: true, smooth: true });
+  M.use(LAYER.PLAIN, '#a9b1b8').sweep(E, [[0, eaves - 0.14], [0.05, eaves - 0.14], [0.05, eaves], [-0.14, eaves], [-0.14, eaves - 0.12]], { closed: true, smooth: true });
+  M.use(LAYER.PLAIN, '#474f56').sweep(E, [[-0.14, eaves - 0.12], [-gutter - 0.02, eaves - 0.14]], { closed: true, smooth: true }).sweep(R, [[0, eaves - 0.14], [0, eaves + 0.1]], { closed: true, smooth: true });
+  M.use(LAYER.PLAIN, '#737c83').sweep(oval(-gutter * 0.52), [[0.05, eaves - 0.11], [-0.05, eaves - 0.11]], { closed: true, smooth: true });
+  for (const [x0, y0, x1, y1, h0, h1, kind] of G.GYM_OPENINGS) {
+    const a0 = angle(x0, y0), a1 = angle(x1, y1), w = piece(0.03, a0, a1), sill = kind === 'door' ? gymRoof(x0, y0) + 0.05 : h0;
+    M.use(kind === 'door' ? LAYER.PLAIN : LAYER.LOUVER, kind === 'door' ? '#2f363c' : '#3a4249').sweep(w, [[0, sill], [0, h1]], { smooth: true }).use(LAYER.PLAIN, '#a0a9b0').sweep(w, [[0, h1], [0.05, h1], [0.05, h1 + 0.07], [0, h1 + 0.07]], { caps: true });
+    if (kind === 'door') { const q = w[w.length - 1], p = w[0], l = Math.hypot(q[0] - p[0], q[1] - p[1]); M.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (q[0] - p[0]) / l, (q[1] - p[1]) / l, 0).use(LAYER.PLAIN, '#7d868d').box(-0.03, 0.03, sill, h1, 0, 0.05, BACK).use(LAYER.CONCRETE, '#a8aaa6').box(-l / 2 - 0.3, l / 2 + 0.3, sill - 0.35, sill, 0, 1.25, BOTTOM); }
+  }
+  // thin dark ribs in groups: most at the western end, a few in the north and east
+  for (const [a0, a1, k] of [[168, 200, 24], [142, 150, 6], [92, 100, 7], [40, 62, 10], [6, 18, 7], [-14, -4, 5], [205, 216, 6]]) for (let i = 0; i < k; i++) { const t = a0 + ((a1 - a0) * (i + 0.3 + 0.4 * M.rand())) / k, w = piece(0.02, t, t + 0.12); M.use(LAYER.PLAIN, '#5c656d').sweep(w, [[0, foot + 0.9 + M.rand() * 0.5], [0, eaves - 0.2]], { smooth: true }); }
+  // ribbed roof with four slopes: ribs run down the slope, light covers on ridge and hips
+  const nearest = (p) => R.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1], [sw, se, ne, nw] = [[291.7, -257.4], [367, -262.5], [369.3, -233.6], [293.2, -228.8]].map(nearest), h0 = eaves + 0.1;
+  const slope = (i0, i1, A, B, ang) => {
+    const m = (i1 - i0 + K) % K || K, c = Math.cos(-ang), s = Math.sin(-ang), uv = (p) => [(p[0] * c - p[1] * s) * 0.94, (p[0] * s + p[1] * c) * 0.94], at = (p, h) => [p[0], h, -p[1]], T = (t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+    M.at(0, 0, 1, 0, 0);
+    for (let k = 0; k < m; k++) { const p = R[(i0 + k) % K], q = R[(i0 + k + 1) % K], g = T(k / m), f = T((k + 1) / m); M.quad(at(p, h0), at(q, h0), at(f, ridge), at(g, ridge), [uv(p), uv(q), uv(f), uv(g)]); }
+  };
+  M.use(LAYER.RIB, '#b3bfc9'); slope(sw, se, r1, r2, dir); slope(ne, nw, r2, r1, dir); slope(se, ne, r2, r2, dir + Math.PI / 2); slope(nw, sw, r1, r1, dir + Math.PI / 2);
+  for (const l of [[[...r1, ridge], [...r2, ridge]], [[...r1, ridge], [...R[sw], h0]], [[...r1, ridge], [...R[nw], h0]], [[...r2, ridge], [...R[se], h0]], [[...r2, ridge], [...R[ne], h0]]]) {
+    M.use(LAYER.PLAIN, '#ccd5dc').sweep(l, [[0.24, -0.03], [0.2, 0.09], [-0.2, 0.09], [-0.24, -0.03]], { caps: true });
+    for (const p of along(l, 4.9)) M.at(p[0], p[1], p[2], p[3], p[5]).use(LAYER.PLAIN, '#7b858d').box(-0.03, 0.03, 0.04, 0.11, -0.22, 0.22, BOTTOM);
+  }
+  // running track round the hall and its low lamps
+  const T = (d, k = 120) => oval(d, k).map(([p, q]) => [p, q, gymRoof(p, q)]);
+  M.use(LAYER.RUBBER, '#a9594e').sweep(T(2.05), [[0.73, -0.2], [0.73, 0.1], [-0.73, 0.1], [-0.73, -0.2]], { closed: true, smooth: true }).use(LAYER.CONCRETE, '#b5b5ae').sweep(T(0.22), [[0.24, -0.1], [0.24, 0.12], [-0.24, 0.12]], { closed: true, smooth: true });
+  for (const p of along(T(1.15), 9.2, { closed: true })) {
+    M.use(LAYER.PLAIN, '#4c555b').cyl(p[0], p[1], p[5], p[5] + 2.86, 0.045, 0.035, 8).use(LAYER.PLAIN, '#d7dcde').cyl(p[0], p[1], p[5] + 2.86, p[5] + 2.95, 0.3, 0.28, 18).use(LAYER.GLOW, '#fff0d8').cyl(p[0], p[1], p[5] + 2.835, p[5] + 2.86, 0.22, 0.22, 14);
+    C.lampSpots.push({ x: p[0], y: p[1], h: p[5] + 2.8, r: 7, color: '#ffe6c4', power: 0.5 });
+  }
+}
+
+/** Ground along the wall: paving in the shade of the canopy, a slot drain beside the free part of the wall in the east. */
+function foot(C) {
+  const M = C.part('', 'gym:foot').M, xy = (l) => l.map(([x, y]) => [x, y]);
+  M.use(LAYER.SLABS, '#9b9c9c').cap([...xy(line(1.9, 0, C0, C2)), ...xy(line(RECESS - 0.2, 0, C0, C2)).reverse()], [], 0.045);
+  M.use(LAYER.PLAIN, '#39383a').sweep(xy(line(1.85, 0, 2, C0 + 1)), [[0.14, 0.05], [-0.14, 0.05]], { smooth: true });
+}
+
+/** Forecourt between hall and grandstand: guard booth, barrier wings, a small turquoise shelter; trees on the lawns beside the lane. */
+function forecourt(C) {
+  const P = C.part('', 'gym:forecourt'), M = P.M, c = Math.cos(-28.3 * D2R), s = Math.sin(-28.3 * D2R), pill = (d, k = 14) => { const o = [], r = 1.25 + d; for (let i = 0; i <= k; i++) { const a = -Math.PI / 2 + (Math.PI * i) / k; o.push([1.36 + Math.cos(a) * r, Math.sin(a) * r]); } for (let i = 0; i <= k; i++) { const a = Math.PI / 2 + (Math.PI * i) / k; o.push([-1.36 + Math.cos(a) * r, Math.sin(a) * r]); } return o.map(([u, v]) => [399.45 + u * c - v * s, -217.06 + u * s + v * c]); };
+  const wall = pill(0), WHITE = '#dfe1e0';
+  M.use(LAYER.STUCCO, WHITE).sweep(wall, [[0, 0], [0, 1.05]], { closed: true, smooth: true }).sweep(wall, [[0, 2.35], [0, 3.3], [-0.2, 3.3], [-0.2, 2.86]], { closed: true, smooth: true }).use(LAYER.SCREED, '#77787a').cap(pill(-0.18), [], 2.88);
+  M.use(LAYER.PLAIN, '#c9cccb').sweep(wall, [[0.03, 1], [0.03, 1.06], [-0.1, 1.06]], { closed: true, smooth: true });
+  P.T.use(214, '#27313a').sweep(pill(-0.05), [[0, 1.05], [0, 2.36]], { closed: true, smooth: true });
+  for (const p of along(wall, 1.05, { closed: true })) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.STUCCO, WHITE).box(-0.09, 0.09, 1.02, 2.38, -0.12, 0, TOP | BOTTOM);
+  C.solid('', wall, 0, 3.3, { pick: false });
+  for (const [x, y] of [[403.1, -222.1], [405, -223.3], [406.85, -224.4]]) { // open leaves of a barred gate, each with its taller post
+    const F = new Face(P, x, y, Math.cos(55.6 * D2R), Math.sin(55.6 * D2R)); F.M.use(LAYER.PLAIN, '#2f3539').box(-0.95, -0.85, 0, 1.85, -0.05, 0.05, BOTTOM).box(0.78, 0.88, 0, 1.85, -0.05, 0.05, BOTTOM).box(-0.05, 0.06, 0, 2.45, -0.05, 0.05, BOTTOM);
+    for (const h of [0.16, 0.95, 1.72]) F.M.box(-0.9, 0.83, h, h + 0.07, -0.025, 0.025, 0); for (let i = 1; i < 14; i++) F.M.box(-0.9 + i * 0.124 - 0.012, -0.9 + i * 0.124 + 0.012, 0.2, 1.74, -0.012, 0.012, TOP | BOTTOM);
+    C.addBlocker([[x - 0.5, y - 0.9], [x + 0.7, y + 0.6], [x + 0.4, y + 0.9], [x - 0.8, y - 0.6]], 0, C.walkBlockers, [], { top: 2.3 });
+  }
+  { const F = Face.between(P, [409.1, -225.6], [412, -227.4]); F.M.use(LAYER.PLAIN, '#3a4247').box(0, F.len, 1, 1.06, -0.03, 0.03, 0).box(0, F.len, 0.12, 0.17, -0.02, 0.02, 0); for (let q = 0; q <= F.len; q += F.len / 14) F.M.box(q - 0.015, q + 0.015, 0, 1.02, -0.015, 0.015, TOP | BOTTOM); C.addBlocker([[409.1, -225.5], [412, -227.3], [411.9, -227.6], [409, -225.8]], 0, C.walkBlockers, [], { top: 1 }); }
+  { const F = Face.between(P, [412, -227], [415.6, -224.7]); F.M.use(LAYER.PLAIN, '#56cfd2').box(0, F.len, 2.5, 2.62, -1.5, 0.05, 0).use(LAYER.PLAIN, '#dfe4e4'); for (const q of [0.25, F.len - 0.25]) for (const t of [-1.3, -0.15]) F.M.box(q - 0.05, q + 0.05, 0, 2.5, t - 0.05, t + 0.05, BOTTOM | TOP); F.M.use(LAYER.PLAIN, '#8a5f3c').box(0.5, F.len - 0.5, 0.42, 0.48, -1.35, -0.95, 0); }
+  for (const [x, y, r, k] of G.GYM_TREES) C.deckTrees.push([x, y, 6.2 + r * 1.3, Math.min(2, 0.7 + r * 0.52), 'cypress', null, new THREE.Color(k ? '#77853f' : '#4d6436')]);
+}
+
+/** White letters lying on the roof: each one at its measured place, turned along the line of its neighbours. */
+function lettering(C, key) {
+  const { x, y, a, b, rot, eaves, ridge, gutter, ends } = G.GYM_HALL, c = Math.cos(rot * D2R), s = Math.sin(rot * D2R), hl = Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]) / 2, A = a - gutter, B = b - gutter;
+  const lid = (px, py) => { const u = (px - x) * c + (py - y) * s, v = -(px - x) * s + (py - y) * c, k = Math.abs(u) <= hl ? Math.abs(v) / (B * Math.sqrt(Math.max(0.05, 1 - (u / A) ** 2))) : Math.hypot(u / A, v / B); return ridge - (ridge - eaves - 0.1) * Math.min(1, k); };
+  G.GYM_LETTERS.forEach((L, j) => L.forEach(([ch, px, py], i) => {
+    const p = L[Math.max(0, i - 1)], q = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(q[1] - p[1], q[2] - p[2]), r = [(q[1] - p[1]) / l, (q[2] - p[2]) / l], u = [-r[1], r[0]], fall = (d) => (lid(px + d[0] * 2.5, py + d[1] * 2.5) - lid(px - d[0] * 2.5, py - d[1] * 2.5)) / 5;
+    C.lettering.line(ch, { p: [px, py, lid(px, py) + 0.1], r: [...r, fall(r)], u: [...u, fall(u)], size: j ? 6.7 : 8.2, depth: 0.24, color: '#f6f8f8', key, font: 'sans' });
+  }));
+}

@@ -5,7 +5,7 @@
 // screen, a floor track for self-driving vehicles (UGV), a drone net (UAV) and a glass pool for underwater robots
 // (UUV). Positions and sizes are estimates fitted into the OSM outline of W1.
 import * as THREE from 'three';
-import { clipHalfPlane, pointInRing, distToRing, offsetRing } from './geo-utils.js';
+import { clipHalfPlane, pointInRing, distToRing, offsetRing } from '../../../js/geo-utils.js';
 import { flatGeometry, prismGeometry, bandGeometry, ccwRing, cwRing, insetRing, ellipseRing, asGroup, flipFaces, mergeByGroup, boxAlong } from './geometry.js';
 import { makeCanvasTexture } from './textures.js';
 import { patchBuilding } from './materials.js';

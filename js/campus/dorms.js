@@ -9,7 +9,7 @@ import { front, SLOT } from './dorm-fronts.js';
 import { core, outline, ringOf, roofs } from './dorm-roofs.js';
 import { DORMS, HALLS, WALKS, COVERED, SKYLIGHT_ROOF, DISCS, DRUM } from '../data/dorm-plan.js';
 
-const CREAM = '#e3dbca', SIDES = ['S', 'E', 'N', 'W']; // sides in the order in which they follow each other round a building
+const CREAM = '#e3dbca', INK = '#3b4146', SIDES = ['S', 'E', 'N', 'W']; // sides in the order in which they follow each other round a building
 const DEPTH = { x: SLOT, G: 2.4, q: 2.4, v: 2.4, V: 2.4, B: 2 }; // recesses the light has to know about
 
 /** Frame of a building: local (s, t) → map. */
@@ -37,10 +37,10 @@ function bar(C, P, key, B0, b, d, slots) {
       notch.push(q); if (k === 'x') slots.push(q);
     }
   });
-  for (const [a0, a1, b0, b1] of b.cut || []) { // the two walls of a corner taken out of the box
-    const west = Math.abs(a0 - s0) < 0.1, south = Math.abs(b0 - t0) < 0.1, q = (p, e) => front(Face.between(P, B.pt(...p), B.pt(...e)), 'T', h);
-    if (west) q([a1, b1], [a1, b0]); else q([a0, b0], [a0, b1]);
-    if (south) q([a0, b1], [a1, b1]); else q([a1, b0], [a0, b0]);
+  for (const [a0, a1, b0, b1, kw = 'T', kt = 'T'] of b.cut || []) { // the two walls of a corner taken out of the box
+    const west = Math.abs(a0 - s0) < 0.1, south = Math.abs(b0 - t0) < 0.1, q = (p, e, k) => front(Face.between(P, B.pt(...p), B.pt(...e)), k, h);
+    if (west) q([a1, b1], [a1, b0], kw); else q([a0, b0], [a0, b1], kw);
+    if (south) q([a0, b1], [a1, b1], kt); else q([a1, b0], [a0, b0], kt);
     slots.push([a0, a1, b0, b1]);
   }
   for (const ring of b.rot ? [ringOf(B, r)] : outline(B, [r], notch)) C.solid(key, ring, 0, h);
@@ -52,17 +52,33 @@ function sign(C, P, key, B, d, { side, bar: i = 0, at, size, dark, text }) {
   for (const [ch, h] of text) C.lettering.line(ch, { p: [x, y, h], r: [F.ux, F.uy, 0], u: [0, 0, 1], size, color: dark ? '#3d4348' : '#f3f5f6', depth: 0.1, glow: dark ? 0 : 0.5, key });
 }
 
+/** One-storey hall in the corner between two wings: a thin pale roof reaching out over dark glass that stands back under it. */
+function corner(C, P, B, [s0, s1, t0, t1, h], bars) {
+  const inside = (s, t) => bars.some(({ r: q }) => s > q[0] && s < q[1] && t > q[2] && t < q[3]), sm = (s0 + s1) / 2, tm = (t0 + t1) / 2;
+  const back = (s, t) => (inside(s, t) ? -0.1 : 1.35), r = ringOf(B, [s0, s1, t0, t1]), z = h - 0.42; // walls against a wing stay where they are
+  const g = ringOf(B, [s0 + back(s0 - 0.6, tm), s1 - back(s1 + 0.6, tm), t0 + back(sm, t0 - 0.6), t1 - back(sm, t1 + 0.6)]), M = P.M;
+  M.use(LAYER.STUCCO, '#b9b6b2').sweep(r, [[-0.05, z], [-0.05, h - 0.12]], { closed: true }).use(LAYER.PLAIN, '#dcd9d4').sweep(r, [[-0.05, h - 0.12], [0.02, h - 0.12], [0.02, h], [-0.3, h], [-0.3, h - 0.06]], { closed: true }).sweep(r, [[-0.4, z], [0, z], [0, z + 0.08], [-0.05, z + 0.08]], { closed: true });
+  M.use(LAYER.SCREED, '#b7b3ae').cap(r, [], h - 0.06).use(LAYER.STUCCO, '#9d9b98').cap(r, [], z + 0.002, { up: false });
+  for (let i = 0; i < 4; i++) {
+    const F = Face.between(P, g[i], g[(i + 1) % 4]), n = Math.max(1, Math.round(F.len / 1.5)), d = F.len / n;
+    F.glass(0, F.len, 0.12, z, 0, { room: ROOM.LOBBY, w: d * 2, sh: h, base: 0, tint: '#7d878c', seed: i });
+    F.M.use(LAYER.PLAIN, INK); for (let k = 0; k <= n; k++) F.M.box(k * d - 0.035, k * d + 0.035, 0, z, 0, 0.09, BACK | TOP | BOTTOM);
+    F.M.box(0, F.len, 2.66, 2.73, 0, 0.08, BACK).use(LAYER.STONE, '#7f807f').box(0, F.len, 0, 0.12, -0.05, 0.05, BACK | BOTTOM);
+  }
+  C.solid('', g, 0, z, { pick: false }); C.solid('', r, z, h, { walk: false, pick: false });
+}
+
 // ------------------------------------------------------------------ between the buildings
-function hall(C, { key = '', c, h, well, grey = false }) {
-  const P = C.part(key, key ? '' : 'halls'), M = P.M, r = ccw(c), CREAM = grey ? '#b9bcbd' : '#e3dbca';
+function hall(C, { key = '', c, h, well }) {
+  const P = C.part(key, key ? '' : 'halls'), M = P.M, r = ccw(c);
   M.use(LAYER.STUCCO, CREAM).sweep(r, [[0.5, h - 0.75], [0.62, h - 0.7], [0.62, h], [0.2, h], [0.2, h - 0.3]], { closed: true });
-  M.use(LAYER.PLAIN, grey ? '#b4b7b8' : '#d9d3c5').sweep(r, [[-0.6, h - 0.75], [0.5, h - 0.75]], { closed: true });
-  M.use(LAYER.SCREED, grey ? '#a7a9ab' : '#d3cdc3').cap(r, [], h - 0.3);
+  M.use(LAYER.PLAIN, '#d9d3c5').sweep(r, [[-0.6, h - 0.75], [0.5, h - 0.75]], { closed: true });
+  M.use(LAYER.SCREED, '#d3cdc3').cap(r, [], h - 0.3);
   for (let i = 0; i < r.length; i++) {
     const F = Face.between(P, r[i], r[(i + 1) % r.length]), n = Math.max(1, Math.round(F.len / 4)), d = F.len / n;
     F.glass(0, F.len, 0.3, h - 0.75, -0.6, { room: ROOM.LOBBY, w: d, sh: h, base: 0, tint: '#a6adad', seed: i });
     for (let k = 0; k <= n; k++) F.M.use(LAYER.STUCCO, CREAM).box(k * d - 0.35, k * d + 0.35, 0, h - 0.75, -0.62, 0.1, TOP | BOTTOM);
-    F.M.use(LAYER.STUCCO, grey ? '#9a9d9e' : '#cfc8ba').box(0, F.len, 0, 0.35, -0.62, -0.1, BOTTOM);
+    F.M.use(LAYER.STUCCO, '#cfc8ba').box(0, F.len, 0, 0.35, -0.62, -0.1, BOTTOM);
   }
   if (well) M.use(LAYER.PLAIN, '#3f4242').sweep(well, [[0.2, h - 0.28], [-0.2, h - 0.28]], {}).use(LAYER.PLAIN, '#d9cbb5').sweep(well, [[0.42, h - 0.3], [0.42, h - 0.16], [0.2, h - 0.16], [0.2, h - 0.3]], { caps: true }).sweep(well, [[-0.2, h - 0.3], [-0.2, h - 0.16], [-0.42, h - 0.16], [-0.42, h - 0.3]], { caps: true }); // narrow light well
   C.solid(key, r, 0, h, { pick: !!key });
@@ -133,8 +149,8 @@ export function buildDorms(C) {
   for (const [key, d] of Object.entries(DORMS)) {
     const P = C.part(key), B = new Block(d.o, d.dir), high = Math.max(...d.bars.map((b) => b.r[4])), slots = [];
     for (const b of d.bars) bar(C, P, key, B, b, d, slots);
-    for (const c of d.cores || []) core(C, P, key, B, c, wall, high, d.tower);
-    for (const r of d.low || []) hall(C, { c: ringOf(B, [r[0] + 0.5, r[1] - 0.5, r[2] + 0.5, r[3] - 0.5]), h: r[4], grey: true });
+    for (const c of d.cores || []) core(C, P, key, B, c, high, d.tower);
+    for (const r of d.low || []) corner(C, P, B, r, d.bars);
     for (const q of d.signs || []) sign(C, P, key, B, d, q);
     roofs(C, P, B, d, slots);
     C.addFootprint(key, C.buildingById.get(C.featureByKey.get(key).osm[0]).outer);

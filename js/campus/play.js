@@ -42,7 +42,7 @@ function floors(C, M) {
   for (const [k, tint, w, p] of D.BANDS) ribbon(M.use(LAYER.RUBBER, tint), path(p), w, Z(k));
   for (const line of D.TRACK.lines) for (const t of D.TRACK.at) ribbon(M.use(LAYER.PLAIN, D.TRACK.tint), shift(line, t), 0.09, Z(3));
   const S = D.STRIPED, zone = ccw(S.ring);
-  M.use(LAYER.CONCRETE, '#b9b4b4').cap(zone, [], Z(0)); C.paved.push({ ring: zone, holes: [] });
+  M.use(LAYER.POUR, '#b9b4b4').cap(zone, [], Z(0)); C.paved.push({ ring: zone, holes: [] });
   for (const [i, [a, b]] of hatchLines(zone, S.deg, S.step).entries()) { // stronger colours towards the south
     const south = Math.min(1, Math.max(0, (-404 - (a[1] + b[1]) / 2) / 16)), far = (a[1] + b[1]) / 2 > -399.5;
     if (far && i % 3 === 0) M.use(LAYER.PLAIN, '#dccb84'); else M.use(LAYER.PLAIN, i % 2 ? mix('#c9a18c', '#e08d5c', south) : mix('#a5b6ca', '#6ea6d4', south));
@@ -50,10 +50,10 @@ function floors(C, M) {
   }
   // slabs of the small square, kerbs between the beds, sunken round seat
   const P = D.PLAZA, r = ccw(P.ring), [sx, sy, sr, si] = P.seat;
-  M.use(LAYER.CONCRETE, P.tint).cap(r, [], Z(2)); C.paved.push({ ring: r, holes: [] });
+  M.use(LAYER.POUR, P.tint).cap(r, [], Z(2)); C.paved.push({ ring: r, holes: [] });
   for (const l of P.joints) ribbon(M.use(LAYER.PLAIN, '#6f6a67'), l, 0.07, Z(3));
   for (const l of P.bars) M.use(LAYER.STUCCO, PALE).sweep(l, [[0.18, 0], [0.18, 0.22], [-0.18, 0.22], [-0.18, 0]], { caps: true });
-  M.use(LAYER.PLAIN, '#8b8582').cap(ellipse(sx, sy, sr + 0.06, sr + 0.06, 0, 48), [], Z(4)).use(LAYER.CONCRETE, '#f4eee9').cap(ellipse(sx, sy, sr, sr, 0, 48), [], Z(5));
+  M.use(LAYER.PLAIN, '#8b8582').cap(ellipse(sx, sy, sr + 0.06, sr + 0.06, 0, 48), [], Z(4)).use(LAYER.POUR, '#f4eee9').cap(ellipse(sx, sy, sr, sr, 0, 48), [], Z(5));
   M.use(LAYER.STUCCO, '#f1ece7').sweep(ellipse(sx, sy, si, si, 0, 40), [[0.16, 0], [0.16, 0.38], [0.12, 0.42], [-0.2, 0.42], [-0.24, 0.38], [-0.24, 0]], { closed: true, smooth: true }).use(LAYER.RUBBER, '#b5a5a4').cap(ellipse(sx, sy, si - 0.2, si - 0.2, 0, 36), [], Z(6));
   M.at(sx + 0.35, sy + 0.1, 0.62, -0.78, 0).use(LAYER.TIMBER, '#6a4c40').box(-0.95, 0.95, 0.06, 0.34, -0.11, 0.11, BOTTOM);
   C.addBlocker(ellipse(sx, sy, si + 0.16, si + 0.16, 0, 16), 0, C.walkBlockers, [], { top: 0.42 });

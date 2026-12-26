@@ -29,10 +29,10 @@ export class WalkControls {
     this._onBlur = () => this.keys.clear();
   }
 
-  enable(x, y, yaw) {
+  enable(x, y, yaw, floor = 0) {
     this.enabled = true;
     this.pos = new THREE.Vector2(x, y);
-    this.floor = this.floorShown = 0;
+    this.floor = this.floorShown = floor;
     this.yaw = yaw;
     this.pitch = -0.04;
     this.vel.set(0, 0);

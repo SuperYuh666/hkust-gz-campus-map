@@ -15,6 +15,9 @@ import { buildUAC } from './uac.js';
 import { buildPlaza } from './plaza.js';
 import { buildDorms } from './dorms.js';
 import { buildStreet } from './street.js';
+import { buildBoulevard } from './boulevard.js';
+import { buildEast } from './east.js';
+import { buildWest } from './west.js';
 import { buildPlay } from './play.js';
 import { buildSports } from './sports.js';
 import { buildFaculty } from './faculty.js';
@@ -40,6 +43,9 @@ export const STAGES = [
   ['红鸟广场…', buildPlaza],
   ['学生宿舍…', buildDorms],
   ['内八路…', buildStreet],
+  ['笃学路与校门…', buildBoulevard],
+  ['内七路与内二路…', buildEast],
+  ['西侧河岸…', buildWest],
   ['儿童活动场…', buildPlay],
   ['体育馆与运动场…', buildSports],
   ['教师公寓…', buildFaculty],

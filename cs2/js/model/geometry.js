@@ -1,7 +1,7 @@
 // Geometry helpers shared by the campus builders: extruded footprints with facade UVs, flat polygons,
 // ribbons, ring utilities, group merging and unit-box matrices laid along polygon edges.
 import * as THREE from 'three';
-import { ringArea, distToSegment, clipHalfPlane, offsetRing } from './geo-utils.js';
+import { ringArea, distToSegment, clipHalfPlane, offsetRing } from '../../../js/geo-utils.js';
 
 // ------------------------------------------------------------------------------------------
 // Prism (extruded footprint) with per-storey facade UVs, wall bands and smooth curved walls.

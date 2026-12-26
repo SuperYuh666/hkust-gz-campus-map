@@ -2,8 +2,9 @@
 // a glazed storey behind, five arms that widen into terraces between the wings, and the roof garden with its drum, tent
 // and stepped seating.
 // Outlines are traced from the reference views (data/core-plan.js); storey heights and the glazing are fitted to them.
+import * as THREE from 'three';
 import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM, along, railing, hedge } from '../build/facade.js';
-import { spline, ellipse, shift, strip, blend, resample, scatter, pathLength } from '../build/shape.js';
+import { spline, ellipse, shift, strip, blend, resample, scatter, pathLength, edgeDistance, fbm } from '../build/shape.js';
 import { roomAttr } from '../materials/glass.js';
 import { ccw } from './campus.js';
 import { pointInRing } from '../geo-utils.js';
@@ -225,10 +226,17 @@ function strip2(M, A, B, off) {
   for (let i = 1; i < A.length; i++) { const a = A[i - 1], b = A[i], c = B[i], d = B[i - 1]; M.quad([a[0], a[2] + off, -a[1]], [b[0], b[2] + off, -b[1]], [c[0], c[2] + off, -c[1]], [d[0], d[2] + off, -d[1]]); M.quad([d[0], d[2] + off, -d[1]], [c[0], c[2] + off, -c[1]], [b[0], b[2] + off, -b[1]], [a[0], a[2] + off, -a[1]]); }
 }
 
+/** Mass of clipped shrubs in the lawn near the western rim. */
+function roofShrubs(C, M) {
+  const r = ccw(spline(PLAN.ROOF_HEDGE, { closed: true, step: 0.7 })), rim = edgeDistance([r], 0.7), leaf = new THREE.Color('#46552c');
+  M.use(LAYER.SHRUB, '#46552c').terrain(r, 0.7, (x, y) => RF + 0.08 + 0.7 * Math.sqrt(rim(x, y) / 0.7) * (0.6 + 0.6 * fbm(x / 1.3, y / 1.3, 2)), { tones: ['#28331a', '#46552c'], tint: (x, y) => 1.5 * fbm(x / 1.9 + 3, y / 1.9, 3) - 0.25 });
+  for (const [x, y] of scatter(r, 0.55, () => M.rand(), { gap: 0.6, margin: 0.2 })) C.tufts.push([x, y, RF + 0.3, 0.45 + 0.2 * M.rand(), 2, false, 0.5 + 0.2 * M.rand(), leaf]);
+}
+
 function roofGarden(C, P) {
   const M = P.M, S = (r, step = 1) => ccw(spline(r, { closed: true, step }));
   for (const l of PLAN.ROOF_LAWNS) lawn(M, S(l), RF);
-  for (const b of PLAN.ROOF_BEDS) M.use(LAYER.SOIL, '#8a6f55').cap(S(b), [], RF + 0.09);
+  for (const b of PLAN.ROOF_BEDS) M.use(LAYER.SOIL, '#75654d').cap(S(b), [], RF + 0.09);
   for (const b of PLAN.ARM_SOIL) M.use(LAYER.SOIL, '#8f7866').cap(S(b), [], RF + 0.068);
   terraces(C, P);
   // timber decks
@@ -250,6 +258,8 @@ function roofGarden(C, P) {
   }
   M.at(-55.8, -23.6, 1, 0.09, 0).use(LAYER.PLAIN, WHITE).box(-1.3, 1.3, RF, RF + 1.3, -0.85, 0.85, BOTTOM);
   // planting
+  M.use(LAYER.MEADOW, '#8b7d57').cap(S(PLAN.ROOF_DRY), [], RF + 0.072);
+  roofShrubs(C, M);
   for (const [x, y, h, r] of PLAN.ROOF_SHRUBS) C.tufts.push([x, y, RF + 0.05, Math.max(r, h * 0.62), 2]);
   for (const b of PLAN.ROOF_BEDS) for (const [x, y] of scatter(S(b), 1.6, () => M.rand(), { gap: 0.7 })) C.tufts.push([x, y, RF + 0.1, 0.34 + 0.25 * M.rand(), 0]);
   for (const l of [PLAN.DECK_W_LAWN, PLAN.DECK_SE_LAWN]) for (const [x, y] of scatter(S(l), 14, () => M.rand(), { gap: 1.4, margin: 0.8 })) C.tufts.push([x, y, RF + 0.1, 0.4 + 0.3 * M.rand(), M.rand() < 0.5 ? 3 : 0]);
@@ -303,7 +313,7 @@ function drum(C, P) {
   M.sweep(arc, [[-0.1, CN - 0.14], [0.1, CN - 0.14], [0.1, CN + 0.02], [-0.1, CN + 0.02]], { smooth: true });
   for (const p of along(arc, 0.9)) {
     const m = M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLAIN, WHITE);
-    m.quad([-0.36, CN + 0.02, 2.34], [0.36, CN + 0.08, 2.34], [0.36, CN + 0.08, 0.05], [-0.36, CN + 0.02, 0.05]).quad([-0.36, CN - 0.02, 0.05], [0.36, CN + 0.04, 0.05], [0.36, CN + 0.04, 2.34], [-0.36, CN - 0.02, 2.34]);
+    m.quad([-0.5, CN + 0.02, 2.34], [0.46, CN + 0.08, 2.34], [0.42, CN + 0.08, 0.05], [-0.45, CN + 0.02, 0.05]).quad([-0.45, CN - 0.02, 0.05], [0.42, CN + 0.04, 0.05], [0.46, CN + 0.04, 2.34], [-0.5, CN - 0.02, 2.34]);
     m.box(-0.03, 0.03, CN - 0.16, CN - 0.02, 0, 2.3, BACK | TOP);
   }
 

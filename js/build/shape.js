@@ -165,10 +165,10 @@ export function arc(cx, cy, r, a0, a1, step = 1.6) {
   return out;
 }
 
-/** Parallel lines through an outline: [[from, to], …]. */
-export function hatchLines(ring, deg, step) {
+/** Parallel lines through an outline: [[from, to], …]; `at`: distance of one of them from the line through the origin. */
+export function hatchLines(ring, deg, step, at = null) {
   const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), q = ring.map(([x, y]) => [x * c + y * s, y * c - x * s]), lo = Math.min(...q.map((p) => p[1])), hi = Math.max(...q.map((p) => p[1])), out = [];
-  for (let v = lo + step / 2; v < hi; v += step) {
+  for (let v = at === null ? lo + step / 2 : at + Math.ceil((lo - at) / step) * step; v < hi; v += step) {
     const cuts = [];
     for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > v !== q[j][1] > v) cuts.push(q[j][0] + ((v - q[j][1]) / (q[i][1] - q[j][1])) * (q[i][0] - q[j][0]));
     cuts.sort((a, b) => a - b);

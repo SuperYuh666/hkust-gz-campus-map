@@ -1,11 +1,13 @@
-// Builds every 3D object of the campus from GEO (OpenStreetMap-derived geometry) and
-// FEATURES (curated metadata). All geometry and materials are generated procedurally.
+// The earlier, simpler model of the campus: every 3D object built from GEO (OpenStreetMap-derived geometry) and FEATURES
+// (curated metadata). The web map has its own detailed model by now (js/campus); this one stays as the source of the
+// CS2 blockout, which takes the hub, the library and the administration building from it. All geometry and materials
+// are generated procedurally.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   ringArea, ringCentroid, pointInRing, pointInPolygon, bbox, distToSegment, tidyRing, offsetRing, obb, convexHull,
   clipHalfPlane, lineRingIntersections, sampleAlong, rng, SpatialGrid,
-} from './geo-utils.js';
+} from '../../../js/geo-utils.js';
 import {
   makeFacades, makeCourts, makeNoiseTexture, makeWaterNormal, makeNightWindows, makeGlowTexture, makePlanTexture, makeBattenTexture,
   makeRoofPathTexture,
@@ -16,8 +18,8 @@ import {
   ellipseRing, roundedRectRing, asGroup, mergeByGroup, bandGeometry, edgeBoxes, finsAlong, flipFaces, stripRing, boxAlong,
 } from './geometry.js';
 import { buildHighBay, HALL_CUT } from './highbay.js';
-import { MASSING } from './data/massing.js';
-import { BRIDGES } from './data/bridges.js';
+import { MASSING } from './massing.js';
+import { BRIDGES } from './bridges.js';
 
 const _UP = new THREE.Vector3(0, 1, 0);
 
@@ -59,7 +61,7 @@ function circleCentre(ring) {
   return c;
 }
 
-/** Height zones of a footprint measured from the 3DGS capture (data/massing.js): [{ ring, h }], or null. */
+/** Height zones of a footprint measured from the 3DGS capture (massing.js): [{ ring, h }], or null. */
 function massingZones(key, outer, holes) {
   const zones = key && !holes.length ? MASSING[key] : null;
   if (!zones) return null;
@@ -914,7 +916,7 @@ export class CampusBuilder {
 
   // ---------------------------------------------------------------- elevated links
   /**
-   * Links measured from the 3DGS capture (data/bridges.js), drawn after the ArchDaily / KPF photographs. 'arm': one of
+   * Links measured from the 3DGS capture (bridges.js), drawn after the ArchDaily / KPF photographs. 'arm': one of
    * the hub's walkways to the concourses: an open ground floor on round columns, a covered walkway with glass balustrades
    * on the second floor, and a planted roof with a path at the level of the hub's roof garden. 'walk': the same covered
    * walkway under a plain roof. 'glass': an enclosed glazed corridor between white slab edges. The links belong to a

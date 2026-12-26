@@ -5,7 +5,7 @@
 // Everything is written in the frame of the building: `R.box(s0, s1, t0, t1, h0, h1)` with t to the left of the s axis.
 import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along } from '../build/facade.js';
 import { rectUnion, scatter } from '../build/shape.js';
-import { pieces, storeys, GREY, RUST } from './dorm-fronts.js';
+import { pieces, storeys, panels, shaft, GREY } from './dorm-fronts.js';
 
 const DROP = 0.45, HIGH = 24.5; // roof surface below the parapet; the low roofs carry gravel and planting
 
@@ -38,7 +38,7 @@ export function outline(B, rects, slots) { let q = rects.map((r) => r.slice(0, 4
 /** Roof surface and parapet of one outline (map coordinates). */
 function cover(P, ring, h, ang) {
   const M = P.M, z = h - DROP, high = h > HIGH;
-  M.use(high ? LAYER.SCREED : LAYER.GRAVEL, high ? '#a9aaad' : '#bdbdba', 0.05).cap(ring, [], z, { ang });
+  M.use(high ? LAYER.SCREED : LAYER.GRAVEL, high ? '#b2afac' : '#bdbdba', 0.05).cap(ring, [], z, { ang });
   M.use(LAYER.PLAIN, high ? '#e3e6e8' : '#d3d3cf').sweep(ring, [[0.03, h - 0.1], [0.03, h], [-0.26, h], [-0.26, z]], { closed: true });
   if (!high) return;
   M.use(LAYER.PLAIN, '#c9cdd0').sweep(ring, [[-0.86, z], [-0.86, z + 0.14], [-1.02, z + 0.14], [-1.02, z]], { closed: true }); // cable duct along the parapet
@@ -85,21 +85,21 @@ function bed(C, P, ring, z) {
   for (const [x, y] of scatter(ring, 5, () => M.rand(), { margin: 0.4, gap: 0.8 })) C.tufts.push([x, y, z + 0.18, 0.28 + 0.2 * M.rand(), 2, false, 0, { isColor: true, r: 0.15, g: 0.16, b: 0.05 }]);
 }
 
-/** Stair and lift tower: plain plaster; `sides` names the walls that have a rust strip (R) or a glazed slot with the landings showing (s). */
-export function core(C, P, key, B, [s0, s1, t0, t1, top, sides = {}, green], wall, low, color = GREY) {
-  const M = P.M, r = [s0, s1, t0, t1], ring = ringOf(B, r), L = storeys(low);
-  M.use(LAYER.STUCCO, color).walls(ring, 0, top - 0.3);
+/** Stair and lift tower: plain plaster; `sides` names the walls that have a brown panel (R), a glazed slot with the landings showing (s) or a dark shaft (f), and `sheet`: [wall, from, to, height from, to]. */
+export function core(C, P, key, B, [s0, s1, t0, t1, top, sides = {}, green], low, color = GREY) {
+  const M = P.M, r = [s0, s1, t0, t1], ring = ringOf(B, r), L = storeys(low), z = top - 1.4;
   M.use(LAYER.PLAIN, '#bcc1c4').sweep(ring, [[0, top - 0.32], [0.06, top - 0.3], [0.06, top + 0.1], [-0.25, top + 0.1], [-0.25, top - 0.3]], { closed: true });
-  M.use(green ? LAYER.GRASS : LAYER.SCREED, green ? '#75743a' : '#aaabad').cap(ring, [], top - 0.3);
-  for (let i = 0; i < 4; i++) { // joints of the plaster: one every three storeys, one or two upright
-    const F = Face.between(P, ring[i], ring[(i + 1) % 4]), n = Math.max(1, Math.round(F.len / 3.6)); F.M.use(LAYER.PLAIN, '#84898c');
-    for (let y = 14.9; y < top - 3; y += 9.9) F.M.rect(0, F.len, y - 0.02, y + 0.02, 0.006);
-    for (let j = 1; j < n; j++) F.M.rect((F.len * j) / n - 0.02, (F.len * j) / n + 0.02, 0, top - 0.4, 0.006);
-  }
-  for (const [side, spec] of Object.entries(sides)) {
-    const F = wall(P, B, r, side);
-    for (const { k, a, b } of pieces(spec, F.len)) {
-      if (k === 'R') F.M.use(LAYER.LOUVER, RUST).box(a, b, 0, low - 0.35, 0, 0.14, BACK | BOTTOM);
+  M.use(green ? LAYER.GRASS : LAYER.SCREED, green ? '#75743a' : '#b3b0ad').cap(ring, [], top - 0.3);
+  ring.forEach((p, i) => {
+    const F = Face.between(P, p, ring[(i + 1) % 4]), list = pieces(sides['SENW'[i]] || 'T', F.len), n = Math.max(1, Math.round(F.len / 3.6)), whole = list.filter((q) => q.k !== 'f');
+    for (const { a, b } of whole) { // plaster with its joints: one every three storeys, one or two upright
+      F.M.use(LAYER.STUCCO, color).rect(a, b, 0, top - 0.3).use(LAYER.PLAIN, '#7a7f82');
+      for (let y = 14.9; y < top - 3; y += 9.9) F.M.rect(a, b, y - 0.02, y + 0.02, 0.006);
+      for (let j = 1; j < n; j++) { const q = (F.len * j) / n; if (q > a + 0.1 && q < b - 0.1) F.M.rect(q - 0.02, q + 0.02, 0, top - 0.4, 0.006); }
+    }
+    for (const { k, a, b } of list) {
+      if (k === 'R') panels(F.M, a, b, L, 0, low - 0.35, 0, 0.14);
+      if (k === 'f') { shaft(F, a, b, L, 0, z); F.M.use(LAYER.STUCCO, color).box(a, b, z, top - 0.3, -0.85, 0, BACK | TOP | LEFT | RIGHT); }
       if (k !== 's') continue;
       const w = b - a, h = top - 1.6;
       F.M.use(LAYER.PLAIN, '#2b3034').box(a, b, 0.2, h, 0.01, 0.04, BACK | BOTTOM);
@@ -107,15 +107,23 @@ export function core(C, P, key, B, [s0, s1, t0, t1, top, sides = {}, green], wal
       for (let y = L.base; y < h - 0.4; y += L.fh) F.M.use(LAYER.PLAIN, '#7f888d').box(a, b, y - 0.09, y + 0.09, 0.04, 0.14, BACK);
       for (const q of [a - 0.12, b]) F.M.use(LAYER.PLAIN, '#7c8488').box(q, q + 0.12, 0, h + 0.1, 0, 0.18, BACK);
     }
-  }
+  });
+  for (const [i, a, b, h0, h1] of sides.sheet ? [sides.sheet] : []) Face.between(P, ring[i], ring[(i + 1) % 4]).M.use(LAYER.PLAIN, '#e4e7e8').box(a, b, h0, h1, 0, 0.05, BACK); // white sheet near the top
   C.solid(key, ring, 0, top, { walk: false });
+}
+
+/** White cabinet on steel legs on top of a stair tower. */
+function cabinet(R, s, t, z) {
+  R.use(LAYER.PLAIN, '#6d7378'); for (const [a, b] of [[-0.4, -0.3], [0.4, -0.3], [0.4, 0.3], [-0.4, 0.3]]) R.box(s + a - 0.04, s + a + 0.04, t + b - 0.04, t + b + 0.04, z, z + 1.75, TOP | BOTTOM);
+  R.box(s - 0.55, s + 0.55, t - 0.42, t + 0.42, z, z + 0.14).box(s - 0.5, s + 0.5, t - 0.38, t + 0.38, z + 1.7, z + 1.8, 0);
+  R.use(LAYER.PLAIN, '#eef0f1').box(s - 0.55, s + 0.55, t - 0.42, t + 0.42, z + 1.8, z + 3.7, 0).use(LAYER.PLAIN, '#b9bfc3').box(s - 0.57, s + 0.57, t - 0.44, t + 0.44, z + 2.7, z + 2.74, TOP | BOTTOM);
 }
 
 /** Raised structure on a roof. */
 function hut(P, B, [s0, s1, t0, t1, top, kind, rot], z) {
   const M = P.M, ring = ringOf(B, [s0, s1, t0, t1], typeof kind === 'number' ? kind : rot || 0), green = kind === 'green';
   M.use(LAYER.STUCCO, '#a5a9aa').walls(ring, z, top - 0.2).use(LAYER.PLAIN, '#d5d8d9').sweep(ring, [[0, top - 0.22], [0.1, top - 0.2], [0.1, top + 0.06], [-0.18, top + 0.06], [-0.18, top - 0.1]], { closed: true });
-  M.use(green ? LAYER.GRASS : LAYER.SCREED, green ? '#75743a' : '#b1b2b4').cap(ring, [], top - 0.1);
+  M.use(green ? LAYER.GRASS : LAYER.SCREED, green ? '#75743a' : '#b5b2af').cap(ring, [], top - 0.1);
   for (let i = 0; i < 4; i++) {
     const F = Face.between(P, ring[i], ring[(i + 1) % 4]); if (F.len < 3.4) continue;
     const c = F.len * (0.25 + 0.35 * M.rand());
@@ -158,4 +166,5 @@ export function roofs(C, P, B, d, slots) {
   }
   for (const q of d.beds || []) { const cs = (q[0] + q[1]) / 2, ct = (q[2] + q[3]) / 2; bed(C, P, ringOf(B, q, q[4] || 0), at(cs, ct)); }
   for (const b of d.boxes || []) hut(P, B, b, Math.min(at((b[0] + b[1]) / 2, (b[2] + b[3]) / 2), b[4] - 1));
+  for (const [s, t, z] of d.cabinets || []) cabinet(R, s, t, z - 0.3);
 }

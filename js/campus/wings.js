@@ -5,7 +5,7 @@
 // (wing-ends.js) and a roof full of plant (wing-roofs.js). The courts have their own module (courts.js).
 import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, railing } from '../build/facade.js';
 import { ccw } from './campus.js';
-import { LEVEL, BAYS, WINGS, LINKS, COURTS } from '../data/wing-plan.js';
+import { LEVEL, BAYS, WINGS, LINKS, COURTS, DECK_PAINT } from '../data/wing-plan.js';
 import { sideA, sideB, recess, podium, blank, curtain } from './wing-bays.js';
 import { gardenEnd, hubSide, outerEnd } from './wing-ends.js';
 import { roofs } from './wing-roofs.js';
@@ -156,6 +156,7 @@ export class Wing {
     const F = this.across(P, 1, e, m.edge, p.edge), [, , f0, f1] = end.flights || [0, 0, end.tower[3] + 1.2, end.tower[3] + 4.6];
     podium(C, F, 0, F.len, { seed: this.seed + 9, closed: true, depth: 0, gap: end.base ? null : [p.edge - f1, p.edge - f0], list: end.base?.map(([k, a, b]) => [k, Math.max(0, p.edge - b), Math.min(F.len, p.edge - a)]) });
     P.M.use(LAYER.SLABS, TONE.deck).cap(this.rect(end.tower[0] - 6, e - 0.4, m.edge + 0.4, p.edge - 0.4), [], Z1 - 0.004, { ang: Math.atan2(this.uy, this.ux) });
+    for (const [tint, ring] of DECK_PAINT[this.key] || []) P.M.use(LAYER.RUBBER, tint).cap(ccw(ring), [], Z1 + 0.012);
     C.solid(this.key, this.rect(end.tower[0], e, m.edge, p.edge), 0, LEVEL.podium, { walk: false });
   }
 

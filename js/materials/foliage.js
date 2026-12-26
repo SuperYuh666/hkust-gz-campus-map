@@ -165,7 +165,7 @@ export function foliageMaterial() {
     vec3 bark = mix(vec3(0.115, 0.098, 0.082), vec3(0.30, 0.275, 0.24), bn.x * 0.7 + bn.z * 0.4) * (0.7 + vLeaf.z * 0.7);
     float l = lT.r, h = lT.g * 2.0 - 1.0 + (vLeaf.z - 0.5) * 0.5;
     vec3 leaf = vTint * (0.34 + 1.42 * l) * mix(vec3(1.0), h > 0.0 ? vec3(1.32, 1.10, 0.72) : vec3(0.78, 0.96, 1.12), min(abs(h) * 1.3, 1.0));
-    leaf = mix(vec3(dot(leaf, vec3(0.3, 0.6, 0.1))), leaf, 0.84);
+    leaf = mix(vec3(dot(leaf, vec3(0.3, 0.6, 0.1))), leaf, 0.98);
     diffuseColor.rgb = vLeaf.y > 0.5 ? bark : leaf * (0.86 + 0.28 * vLeaf.z);
     diffuseColor.a = lA;
   }`)

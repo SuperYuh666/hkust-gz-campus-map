@@ -399,7 +399,7 @@ class CampusApp {
       for (const [ox, oy] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]])
         if (pointInPolygon(x + ox, y + oy, it.ring, it.holes)) return true;
     }
-    if (this.builder.groundAt(x, y) < -0.35 && !this.builder.nearRoad(x, y, 0)) return true; // water and its banks, except on a bridge
+    if (this.builder.groundAt(x, y) < -0.35 && !this.builder.onDeck(x, y)) return true; // water and its banks, except on a bridge
     if (this.builder.groups.trees.visible) {
       for (const t of this.builder.treeGrid.query(x, y)) if (Math.hypot(t.x - x, t.y - y) < t.r + 0.3) return true;
     }
@@ -556,7 +556,7 @@ class CampusApp {
       const yaw0 = Math.atan2(t.x - this.camera.position.x, -(t.z - this.camera.position.z));
       const spawn = start ? { ...start, moved: false } : this.findWalkSpawn(t.x, -t.z, yaw0);
       this.controls.enabled = false;
-      this.walk.enable(spawn.x, spawn.y, spawn.yaw);
+      this.walk.enable(spawn.x, spawn.y, spawn.yaw, this.builder.interiors.find((i) => i.land && i.contains(spawn.x, spawn.y))?.land(spawn.x, spawn.y));
       if (spawn.moved) {
         const dist = Math.hypot(t.x - spawn.x, -t.z - spawn.y);
         this.walk.pitch = THREE.MathUtils.clamp(Math.atan2(10 - this.walk.eye, Math.max(dist, 12)), -0.05, 0.28);

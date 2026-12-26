@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GEO } from '../../js/data/campus-geo.js';
 import { FEATURES, CATEGORIES } from '../../js/data/campus-info.js';
-import { CampusBuilder } from '../../js/builders.js';
+import { CampusBuilder } from './model/builders.js';
 import { GameScene, prism, triangulate } from './mesh.js';
 import { writeFBX, writeOBJ, writeMTL, HU, SLOT_COLORS } from './writers.js';
 import { prepareBuilder, captureFeature } from './capture.js';

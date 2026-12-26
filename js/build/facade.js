@@ -103,9 +103,9 @@ export function hedge(C, P, path, h0, h1, t0, t1, { closed = false, color = TONE
 }
 
 /** Parapet along a path: outer face at t, thickness w, from h0 to h1 with a coping. */
-export function parapet(M, path, h0, h1, { t = 0, w = 0.28, closed = true, layer = LAYER.PANEL, color = TONE.white, inner = LAYER.STUCCO } = {}) {
+export function parapet(M, path, h0, h1, { t = 0, w = 0.28, closed = true, layer = LAYER.PANEL, color = TONE.white, inner = LAYER.STUCCO, cap = TONE.slab } = {}) {
   M.use(layer, color).sweep(path, [[t, h0], [t, h1 - 0.08]], { closed });
-  M.use(LAYER.PLAIN, TONE.slab).sweep(path, [[t, h1 - 0.08], [t + 0.05, h1 - 0.08], [t + 0.05, h1], [t - w - 0.05, h1], [t - w - 0.05, h1 - 0.08], [t - w, h1 - 0.08]], { closed });
+  M.use(LAYER.PLAIN, cap).sweep(path, [[t, h1 - 0.08], [t + 0.05, h1 - 0.08], [t + 0.05, h1], [t - w - 0.05, h1], [t - w - 0.05, h1 - 0.08], [t - w, h1 - 0.08]], { closed });
   M.use(inner, color).sweep(path, [[t - w, h1 - 0.08], [t - w, h0]], { closed });
   return M;
 }

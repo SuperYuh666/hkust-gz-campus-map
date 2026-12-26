@@ -12,17 +12,22 @@ import { foliageMaterial, foliageDepthMaterial } from '../materials/foliage.js';
 import { LAYER } from '../build/mesher.js';
 import { ellipse, fbm } from '../build/shape.js';
 import { grassTone } from './turf.js';
-import { pointInRing, distToRing, SpatialGrid } from '../geo-utils.js';
+import { pointInRing, distToRing } from '../geo-utils.js';
 import { GATE_PALMS, PASSAGE_PALMS, COURT_TREES } from '../data/south-plan.js';
 import { SPORT_ZONES } from './sports.js';
+import { onPavement } from './yards.js';
+import { YOUNG } from '../data/east-plan.js';
 import { BARE } from '../data/court-plan.js';
+import { CYPRESSES } from '../data/sports-plan.js';
 
+const SAPLING = new THREE.Color('#8c9d42'), COURT_GREEN = new THREE.Color('#2c4026'), GREY_PALM = new THREE.Color('#75836b');
 const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 // palms seen in the reference views: [x, y, height, kind]
 const PALMS = [
   [-93.9, -82.8, 6.5, 'date'], [-106.1, -83.7, 6.2, 'date'], [-109.9, -79.8, 6.4, 'date'],
   [-25.4, -186.4, 6.3, 'date'], [-16.6, -203.6, 6.4, 'date'], [-10.6, -210.6, 6.5, 'date'], [5.8, -226.6, 6.2, 'date'], [6.4, -231.6, 6, 'date'], [12.4, -235.8, 6.3, 'date'], [-29.6, -183.6, 5.8, 'date'],
+  [8.6, -239.7, 6.2, 'royal'], [13.2, -241.6, 5.6, 'royal'], [27.9, -243.9, 5.7, 'royal'], [-19.1, -220.1, 6, 'royal'],
   [-214.3, -28.4, 7.4, 'date'], [-202.8, -30, 6.8, 'date'], [-168.1, -42, 6.3, 'date'], [-152.5, -45.5, 7.3, 'date'], [-208.4, -29.2, 5.6, 'royal'], [-205, -28.2, 5.9, 'royal'], [-219.4, -36, 5.3, 'royal'], [-214.5, -36.2, 5.2, 'royal'], [-218.6, -31.6, 5.6, 'royal'],
   [-66.6, -36.6, 7.4, 'royal'], [-63.4, -40.2, 6.8, 'royal'], [-26.8, -48.6, 7.6, 'royal'], [-20.2, -49.4, 6.6, 'royal'], [-14.6, -53.6, 7, 'royal'],
 ];
@@ -36,38 +41,40 @@ function choose(x, y, h, r, tone = -1) {
   return k < 0.45 ? 'umbrella' : k < 0.8 ? 'round' : 'dense';
 }
 
+const row = (x, y) => CYPRESSES[0].some(([ax, ay], i, l) => { if (!i) return false; const [bx, by] = l[i - 1], dx = bx - ax, dy = by - ay, f = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - dx * f, y - ay - dy * f) < CYPRESSES[1]; });
+
 export function buildTrees(C) {
   const list = [], T = LANDSCAPE.trees, taken = [];
-  const blocked = (x, y, pad) => C.walkBlockers.query(x, y).some((it) => pointInRing(x, y, it.ring) || distToRing(x, y, it.ring) < pad)
+  const blocked = (x, y, pad) => C.walkBlockers.query(x, y).some((it) => pointInRing(x, y, it.ring) || distToRing(x, y, it.ring) < (it.top < 0.7 ? 0.2 : pad))
     || C.noTrees.query(x, y).some((it) => { const r = it.ring || null; return r ? pointInRing(x, y, r) : true; });
   const leaves = LANDSCAPE.leaves.map((c) => { const q = {}, k = new THREE.Color(c).getHSL(q) && new THREE.Color(); return k.setHSL(q.h, Math.min(0.5, q.s * 1.25), q.l * 0.92); }); // sunlit cards come out paler than the crown they make up
-  const add = (x, y, h, r, kind, z = null, tone = -1) => {
+  const add = (x, y, h, r, kind, z = null, tone = -1, own = null) => {
     const k = KINDS[kind], a = hash(y, x), tint = new THREE.Color(k.tint[0]).lerp(new THREE.Color(k.tint[1]), hash(x * 1.7, y * 0.9));
-    if (tone >= 0) tint.lerp(leaves[tone], 0.6);
+    if (own) tint.lerp(own, 0.65); else if (tone >= 0) tint.lerp(leaves[tone], 0.6);
     else if (hash(x * 0.31, y * 0.57) < 0.02 && kind !== 'royal' && kind !== 'date') tint.lerp(new THREE.Color('#9a6a3a'), 0.4); // turning leaves
     list.push({ x, y, h, r, kind, a: a * Math.PI * 2, tint, z: z ?? (C.groundAt?.(x, y) || 0), deck: z !== null });
     if (!z) C.treeGrid.insertBox(x - 0.6, y - 0.6, x + 0.6, y + 0.6, { x, y, r: 0.22 });
     const [cc, hh] = k.crown;
     C.crowns.push({ x, z: -y, y: (z || 0) + h * cc, r: r * 0.92, k: (h * hh) / (r * 0.92), density: kind === 'bare' ? 0.08 : kind === 'open' || kind === 'royal' ? 0.35 : 0.6 });
   };
-  for (const [x, y] of [...GATE_PALMS, ...PASSAGE_PALMS]) { add(x, y, 6.8 + 0.8 * hash(x, y), 3.3, 'date'); taken.push([x, y]); }
-  for (const [x, y] of COURT_TREES) { add(x, y, 5.2, 1.7, 'dense'); taken.push([x, y]); }
+  [GATE_PALMS, PASSAGE_PALMS].forEach((l, i) => { for (const [x, y] of l) { add(x, y, 6.8 + 0.8 * hash(x, y), 3.3, 'date', null, -1, i ? null : GREY_PALM); taken.push([x, y]); } });
+  for (const [x, y] of COURT_TREES) { add(x, y, 4.5, 1.85, 'dense', null, -1, COURT_GREEN); taken.push([x, y]); }
   for (const [x, y, h, kind] of PALMS) { add(x, y, h, kind === 'date' ? 3.1 : 2.9, kind); taken.push([x, y]); }
   for (const [x, y, h] of BARE) { add(x, y, h, 1.5 + 0.075 * h, 'bare'); taken.push([x, y]); }
-  for (const [x, y, h, r, kind, z] of C.deckTrees) { add(x, y, h, r, kind, z); taken.push([x, y]); }
-  // The crown radius was taken from the height map and reaches beyond the leaves: 0.55-0.7 of it is leaf where a tree
-  // stands free (checked on registered views), more where crowns close up.
-  const near = new SpatialGrid(12), paths = C.paved.filter((p) => p.park);
-  for (let i = 0; i < T.length; i += 4) { const r = T[i + 3] / 10; near.insertBox(T[i] / 10 - r - 3, T[i + 1] / 10 - r - 3, T[i] / 10 + r + 3, T[i + 1] / 10 + r + 3, i); }
+  for (const [x, y, h, r, kind, z, own] of C.deckTrees) { add(x, y, h, r, kind, z, -1, own); taken.push([x, y]); }
+  const paths = C.paved.filter((p) => p.park);
   for (let i = 0; i < T.length; i += 4) {
     let x = T[i] / 10, y = T[i + 1] / 10;
     const h = T[i + 2] / 10, r = Math.max(0.9, T[i + 3] / 10), tone = LANDSCAPE.treeTones.charCodeAt(i / 4) - 97;
     if (blocked(x, y, 0.8) || C.nearRoad?.(x, y, -0.2) || C.bare.some((q) => pointInRing(x, y, q)) || taken.some((p) => Math.hypot(p[0] - x, p[1] - y) < 3)) continue;
-    let crowd = 0; // share of the directions in which the next crown follows
-    for (const j of near.query(x, y)) if (j !== i) { const d = Math.hypot(T[j] / 10 - x, T[j + 1] / 10 - y), q = T[j + 3] / 10; if (d < r + q + 0.6) crowd += Math.asin(Math.min(1, q / d)) / Math.PI; }
-    const k = 0.6 + 0.2 * Math.min(1, crowd * 1.2);
-    for (const p of paths) if (pointInRing(x, y, p.ring) && !p.holes.some((o) => pointInRing(x, y, o))) [x, y] = beside(x, y, [p.ring, ...p.holes]);
-    add(x, y, Math.max(2.4, h * 0.93), Math.max(0.8, Math.min(r, h * (h < 8 ? 0.62 : 0.7)) * k), choose(x, y, h, r * 0.9, tone < 0 || tone > 7 ? -1 : tone), null, tone < 0 || tone > 7 ? -1 : tone);
+    if (pointInRing(x, y, YOUNG)) { if (C.onGrass(x, y)) add(x, y, Math.min(6, Math.max(2.4, h * 0.93)), Math.min(2.1, Math.max(0.9, r)), tone < 2 && h > 5 ? 'round' : 'open', null, tone, tone < 2 && h > 5 ? null : SAPLING); continue; }
+    const wet = C.shore(x, y); if (wet !== null && wet < 0.7) continue; // the top of a crown that leans out over the river
+    let gap = 1e3; // distance to a path that is seen from above: no crown covers it
+    for (const p of paths) if (p.open) { const b = p.b; if (x > b.minX - 5 && x < b.maxX + 5 && y > b.minY - 5 && y < b.maxY + 5) gap = Math.min(gap, pointInRing(x, y, p.ring) ? -1 : distToRing(x, y, p.ring)); }
+    if (gap < 0) continue;
+    for (const p of paths) if (!p.open && pointInRing(x, y, p.ring) && !p.holes.some((o) => pointInRing(x, y, o))) [x, y] = beside(x, y, [p.ring, ...p.holes]);
+    if (row(x, y)) { add(x, y, 7 + 2.2 * hash(x, y), 1.55 + 0.4 * hash(y, x), 'cypress', null, tone < 0 || tone > 7 ? -1 : Math.min(3, tone)); continue; }
+    add(x, y, Math.max(2.4, h), Math.max(0.8, Math.min(gap + 0.7, r)), choose(x, y, h, r * 1.3, tone < 0 || tone > 7 ? -1 : tone), null, tone < 0 || tone > 7 ? -1 : tone);
   }
   C.treeCount = list.length; // the measured ones; what follows is illustrative
   for (const [x, y, h, r] of C.farTrees) add(x, y, h, r, choose(x, y, h * 1.15, r));
@@ -98,7 +105,7 @@ function beside(x, y, rings, gap = 0.8) {
 
 /** Bushes between the trees, from the measured grid: they gather in clusters, and low ones are left out where the grid only saw tall grass. */
 function undergrowth(C, blocked) {
-  const { x0, y0, step, rows } = LANDSCAPE.scrub, free = (x, y) => C.groundAt(x, y) > -0.7 && !C.nearRoad?.(x, y, 0.6) && C.onGrass(x, y) && !SPORT_ZONES.some((z) => pointInRing(x, y, z)) && !blocked(x, y, 0.5);
+  const { x0, y0, step, rows } = LANDSCAPE.scrub, free = (x, y) => C.groundAt(x, y) > -0.7 && !C.nearRoad?.(x, y, 0.6) && !onPavement(x, y) && !C.onDeck(x, y) && C.onGrass(x, y) && !SPORT_ZONES.some((z) => pointInRing(x, y, z)) && !blocked(x, y, 0.5);
   const put = (x, y, size, h, kind) => { const t = kind === 4 ? null : grassTone(x, y); C.tufts.push([x, y, C.groundAt(x, y) - 0.08, size, kind, false, h, t && t.clone().multiplyScalar(0.78)]); };
   rows.split('|').forEach((row, j) => {
     let i = 0;
@@ -166,7 +173,7 @@ function instance(C, list) {
   TUFTS.forEach((K, kind) => {
     const own = [[], []]; // the second list: plants on storeys that the cutaway view takes away
     for (const [x, y, h, size, k, upper, high, tone] of C.tufts) {
-      if (k !== kind) continue;
+      if (k !== kind || (h < 0 && (C.onDeck?.(x, y) || C.onRoad(x, y)))) continue; // nothing grows through the decks of the bridges
       const s = size * K.size;
       own[upper ? 1 : 0].push(plant(x, y, h, hash(y, x) * 6.283, s, high ? high / 0.86 : s * (0.8 + 0.4 * hash(x, y)), leaf(a.set(K.tint[0]).lerp(b.set(K.tint[1]), hash(x * 2.1, y * 1.3)).clone(), tone), s * 1.2));
     }

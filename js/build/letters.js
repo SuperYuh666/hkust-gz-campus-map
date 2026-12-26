@@ -52,7 +52,7 @@ export class Lettering {
     let q = 0;
     for (const g of G) {
       const i = cells.get(`${g.font}|${g.c}`), u0 = (i % cols) / cols, v1 = 1 - Math.floor(i / cols) / (cv.height / CELL), du = 1 / cols, dv = CELL / cv.height, [rx, ry, rz] = g.r, [ux, uy, uz] = g.u;
-      const nx = ry * uz - rz * uy, ny = rz * ux - rx * uz, nz = rx * uy - ry * ux, e = (g.size * CELL) / 92 / 2, L = layers(g), col = encodeColor(g.color);
+      const nl = Math.hypot(ux, uy, uz) || 1, nx = (ry * uz - rz * uy) / nl, ny = (rz * ux - rx * uz) / nl, nz = (rx * uy - ry * ux) / nl, e = (g.size * CELL) / 92 / 2, L = layers(g), col = encodeColor(g.color);
       for (let k = 0; k < L; k++, q++) {
         const d = L > 1 ? (g.depth * k) / (L - 1) : 0, dim = L > 1 && k < L - 1 ? 0.78 : 1;
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], j) => {

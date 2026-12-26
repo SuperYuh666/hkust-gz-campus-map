@@ -4,7 +4,7 @@
 // them so that the white walls agree. A sunlit level surface is displayed in about its own tint, so the tints below are
 // the colours on screen; a layer's texture only varies them.
 export const GROUND = {
-  asphalt: '#626466', street: '#76787b', gutter: '#c9c7c0',
+  asphalt: '#6c6e71', street: '#838287', gutter: '#c9c7c0',
   court: '#b5b3b0', paving: '#a5a39c', walk: '#c1bfb8', setts: '#b7b8b6', settsDark: '#a6a7a6',
   // lawns: `turf` is the common green that measured lawns are pulled towards; `lush` is watered grass near buildings
   turf: '#5f7040', lawn: '#5a6b39', lush: '#6b7f48', roof: '#5a673b',

@@ -1,13 +1,17 @@
 // Library: six storeys of dark glass behind white fins that grow towards the top of every storey and shift from storey to
-// storey; large lattice windows, and a parabolic arch through which the water channel passes. Two rounded plant boxes
-// on the roof. Shapes and heights are read off the reference views; the rooms behind the glass are invented.
-import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, along, railing, fins } from '../build/facade.js';
-import { spline, ellipse, shift, scatter, resample, pathLength } from '../build/shape.js';
+// storey; large lattice windows, and a parabolic arch through which the water channel passes. The roof is shown unfinished,
+// as in the capture (data/core-plan.js, LIB_ROOF). Shapes and heights are read off the reference views; the rooms behind the
+// glass are invented.
+import { Face, LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, along, fins } from '../build/facade.js';
+import { spline, ellipse, shift, scatter, pathLength, fbm } from '../build/shape.js';
+import { encodeColor } from '../build/mesher.js';
 import { roomAttr } from '../materials/glass.js';
+import { LIB_ROOF } from '../data/core-plan.js';
 import { ccw } from './campus.js';
 import { lawn } from './hub.js';
+import { boulder } from './site.js';
 
-const Z = [0, 4.7, 9.3, 13.9, 18.6, 23.3, 27.1], ROOF = 27, TOP_H = 27.4, STEP = 1.2;
+const Z = [0, 4.7, 9.3, 13.9, 18.6, 23.3, 27.1], ROOF = 27, TOP_H = 27.85, STEP = 1.2, D2R = Math.PI / 180;
 const WHITE = '#eef0f0', FIN = '#e8eaea';
 const arch = (W, H, p) => (x) => (Math.abs(x) >= W ? -1 : H * (1 - (Math.abs(x) / W) ** p));
 
@@ -21,8 +25,8 @@ class Curve {
 }
 
 // openings of a side: `oval` lattice windows, `bowl` half ellipses hanging from the roof line, `arcs` thin lines over a base
-const SOUTH = { arch: 51.8, oval: { s: 29.3, h: 16.4, a: 10.4, b: 6.3 }, bowl: { s: 77.2, a: 16, b: 6.9 }, small: { s: 89.8, a: 5.1, b: 2.7 }, canopies: [] };
-const NORTH = { arch: 47.3, oval: { s: 70.8, h: 15, a: 6.3, b: 3.6 }, bowl: { s: 30.5, a: 15.5, b: 6.7 }, canopies: [[6, 18], [66, 71.6], [81, 92]] };
+const SOUTH = { arch: 51.8, oval: { s: 29.3, h: 16.4, a: 10.4, b: 6.3 }, bowl: { s: 77.2, a: 16, b: 7.35 }, small: { s: 89.8, a: 5.1, b: 2.7 }, canopies: [] };
+const NORTH = { arch: 47.3, oval: { s: 70.8, h: 15, a: 6.3, b: 3.6 }, bowl: { s: 30.5, a: 15.5, b: 7.15 }, canopies: [[6, 18], [66, 71.6], [81, 92]] };
 const THIN = arch(20.6, 9.7, 2.4), OUTER = arch(15.2, 9.2, 2.5), INNER = arch(12.5, 7.7, 2.6);
 
 function side(C, P, path, S) {
@@ -57,7 +61,7 @@ function side(C, P, path, S) {
     for (let k = 0; k <= m; k++) {
       const s = off + k * STEP;
       if (s > L - 0.1) continue;
-      let seg = [[z0 + 0.1, z1 - 0.1 + (i === 5 ? 0.35 : 0)]];
+      let seg = [[z0 + 0.1, z1 - 0.1 + (i === 5 ? 0.6 : 0)]];
       for (const [c0, c1] of cuts(s)) seg = seg.flatMap(([a, b]) => (c1 <= a || c0 >= b ? [[a, b]] : [[a, c0], [c1, b]].filter(([p, q]) => q - p > 0.12)));
       K.frame(M, s);
       for (const [a, b] of seg) {
@@ -127,21 +131,20 @@ function side(C, P, path, S) {
     M.use(LAYER.PLAIN, WHITE).sweep(pts, [[0, 3.0], [2.2, 3.05], [2.2, 3.3], [0, 3.35]], { caps: true });
     const m = (a + b) / 2; C.lampSpots.push({ x: K.p(m, 1.4)[0], y: K.p(m, 1.4)[1], h: 3, r: 8, color: '#ffe2b8', power: 1 });
   }
-  // parapet line, glass guard
-  M.use(LAYER.PLAIN, '#dfe2e3').sweep(path, [[0.1, TOP_H - 0.3], [0.42, TOP_H - 0.26], [0.42, TOP_H], [-0.4, TOP_H], [-0.4, ROOF]], { smooth: true });
-  railing(P, path, TOP_H, { t: 0.05, height: 1.05, post: 2.4 });
+  M.use(LAYER.PLAIN, '#dfe2e3').sweep(path, [[0.1, TOP_H - 0.3], [0.42, TOP_H - 0.26], [0.42, TOP_H], [-0.55, TOP_H], [-0.55, ROOF]], { smooth: true }); // parapet
   return K;
 }
 
-function plantBox(P, x, y, hl, hw, ang, r, h0, h1) {
-  const c = Math.cos(ang), s = Math.sin(ang), ring = [], M = P.M;
+/** Rounded box for the plant: ribbed grey sheet, white rim, screed on top. */
+function plantBox(M, [x, y, hl, hw, deg, r], h0, h1) {
+  const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R), ring = [];
   for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]]) for (let k = 0; k <= 8; k++) {
-    const a = ((a0 + (k / 8) * 90) * Math.PI) / 180, u = sx * (hl - r) + Math.cos(a) * r, v = sy * (hw - r) + Math.sin(a) * r;
+    const a = (a0 + (k / 8) * 90) * D2R, u = sx * (hl - r) + Math.cos(a) * r, v = sy * (hw - r) + Math.sin(a) * r;
     ring.push([x + u * c - v * s, y + u * s + v * c]);
   }
-  M.use(LAYER.SEAM, '#7c868e').walls(ring, h0, h1 - 0.5, { smooth: true });
-  M.use(LAYER.PLAIN, '#cfd4d7').sweep(ring, [[0.02, h1 - 0.5], [0.16, h1 - 0.46], [0.16, h1 + 0.25], [-0.5, h1 + 0.25], [-0.5, h1 - 0.1]], { closed: true, smooth: true });
-  M.use(LAYER.SCREED, '#c9c8c4').cap(ring, [], h1 - 0.1, { ang });
+  M.use(LAYER.SEAM, '#83898f').walls(ring, h0, h1 - 0.4, { smooth: true });
+  M.use(LAYER.PLAIN, '#e3e7ea').sweep(ring, [[0.02, h1 - 0.4], [0.16, h1 - 0.36], [0.16, h1 + 0.5], [-0.42, h1 + 0.5], [-0.42, h1]], { closed: true, smooth: true });
+  M.use(LAYER.SCREED, '#b3afac').cap(ring, [], h1, { ang: deg * D2R });
   return ring;
 }
 
@@ -159,7 +162,6 @@ export function buildLibrary(C) {
     F.M.use(LAYER.PANEL, '#dfe2e4').box(-0.3, F.len + 0.3, 0, TOP_H, -0.6, 0.45, BOTTOM);
     fins(F.M.use(LAYER.PLAIN, '#eceeee'), 0, F.len, 0.2, TOP_H - 0.2, 0.45, 0.52, { step: 3, w: 0.06 });
     for (const z of Z.slice(1, 6)) F.M.use(LAYER.PLAIN, '#a9afb4').box(0, F.len, z - 0.03, z + 0.03, 0.45, 0.47, BACK | LEFT | RIGHT);
-    railing(P, [a, c], TOP_H, { t: 0.05, height: 1.05, post: 2.4 });
   }
 
   // ---- passage under the building: glazed side walls, dark ceiling with light lines
@@ -179,25 +181,7 @@ export function buildLibrary(C) {
   for (const f of [0.22, 0.5, 0.78]) { const p = [(a0[0] + b0[0]) / 2 + (a1[0] - a0[0]) * f, (a0[1] + b0[1]) / 2 + (a1[1] - a0[1]) * f]; C.lampSpots.push({ x: p[0], y: p[1], h: 7.8, r: 14, color: '#ffe6c4', power: 0.9 }); }
 
   // ---- roof
-  const roof = ccw([...south, ...north]);
-  M.use(LAYER.SCREED, '#a99d8b').cap(roof, [], ROOF, { ang: -0.52 });
-  const boxes = [plantBox(P, 19.6, 118.2, 11.5, 8, -0.652, 2.6, ROOF, 31.9), plantBox(P, 76.7, 86.6, 9.6, 6.9, -0.408, 2.4, ROOF, 31.9)];
-  M.at(23.3, 115.6, 0.795, -0.607, 0).use(LAYER.SEAM, '#c3c7c9').box(-1.3, 1.3, 31.8, 32.9, -3.8, 3.8, BOTTOM);
-  M.at(19.2, 123.6, 0.795, -0.607, 0).use(LAYER.SCREED, '#bdbdb9').box(-3.1, 3.1, 31.8, 32.05, -1.8, 1.8, BOTTOM);
-  M.at(77.5, 88.6, 0.918, -0.397, 0).use(LAYER.PLAIN, '#a7adb1').box(-0.5, 0.5, 31.8, 32.6, -0.5, 0.5, BOTTOM);
-  // oval roof light in a timber ring, planted ring beside it
-  const ov = ellipse(46, 100.1, 10.1, 5.3, -31.7, 64);
-  M.use(LAYER.PLAIN, '#c8c2b6').sweep(ov, [[0.4, ROOF], [0.4, ROOF + 0.55], [-0.4, ROOF + 0.55], [-0.4, ROOF]], { closed: true, smooth: true });
-  M.use(LAYER.TIMBER, '#8f7a6a').cap(shift(ov, -0.4, { closed: true }), [], ROOF + 0.12, { ang: 0.6 });
-  const li = ellipse(43.8, 102.6, 4.7, 2.9, -26, 44);
-  M.use(LAYER.PLAIN, '#d5d8d8').sweep(li, [[0.2, ROOF], [0.2, ROOF + 0.95], [-0.15, ROOF + 0.95]], { closed: true, smooth: true });
-  M.use(LAYER.SKYLIGHT, '#7f9fb5').cap(li, [], ROOF + 1);
-  const bed = ellipse(61.6, 92.3, 5, 3.7, -20, 36);
-  M.use(LAYER.TIMBER, '#7d675b').sweep(bed, [[0.15, ROOF], [0.15, ROOF + 0.5], [-0.15, ROOF + 0.5], [-0.15, ROOF + 0.2]], { closed: true, smooth: true });
-  M.use(LAYER.SOIL, '#6c5a46').cap(bed, [], ROOF + 0.3);
-  for (const [x, y] of scatter(bed, 2.2, () => M.rand(), { gap: 0.9, margin: 0.5 })) C.tufts.push([x, y, ROOF + 0.3, 0.5 + 0.4 * M.rand(), M.rand() < 0.4 ? 3 : 0]);
-  for (const l of [[KS.p(1.5, -1.4), KS.p(13, -1.4), [6.4, 118], [2.6, 122.6]], [[8.2, 127.4], [15.6, 134.4], [13.4, 136], [1.4, 123]]]) lawn(M, ccw(l), ROOF, { tone: '#728450' });
-  for (const [x, y] of [[30, 109], [36, 112], [57, 88.5], [64.5, 97.5], [68.4, 81.5]]) { M.at(x, y, 0.86, -0.5, 0).use(LAYER.PLAIN, '#b9bfc3').box(-0.7, 0.7, ROOF, ROOF + 1.05, -0.4, 0.4, BOTTOM); }
+  const roof = ccw([...south, ...north]), boxes = buildRoof(C, P, roof);
 
   // ---- volumes: the passage stays open for walking
   const west = ccw([...south.filter((p) => dist(p, KS.p(0)) < dist(p, KS.p(SOUTH.arch)) + 0 && dist(p, KS.p(SOUTH.arch)) > 14.6), a0, a1, ...north.filter((p) => dist(p, KN.p(NORTH.arch)) > 14.6 && dist(p, KN.p(KN.L)) < dist(p, KN.p(0)))]);
@@ -205,9 +189,58 @@ export function buildLibrary(C) {
   C.solid(key, west, 0, H, { sky: true });
   C.solid(key, east, 0, H, { sky: true });
   C.solid(key, roof, H, TOP_H, { walk: false });
-  for (const r of boxes) C.solid(key, r, ROOF, 32, { walk: false });
+  for (const [r, h] of boxes) C.solid(key, r, ROOF, h, { walk: false });
   C.addFootprint(key, R);
   C.anchors.set(key, { x: 47.3, y: 102.5, h: 36 });
-  void TONE; void resample; void TOP;
 }
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** Everything on the roof; returns the outlines and heights of the big pieces. */
+function buildRoof(C, P, roof) {
+  const M = P.M, R = LIB_ROOF, lie = (x, y, deg, h) => M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), h);
+  const dust = R.screed.map(encodeColor), spots = R.stains.map(([x, y, r, tone]) => [x, y, 1 / (r * r), encodeColor(tone)]);
+  M.use(LAYER.SCREED, R.screed[1]).terrain(roof, 1.2, () => ROOF, { paint: (x, y) => {
+    const f = Math.min(0.999, Math.max(0, 0.5 + 1.7 * (fbm(x / 6 + 2, y / 5, 3) - 0.5) + 0.7 * (fbm(x / 1.4, y / 1.4 + 8, 2) - 0.5))) * (dust.length - 1), i = Math.floor(f), c = dust[i].map((v, k) => v + (dust[i + 1][k] - v) * (f % 1));
+    for (const [a, b, k, t] of spots) { const w = Math.min(1, Math.exp(-((x - a) ** 2 + (y - b) ** 2) * k) * (0.7 + 0.9 * fbm(x / 1.6, y / 1.6, 2))); for (let j = 0; j < 3; j++) c[j] += (t[j] - c[j]) * w; }
+    return [...c, LAYER.SCREED];
+  } });
+  lawn(M, R.lawn, ROOF + 0.32, { tone: '#5d6034', kerb: 0 });
+  lie(11, 133.5, 48, ROOF).use(LAYER.STUCCO, '#cfcfcb').box(-0.45, 0.45, 0.3, 0.7, -0.45, 0.45, BOTTOM);
+
+  // plant boxes with a raised light, a hatch, a fan and dark gutters on them
+  const top = R.boxTop, boxes = R.boxes.map((b) => [plantBox(M, b, ROOF, top), top + 0.5]);
+  { const [x, y, a, b, deg] = R.light; lie(x, y, deg, top).use(LAYER.PLAIN, '#585d62').box(-a, a, 0, 1.1, -b, b, TOP | BOTTOM).use(LAYER.PLAIN, '#ccced1').box(-a - 0.12, a + 0.12, 1.1, 1.28, -b - 0.12, b + 0.12, 0); }
+  { const [x, y, a, b, deg] = R.panel; lie(x, y, deg, top).use(LAYER.PLAIN, '#c9c8c9').box(-a, a, 0, 0.12, -b, b, BOTTOM); }
+  { const [x, y, a, b, deg] = R.frame; lie(x, y, deg, top).use(LAYER.SCREED, '#a5a19e').box(-a, a, 0, 0.07, -b, b, BOTTOM); }
+  M.use(LAYER.PLAIN, '#8d9499').cyl(...R.fan, top, top + 0.55, 0.42, 0.42, 14).cyl(...R.fan, top + 0.55, top + 0.75, 0.3, 0.12, 14);
+  for (const l of R.gutters) M.use(LAYER.PLAIN, '#605b58').sweep(l, [[0.1, top], [0.1, top + 0.03], [-0.1, top + 0.03], [-0.1, top]], { caps: true });
+
+  // oval platform with the lens of glass, and the oval beside it that was still being built
+  const h = R.ovalTop, ov = ellipse(...R.oval, 64), lens = ellipse(...R.lens, 44), [lx, ly, la, lb, ld] = R.lens;
+  M.use(LAYER.STUCCO, '#b3a89e').sweep(ov, [[0, ROOF], [0, h + 0.14], [-0.24, h + 0.14], [-0.24, h]], { closed: true, smooth: true }).use(LAYER.STUCCO, '#8e837a').sweep(shift(ov, -0.8, { closed: true }), [[0.05, h], [0.05, h + 0.08], [-0.05, h + 0.08], [-0.05, h]], { closed: true, smooth: true });
+  M.use(LAYER.SCREED, '#c0aa95').cap(ov, [lens], h, { ang: 0.4 });
+  M.use(LAYER.PLAIN, '#6b757c').sweep(lens, [[0.16, h], [0.16, h + 0.22], [-0.1, h + 0.3], [-0.1, h + 0.2]], { closed: true, smooth: true });
+  M.use(LAYER.GLOSS, '#66839c').cap(lens, [], h + 0.24);
+  for (let u = -la + 0.5; u < la; u += 0.84) { const v = lb * Math.sqrt(Math.max(0, 1 - (u / la) ** 2)) - 0.05; lie(lx, ly, ld, h + 0.24).use(LAYER.PLAIN, '#42525f').box(u - 0.035, u + 0.035, 0, 0.05, -v, v, BOTTOM); }
+  for (const v of [-0.33, 0.33]) { const u = la * Math.sqrt(1 - v * v) - 0.05; lie(lx, ly, ld, h + 0.24).use(LAYER.PLAIN, '#42525f').box(-u, u, 0, 0.045, v * lb - 0.03, v * lb + 0.03, BOTTOM); }
+  const pit = ellipse(...R.ring, 40);
+  M.use(LAYER.STUCCO, '#77675d').sweep(pit, [[0.13, ROOF], [0.13, ROOF + 0.34], [-0.13, ROOF + 0.34], [-0.13, ROOF + 0.2]], { closed: true, smooth: true }).use(LAYER.TIMBER, '#5f5049').cap(pit, [], ROOF + 0.24, { ang: 1.1 });
+  for (const [x, y] of scatter(pit, 0.9, () => M.rand(), { gap: 0.6, margin: 0.9 })) lie(x, y, 30 + 50 * M.rand() + (M.rand() < 0.3 ? 90 : 0), ROOF + 0.24).use(LAYER.PLAIN, ['#7a675b', '#5a4b44', '#9b8a7e'][Math.floor(3 * M.rand())]).box(-0.9, 0.9, 0, 0.06 + 0.08 * M.rand(), -0.09, 0.09, BOTTOM);
+
+  // rows of stacked slabs, heaps, a dust net
+  for (const [size, l] of R.rubble) for (const [x, y, ux, uy] of along(l, size * 1.02)) for (let k = M.rand() < 0.4 ? 2 : 1; k--;) {
+    const a = Math.atan2(uy, ux) / D2R + 50 * (M.rand() - 0.5), q = size * (0.32 + 0.14 * M.rand()), e = 0.7 * (M.rand() - 0.5) * k * size;
+    lie(x + uy * e, y - ux * e, a, ROOF).use(LAYER.STUCCO, ['#d0cdca', '#b4b0ac', '#c3bfbb', '#918c88'][Math.floor(4 * M.rand())], 0.1).box(-q, q, 0, 0.14 + 0.28 * M.rand(), -q * 0.55, q * 0.55, BOTTOM);
+  }
+  for (const [x, y, r, tone] of R.heaps) for (let k = 0; k < 7; k++) { const a = 6.28 * M.rand(), d = r * Math.sqrt(M.rand()) * 0.8, q = r * (0.3 + 0.3 * M.rand()); boulder(M.use(LAYER.STUCCO, tone, 0.2).at(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a * 3), Math.sin(a * 3), ROOF - 0.05), q, q * 0.7, q * 0.8, 5); }
+  const net = ccw(spline(R.net, { closed: true, step: 0.4 })), [cx, cy] = [59.8, 89];
+  M.use(LAYER.STUCCO, '#4f9f9a').terrain(net, 0.4, (x, y) => ROOF + 0.05 + (0.35 + 0.95 * fbm(x / 0.9, y / 0.9, 2)) * Math.max(0, 1 - (Math.abs(x - cx) / 3.2) ** 3) * Math.max(0, 1 - (Math.abs(y - cy) / 2.1) ** 3), { tones: ['#2f7f78', '#4f9f9a', '#8cc4bd'], tint: (x, y) => fbm(x / 0.8 + 3, y / 0.8, 2) });
+
+  // eastern end: grey felt, white ducts, a red crate and a black cover
+  M.use(LAYER.STUCCO, '#3f4043').cap(ccw(R.dark), [], ROOF + 0.04);
+  for (const [w, l] of R.ducts) M.use(LAYER.PLAIN, '#eceded').sweep(l.length > 2 ? spline(l, { step: 0.7 }) : l, [[w / 2, ROOF + 0.25], [w / 2, ROOF + 0.85], [-w / 2, ROOF + 0.85], [-w / 2, ROOF + 0.25], [w / 2, ROOF + 0.25]], { caps: true });
+  const crate = ccw(R.crate), cover = ccw(R.cover);
+  M.use(LAYER.PLAIN, '#c62f2a').walls(crate, ROOF, 28.5).cap(crate, [], 28.5);
+  M.use(LAYER.STUCCO, '#3b3c40').walls(cover, ROOF + 0.5, 28.85).cap(cover, [], 28.85);
+  return [...boxes, [ov, h]];
+}

@@ -40,7 +40,7 @@ export class Campus {
     this.treeGrid = new SpatialGrid(20);
     this.walkItems = new Map(); // key -> walk-mode footprint item (interiors cut holes into it)
     this.noTrees = new SpatialGrid(40); // areas measured trees must not stand in
-    this.interiors = []; // walkable interiors: {key, contains(x, y), floorAt(x, y, z)}
+    this.interiors = []; // walkable interiors and roofs: {key, contains(x, y), floorAt(x, y, z), land(x, y)}: `land` is the height at which a walk can begin there
     this.walkSpawns = new Map();
     this.views = new Map();
     this.cutaway = []; // hidden while an interior is shown cut open
@@ -51,7 +51,7 @@ export class Campus {
     this.grass = new SpatialGrid(20); // lawns: a tree in one needs no planting square
     this.crowns = []; // tree crowns for the sky-visibility bake
     this.lampSpots = []; // {x, y, h, r, color, power}: street lamps, bollards, entrance lights
-    this.farTrees = []; this.deckTrees = []; // deckTrees: [x, y, h, r, kind, level] on terraces
+    this.farTrees = []; this.deckTrees = []; // deckTrees: [x, y, h, r, kind, level, tint] on terraces (level null: on the ground)
     this.tufts = []; // [x, y, h, size, kind, upper, height, tone]: bushes and hanging plants on planters and hedges, drawn with the vegetation; `upper`: hidden in the cutaway view
     this.lettering = new Lettering(this); // text on buildings and grounds, made into one mesh at the end
     this.occluder = new Mesher();

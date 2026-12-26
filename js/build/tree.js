@@ -181,9 +181,10 @@ export const KINDS = {
   umbrella: { ref: [7.2, 4.3], crown: [0.76, 0.2], tint: ['#557236', '#728d45'], make: (l) => leafy(17, [...ring(8, 3.1, 5.2, 1.3, 0.55, 0.15), ...ring(5, 1.6, 6, 1.4, 0.5, 0.3, 0.5), [0, 6.3, 0, 1.3, 0.5]], { cells: [LEAF.FEATHER, LEAF.FEATHER, LEAF.SMALL], n: 17, trunk: 2.6, rt: 0.17, lean: 0.25 }, l) },
   tiered: { ref: [7.8, 2.9], crown: [0.58, 0.4], tint: ['#6f8d3f', '#8faa52'], make: (l) => tiered(23, {}, l) },
   cone: { ref: [7.6, 1.9], crown: [0.52, 0.46], tint: ['#3f5a31', '#567039'], make: (l) => leafy(29, [...ring(5, 0.95, 1.9, 1, 0.95, 0.2), ...ring(4, 0.8, 3.4, 0.95, 1, 0.2, 0.7), ...ring(3, 0.5, 4.9, 0.8, 1.1, 0.2, 0.2), [0, 6.3, 0, 0.62, 1.4]], { cells: [LEAF.BROAD, LEAF.SMALL], n: 12, trunk: 0.9, rt: 0.12, branches: false }, l) },
+  cypress: { ref: [8.8, 1.75], crown: [0.54, 0.45], tint: ['#48603a', '#73854a'], make: (l) => leafy(73, [...ring(5, 0.95, 1.8, 0.85, 0.75, 0.25), ...ring(5, 0.8, 3.2, 0.8, 0.8, 0.25, 0.6), ...ring(4, 0.6, 4.7, 0.72, 0.9, 0.2, 0.2), ...ring(3, 0.36, 6.2, 0.6, 1.1, 0.2, 0.9), [0, 7.6, 0, 0.42, 1.8]], { cells: [LEAF.FEATHER, LEAF.FEATHER, LEAF.SMALL], n: 11, trunk: 0.9, rt: 0.12, branches: false }, l) },
   bare: { ref: [10, 2.2], crown: [0.55, 0.42], tint: ['#7b8a4e', '#8f9a5a'], make: (l) => bare(61, {}, l) },
-  royal: { ref: [9.2, 2.9], crown: [0.84, 0.16], tint: ['#5d7c3d', '#75934a'], make: (l) => palm(31, { h: 6.8, len: 3.1, fronds: 16 }, Math.min(l, 1)) },
-  date: { ref: [6.2, 3.1], crown: [0.66, 0.3], tint: ['#435f34', '#587340'], make: (l) => palm(37, { h: 3, rt: 0.27, fronds: 38, len: 3.3, droop: 1.75, width: 0.42, bulge: 1, shaft: 0.25, skirt: true }, Math.min(l, 1)) },
+  royal: { ref: [9.2, 2.9], crown: [0.84, 0.16], tint: ['#5c6d40', '#73834c'], make: (l) => palm(31, { h: 6.8, len: 3.1, fronds: 16 }, Math.min(l, 1)) },
+  date: { ref: [6.2, 3.1], crown: [0.66, 0.3], tint: ['#58684b', '#6d7c5a'], make: (l) => palm(37, { h: 3, rt: 0.27, fronds: 38, len: 3.3, droop: 1.75, width: 0.42, bulge: 1, shaft: 0.25, skirt: true }, Math.min(l, 1)) },
 };
 
 export const TUFTS = [

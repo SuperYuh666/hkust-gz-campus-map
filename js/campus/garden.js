@@ -1,7 +1,7 @@
 // The garden between the wings: lawns and beds in the pale paving, the water channel with its planted footbridges,
 // timber benches along the water, white mushroom canopies, the small round amphitheatre. Traced: data/core-plan.js.
 import * as THREE from 'three';
-import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM, hedge } from '../build/facade.js';
+import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM } from '../build/facade.js';
 import { spline, ellipse, shift, scatter } from '../build/shape.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw, cw } from './campus.js';
@@ -10,7 +10,7 @@ import { lawn, seating } from './hub.js';
 import * as PLAN from '../data/core-plan.js';
 
 const WL = PLAN.LEVEL.water, GREEN = '#75894f', WHITE = '#f1f2f1', TIMBER = '#6a5650';
-export const channelRing = () => ccw(spline(PLAN.CHANNEL, { closed: true, step: 1.6, straight: 12 }));
+export const channelRing = () => ccw(spline(PLAN.CHANNEL, { closed: true, step: 1, straight: 9 }));
 
 /** Area where the hand-traced plan replaces the lawns of the automatic classification. */
 export const GARDEN = [[-90, -52], [-92, -98], [-62, -103], [-30, -104], [-8, -96], [12, -68], [30, -60], [44, -30], [58, -8], [64, 22], [60, 50], [90, 62], [98, 80], [84, 100], [62, 122], [20, 134], [-6, 116], [-18, 96], [-36, 70], [-62, 44], [-76, 16], [-84, -20]];
@@ -23,7 +23,7 @@ export function buildGarden(C) {
   // ---- water with a granite coping and dark walls
   const W = new THREE.ShapeGeometry(new THREE.Shape(ring.map((p) => new THREE.Vector2(p[0], p[1]))));
   W.rotateX(-Math.PI / 2); W.translate(0, WL, 0);
-  const water = new THREE.Mesh(W, waterMaterial({ color: '#40583f', deep: '#24392e', scale: 1.4 }));
+  const water = new THREE.Mesh(W, waterMaterial({ color: '#56634c', deep: '#35443a', scale: 1.4 }));
   water.receiveShadow = true; water.matrixAutoUpdate = false;
   C.groups.water.add(water);
   if (C.featureByKey.has('CANAL')) { C.register('CANAL', water); C.addFootprint('CANAL', ring); C.pickGeometry('CANAL', W); C.anchors.set('CANAL', { x: -53, y: -62, h: 3 }); }
@@ -32,22 +32,25 @@ export function buildGarden(C) {
   C.addBlocker(ring, 0, C.walkBlockers, [], { top: 0.5 });
   C.channel = ring;
 
-  // planted boxes standing in the pool
+  // broad coping of the pool and of the basin, frames level with the water
+  for (const l of PLAN.COPINGS) M.use(LAYER.CONCRETE, '#d9d8d2').sweep(l, [[0.95, -0.05], [0.95, 0.085], [0, 0.085]], {});
+  const basin = pick(ring, [55.6, 107.5], [47.3, 112.9]), rim = shift(basin, 1.05);
+  M.sweep(basin, [[1.05, -0.05], [1.05, 0.085], [0, 0.085]], {});
   for (const b of PLAN.WATER_BEDS) {
     const r = ccw(b);
-    M.use(LAYER.PLAIN, WHITE).sweep(r, [[0.09, WL - 0.1], [0.09, WL + 0.3], [-0.09, WL + 0.3], [-0.09, WL + 0.1]], { closed: true });
-    M.use(LAYER.SOIL, '#5c5340').cap(r, [], WL + 0.12);
-    for (const [x, y] of scatter(r, 0.75, () => M.rand(), { gap: 0.55 })) C.tufts.push([x, y, WL + 0.15, 0.32 + 0.3 * M.rand(), M.rand() < 0.3 ? 3 : 0]);
+    M.use(LAYER.GLOSS, '#3c4c33').cap(r, [], WL + 0.012).use(LAYER.PLAIN, '#a9c0b1').sweep(r, [[0.07, WL - 0.1], [0.07, WL + 0.05], [-0.07, WL + 0.05], [-0.07, WL - 0.1]], { closed: true });
   }
 
   // ---- lawns
   for (const l of PLAN.LAWNS) lawn(M, spline(l, { closed: true, step: 1.2, straight: 14 }), -0.02, { tone: GREEN, kerb: 0.14, rise: 0.1, edge: '#e2e2dd' });
-  // grass strips between the channel and the paving, bed round the northern basin
-  lawn(M, [[44.4, 111.6], [50, 124], [63.2, 117.4], [57.8, 105.6]].map((p) => p), -0.02, { tone: GREEN, holes: [cw(shift(ring, 0.4, { closed: true }).filter((p) => p[1] > 104 && p[0] > 45))].filter((h) => h.length > 4), kerb: 0.12 });
-  for (const [side, from, to] of [[0.5, [18.4, 66.4], [30.4, 86]], [0.5, [43, 83.6], [29.6, 67.4]], [0.5, [12.4, 46], [14.4, 53.6]]]) {
-    const part = pick(ring, from, to);
-    hedge(C, P, part, 0, 0.42, side, side + 1.3, { tufts: 0.9, size: 0.45 });
+  // low ground cover beside the water, bed round the northern basin
+  for (const [tint, l] of PLAN.COVERS) {
+    const r = ccw(l), t = new THREE.Color(tint);
+    lawn(M, r, -0.02, { tone: tint, kerb: 0.1, rise: 0.12, edge: '#d9d8d2' });
+    for (const [x, y] of scatter(r, 0.55, () => M.rand(), { gap: 0.5, margin: 0.2 })) C.tufts.push([x, y, 0.06, 0.2 + 0.14 * M.rand(), M.rand() < 0.3 ? 3 : 2, false, 0.16 + 0.16 * M.rand(), t]);
   }
+  lawn(M, [...rim, ...PLAN.BASIN_BED], -0.02, { tone: '#696d47', kerb: 0 });
+  M.use(LAYER.SLABS, '#dcd9d3').cap(PLAN.PALE_WALK, [], 0.012, { ang: 0.8 });
   for (const s of PLAN.SETTS) M.use(LAYER.SETTS, '#6b6c6c').cap(spline(s, { closed: true, step: 1.2 }), [], 0.0);
   for (const t of PLAN.TIMBER_PATHS) {
     const r = ccw(t), a = Math.atan2(t[t[0][1] > t[3][1] ? 2 : 3][1] - t[0][1], t[2][0] - t[0][0]);
@@ -66,9 +69,9 @@ export function buildGarden(C) {
     F.M.use(LAYER.SLABS, '#cfcfcc').box(-0.6, L + 0.6, -0.42, 0.1, -h, h, BOTTOM);
     F.M.use(LAYER.PLAIN, WHITE).box(-0.6, L + 0.6, -0.45, 0.02, h, h + 0.08, BACK).box(-0.6, L + 0.6, -0.45, 0.02, -h - 0.08, -h, 0);
     for (const t of [-h + 0.22, h - 0.22]) {
-      for (let s = 0.2; s < L; s += 0.92) F.M.use(LAYER.PLAIN, WHITE).box(s, s + 0.5, 0.1, 0.56, t - 0.17, t + 0.17, BOTTOM);
-      F.M.use(LAYER.SHRUB, '#64833f').box(0.1, L - 0.1, 0.1, 0.46, t - 0.13, t + 0.13, BOTTOM);
-      for (let s = 0.9; s < L; s += 0.92) { const q = F.pt(s, t); C.tufts.push([q[0], q[1], 0.4, 0.26 + 0.12 * M.rand(), 0]); }
+      F.M.use(LAYER.PLAIN, WHITE).box(0, L, 0.1, 0.3, t - 0.17, t + 0.17, BOTTOM);
+      F.M.use(LAYER.SHRUB, '#4d5f30').box(0.06, L - 0.06, 0.3, 0.42, t - 0.12, t + 0.12, BOTTOM);
+      for (let s = 0.4; s < L; s += 0.74) { const q = F.pt(s, t); C.tufts.push([q[0], q[1], 0.32, 0.3 + 0.12 * M.rand(), 2]); }
     }
     C.bridgesOver = [...(C.bridgesOver || []), ccw([F.pt(-0.6, h), F.pt(L + 0.6, h), F.pt(L + 0.6, -h), F.pt(-0.6, -h)])];
   }
@@ -82,6 +85,7 @@ export function buildGarden(C) {
 
   // ---- white canopies
   for (const [i, m] of PLAN.MUSHROOMS.entries()) mushroom(C, P, m, i);
+  for (const [ax, ay, bx, by, w] of PLAN.BARS) { const F = Face.between(P, [ax, ay], [bx, by]); for (let k = 0.05; k < F.len - 0.2; k += 0.43) F.M.use(LAYER.STONE, '#dcdcd6').box(k, k + 0.25, 0, 0.15, -w / 2, w / 2, BOTTOM); }
   { // ring canopy
     const [x, y, r1, r0] = PLAN.RING_BENCH, m = (r1 + r0) / 2, w = (r1 - r0) / 2;
     M.use(LAYER.PLAIN, WHITE).sweep(ellipse(x, y, m, m, 0, 44), [[w - 0.1, 3.26], [w, 3.32], [w, 3.42], [w - 0.06, 3.46], [-w + 0.06, 3.46], [-w, 3.42], [-w, 3.32], [-w + 0.1, 3.26], [w - 0.1, 3.26]], { closed: true, smooth: true });
@@ -106,7 +110,7 @@ export function buildGarden(C) {
   }
 }
 
-/** White elliptical roof on slim posts, some with a kiosk or a striped deck underneath. */
+/** White elliptical roof on slim posts, some with a kiosk underneath. */
 function mushroom(C, P, [x, y, a, b, rot, h], i) {
   const M = P.M, e = ellipse(x, y, a, b, rot, 44);
   M.use(LAYER.PLAIN, WHITE).sweep(e, [[-0.9, h - 0.26], [-0.2, h - 0.2], [0, h - 0.1], [0, h], [-0.25, h + 0.07]], { closed: true, smooth: true });
@@ -115,9 +119,7 @@ function mushroom(C, P, [x, y, a, b, rot, h], i) {
   const r = (rot * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r), at = (u, v) => [x + u * a * c - v * b * s, y + u * a * s + v * b * c];
   for (const [u, v] of [[0.62, 0.32], [0.62, -0.32], [-0.62, 0.32], [-0.62, -0.32], [0, 0.66], [0, -0.66]]) { const [px, py] = at(u, v); M.use(LAYER.PLAIN, WHITE).cyl(px, py, 0, h - 0.2, 0.075, 0.075, 12, { top: false }); }
   const f = new Face(P, x, y, c, s);
-  if (i === 4 || i === 5) { // striped timber-and-stone deck
-    for (let k = -a - 1.2; k < a + 1.2; k += 0.62) f.M.use(LAYER.PLAIN, '#dcdcd6').box(k, k + 0.36, 0, 0.14, -b - 1.5, b + 1.2, BOTTOM);
-  } else M.use(LAYER.PAVERS, '#c4c2bc').cap(ellipse(x, y, a + 0.3, b + 0.3, rot, 36), [], 0.11);
+  if (i !== 4 && i !== 5) M.use(LAYER.PAVERS, '#c4c2bc').cap(ellipse(x, y, a + 0.3, b + 0.3, rot, 36), [], 0.11); // two stand in the grass
   if (i % 3 !== 1) { f.M.use(LAYER.PANEL, WHITE).box(-a * 0.36, a * 0.28, 0, 2.7, -0.75, 0.75, BOTTOM); f.G.use(0, TONE.glass).roomType([40, 60, 40, ROOM.SHOP]).rect(-a * 0.3, a * 0.22, 0.9, 2.3, 0.77); }
   f.M.use(LAYER.TIMBER, TIMBER).box(-a * 0.5, a * 0.5, 0.38, 0.46, -b * 0.62, -b * 0.62 + 0.45, 0).box(-a * 0.42, -a * 0.42 + 0.1, 0, 0.38, -b * 0.6, -b * 0.6 + 0.4, BOTTOM | TOP).box(a * 0.42 - 0.1, a * 0.42, 0, 0.38, -b * 0.6, -b * 0.6 + 0.4, BOTTOM | TOP);
   C.lampSpots.push({ x, y, h: h - 0.4, r: 7, color: '#ffe3bd', power: 0.9 });

@@ -9,11 +9,11 @@
 // can walk through, and the walkway to the administration building is moved 3 m west, clear of the High Bay block.
 import { GEO } from '../../js/data/campus-geo.js';
 import { FEATURES } from '../../js/data/campus-info.js';
-import { BRIDGES } from '../../js/data/bridges.js';
+import { BRIDGES } from './model/bridges.js';
 import { tidyRing, obb, clipHalfPlane, offsetRing, pointInRing, sampleAlong, lineRingIntersections } from '../../js/geo-utils.js';
-import { insetRing, stripRing } from '../../js/geometry.js';
-import { CANAL } from '../../js/builders.js';
-import { HALL_CUT } from '../../js/highbay.js';
+import { insetRing, stripRing } from './model/geometry.js';
+import { CANAL } from './model/builders.js';
+import { HALL_CUT } from './model/highbay.js';
 import { prism, boxRing, boxAlongRing, band, wall, extrudeProfile, circleRing, ellipseRing2, ccw, clean } from './mesh.js';
 
 export const WINGS = ['W1', 'W2', 'W3', 'W4', 'E1', 'E2', 'E3', 'E4'];

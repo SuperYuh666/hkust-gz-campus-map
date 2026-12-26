@@ -1,15 +1,20 @@
 // Circular plaza in front of the administration building with the Red Bird sundial, and the palm forecourt of the main
 // gate. Traced from the reference (data/south-plan.js); the profile of the sculpture is read off three close views.
+import * as THREE from 'three';
 import { LAYER, BOTTOM, TOP, Face } from '../build/facade.js';
 import { spline, ellipse, arc, resample, scatter, strip } from '../build/shape.js';
 import { ccw } from './campus.js';
+import { shrubs } from './site.js';
 import { lawn } from './hub.js';
-import { PLAZA as Q, PLAZA_BREAKS, PLAZA_BEDS, PLAZA_TERRACES, PLAZA_CHANNELS, PLAZA_WALKS, CASCADE, COURT_TREES, GATE_LAWN, GATE_PAVING, RAMP } from '../data/south-plan.js';
+import { PLAZA as Q, PLAZA_BREAKS, PLAZA_BEDS, PLAZA_TERRACES, PLAZA_CHANNELS, PLAZA_WALKS, CASCADE, PLAZA_TREES, PLAZA_COVER, GATE_LAWN, GATE_TREES, GATE_GROVES, GATE_SHRUBS } from '../data/south-plan.js';
+import { ADMIN_FOOT } from '../data/yard-plan.js';
+import { bbox } from '../geo-utils.js';
+import { PLAZA_DRIVE, run } from '../data/boulevard-plan.js';
 import { GROUND } from './tones.js';
 
-const GREEN = GROUND.lush, BASE = 0.58;
+const GREEN = GROUND.lush, BASE = 0.58, RING = '#5c7139', LOW = ['#4c5f34', '#5d6a3c', '#3d5130'].map((c) => new THREE.Color(c)), RED_LEAF = new THREE.Color('#8a4238');
 /** The disc the traced plan replaces in the automatic classification. */
-export const PLAZA_ZONE = ellipse(Q.x, Q.y, 33, 33, 0, 40);
+export const PLAZA_ZONE = ellipse(Q.x, Q.y, 36, 36, 0, 40);
 
 export function buildPlaza(C) {
   const P = C.part('', 'plaza'), M = P.M; P.group = 'ground';
@@ -28,7 +33,7 @@ export function buildPlaza(C) {
   for (let i = 0; i < cuts.length; i++) {
     const a0 = cuts[i][1], a1 = i + 1 < cuts.length ? cuts[i + 1][0] : cuts[0][0] + 360;
     const r = [...A(Q.lawn, a0, a1), ...A(Q.disc + 0.25, a1, a0)];
-    M.use(LAYER.GRASS, GREEN).cap(r, [], 0.12);
+    M.use(LAYER.GRASS, RING).cap(r, [], 0.12);
     M.use(LAYER.STONE, '#a9aba8').sweep(r, [[0.22, -0.03], [0.22, 0.2], [0, 0.2], [0, 0.1]], { closed: true });
   }
   for (const a of PLAZA_CHANNELS) { const t = (a * Math.PI) / 180, F = M.at(Q.x + Math.cos(t) * (Q.disc + 0.2), Q.y + Math.sin(t) * (Q.disc + 0.2), Math.cos(t), Math.sin(t), 0), L = Q.lawn - Q.disc; F.use(LAYER.STONE, '#8f918f').box(0, L, 0, 0.17, -0.24, 0.24, BOTTOM).use(LAYER.PLAIN, '#2e3231').box(0, L, 0.16, 0.176, -0.12, 0.12, BOTTOM); }
@@ -39,26 +44,46 @@ export function buildPlaza(C) {
     M.use(LAYER.SHRUB, '#4b6a33').cap(r, [], 0.85).sweep(r, [[0.02, 0], [0.04, 0.6], [0, 0.85]], { closed: true });
     M.use(LAYER.CONCRETE, '#cfd0cc').sweep(r, [[0.18, -0.03], [0.18, 0.14], [0, 0.14]], { closed: true });
   }
-  for (const b of PLAZA_BEDS) {
-    const r = ccw(b); lawn(M, r, -0.02, { tone: '#6b7f4a', kerb: 0.16, rise: 0.12 });
-    for (const [x, y] of scatter(r, 2.1, () => M.rand(), { gap: 0.9, margin: 0.6 })) C.tufts.push([x, y, 0.1, 0.36 + 0.4 * M.rand(), M.rand() < 0.25 ? 3 : 0]);
+  for (const [kind, tint, b] of PLAZA_BEDS) {
+    const r = ccw(b), bare = kind === 'mulch', green = new THREE.Color(tint);
+    if (bare) M.use(LAYER.SOIL, tint).cap(r, [], 0.08).use(LAYER.CONCRETE, '#d6d6d0').sweep(r, [[0.16, -0.04], [0.16, 0.115], [0, 0.115], [0, 0.07]], { closed: true });
+    else lawn(M, r, -0.02, { tone: tint, kerb: 0.16, rise: 0.12 });
+    for (const [x, y] of scatter(r, bare ? 1.1 : 6, () => M.rand(), { gap: 0.7, margin: 0.4 })) { const q = M.rand(); C.tufts.push([x, y, 0.08, 0.26 + 0.34 * q, M.rand() < 0.4 ? 3 : 2, false, 0.2 + 0.3 * q, bare ? LOW[Math.floor(M.rand() * 3)] : green]); }
   }
+  for (const [x, y, q] of PLAZA_COVER) for (let i = 0, n = Math.round(9 * q); i < n; i++) { const d = q * Math.sqrt((i + 0.4) / n), a = i * 2.4; C.tufts.push([x + d * Math.cos(a), y + d * Math.sin(a), 0.08, 0.34, 2, false, 0.3, RED_LEAF]); }
+  { // every tree here was traced one by one
+    const free = (r) => { const b = bbox(r); C.noTrees.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring: r }); };
+    free(ellipse(Q.x, Q.y, 33, 33, 0, 40)); [...ADMIN_FOOT, ...GATE_GROVES, ...GATE_SHRUBS.map((q) => q[2])].forEach((r) => free(ccw(r)));
+    for (const [x, y, h, r, kind, tint] of [...PLAZA_TREES, ...GATE_TREES]) C.deckTrees.push([x, y, h, r, kind, null, new THREE.Color(tint)]);
+  }
+  for (const [tint, h, o] of GATE_SHRUBS) shrubs(C, M, o, h, new THREE.Color(tint), () => M.rand(), 2.2);
+  for (const [r, a0, a1, w] of [[24.8, 198, 243, 0.09]]) { const l = A(r, a0, a1); M.use(LAYER.STONE, '#5b5e60'); strip(M, A(r + w, a0, a1), l, 0.052); }
   { // stepped basin of dark stone
     const r = ccw(CASCADE), F = Face.between(P, CASCADE[0], CASCADE[1]), L = F.len;
     M.use(LAYER.STONE, '#8f918f').sweep(r, [[0.35, -0.03], [0.35, 0.34], [0, 0.34], [0, 0.02]], { closed: true });
     M.use(LAYER.STONE, '#3e4344').cap(r, [], 0.03);
     for (let i = 0; i < 4; i++) F.M.use(LAYER.STONE, '#565b5c').box(0.4, L - 0.6, 0, 0.3 - i * 0.065, 0.3 + i * 1.05, 0.5 + i * 1.05, BOTTOM);
   }
-  for (const [x, y] of COURT_TREES) { M.use(LAYER.CONCRETE, '#bdbfbb').cyl(x, y, 0, 0.12, 1.25, 1.25, 22); M.use(LAYER.SHRUB, '#506e36').cyl(x, y, 0.12, 0.45, 1.05, 0.95, 18); }
+  lawn(M, ccw([...A(39.2, -30, 13), ...A(37, 13, -30)]), 0, { tone: '#64773f', kerb: 0.14, rise: 0.1 }); // strip with the row of trees on the eastern side
 
-  { // the drive round the plaza is paved with granite setts like the plaza itself
-    M.use(LAYER.SETTS, GROUND.settsDark);
-    const n = 26; // polar strips, so that the courses run round the centre
-    for (let r = Q.walk - 0.1, w = (43.6 - r) / 8; r < 43.5; r += w) for (let i = 0; i < n; i++) { const a0 = -32 + (i * 392) / n, a1 = a0 + 392 / n; if (r > 34 && a1 > 326 + 2) continue; strip(M, A(r + w, a0, Math.min(a1, 328)), arc(Q.x, Q.y, r, a0, Math.min(a1, 328), (1.1 * r) / (r + w)), 0.045); }
-    for (const [a, r0, r1, n] of [[155.4, 33.4, 41.5, 7], [-36, 33.4, 41.5, 7], [58.6, 33.6, 38.2, 5]]) for (let k = 0; k < n; k++) { // crossings of white stone
-      const t = (a * Math.PI) / 180, r = r0 + ((k + 0.25) * (r1 - r0)) / n; M.at(Q.x + Math.cos(t) * r, Q.y + Math.sin(t) * r, -Math.sin(t), Math.cos(t), 0).use(LAYER.STONE, '#ecece8').quad([-1.6, 0.056, 0.24], [1.6, 0.056, 0.24], [1.6, 0.056, -0.24], [-1.6, 0.056, -0.24]);
+  { // walkway, the drive round it and the one from the main gate: granite setts, up to a white kerb line
+    const n = 26, R = 34, TONE = '#adafb1'; // polar strips inside, so that the courses run round the centre
+    M.use(LAYER.SETTS, TONE);
+    for (let r = Q.walk - 0.1, w = (R - r) / 5; r < R - 0.1; r += w) for (let i = 0; i < n; i++) { const a0 = (i * 360) / n, a1 = a0 + 360 / n; strip(M, A(r + w, a0, a1), arc(Q.x, Q.y, r, a0, a1, (1.1 * r) / (r + w)), 0.045); }
+    M.cap(ccw(PLAZA_DRIVE), [full(R - 0.05).reverse()], 0.043, { ang: -1.05 });
+    const line = (l, w, h, tone) => M.use(LAYER.STONE, tone).sweep(l, [[w / 2, h], [-w / 2, h]], { smooth: true });
+    line(full(Q.outer).concat([full(Q.outer)[0]]), 0.16, 0.05, '#8d8f90');
+    // the kerb line, open where the streets and the gate run in
+    const o = ccw(PLAZA_DRIVE), open = [[-151, -156, 9], [-71, -204, 9], [-155, -251.5, 7.8]], out = o.map(([x, y]) => open.some(([a, b, r]) => Math.hypot(x - a, y - b) < r));
+    for (let i = 0; i < o.length; i++) if (out[i] && !out[(i + 1) % o.length]) { const l = []; for (let k = i; ; k++) { l.push(o[k % o.length]); if (k > i && out[k % o.length]) break; } M.use(LAYER.STONE, '#e9eaea').sweep(spline(l, { step: 1.2, straight: 14 }), [[0.13, -0.05], [0.13, 0.075], [-0.13, 0.075], [-0.13, 0.04]], { smooth: true, caps: true }); }
+    // light bands where it passes into the two streets
+    for (const [k, s, t0, t1, w] of [['G35', 8.3, -0.9, 9.4, 0.7], ['G68', 141.6, 1.4, 9.7, 1.5]]) { const F = Face.between(P, ...run(k, [[s, t0], [s, t1]], 99)); F.M.use(LAYER.STONE, '#cfcfcc').box(0, F.len, -0.03, 0.05, -w / 2, w / 2, BOTTOM); }
+    // crossings of white stone: middle, direction and length of the bars, extent across them
+    for (const [x, y, deg, l, w] of [[-136.7, -149, 97, 2.5, 4.8], [-145.8, -158.8, -27, 4.2, 8.6], [-137.5, -171.2, 98, 2, 4.2], [-127.8, -202.2, 60, 2.1, 14.2], [-96, -196.4, 8, 2.4, 4.2], [-78.1, -184, 48, 2.6, 5], [-81.2, -198.5, -29, 4.2, 9.8], [-88.5, -133.3, -29, 2.4, 5]]) {
+      const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), m = Math.round(w / 0.95), F = M.at(x, y, c, s, 0).use(LAYER.STONE, '#ecece8');
+      for (let i = 0; i < m; i++) { const t = ((i + 0.5) / m - 0.5) * w; F.quad([-l / 2, 0.056, t + 0.24], [l / 2, 0.056, t + 0.24], [l / 2, 0.056, t - 0.24], [-l / 2, 0.056, t - 0.24]); }
     }
-    M.use(LAYER.STONE, '#d9dad7').sweep(A(33.4, -30, 210), [[0.09, 0.052], [-0.09, 0.052]], { smooth: true });
+    C.paved.push({ ring: ccw(PLAZA_DRIVE), holes: [] });
   }
   redBird(C);
   forecourt(C, P);
@@ -100,21 +125,8 @@ function redBird(C) {
   C.anchors.set(key, { x, y, h: 13 });
 }
 
-/** Avenue of palms between the main gate and the plaza, and the covered ramp beside it. */
+/** Lawn beside the drive between the main gate and the plaza. */
 function forecourt(C, P) {
   const M = P.M;
-  M.use(LAYER.SLABS, GROUND.court).cap(ccw(GATE_PAVING), [], 0.004, { ang: -1.05 });
-  lawn(M, ccw(GATE_LAWN), 0, { tone: GREEN, kerb: 0.2, rise: 0.14 });
-  // ramp to the road under the park: walls, dark lower end, roof of white beams
-  const L = spline(RAMP.left, { step: 1.6 }), R = spline(RAMP.right, { step: 1.6 }), ring = ccw([...L, ...R.slice().reverse()]);
-  M.use(LAYER.ASPHALT, '#62666a').cap(ring, [], 0.05);
-  M.use(LAYER.PLAIN, '#e4e4de').sweep(spline(RAMP.left.map((p, i) => [(p[0] + RAMP.right[i][0]) / 2, (p[1] + RAMP.right[i][1]) / 2]), { step: 1.5 }), [[0.07, 0.07], [-0.07, 0.07]], { smooth: true });
-  for (const path of [L, R.slice().reverse()]) M.use(LAYER.CONCRETE, '#c9c9c4').sweep(path, [[0.35, -0.05], [0.35, 1.05], [0, 1.05], [0, 0]], { smooth: true, caps: true });
-  C.addBlocker(ring, 0, C.walkBlockers, [], { top: 1 });
-  const a = RAMP.left[0], b = RAMP.right[0], F = Face.between(P, a, b), W = F.len, D = 11;
-  F.M.use(LAYER.PLAIN, '#15181a').box(0.3, W - 0.3, 0.05, 0.08, 0.2, D, BOTTOM).use(LAYER.CONCRETE, '#b9bab6').box(-0.2, W + 0.2, 0, 3.1, -0.3, 0.1, BOTTOM);
-  for (let t = 0.4; t < D + 6; t += 2.1) F.M.use(LAYER.PLAIN, '#eceeed').box(-0.3, W + 0.3, 2.6 - Math.max(0, t - D) * 0.1, 3 - Math.max(0, t - D) * 0.1, t, t + 0.28, 0);
-  for (const s of [-0.15, W + 0.15]) F.M.use(LAYER.PLAIN, '#e4e6e5').box(s - 0.12, s + 0.12, 2.35, 2.65, 0, D + 1, 0);
-  for (const s of [-0.15, W + 0.15]) for (let t = 0.6; t < D + 1; t += 4.2) F.M.box(s - 0.1, s + 0.1, 0, 2.4, t, t + 0.2, TOP | BOTTOM);
-  strip(P.T.use(0, '#c7dcdc'), [F.pt(-0.3, 0.2), F.pt(-0.3, D)], [F.pt(W + 0.3, 0.2), F.pt(W + 0.3, D)], 3.02);
+  lawn(M, ccw(GATE_LAWN), 0, { tone: GREEN, kerb: 0.2, rise: 0.16 });
 }

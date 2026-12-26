@@ -3,7 +3,7 @@
 // Measured (map metres: x east, y north) in registered north-up and side views of the HKUST(GZ) 3D Gaussian Splatting
 // tour (https://hkustgz-tour.dreamscrf.com/): lines and widths to about 0.3 m, levels to about 0.2 m. Used as a
 // reference only: nothing from the capture is embedded. OpenStreetMap has none of them. The older list in
-// data/bridges.js, taken from the height map alone, stays the source of the CS2 blockout.
+// cs2/js/model/bridges.js, taken from the height map alone, stays the source of the CS2 blockout.
 //   line   centre line, w width
 //   roof   under side and top of the white roof edge
 //   beam   under side and top of the white edge of the deck

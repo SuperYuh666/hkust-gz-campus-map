@@ -1,14 +1,14 @@
 // The street 内八路 between the residences: pale granite laid in rows, cycle lanes flush with it, drainage slots, parking
 // bays, clipped hedges; café tables, long seats and small canopies in the courts beside it. Plan: data/court-plan.js.
 // The areas, paths, lawns and crossings of the same plan are drawn by yards.js.
+import { Color } from 'three';
 import { LAYER, TOP, BOTTOM, Face, along, hedge } from '../build/facade.js';
 import { spline, shift, ellipse, strip, scatter } from '../build/shape.js';
-import { pointInRing, distToRing } from '../geo-utils.js';
 import { ccw } from './campus.js';
 import { H, ribbon } from './ground.js';
 import { lawn } from './hub.js';
-import { streetLamp } from './props.js';
-import { STREET, HEDGES, TABLES, SEATS, KERBS, CLIPPED, CANOPIES } from '../data/court-plan.js';
+import { boulder, shrubs } from './site.js';
+import { STREET, HEDGES, TABLES, SEATS, KERBS, CLIPPED, CANOPIES, RED, STONES } from '../data/court-plan.js';
 import { TURN } from '../data/dorm-plan.js';
 
 const D2R = Math.PI / 180;
@@ -23,10 +23,11 @@ export function buildStreet(C) {
   const P = C.part('', 'street'), M = P.M; P.group = 'ground';
   carriageway(C, M);
   lanes(M);
-  lamps(C, M);
   for (const [w, h, tint, line] of HEDGES) hedge(C, P, spline(line, { step: 1.2 }), H.lawn - 0.02, h, -w / 2, w / 2, { color: tint, tufts: 0.9, size: 0.42, skipKerb: true });
   for (const [x, y] of CLIPPED) C.tufts.push([x, y, H.lawn - 0.05, 0.86 + 0.12 * M.rand(), 2, false, 1.3 + 0.15 * M.rand(), BALL]);
   for (const l of KERBS) M.use(LAYER.STONE, WHITE).sweep(spline(l, { step: 1 }), [[0.11, H.base], [0.11, 0.3], [-0.11, 0.3], [-0.11, H.base]], { caps: true, smooth: true });
+  for (const [x, y, r, h] of RED) shrubs(C, M, ellipse(x, y, r, r * 0.94, 0, 18), h, new Color('#5a3335'), () => M.rand(), 0.6, new Color(0.15, 0, 0.045));
+  for (const [x, y, l, w, h, deg] of STONES) boulder(M.use(LAYER.STUCCO, '#d9d8d2', 0.05).at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), 0), l / 2, w / 2, h, 8);
   cafe(C, M);
   for (const [x, y, l, deg] of SEATS) { // long white seats lying across each other
     const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R), F = M.at(x, y, c, s, 0);
@@ -65,7 +66,7 @@ function lanes(M) {
     M.use(LAYER.RUBBER, LANE); ribbon(M, l, w, Z + 0.004);
     M.use(LAYER.PLAIN, '#7f8a86'); for (const d of [-1, 1]) ribbon(M, shift(l, (d * w) / 2), 0.05, Z + 0.008);
   }
-  for (const p of along(spline(STREET.lanes[3][1], { step: 1.2 }), 1.7)) M.use(LAYER.PLAIN, '#33312f').cyl(p[0] + p[3] * -1.15, p[1] + p[2] * 1.15, Z, Z + 0.045, 0.09, 0.07, 9);
+  for (const p of along(spline(STREET.lanes[3][1], { step: 1 }), 0.95)) { const d = p[4] < 10.5 ? 0.95 : p[4] > 13 ? -0.95 : 0; if (d) M.use(LAYER.PLAIN, '#33312f').cyl(p[0] + p[3] * d, p[1] - p[2] * d, Z, Z + 0.045, 0.08, 0.06, 9); } // studs, first on the side of the circle, then on the other
   for (const [w, line, kerb] of STREET.drains) {
     const l = spline(line, { step: 1.2 }), n = l.length - 1;
     M.use(LAYER.PLAIN, SLOT); ribbon(M, l, w, Z + 0.012);
@@ -78,17 +79,6 @@ function lanes(M) {
     M.use(LAYER.PLAIN, '#1f58a4'); for (const u of [-0.42, 0.42]) plate(M, x + u * c, y + u * s, c, s, 0.46, 0.36, Z + 0.015);
   }
   for (const [x, y] of STREET.balls) M.use(LAYER.STUCCO, '#2f2d2b').grid(14, 8, (u, v) => { const a = u * 6.28319, e = -0.9 + v * 2.47; return [x + Math.cos(a) * Math.cos(e) * 0.26, y + Math.sin(a) * Math.cos(e) * 0.26, 0.26 * (0.95 + Math.sin(e))]; });
-}
-
-/** Lamps in two staggered rows, an arm reaching over the lane (spacing read off the views). */
-function lamps(C, M) {
-  const free = (x, y) => !C.walkBlockers.query(x, y).some((it) => pointInRing(x, y, it.ring) || distToRing(x, y, it.ring) < 0.7);
-  for (const [i, off, inset] of [[0, -4.5, 17.5], [1, 1.5, 17.5], [2, 1.5, 9]]) for (const p of along(spline(STREET.lanes[i][1], { step: 3, straight: 1e9 }), 20.6, { inset })) {
-    const x = p[0] + p[3] * off, y = p[1] - p[2] * off, a = Math.atan2(p[2] * off, -p[3] * off);
-    if (!free(x, y) || Math.hypot(x - TURN[0], y - TURN[1]) < 9) continue;
-    streetLamp(M, x, y, a, 6.4, { reach: 1.7 });
-    C.lampSpots.push({ x: x + Math.cos(a) * 1.9, y: y + Math.sin(a) * 1.9, h: 6.4, r: 17, color: '#ffd9ab', power: 1.05 });
-  }
 }
 
 /** Tables with their chairs in front of the café. */

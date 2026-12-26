@@ -1,30 +1,37 @@
 // Lanes, yards and paths traced outside the wings and between the residences, and the unmown field between the ring road
-// and the ball courts. Plans: data/yard-plan.js, data/court-plan.js.
+// and the ball courts. Plans: data/yard-plan.js, data/court-plan.js, data/boulevard-plan.js, data/east-plan.js, data/west-plan.js.
 import * as THREE from 'three';
 import { LAYER, BOTTOM, along } from '../build/facade.js';
 import { spline, shift, resample, edgeDistance, ellipse, fbm, fray, hatchLines, pathLength, scatter } from '../build/shape.js';
-import { bbox, pointInRing } from '../geo-utils.js';
+import { bbox, distToRing, pointInRing } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { boulder } from './site.js';
 import { H, ribbon, stretches } from './ground.js';
+import { arrow } from './avenues.js';
 import { buildGarage } from './garage.js';
+import { UAC_PADS } from '../data/south-plan.js';
 import * as Y from '../data/yard-plan.js';
 import * as K from '../data/court-plan.js';
+import * as S from '../data/boulevard-plan.js';
+import * as E from '../data/east-plan.js';
+import * as W from '../data/west-plan.js';
 const { LANES, BAYROWS, STONES, POLES, FIELD, POTS } = Y;
-const ZONES = [...Y.ZONES, ...K.ZONES], GRIDS = [...Y.GRIDS, ...K.GRIDS], LINES = [...Y.LINES, ...K.LINES], HUMPS = [...Y.HUMPS, ...K.STREET.humps], ZEBRAS = [...Y.ZEBRAS, ...K.STREET.zebras.map((q) => [...q, '#fbfbf8'])], BLOCKS = [...Y.BLOCKS, ...K.BOXES.map((q) => ['box', ...q])];
+const ZONES = [...Y.ZONES, ...K.ZONES], GRIDS = [...Y.GRIDS, ...K.GRIDS, ...S.GRIDS], LINES = [...Y.LINES, ...K.LINES, ...S.LINES, ...E.LINES], HUMPS = [...Y.HUMPS, ...K.STREET.humps, ...S.HUMPS, ...E.HUMPS], ZEBRAS = [...Y.ZEBRAS, ...K.STREET.zebras.map((q) => [...q.slice(0, 5), '#fbfbf8', q[5]]), ...S.ZEBRAS], BLOCKS = [...Y.BLOCKS, ...K.BOXES.map((q) => ['box', ...q]), ...S.BLOCKS, ...E.BLOCKS];
 
 export { ZONES as YARD_ZONES };
-const D2R = Math.PI / 180;
-/** Surface, height of its top, colour of its edging. A patch lies on another area. */
+const D2R = Math.PI / 180, SPARSE = ['#4f6034', '#6a6f42', '#3e5030'].map((c) => new THREE.Color(c));
+/** Surface, height of its top, colour of its edging, height of a kerb. A patch lies on another area. */
 const kinds = () => ({
-  lane: [LAYER.CONCRETE, H.road, '#dbd9d1'], pale: [LAYER.CONCRETE, H.road + 0.012, '#dedcd5'], slab: [LAYER.SLABS, H.path + 0.012, '#cfcdc6'], walk: [LAYER.CONCRETE, H.path + 0.02, '#cfcdc6'],
-  deck: [LAYER.PAVERS, H.path + 0.019, '#b7aca4'], pebble: [LAYER.GRAVEL, H.path + 0.006, '#c9c6bd'], patch: [LAYER.SCREED, H.road + 0.013, null],
-  fleck: [LAYER.FLECK, H.path + 0.012, null], worn: [LAYER.WORN, H.path + 0.012, '#c4c3bf'], sand: [LAYER.SCREED, H.path + 0.016, '#cfcdc6'], road: [LAYER.ASPHALT, H.road, null], tarmac: [LAYER.ASPHALT, H.road + 0.006, null], rubber: [LAYER.RUBBER, H.road + 0.014, null],
+  lane: [LAYER.POUR, H.road, '#dbd9d1'], pale: [LAYER.POUR, H.road + 0.012, '#dedcd5'], slab: [LAYER.SLABS, H.path + 0.012, '#cfcdc6'], flag: [LAYER.SLABS, H.path + 0.011, null], walk: [LAYER.POUR, H.path + 0.02, '#cfcdc6'],
+  deck: [LAYER.PAVERS, H.path + 0.019, '#b7aca4'], pebble: [LAYER.GRAVEL, H.path + 0.006, '#c9c6bd'], patch: [LAYER.SCREED, H.road + 0.016, null],
+  fleck: [LAYER.FLECK, H.path + 0.012, null], worn: [LAYER.WORN, H.path + 0.012, '#c4c3bf'], sand: [LAYER.SCREED, H.path + 0.016, '#cfcdc6'], road: [LAYER.ASPHALT, H.road, null], tarmac: [LAYER.ASPHALT, H.road + 0.006, null], drive: [LAYER.ASPHALT, H.road, '#dcdad3', H.kerb], way: [LAYER.ASPHALT, H.path + 0.014, '#c6c5bf'], apron: [LAYER.ASPHALT, H.road + 0.012, null], band: [LAYER.POUR, H.road + 0.014, null], rubber: [LAYER.RUBBER, H.road + 0.014, null],
+  cycle: [LAYER.RUBBER, H.path + 0.006, null], pave: [LAYER.POUR, H.path - 0.006, null],
+  rows: [LAYER.ROWS, H.path + 0.007, null], bay: [LAYER.ROWS, H.path + 0.002, null], sett: [LAYER.SETTS, H.path + 0.004, null],
 });
 // the courts between the residences lie above the classified road that runs through them
-const RAISED = { slab: 0.036, lane: 0.04, tarmac: 0.04, road: 0.04, pale: 0.041, patch: 0.045, deck: 0.045, walk: 0.047, rubber: 0.047 };
-const SOFT = new Set(['lawn', 'bed', 'rough']), LAID = new Set(['fleck', 'slab', 'deck', 'worn']); // planted; paved with slabs that follow the longest side
-const LANE_TINT = { 65: '#c1beb9', 66: '#cfcdc8', 67: '#cfcdc8' };
+const RAISED = { slab: 0.036, lane: 0.04, tarmac: 0.04, road: 0.04, pale: 0.041, patch: 0.045, deck: 0.045, walk: 0.047, rubber: 0.047, apron: 0.0445 };
+const SOFT = new Set(['lawn', 'sward', 'bed', 'rough', 'earth', 'plot']), LAID = new Set(['fleck', 'slab', 'flag', 'deck', 'worn']); // planted; paved with slabs that follow the longest side
+const LANE_TINT = { 65: '#a3a29f', 66: '#bdbbb6', 67: '#bdbbb6' };
 
 const hard = [], soft = []; // everything paved, everything planted
 /** Direction of the longest side of an outline. */
@@ -33,74 +40,105 @@ const grain = (r) => r.reduce((m, p, i) => { const q = r[(i + 1) % r.length], l 
 const across = (r) => { const q = LINES.find(([k, w, , [a, b]]) => k === 'inlay' && w > 0.8 && pointInRing((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, r))?.[3]; return q ? Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]) : grain(r) + Math.PI / 2; };
 {
   for (const [i, { a, b }] of Object.entries(LANES)) hard.push({ kind: 'lane', tint: LANE_TINT[i], ring: ccw([...a, ...b.slice().reverse()]), holes: [], lane: { a, b } });
-  for (const [plan, court] of [[Y, false], [K, true]]) {
-    for (const [kind, tint, o, ...hs] of plan.AREAS) (SOFT.has(kind) ? soft : hard).push({ kind, tint, ring: ccw(o), holes: hs.map(cw), court, ang: kind === 'fleck' ? across(o) : LAID.has(kind) ? grain(o) : -0.52 });
-    for (const [kind, tint, w, pts] of plan.WALKS) { const l = spline(pts, { step: 1.2 }); hard.push({ kind, tint, ring: ccw([...shift(l, w / 2), ...shift(l, -w / 2).reverse()]), holes: [], court }); }
+  for (const [k, kind, tint, ...rows] of S.BANDS) hard.push({ kind, tint, ring: ccw([...S.run(k, rows.map(([s, a]) => [s, a]), 3), ...S.run(k, rows.map(([s, , b]) => [s, b]), 3).reverse()]), holes: [], ang: -0.52 }); // beside the boulevard
+  for (const [plan, court] of [[Y, false], [K, true], [S, true], [E, false], [W, false]]) {
+    for (const [kind, tint, o, ...hs] of plan.AREAS) (SOFT.has(kind) ? soft : hard).push({ kind, tint, ring: ccw(o), holes: hs.map(cw), court: court && RAISED[kind] !== undefined, ang: kind === 'fleck' ? across(o) : LAID.has(kind) ? grain(o) : -0.52 });
+    for (const [kind, tint, w, pts] of plan.WALKS || []) { const l = spline(pts, { step: 1.2 }); hard.push({ kind, tint, ring: ccw([...shift(l, w / 2), ...shift(l, -w / 2).reverse()]), holes: [], court, park: plan === W }); }
   }
   for (const q of [...hard, ...soft]) q.b = bbox(q.ring);
 }
 /** Is the place paved by one of these areas (other than `not`)? */
 const inside = (x, y, not) => hard.some((q) => q !== not && q.kind !== 'patch' && x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring) && !q.holes.some((h) => pointInRing(x, y, h)));
 export const onYard = (x, y) => inside(x, y, null);
+const WAYS = hard.filter((q) => q.kind === 'pave' || q.kind === 'cycle');
+/** Is it a pavement or a cycle lane? */
+export const onPavement = (x, y) => WAYS.some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring) && !q.holes.some((h) => pointInRing(x, y, h)));
+const DRIVEN = hard.filter((q) => ['drive', 'tarmac', 'lane', 'road', 'apron'].includes(q.kind));
+/** Is it a lane, a drive or the mouth of one in one of the plans? */
+export const onLane = (x, y) => DRIVEN.some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring) && !q.holes.some((h) => pointInRing(x, y, h)));
+/** Do two outlines overlap? */
+const meets = (a, b) => {
+  if (a.b.minX > b.b.maxX || b.b.minX > a.b.maxX || a.b.minY > b.b.maxY || b.b.minY > a.b.maxY) return false;
+  const side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), cross = (p, q, r, s) => side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0, next = (r, i) => r[(i + 1) % r.length];
+  return a.ring.some((p) => pointInRing(p[0], p[1], b.ring)) || b.ring.some((p) => pointInRing(p[0], p[1], a.ring)) || a.ring.some((p, i) => b.ring.some((r, j) => cross(p, next(a.ring, i), r, next(b.ring, j))));
+};
 /** Is the place planted by one of these areas? */
 export const onBed = (x, y) => soft.some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring));
 
 export function yards(C, M) {
   const KIND = kinds();
   for (const [i, q] of hard.entries()) {
-    const [layer, z1, edge] = KIND[q.kind], z0 = q.court ? RAISED[q.kind] : z1, z = z0 + (q.court ? 0.0003 : 0.0005) * (i % 12); // where two of them overlap the later one lies on top
+    const [layer, z1, edge, kerb] = KIND[q.kind], z0 = q.court ? RAISED[q.kind] : z1; // where two of them overlap the later one lies on top
+    q.z = z0; q.rise = 0; if (!q.court) for (let j = 0; j < i; j++) { const o = hard[j]; if (!o.court && Math.abs(o.z - z0) < 0.004 && o.rise >= q.rise && meets(o, q)) q.rise = o.rise + 1; }
+    const z = z0 + (q.court ? 0.0003 * (i % 12) : 0.0038 * Math.min(3, q.rise));
     M.use(q.kind === 'patch' && new THREE.Color(q.tint).r < 0.12 ? LAYER.ASPHALT : layer, q.tint).cap(q.ring, q.holes, z, { ang: q.ang ?? -0.52 });
-    if (q.kind !== 'patch') C.paved.push({ ring: q.ring, holes: q.holes });
+    if (q.kind !== 'patch') C.paved.push({ ring: q.ring, holes: q.holes, b: q.b, park: q.park, open: q.park }); // no crown covers these paths
     if (!edge) continue;
     M.use(LAYER.CONCRETE, edge);
-    for (const r of [q.ring, ...q.holes]) for (const s of stretches([...r, r[0]], (p) => inside(p[0] + p[3] * 0.4, p[1] - p[2] * 0.4, q) || C.nearRoad(p[0], p[1], 0.3) || (!!q.court && onBed(p[0] + p[3] * 0.3, p[1] - p[2] * 0.3)), 0.7)) if (!s.k && s.line.length > 1) M.sweep(s.line, [[0.15, H.base - 0.01], [0.15, z + 0.018], [0, z + 0.018], [0, z - 0.01]], { caps: true });
+    for (const r of [q.ring, ...q.holes]) for (const s of stretches([...r, r[0]], (p) => inside(p[0] + p[3] * 0.4, p[1] - p[2] * 0.4, q) || C.nearRoad(p[0], p[1], 0.3) || S.BARE_EDGES.some((r) => pointInRing(p[0], p[1], r)) || ((!!q.court || !!kerb) && onBed(p[0] + p[3] * 0.3, p[1] - p[2] * 0.3)), 0.7)) if (!s.k && s.line.length > 1) M.sweep(s.line, [[0.15, H.base - 0.01], [0.15, kerb || z + 0.018], [0, kerb || z + 0.018], [0, z - 0.01]], { caps: true });
   }
-  for (const { a, b } of Object.values(LANES)) { // joints
-    const n = Math.round(pathLength(a) / 5), A = resample(a, n + 1), B = resample(b, n + 1);
-    M.use(LAYER.PLAIN, '#8d8b85');
-    for (let i = 1; i < n; i++) ribbon(M, [A[i], B[i]], 0.035, H.road + 0.012);
+  const patches = hard.filter((q) => q.kind === 'patch');
+  for (const [i, { a, b }] of Object.entries(LANES)) { // joints: 体育南路 has a few broad dark ones
+    const [gap, w, tone, f] = +i === 65 ? [12, 0.2, '#4a4846', 0.45] : [5, 0.035, '#8d8b85', 0], n = Math.round(pathLength(a) / gap), A = resample(a, n * 20), B = resample(b, n * 20);
+    M.use(LAYER.PLAIN, tone);
+    for (let k = f ? 0 : 1; k < n; k++) { const [p, q] = [A, B].map((l) => l[Math.round((k + f) * 20)]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (!patches.some((o) => inside(m[0], m[1], o))) ribbon(M, [p, q], w, H.road + 0.0145); }
   }
   planted(C, M);
   marks(C, M);
   field(C, M);
 }
 
-/** Lawns with a kerb, beds full of shrubs, strips of rough grass. */
+/** Lawns with a kerb (sward: without one), beds full of shrubs, strips of rough grass. */
 function planted(C, M) {
   for (const { kind, tint, ring, court } of soft) {
-    const r = spline(ring, { closed: true, step: 0.9, straight: 7 }), t = new THREE.Color(tint), slim = Math.abs(area(r)) / pathLength(r);
+    const r = kind === 'earth' || kind === 'plot' ? ring : spline(ring, { closed: true, step: 0.9, straight: 7 }), t = new THREE.Color(tint), slim = Math.abs(area(r)) / pathLength(r);
     C.addGrass(r, []);
     if (kind === 'rough') {
-      M.use(LAYER.MEADOW, tint).terrain(r, 1, (x, y) => 0.05 + 0.16 * fbm(x / 1.9, y / 1.9, 2), { tones: [tint, `#${t.clone().lerp(new THREE.Color('#8f8a55'), 0.35).getHexString()}`], tint: (x, y) => 1.6 * fbm(x / 3.7, y / 3.7, 3) - 0.3 }).sweep(r, [[0.12, H.base], [0, 0.08]], { closed: true, smooth: true });
-      for (const [x, y] of scatter(r, 1.1, () => M.rand(), { gap: 0.55 })) if (fbm(x / 2.6, y / 2.6, 2) > 0.42) C.tufts.push([x, y, 0.02, 0.3 + 0.35 * M.rand(), M.rand() < 0.7 ? 3 : 2, false, 0.25 + 0.4 * M.rand(), t]);
+      const pad = (x, y) => UAC_PADS.some(([, o]) => pointInRing(x, y, o) || distToRing(x, y, o) < 0.8); // the ground stays below the paved places in it
+      M.use(LAYER.MEADOW, tint).terrain(r, 1, (x, y) => 0.05 + (pad(x, y) ? 0.01 : 0.16 * fbm(x / 1.9, y / 1.9, 2)), { tones: [tint, `#${t.clone().lerp(new THREE.Color('#8f8a55'), 0.35).getHexString()}`], tint: (x, y) => 1.6 * fbm(x / 3.7, y / 3.7, 3) - 0.3 }).sweep(r, [[0.12, H.base], [0, 0.08]], { closed: true, smooth: true });
+      for (const [x, y] of scatter(r, 1.1, () => M.rand(), { gap: 0.55 })) if (fbm(x / 2.6, y / 2.6, 2) > 0.42 && !pad(x, y)) C.tufts.push([x, y, 0.02, 0.3 + 0.35 * M.rand(), M.rand() < 0.7 ? 3 : 2, false, 0.25 + 0.4 * M.rand(), t]);
       continue;
     }
     const e = court ? 0.07 : 0.12;
-    M.use(LAYER.CONCRETE, court ? '#aeaba4' : '#c9c7c0').sweep(r, [[e, H.base], [e, H.kerb], [0, H.kerb], [0, H.lawn - 0.01]], { closed: true });
-    if (kind === 'lawn') { M.use(LAYER.GRASS, tint).cap(r, [], H.lawn); for (const [x, y] of scatter(r, 14, () => M.rand(), { gap: 1.2, margin: 0.4 })) C.tufts.push([x, y, H.lawn - 0.04, 0.24 + 0.2 * M.rand(), 3, false, 0.16 + 0.14 * M.rand(), t]); continue; }
+    if (kind === 'earth') { // bare soil within a kerb, a few plants on it
+      M.use(LAYER.SOIL, tint).cap(r, [], H.lawn - 0.02).use(LAYER.CONCRETE, '#c9c7c0').sweep(r, [[0.12, H.base], [0.12, H.kerb], [0, H.kerb], [0, H.lawn - 0.03]], { closed: true });
+      for (const [x, y] of scatter(r, 0.7, () => M.rand(), { gap: 0.5, margin: 0.25 })) { const q = M.rand(); if (fbm(x / 1.4, y / 1.4, 2) > 0.48) C.tufts.push([x, y, H.lawn - 0.04, 0.24 + 0.3 * q, q < 0.4 ? 3 : 2, false, 0.24 + 0.34 * q, SPARSE[Math.floor(M.rand() * 3)]]); }
+      continue;
+    }
+    if (kind === 'sward') M.use(LAYER.GRASS, tint).sweep(r, [[0.25, H.base], [0, H.lawn]], { closed: true, smooth: true });
+    else M.use(LAYER.CONCRETE, court ? '#aeaba4' : '#c9c7c0').sweep(r, [[e, H.base], [e, H.kerb], [0, H.kerb], [0, H.lawn - 0.01]], { closed: true });
+    if (kind === 'lawn' || kind === 'sward' || kind === 'plot') { M.use(LAYER.GRASS, tint).cap(r, [], H.lawn); for (const [x, y] of scatter(r, 14, () => M.rand(), { gap: 1.2, margin: 0.4 })) C.tufts.push([x, y, H.lawn - 0.04, 0.24 + 0.2 * M.rand(), 3, false, 0.16 + 0.14 * M.rand(), t]); continue; }
     const rim = edgeDistance([r], 0.5), deep = `#${t.clone().multiplyScalar(0.55).getHexString()}`; // low growth that closes the ground, bushes standing in it
     M.use(LAYER.SHRUB, tint).terrain(r, 0.8, (x, y) => H.lawn - 0.03 + 0.34 * Math.sqrt(rim(x, y) / 0.5) * (0.25 + 1.2 * fbm(x / 1.7, y / 1.7, 2)), { tones: [deep, tint], tint: (x, y) => 1.5 * fbm(x / 2.3 + 3, y / 2.3, 3) - 0.25 });
     for (const [x, y] of scatter(r, 0.42, () => M.rand(), { gap: 0.62, margin: 0.22 })) { const k = 0.75 + 0.5 * fbm(x / 2.1, y / 2.1, 2), q = M.rand(); C.tufts.push([x, y, H.lawn - 0.06, (0.36 + 0.2 * M.rand()) * Math.min(1.25, 0.8 + 0.4 * slim) * k, q < 0.12 ? 3 : q < 0.3 ? 0 : 2, false, (0.5 + 0.38 * M.rand()) * k, t]); }
   }
 }
 
+/** The parts of a stroke outside a frame. */
+function besideFrame([p, q], ring) {
+  const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.08), at = (i) => [p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n], out = [];
+  for (let i = 0, from = -1; i <= n; i++) { const free = !pointInRing(...at(i), ring); if (free && from < 0) from = i; if (from >= 0 && (!free || i === n)) { if (i - from > 2) out.push([at(from), at(free ? i : i - 1)]); from = -1; } }
+  return out;
+}
+
 /** Yellow grids, crossings, raised crossings, edge lines, parking bays, low walls and small things lying about. */
 function marks(C, M) {
-  for (const [ring, deg] of GRIDS) {
+  for (const [ring, deg, step = 1.1, gap] of GRIDS) {
     const z = H.mark + 0.004;
     M.use(LAYER.PLAIN, '#e8c566');
     ribbon(M, [...ring, ring[0]], 0.15, z);
-    for (const a of [deg + 45, deg - 45]) for (const [p, q] of hatchLines(ring, a, 1.62)) ribbon(M, [p, q], 0.15, z);
+    for (const a of [deg + 45, deg - 45]) for (const l of hatchLines(ring, a, step)) for (const q of gap ? besideFrame(l, gap) : [l]) ribbon(M, q, 0.15, z);
   }
   const bars = ([x, y, long, wide, deg], step, w, each) => { const F = M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), 0), n = Math.round(wide / step); for (let i = 0; i < n; i++) each(F, long / 2, ((i + 0.5) / n - 0.5) * wide, w / 2, i); };
-  for (const q of ZEBRAS) bars(q, 0.95, 0.5, (F, l, t, w) => F.use(LAYER.PLAIN, q[5] || '#e6e6e0').quad([-l, H.mark, t + w], [l, H.mark, t + w], [l, H.mark, t - w], [-l, H.mark, t - w]));
-  for (const q of HUMPS) bars(q, 0.86, 0.86, (F, l, t, w, i) => F.use(LAYER.PLAIN, i % 2 ? '#f0eee8' : '#e8c35c').box(-l, l, 0, H.road + 0.05, t - w, t + w, BOTTOM));
+  for (const q of ZEBRAS) bars(q, q[6] || 0.95, 0.5, (F, l, t, w) => F.use(LAYER.PLAIN, q[5] || '#e6e6e0').quad([-l, H.mark, t + w], [l, H.mark, t + w], [l, H.mark, t - w], [-l, H.mark, t - w]));
+  for (const [x, y, deg, turn] of Y.ARROWS) arrow(M.use(LAYER.PLAIN, '#e6b552'), [x, y, Math.cos(deg * D2R), Math.sin(deg * D2R)], 1, H.mark, turn);
+  for (const q of HUMPS) bars(q, q[5] || 0.86, q[5] || 0.86, (F, l, t, w, i) => F.use(LAYER.PLAIN, (i + (q[6] || 0)) % 2 ? '#f0eee8' : '#e8c35c').box(-l, l, 0, H.road + 0.05, t - w, t + w, BOTTOM));
   for (const [kind, w, tint, line] of LINES) {
-    const l = spline(line, { step: 1.4 });
+    const l = kind === 'slot' || kind === 'frame' ? line : spline(line, { step: 1.4 }); // these have sharp corners
     if (kind === 'wall') { M.use(LAYER.CONCRETE, tint).sweep(l, [[w / 2, H.base - 0.1], [w / 2, 0.42], [-w / 2, 0.42], [-w / 2, H.base - 0.1]], { caps: true }); continue; }
     if (kind === 'strip') { M.use(LAYER.PLAIN, tint).sweep(l, [[w / 2, 0], [w * 0.3, 0.11], [-w * 0.3, 0.11], [-w / 2, 0]], { smooth: true, caps: true }); continue; }
     if (kind === 'inlay') { M.use(LAYER.STONE, tint); ribbon(M, l, w, H.path + 0.024); continue; }
-    if (kind === 'drain') { M.use(LAYER.PLAIN, tint); ribbon(M, l, w, H.path + 0.028); continue; }
+    if (kind === 'drain' || kind === 'slot') { M.use(LAYER.PLAIN, tint); ribbon(M, l, w, H.path + 0.028); continue; }
     M.use(LAYER.PLAIN, tint); ribbon(M, l, w, H.mark);
   }
   for (const [line, d, len] of BAYROWS) {
@@ -108,7 +146,7 @@ function marks(C, M) {
     ribbon(M, line, 0.1, H.mark); ribbon(M, far, 0.1, H.mark);
     for (const p of along(line, len)) ribbon(M, [[p[0], p[1]], [p[0] + p[3] * d, p[1] - p[2] * d]], 0.1, H.mark);
   }
-  for (const [line, gap] of STONES) for (const p of along(line, gap)) M.use(LAYER.STUCCO, '#e9e7e1', 0.05).cyl(p[0], p[1], 0, 0.24 + 0.08 * M.rand(), 0.19, 0.12, 7);
+  for (const [line, gap] of [...STONES, ...E.STONES]) for (const p of along(line, gap)) M.use(LAYER.STUCCO, '#e9e7e1', 0.05).cyl(p[0], p[1], 0, 0.24 + 0.08 * M.rand(), 0.19, 0.12, 7);
   for (const [x0, y0, x1, y1] of POLES) M.use(LAYER.PLAIN, '#e8eaea').tube([[x0, y0, 0.12 + 0.1 * M.rand()], [x1, y1, 0.12 + 0.1 * M.rand()]], 0.085, 7);
 }
 
@@ -172,6 +210,8 @@ export function buildYards(C) {
     if (kind === 'box' && h > 1) F().use(LAYER.CONCRETE, '#b4b2ac').box(-l - 0.08, l + 0.08, 0, 0.12, -w - 0.08, w + 0.08, BOTTOM).use(LAYER.PANEL, tint).box(-l, l, 0.12, h - 0.08, -w, w, BOTTOM).use(LAYER.PLAIN, tint).box(-l - 0.05, l + 0.05, h - 0.08, h, -w - 0.05, w + 0.05);
     else if (kind === 'box') F().use(LAYER.STUCCO, tint).box(-l, l, 0, h, -w, w, BOTTOM);
     if (kind === 'pad') F().use(LAYER.STONE, tint).box(-l, l, 0, H.path + 0.012 + h, -w, w, BOTTOM);
+    if (kind === 'rim') { F().use(LAYER.PLAIN, '#3f4f47').box(-l, l, 0, H.path + 0.02, -w, w, BOTTOM).use(LAYER.CONCRETE, tint); for (const q of [-1, 1]) F().box(-l, l, 0, H.path + h, q * (w - 0.09) - 0.09, q * (w - 0.09) + 0.09, BOTTOM).box(q * (l - 0.09) - 0.09, q * (l - 0.09) + 0.09, 0, H.path + h - 0.002, -w, w, BOTTOM); } // inspection chamber in a lawn: a pale rim round the cover
+    if (kind === 'round') M.use(LAYER.STONE, tint).cyl(x, y, 0, H.path + 0.012 + h, long, long, 20);
     if (kind === 'mat') F().use(LAYER.RUBBER, tint).box(-l, l, 0, H.path + 0.03 + h, -w, w, BOTTOM);
     if (kind === 'bench') { // boards on two blocks
       const n = Math.max(3, Math.round(wide / 0.14)); F().use(LAYER.TIMBER, tint); for (let i = 0; i < n; i++) F().box(-l, l, h - 0.05, h, -w + (i * wide) / n + 0.01, -w + ((i + 1) * wide) / n - 0.01);

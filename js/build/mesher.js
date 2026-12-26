@@ -157,6 +157,36 @@ export class Mesher {
     return this;
   }
 
+  /** Level area like `cap`, cut along a net of `step` metres, with a colour for every corner: paint(x, y) -> [r, g, b, layer], see encodeColor. */
+  tiles(ring, holes, h, step, paint) {
+    this.at(0, 0, 1, 0, 0);
+    const pts = ring.map((p) => new THREE.Vector2(p[0], p[1])), hs = holes.map((r) => r.map((p) => new THREE.Vector2(p[0], p[1])));
+    if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+    for (const q of hs) if (!THREE.ShapeUtils.isClockWise(q)) q.reverse();
+    const faces = THREE.ShapeUtils.triangulateShape(pts, hs), all = pts.concat(...hs), base = [this.cr, this.cg, this.cb, this.cl];
+    const half = (o, k, v, s) => { // the part of a convex outline on one side of a line of the net
+      const out = [];
+      for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length], p = (a[k] - v) * s, q = (b[k] - v) * s; if (p >= 0) out.push(a); if ((p > 0 && q < 0) || (p < 0 && q > 0)) { const t = p / (p - q); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }
+      return out;
+    };
+    for (const f of faces) {
+      const o = f.map((i) => [all[i].x, all[i].y]), y0 = Math.min(o[0][1], o[1][1], o[2][1]), y1 = Math.max(o[0][1], o[1][1], o[2][1]);
+      for (let j = Math.floor(y0 / step); j * step < y1; j++) {
+        const row = half(half(o, 1, j * step, 1), 1, (j + 1) * step, -1); if (row.length < 3) continue;
+        const X = row.map((p) => p[0]), x1 = Math.max(...X);
+        for (let i = Math.floor(Math.min(...X) / step); i * step < x1; i++) {
+          const q = half(half(row, 0, i * step, 1), 0, (i + 1) * step, -1); if (q.length < 3) continue;
+          this.grow(q.length, (q.length - 2) * 3);
+          const b = this.nv;
+          for (const [x, y] of q) { [this.cr, this.cg, this.cb, this.cl] = paint(x, y); this.vert(x, h, -y, 0, 1, 0, x, y); }
+          for (let k = 1; k + 1 < q.length; k++) { this.idx[this.ni] = b; this.idx[this.ni + 1] = b + k; this.idx[this.ni + 2] = b + k + 1; this.ni += 3; }
+        }
+      }
+    }
+    [this.cr, this.cg, this.cb, this.cl] = base;
+    return this;
+  }
+
   /** Vertical walls along a ring or an open path; faces point to the right of the path (outwards for CCW rings). */
   walls(path, h0, h1, { closed = true, smooth = false, flip = false, u0 = 0 } = {}) {
     return this.sweep(path, flip ? [[0, h1], [0, h0]] : [[0, h0], [0, h1]], { closed, smooth, flip, u0 });

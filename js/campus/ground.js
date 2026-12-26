@@ -2,22 +2,26 @@
 // kerbs and markings, streets with planted verges and cycle lanes. Shapes come from data/landscape.js (measured) and
 // OpenStreetMap; the tones follow the measured average colours (see tones.js). The base is grass; only the academic area and the residence courts are paved throughout.
 import * as THREE from 'three';
-import { LAYER, BOTTOM } from '../build/mesher.js';
+import { asphalt } from './asphalt.js';
+import { LAYER, BOTTOM, encodeColor } from '../build/mesher.js';
 import { LANDSCAPE, decodeRing } from '../data/landscape.js';
 import { PARK } from '../data/park-plan.js';
-import { GRANITE, BAYS, MEADOW, YARD } from '../data/site-plan.js';
+import { BAYS, MEADOW, MEADOW_BARE, MEADOW_SHRUBS, YARD, RAMPS } from '../data/site-plan.js';
 import { offsetRing, pointInRing, ringArea, tidyRing, obb, bbox, distToSegment, distToRing, SpatialGrid } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { GROUND } from './tones.js';
 import { spline, fbm, scatter, edgeDistance } from '../build/shape.js';
-import { avenue, avenueDips, isAvenue } from './avenues.js';
+import { avenue, avenueDips, avenueMouths, isAvenue, diamond } from './avenues.js';
+import { boulevard, crossingDips, DESCENT_HOLE } from './boulevard.js';
 import { riverGround } from './water.js';
 import { worksGround, idleGround, SITES, NETS } from './works.js';
 import { grassTexture } from './turf.js';
 import { yards, onYard, onBed, YARD_ZONES } from './yards.js';
 import { RAMP_HOLE, besideRamp, underRamp } from './garage.js';
+import { rampHole } from './ramps.js';
 import { DRIVE } from '../data/yard-plan.js';
 import { BASE as COURTS, STREET } from '../data/court-plan.js';
+import { ROADS, OPEN, PALE_LANE } from '../data/boulevard-plan.js';
 import { GARDEN, channelRing } from './garden.js';
 import { PLAZA_ZONE } from './plaza.js';
 import { SPORT_ZONES } from './sports.js';
@@ -156,7 +160,7 @@ function yard(C, M) {
 }
 
 /** Yellow grid of a fire-access area inside a rectangle given by its corners. */
-export function hatching(M, rect, tint = '#e0bb6c', step = 1.7) {
+export function hatching(M, rect, tint = '#e0bb6c', step = 1.57) {
   const o = obb(rect), hl = o.hl, hw = o.hw, w = 0.07;
   M.use(LAYER.PLAIN, tint).at(o.cx, o.cy, o.ux, o.uy, 0);
   const bar = (s0, t0, s1, t1) => {
@@ -172,25 +176,40 @@ export function hatching(M, rect, tint = '#e0bb6c', step = 1.7) {
   }
 }
 
+const PLANNED = new Set([63, 65, 21, 30, 31, 166, 172, 36, 56, 59, 73, 94, 102, 103, 104, 108, 109, 128, 129, 167, 192, 193, 47, 51, 52, 53, 55, 72, 96, 105, 106, 156]); // their markings are traced: data/boulevard-plan.js, data/east-plan.js
+const UNTRACED = { 70: (x) => x < 48, 100: (x) => x < -158 }; // of these roads only the western end is not in a plan
 function roads(C, M) {
   const lines = LANDSCAPE.lines.map(([i, w, l]) => ({ i, w, line: decodeRing(l), r: C.GEO.roads[i] }));
   C.roadLines = lines;
-  const own = (ring) => { const b = bbox(ring); return { ring, b, c: [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2], far: Math.hypot(b.maxX - b.minX, b.maxY - b.minY) / 2 + 20 }; };
-  const dips = [...C.mouths, ...avenueDips(C), own(STREET.clear)]; // no kerb there
-  const outline = (a, tint, kerb) => {
-    const [o, ...hs] = a;
-    const ring = ccw(decodeRing(o)), holes = hs.map((h) => cw(decodeRing(h)));
-    M.use(LAYER.ASPHALT, tint).cap(ring, holes, H.road);
-    M.use(LAYER.CONCRETE, kerb);
-    const edge = [[0.16, H.base], [0.16, H.kerb], [0, H.kerb], [0, H.road - 0.01]], lowered = (x, y) => dips.some((m) => x > m.b.minX && x < m.b.maxX && y > m.b.minY && y < m.b.maxY && pointInRing(x, y, m.ring));
-    for (const r of [ring, ...holes]) {
-      if (!r.some((p) => dips.some((m) => Math.hypot(p[0] - m.c[0], p[1] - m.c[1]) < (m.far || 60)))) { M.sweep(r, edge, { closed: true }); continue; }
-      for (const q of stretches([...r, r[0]], (p) => lowered(p[0], p[1]), 0.8)) if (!q.k) M.sweep(q.line, edge, { caps: true }); // no kerb where a drive joins
+  C.mouths = [...avenueMouths(C), drive()]; // needed before the kerbs are drawn
+  const dips = [...C.mouths, ...avenueDips(C), ...[STREET.clear, ...OPEN].map((r) => ({ ring: r, b: bbox(r) })), ...crossingDips().map((r) => ({ ring: r, b: bbox(r), low: true }))]; // no kerb there
+  /** Runs of an outline along which the kerb stands (k 0) or lies flush with the road, at a crossing (k 2). Only edges near a dip are looked at closely: the public roads have an outline of many kilometres. */
+  const kerbs = (r) => {
+    const pts = [], runs = [];
+    let run = null;
+    r.forEach((a, i) => {
+      const b = r[(i + 1) % r.length], near = dips.filter((m) => Math.min(a[0], b[0]) < m.b.maxX && Math.max(a[0], b[0]) > m.b.minX && Math.min(a[1], b[1]) < m.b.maxY && Math.max(a[1], b[1]) > m.b.minY), n = near.length ? Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4) || 1 : 1;
+      for (let j = 0; j < n; j++) { const x = a[0] + ((b[0] - a[0]) * j) / n, y = a[1] + ((b[1] - a[1]) * j) / n; const hit = near.filter((m) => pointInRing(x, y, m.ring)); pts.push([x, y, !hit.length ? 0 : hit.every((m) => m.low) ? 2 : 1]); }
+    });
+    const first = pts.findIndex((p) => p[2]);
+    if (first < 0) return null;
+    for (let i = 0; i <= pts.length; i++) {
+      const [x, y, k] = pts[(first + i) % pts.length];
+      if (run?.k !== k) { if (run?.k === 2) run.l.push([x, y]); runs.push(run = { k, l: run && k === 2 ? run.l.slice(-1) : [] }); }
+      run.l.push([x, y]);
     }
-    return ring;
+    return runs.filter((q) => q.k !== 1 && q.l.length > 1);
   };
-  for (const a of LANDSCAPE.roads) outline(a, GROUND.asphalt, '#dcdad5');
-  for (const a of LANDSCAPE.city) outline(a, GROUND.street, '#c6c4bd');
+  const outline = (ring, holes, tint, kerb, traced = true) => {
+    if (traced) M.use(LAYER.ASPHALT, tint).tiles(ring, holes, H.road, 3, asphalt(tint)); else M.use(LAYER.ASPHALT, tint).cap(ring, holes, H.road);
+    M.use(LAYER.CONCRETE, kerb);
+    const edge = [[0.16, H.base], [0.16, H.kerb], [0, H.kerb], [0, H.road - 0.01]], flush = edge.map(([t, h]) => [t, Math.min(h, H.road + 0.006)]);
+    for (const r of [ring, ...holes]) { const runs = kerbs(r); if (runs) for (const q of runs) M.sweep(q.l, q.k ? flush : edge, { caps: true }); else M.sweep(r, edge, { closed: true }); }
+  };
+  for (const [list, tint, kerb] of [[LANDSCAPE.roads, GROUND.asphalt, '#dcdad5'], [LANDSCAPE.city, GROUND.street, '#c6c4bd']]) for (const [o, ...hs] of list) outline(ccw(decodeRing(o)), hs.map((h) => cw(decodeRing(h))), tint, kerb, list === LANDSCAPE.roads);
+  for (const [tint, r, ...hs] of ROADS) { outline(ccw(r), hs.map((h) => cw(h)), tint, '#dcdad5'); C.paved.push({ ring: r, holes: hs }); }
+  C.onCity = bands(LANDSCAPE.city.flat().map(decodeRing));
+  C.onRoad = bands([...ROADS.flatMap(([, ...r]) => r), ...LANDSCAPE.roads.flat().map(decodeRing)]);
 
   // lane markings along the centre lines, interrupted at junctions
   const grid = new SpatialGrid(30);
@@ -206,33 +225,26 @@ function roads(C, M) {
     }
     return null;
   };
-  C.nearRoad = (x, y, pad, except = null) => nearOther(x, y, except, pad);
+  C.nearRoad = (x, y, pad, except = null) => nearOther(x, y, except, pad) || (!except && C.onRoad(x, y));
   const dash = (x, y, ux, uy, l, w, tint) => { M.use(LAYER.PLAIN, tint).at(x, y, ux, uy, 0); M.quad([-l / 2, H.mark, w / 2], [l / 2, H.mark, w / 2], [l / 2, H.mark, -w / 2], [-l / 2, H.mark, -w / 2]); };
-  // white diamond on both lanes, ahead of a crossing
-  const diamond = (x, y, ux, uy) => {
-    M.use(LAYER.PLAIN, '#e2e2dc').at(x, y, ux, uy, 0);
-    const o = [[1.5, 0], [0, 0.75], [-1.5, 0], [0, -0.75]], i = o.map(([s, t]) => [s * 0.76, t * 0.72]);
-    for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; M.quad([o[n][0], H.mark, o[n][1]], [o[k][0], H.mark, o[k][1]], [i[k][0], H.mark, i[k][1]], [i[n][0], H.mark, i[n][1]]); }
-  };
   const zebra = (p, w) => {
     M.use(LAYER.PLAIN, '#e6e6e0').at(p[0], p[1], p[2], p[3], 0);
     for (let t = -w / 2 + 0.5; t < w / 2 - 0.3; t += 0.95) M.quad([-1.7, H.mark, t + 0.45], [1.7, H.mark, t + 0.45], [1.7, H.mark, t], [-1.7, H.mark, t]);
   };
   for (const L of lines) {
     const { w, line, r } = L;
-    if (w < 7.5 || r.hw === 'footway' || isAvenue(L) || L.i === 35 || L.i === 54) continue; // the granite street carries no paint
+    if (w < 7.5 || r.hw === 'footway' || isAvenue(L) || L.i === 35 || L.i === 54 || PLANNED.has(L.i)) continue; // the granite street carries no paint
     const oneway = r.oneway === 'yes', pts = walkLine(line, 1, 0.5);
-    const free = pts.map((p) => !nearOther(p[0], p[1], L, 2.5, true) && Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.y) > 45);
+    const free = pts.map((p) => !nearOther(p[0], p[1], L, 2.5, true) && Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.y) > 45 && (UNTRACED[L.i]?.(p[0]) ?? true));
     // edge lines and centre line
     for (let k = 0; k < pts.length; k++) {
       if (!free[k]) continue;
-      const p = pts[k];
-      if (L.i === 73) for (const s of [-0.14, 0.14]) dash(p[0] + p[3] * s, p[1] - p[2] * s, p[2], p[3], 1.02, 0.11, '#d8b45c'); // double line at gate 2
-      else if (k % 6 < 2 && w >= 8) dash(p[0], p[1], p[2], p[3], 1.02, 0.13, oneway || (w < 10 && !r.inCampus) ? '#e4e4de' : '#d8b45c');
-      for (const s of [-1, 1]) dash(p[0] + p[3] * s * (w / 2 - 0.35), p[1] - p[2] * s * (w / 2 - 0.35), p[2], p[3], 1.02, 0.11, '#dadad4');
+      const p = pts[k], own = (d) => r.inCampus || !C.onRoad(p[0] + p[3] * d, p[1] - p[2] * d); // the traced roads have their own paint
+      if (k % 6 < 2 && w >= 8 && own(0)) dash(p[0], p[1], p[2], p[3], 1.02, 0.13, oneway || (w < 10 && !r.inCampus) ? '#e4e4de' : '#d8b45c');
+      for (const s of [-1, 1]) if (own(s * (w / 2 - 0.35))) dash(p[0] + p[3] * s * (w / 2 - 0.35), p[1] - p[2] * s * (w / 2 - 0.35), p[2], p[3], 1.02, 0.11, '#dadad4');
     }
     // a crossing where a wide road meets another one
-    if (r.inCampus && w >= 8.5 && L.i !== 73) {
+    if (r.inCampus && w >= 8.5) {
       let last = -1e9;
       for (let k = 1; k < pts.length; k++) if (free[k] !== free[k - 1]) {
         const q = pts[Math.min(pts.length - 1, Math.max(0, free[k] ? k + 2 : k - 3))];
@@ -240,7 +252,7 @@ function roads(C, M) {
           last = q[4];
           if (RING.has(r.name) && C.mouths.some((m) => Math.hypot(m.c[0] - q[0], m.c[1] - q[1]) < 42)) continue; // measured there
           zebra(q, w - 0.8);
-          for (const far of [15, 27]) { const m = pts.indexOf(q) + (free[k] ? far : -far), d = pts[m]; if (d && free[m]) for (const s of [-1, 1]) diamond(d[0] + d[3] * s * w / 4, d[1] - d[2] * s * w / 4, d[2], d[3]); }
+          for (const far of [15, 27]) { const m = pts.indexOf(q) + (free[k] ? far : -far), d = pts[m]; if (d && free[m]) for (const s of [-1, 1]) diamond(M, [d[0] + d[3] * s * w / 4, d[1] - d[2] * s * w / 4, d[2], d[3]], H.mark); }
         }
       }
     }
@@ -255,7 +267,7 @@ function concreteRoads(C, M) {
     const line = spline(L.line, { step: 4, straight: 1e9 }), joins = (p) => C.roadLines.some((q) => isAvenue(q) && C.nearRoad(p[0], p[1], 7.5, L) === q);
     while (line.length > 3 && joins(line[0])) line.shift(); // the asphalt of the ring road reaches round the corner
     while (line.length > 3 && joins(line[line.length - 1])) line.pop();
-    M.use(LAYER.CONCRETE, '#b9b8b2'); ribbon(M, line, L.w - 0.06, H.road + 0.008);
+    M.use(LAYER.POUR, '#b9b8b2'); for (const r of PALE_LANE) M.cap(ccw(r), [], H.road + 0.008);
     M.use(LAYER.PLAIN, '#8f8e89');
     for (const p of walkLine(line, 5, 2)) if (!C.nearRoad(p[0], p[1], 0.5, L)) M.at(p[0], p[1], p[2], p[3], 0).quad([-0.02, H.mark - 0.012, L.w / 2], [0.02, H.mark - 0.012, L.w / 2], [0.02, H.mark - 0.012, -L.w / 2], [-0.02, H.mark - 0.012, -L.w / 2]);
     M.use(LAYER.PLAIN, '#d9b04c');
@@ -298,10 +310,10 @@ export function stretches(line, test, step = 1.5) {
 function streets(C, M) {
   let k = 0;
   for (const L of C.roadLines) {
-    if (!(RING.has(L.r.name) || L.i === 53)) continue;
-    const z = 0.0012 * (k++ % 9), e = L.w / 2 + 0.16;
+    if (!RING.has(L.r.name) || (PLANNED.has(L.i) && !isAvenue(L))) continue;
+    const z = 0.0012 * (k++ % 9), e = L.w / 2 + 0.16, line = UNTRACED[L.i] ? L.line.filter(([x]) => UNTRACED[L.i](x)) : L.line;
     if (isAvenue(L)) { avenue(C, M, L, H, z); continue; }
-    for (const s of [-1, 1]) for (const { k: open, line: part } of stretches(L.line, (p) => pointInRing(p[0] + p[3] * s * (e + 6.5), p[1] - p[2] * s * (e + 6.5), CORE))) {
+    for (const s of [-1, 1]) for (const { k: open, line: part } of stretches(line, (p) => pointInRing(p[0] + p[3] * s * (e + 6.5), p[1] - p[2] * s * (e + 6.5), CORE))) {
       const side = (a, b) => shiftLine(part, s * (e + (a + b) / 2));
       if (open) { // towards the academic area: cycle lane at the kerb, wide pavement, drainage slot
         M.use(LAYER.PAVERS, GROUND.walk); ribbon(M, side(0, 6.4), 6.4, H.path - 0.014 + z);
@@ -336,42 +348,17 @@ function streets(C, M) {
 }
 const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
-/** Corner of a pavement: from (a0, b0) towards the kerb and round into it. */
-const rounded = (p, c, q, n = 7) => Array.from({ length: n + 1 }, (_, i) => { const k = i / n, l = 1 - k; return [l * l * p[0] + 2 * l * k * c[0] + k * k * q[0], l * l * p[1] + 2 * l * k * c[1] + k * k * q[1]]; });
-
-/** Outlines of the drives that join the ring road (data/wing-plan.js, FORECOURTS): needed before the kerbs are drawn. */
-function mouths(C) {
-  C.mouths = [];
-  for (const [key, f] of Object.entries(FORECOURTS)) for (const m of f.mouths || []) {
-    const pt = frame(key), [t0, t1] = m.t, [[k0, f0, r0], [k1, f1, r1]] = m.ends, d = Math.sign(k0 - m.in);
-    const A = rounded([k0 - d * r0, t0], [k0, t0], [k0, t0 - f0]), B = rounded([k1 - d * r1, t1], [k1, t1], [k1, t1 + f1]); // the two rounded corners, from the drive to the kerb
-    const ring = [[m.in, t0], ...A, [k0 + d * 3.2, t0 - f0], [k1 + d * 3.2, t1 + f1], ...B.slice().reverse(), [m.in, t1]].map(([s, t]) => pt(s, t)), c = pt(k0, (t0 + t1) / 2);
-    const z = m.zebra, p = z && pt(z[0], z[1]), q = z && pt(z[2], z[3]);
-    C.mouths.push({ ring: ccw(ring), b: bbox(ring), c, sides: [[[m.in, t0], ...A], [[m.in, t1], ...B]].map((l) => l.map(([s, t]) => pt(s, t))), zebra: z && { p, q, w: z[4], dir: [pt(1, 0)[0] - pt(0, 0)[0], pt(1, 0)[1] - pt(0, 0)[1]] } });
-  }
-}
-
 // the mouth of the garage drive: its surface is one of the traced areas, only the kerbs are drawn here
-const drive = () => { const r = ccw(DRIVE.ring); return { ring: r, b: bbox(r), c: centre(r), sides: DRIVE.sides, zebra: null, laid: true }; };
+const drive = () => { const r = ccw(DRIVE.ring); return { ring: r, b: bbox(r), c: centre(r), sides: DRIVE.sides, laid: true }; };
 
-/** Forecourts of the wings: drives with rounded kerbs and crossings, lawns with stepping slabs, bollards. */
+/** Drives that join the ring roads, with rounded kerbs and crossings; forecourts of the wings: lawns with stepping slabs, bollards. */
 function forecourts(C, M) {
-  const bars = (p, q, dir, w, within = null) => { // zebra from p to q, bars of length w along dir, cut off at the outline
-    const n = Math.max(3, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.02));
-    M.use(LAYER.PLAIN, '#e6e6e0');
-    for (let i = 0; i < n; i++) {
-      const k = (i + 0.5) / n, x = p[0] + (q[0] - p[0]) * k, y = p[1] + (q[1] - p[1]) * k;
-      let a = -w / 2, b = w / 2;
-      if (within) { const on = (s) => pointInRing(x + dir[0] * s, y + dir[1] * s, within); while (a < b && !on(a)) a += 0.15; while (b > a && !on(b)) b -= 0.15; if (b - a < 0.6) continue; }
-      M.at(x, y, dir[0], dir[1], 0).quad([a, H.mark, 0.25], [b, H.mark, 0.25], [b, H.mark, -0.25], [a, H.mark, -0.25]);
-    }
-  };
   for (const m of C.mouths) {
-    if (!m.laid) M.use(LAYER.ASPHALT, GROUND.asphalt).cap(m.ring, [], H.road + 0.006);
+    if (!m.laid) M.use(LAYER.ASPHALT, GROUND.asphalt).tiles(ccw(m.ring), [], H.road + 0.006, 3, asphalt(GROUND.asphalt));
     M.use(LAYER.CONCRETE, '#d2d0c9');
     m.sides.forEach((l) => M.sweep(l, [[0.08, H.base], [0.08, H.kerb], [-0.08, H.kerb], [-0.08, H.base]], { caps: true, smooth: true }));
     // the cycle lane of the ring road runs on across the drive, unless there is a crossing
-    if (!m.zebra && !m.laid) for (const { line, w, h, tone } of C.laneLines || []) {
+    if (!m.bars && !m.laid) for (const { line, w, h, tone } of C.laneLines || []) {
       let on = [];
       const paint = () => {
         if (on.length > 1) {
@@ -383,7 +370,8 @@ function forecourts(C, M) {
       for (const p of line) if (p[0] > m.b.minX - 2 && p[0] < m.b.maxX + 2 && p[1] > m.b.minY - 2 && p[1] < m.b.maxY + 2 && pointInRing(p[0], p[1], m.ring)) on.push(p); else paint();
       paint();
     }
-    if (m.zebra) bars(m.zebra.p, m.zebra.q, m.zebra.dir, m.zebra.w, m.ring);
+    M.use(LAYER.PLAIN, '#e6e6e0');
+    for (const [p, q] of m.bars || []) { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) / 2; M.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (q[0] - p[0]) / l / 2, (q[1] - p[1]) / l / 2, 0).quad([-l, H.mark, 0.24], [l, H.mark, 0.24], [l, H.mark, -0.24], [-l, H.mark, -0.24]); }
     C.strip([m.ring[0], m.c], 8);
   }
   for (const [key, f] of Object.entries(FORECOURTS)) {
@@ -395,20 +383,6 @@ function forecourts(C, M) {
     }
     for (const [s0, s1, t0, t1] of f.slats || []) { const c = pt(0, 0), F = M.use(LAYER.CONCRETE, '#cfcdc7').at(c[0], c[1], u[0], u[1], 0); for (let t = t0 + 0.1; t < t1 - 0.2; t += 0.5) F.box(s0, s1, H.lawn - 0.02, H.kerb + 0.01, t, t + 0.3, BOTTOM); }
     for (const [s, t0, t1, d] of f.bollards || []) for (let t = t0; t <= t1 + 0.01; t += d) { const [x, y] = pt(s, t); M.use(LAYER.PLAIN, '#3d4347').cyl(x, y, 0, 0.72, 0.1, 0.1, 9).use(LAYER.PLAIN, '#c8cdcf').cyl(x, y, 0.56, 0.63, 0.104, 0.104, 9, { top: false }); }
-  }
-}
-
-/** Granite streets: setts on the carriageway, cycle lanes flush with it, rows of parking bays. */
-function granite(C, M) {
-  for (const L of C.roadLines) if (L.i === 35 || L.i === 68) for (const q of stretches(spline(L.line, { step: 4, straight: 1e9 }), (p) => L.i === 35 && p[0] > 30)) if (!q.k) { M.use(LAYER.ROWS, '#dbd7d2'); ribbon(M, q.line, L.w + 0.1, H.road + 0.01); } // the part between the residences: street.js
-  for (const { ref, strips } of GRANITE) {
-    const line = spline(ref, { step: 3, straight: 1e9 });
-    for (const [a, b, kind] of strips) {
-      const l = shiftLine(line, (a + b) / 2), w = b - a;
-      if (kind === 'walk') { M.use(LAYER.PAVERS, '#cbc2b3'); ribbon(M, l, w, H.path + 0.004); C.strip(l, w); }
-      if (kind === 'lane') { M.use(LAYER.RUBBER, LANE_TONE); ribbon(M, l, w, H.path + 0.01); C.strip(l, w); }
-      if (kind === 'bays') { M.use(LAYER.SETTS, '#b5b6b2'); ribbon(M, l, w, H.path + 0.008); C.strip(l, w); bays(M, shiftLine(line, a), w, 2.6, '#dcdcd6'); }
-    }
   }
 }
 
@@ -428,6 +402,30 @@ const HATCH = [ // fire-access areas beside the wings and residences that the co
 ];
 
 const FINE = [[-640, -1040], [1010, -1040], [1010, 740], [-640, 740]]; // grass net with the river beds cut out of it
+
+// round the open ramps of the staff houses the land is drawn with a finer net
+const PITS = RAMPS.map((r) => { const hole = rampHole(r), b = bbox(hole); return { hole, patch: [[b.minX - 14, b.minY - 14], [b.maxX + 14, b.minY - 14], [b.maxX + 14, b.maxY + 14], [b.minX - 14, b.maxY + 14]] }; });
+
+/** The meadow is not mown: no kerb, long grass, shrubs, and places where spoil was heaped or the grass has died. */
+function meadow(C, M) {
+  const r = spline(ccw(MEADOW), { closed: true, step: 3, straight: 12 }), pal = GROUND.meadow.map(encodeColor), mix = (a, b, w) => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * w);
+  const bare = MEADOW_BARE.map(([kind, tint, reach, ring]) => ({ earth: kind === 'earth', reach, ring, b: bbox(ring), d: edgeDistance([ring], 5), c: encodeColor(tint), dark: encodeColor(new THREE.Color(tint).multiplyScalar(0.6)) }));
+  const patch = (x, y) => { // the last patch that covers the place
+    const torn = 2.4 * (fbm(x / 2.6, y / 2.6, 3) - 0.5) + 1.6 * (fbm(x / 0.9 + 7, y / 0.9, 2) - 0.5); let hit = null;
+    for (const q of bare) if (x > q.b.minX - 3 && x < q.b.maxX + 3 && y > q.b.minY - 3 && y < q.b.maxY + 3 && (pointInRing(x, y, q.ring) ? Math.min(q.earth ? 0.8 : 0.3, q.d(x, y) / 2.2) : q.d(x, y) / -2.2) + torn + q.reach > 0) hit = q;
+    return hit;
+  };
+  M.use(LAYER.MEADOW, GROUND.meadow[1]).terrain(r, 0.95, (x, y) => 0.07 + 0.1 * fbm(x / 7, y / 7, 2), { paint: (x, y) => {
+    const q = patch(x, y);
+    if (q) return [...mix(q.c, q.dark, Math.max(0, Math.min(1, 2.2 * fbm(x / 1.9 + 4, y / 1.9, 2) - 0.8))), q.earth ? LAYER.SOIL : LAYER.GRASS];
+    const f = Math.max(0, Math.min(0.999, 1.3 * fbm(x / 26 + 8, y / 26, 3) - 0.2)) * (pal.length - 1), i = Math.floor(f);
+    return [...mix(pal[i], pal[i + 1], f - i), LAYER.MEADOW];
+  } }).sweep(r, [[0.3, H.plaza], [0, 0.06]], { closed: true, smooth: true });
+  C.addGrass(r, bare.filter((q) => q.earth && q.reach > -0.3).map((q) => q.ring));
+  const weed = ['#6f8a42', '#58753a', '#7d8a4c'].map((c) => new THREE.Color(c)), leaf = [new THREE.Color('#5f8a3c'), new THREE.Color('#46602f')];
+  for (const q of bare) if (q.earth) for (const [x, y] of scatter(q.ring, 2.4, () => M.rand(), { gap: 0.7 })) if (fbm(x / 4 + 9, y / 4, 2) > 0.45) C.tufts.push([x, y, 0.06, 0.16 + 0.26 * M.rand(), M.rand() < 0.5 ? 3 : 0, false, 0.16 + 0.24 * M.rand(), weed[Math.floor(M.rand() * 3)]]);
+  for (const [x, y, q, dark] of MEADOW_SHRUBS) for (let i = 0, n = Math.round(q * q * 2) + 2; i < n; i++) { const d = q * 0.85 * Math.sqrt((i + 0.4) / n), a = i * 2.4 + x; C.tufts.push([x + d * Math.cos(a), y + d * Math.sin(a), 0.05, 0.5 + 0.3 * M.rand(), i % 3 ? 2 : 0, false, 0.45 + 0.4 * M.rand(), leaf[dark ? 1 : 0]]); }
+}
 
 // how green the grass is, 0 dry … 1 lush: the two unmown meadows are dry, the river banks lush (centre, radius, amount)
 const SPOTS = [[232, -150, 70, -0.1], [170, -120, 50, -0.06], [-180, -72, 48, -0.3], [-150, -100, 40, -0.2], [330, 350, 60, 0.12], [570, -20, 45, 0.16], [440, -250, 40, 0.14], [-120, -260, 60, 0.08], [250, 300, 50, 0.1]];
@@ -452,10 +450,11 @@ export function buildGround(C) {
   const far = 9000;
   M.use(LAYER.MEADOW, GROUND.grassFar).cap([[-far, -far], [far, -far], [far, far], [-far, far]], [cw(FINE)], H.land); // seen only at a distance
   M.sweep(FINE, [[2, H.land], [0, H.base]], { closed: true });
-  M.use(LAYER.MEADOW, GROUND.grass[2]).terrain(FINE, 10, (x, y) => (underRamp(x, y) ? -6.5 : H.base), { holes: [...R.list.map((r) => r.hole), offsetRing(besideRamp(CORE), -7), offsetRing(COURTS, -7)], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
+  M.use(LAYER.MEADOW, GROUND.grass[2]).terrain(FINE, 10, (x, y) => (underRamp(x, y) ? -6.5 : H.base), { holes: [...R.list.map((r) => r.hole), offsetRing(besideRamp(CORE), -7), offsetRing(COURTS, -7), ...PITS.map((q) => offsetRing(q.patch, -7))], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
+  for (const { hole, patch } of PITS) M.terrain(patch, 0.8, () => H.base + 0.003, { holes: [cw(hole)], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
   const kinds = {
     farmland: [LAYER.GRASS, '#707d48'], park: [LAYER.GRASS, '#647840'], meadow: [LAYER.GRASS, '#737f4a'], forest: [LAYER.SHRUB, '#4d6135'], residential: [LAYER.PAVERS, '#a3a294'],
-    construction: [LAYER.RUBBLE, GROUND.rubble[2]], school: [LAYER.PAVERS, '#aeb0a2'], commercial: [LAYER.PAVERS, '#b0ac9f'], retail: [LAYER.PAVERS, '#b0ac9f'], industrial: [LAYER.CONCRETE, '#a3a29b'], kindergarten: [LAYER.PAVERS, '#b0ac94'],
+    construction: [LAYER.RUBBLE, GROUND.rubble[2]], school: [LAYER.PAVERS, '#aeb0a2'], commercial: [LAYER.PAVERS, '#b0ac9f'], retail: [LAYER.PAVERS, '#b0ac9f'], industrial: [LAYER.POUR, '#a3a29b'], kindergarten: [LAYER.PAVERS, '#b0ac94'],
   };
   for (const a of C.GEO.areas) {
     const k = kinds[a.kind];
@@ -469,25 +468,20 @@ export function buildGround(C) {
   }
   const channel = cw(channelRing());
   M.use(LAYER.SLABS, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE)], H.plaza, { ang: -0.3 });
-  M.use(LAYER.PAVERS, GROUND.paving).cap(COURTS, [], H.plaza, { ang: -0.52 });
+  M.use(LAYER.PAVERS, GROUND.paving).cap(COURTS, [cw(DESCENT_HOLE)], H.plaza, { ang: -0.52 });
   lawns(C, M);
   yard(C, M);
-  { // the meadow is not mown: no kerb, long grass
-    const r = spline(ccw(MEADOW), { closed: true, step: 3, straight: 12 });
-    M.use(LAYER.MEADOW, GROUND.meadow[1]).terrain(r, 4, (x, y) => 0.07 + 0.1 * fbm(x / 7, y / 7, 2), { tones: GROUND.meadow, tint: (x, y) => 1.3 * fbm(x / 26 + 8, y / 26, 3) - 0.2 }).sweep(r, [[0.3, H.plaza], [0, 0.06]], { closed: true, smooth: true });
-    C.addGrass(r);
-  }
+  meadow(C, M);
   worksGround(C, M);
   paving(C, M);
-  mouths(C); C.mouths.push(drive());
   roads(C, M);
   streets(C, M);
   forecourts(C, M);
-  granite(C, M);
   concreteRoads(C, M);
   yards(C, M);
+  boulevard(C, M, H);
   publicMarkings(C, M);
-  C.bays = GRANITE.flatMap(({ ref, strips }) => strips.filter((q) => q[2] === 'bays').map(([a, b]) => ({ line: shiftLine(ref, (a + b) / 2), w: b - a }))); // where cars may stand
+  C.bays = []; // where cars may stand
   for (const b of BAYS) { bays(M, spline(b.line, { step: 3, straight: 99 }), b.d, b.w, '#e8e8e2', b.both); C.bays.push({ line: shiftLine(b.line, b.d / 2), w: b.d }); }
   { const own = YARD_ZONES.map(zone); for (const r of [...LANDSCAPE.hatching.map(([q]) => decodeRing(q)), ...HATCH]) if (!covered(r, own, 0.4)) hatching(M, r); }
   C.flush(P);
