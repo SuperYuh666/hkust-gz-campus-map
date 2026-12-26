@@ -19,6 +19,7 @@ import { Blades } from './render/blades.js';
 import { Pipeline, DirectPipeline } from './render/pipeline.js';
 import { SkyLighting } from './render/sky.js';
 import { SkyVisibility } from './render/skyvis.js';
+import { Relief } from './render/relief.js';
 import { CampusSun } from './render/sun.js';
 
 const DEFAULT_VIEW = { target: new THREE.Vector3(175, 0, 105), position: new THREE.Vector3(-305, 760, 935) };
@@ -27,10 +28,11 @@ const featureByKey = new Map(FEATURES.map((f) => [f.key, f]));
 const media = (q) => window.matchMedia?.(q).matches ?? false;
 const REDUCED_MOTION = media('(prefers-reduced-motion: reduce)');
 const COARSE = media('(pointer: coarse)');
-// What the graphics hardware is asked for. `budget`: pixels drawn per frame at most; `samples`: frames averaged once the view is still.
+// What the graphics hardware is asked for. `budget`: pixels drawn per frame at most; `samples`: frames averaged once the view is still;
+// `relief`: size of the map that glass and water look into for what they mirror (0: they mirror the sky only).
 const QUALITY = {
-  high: { detail: 1, surface: 512, shadow: 2048, msaa: 4, ao: 'high', budget: 3.8e6, samples: 32, near: 210, mid: 640, blades: true },
-  low: { detail: 0, surface: 256, shadow: 1024, msaa: 4, ao: 'low', budget: 1.5e6, samples: 14, near: 90, mid: 330 },
+  high: { detail: 1, surface: 512, shadow: 2048, msaa: 4, ao: 'high', budget: 3.8e6, samples: 32, near: 210, mid: 640, blades: true, relief: 1536 },
+  low: { detail: 0, surface: 256, shadow: 1024, msaa: 4, ao: 'low', budget: 1.5e6, samples: 14, near: 90, mid: 330, relief: 0 },
 };
 const SKY_RECT = { minX: -420, minZ: -480, maxX: 680, maxZ: 660 }; // world metres covered by the sky-visibility volume: the campus
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -106,6 +108,8 @@ class CampusApp {
     this.skyVis = new SkyVisibility(this.renderer, SKY_RECT, this.quality.detail ? { cell: 2, dirs: 96 } : { cell: 2.6, dirs: 64, depthSize: 1024 });
     this.bakeSky(true);
     bakeLamps(this.renderer, this.builder.lampSpots);
+    if (this.quality.relief && this.pipe instanceof Pipeline) this.relief = new Relief(this.renderer, SKY_RECT, { size: this.quality.relief });
+    this.reliefDirty = true; this.lastRelief = -1e9;
     if (this.quality.blades) this.blades = new Blades(this.renderer, this.scene);
     this.buildMs = Math.round(this.builder.computeMs + performance.now() - t0); // pure generation time, without progress frames
 
@@ -126,7 +130,7 @@ class CampusApp {
     this.lighting.onChange((L) => {
       this.builder.setNight(L.windows, L.lamps);
       this.pipe.exposure = L.exposure;
-      this.shadowDirty = true; // sun moved: refit and re-render the shadow map
+      this.shadowDirty = this.reliefDirty = true; // sun moved: refit and re-render the shadow map
       this.invalidate(150);
       this.ui?.syncLight?.();
     });
@@ -600,7 +604,7 @@ class CampusApp {
   setTreesVisible(on) {
     this.builder.groups.trees.visible = on;
     this.bakeSky(on);
-    this.shadowDirty = true;
+    this.shadowDirty = this.reliefDirty = true;
     this.invalidate(60);
   }
 
@@ -608,7 +612,7 @@ class CampusApp {
     this.shadowsOff = !on;
     this.lighting.shadows = on ? 1 : 0;
     this.sun.shadow.intensity = on ? 1 : 0; // keeps the compiled programs
-    this.shadowDirty = true;
+    this.shadowDirty = this.reliefDirty = true;
     this.invalidate(60);
   }
 
@@ -623,7 +627,8 @@ class CampusApp {
       this.sizeW = w; this.sizeH = h;
     }
     this.drawScale = scale;
-    this.pipe.setSize(w * full * scale, h * full * scale);
+    // small pixels need fewer samples each; a still view is averaged over many frames anyway
+    this.pipe.setSize(w * full * scale, h * full * scale, full >= 1.5 ? Math.min(2, this.quality.msaa) : this.quality.msaa);
   }
 
   onResize() {
@@ -657,6 +662,19 @@ class CampusApp {
       else if (this.walk.enabled && this.blades?.share > 0.45) this.blades.share = 0.45;
       else if (this.scale > g.floor) { g.from = med; g.before = this.scale; this.scale = Math.max(g.floor, this.scale - 0.25); g.retry = now + g.wait; }
     } else if (this.scale < 1 && (med < 0.0125 || now > g.retry)) { g.from = med; g.before = this.scale; this.scale = Math.min(1, this.scale + 0.25); }
+  }
+
+  /** After the light has changed: new pictures of the campus from above for the reflections, a few times a second at most. */
+  bakeRelief(now) {
+    if (!this.relief || !this.reliefDirty || now - this.lastRelief < 300) return;
+    this.reliefDirty = false; this.lastRelief = now;
+    const { groups } = this.builder;
+    this.relief.bake(this.scene, {
+      hide: [this.lighting.skyGroup, this.blades?.group, this.selHalo.mesh, this.hoverHalo.mesh],
+      others: Object.keys(groups).filter((k) => k !== 'buildings').map((k) => groups[k]),
+      trees: (cam) => this.builder.updateTrees(cam, { force: true }),
+    });
+    this.shadowDirty = true; // the shadow maps were fitted to the whole campus
   }
 
   /** Everything that follows the camera: depth range, sky dome, tree detail, shadow cascades. */
@@ -726,8 +744,9 @@ class CampusApp {
       if (this.drawScale !== this.scale) this.resize(this.scale);
     }
 
-    const dist = this.prepareView();
     this.lighting.update(now);
+    this.bakeRelief(now);
+    const dist = this.prepareView();
     this.builder.animate(now / 1000);
     const w = this.host.clientWidth, hgt = this.host.clientHeight;
     this.labels.update(now, w, hgt);
@@ -747,6 +766,7 @@ class CampusApp {
    */
   refine(now) {
     if (this.pipe.converged || now - this.lastActive < 60) return;
+    if (this.relief && this.reliefDirty) { if (now - this.lastRelief >= 300) this.invalidate(); return; }
     if (this.drawScale !== 1) { this.resize(1); this.prepareView(); }
     if (this.lighting.update(now)) this.pipe.restart();
     const n = this.pipe.maxSamples, disc = this.sun.shadow.disc;

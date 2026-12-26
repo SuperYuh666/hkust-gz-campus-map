@@ -14,7 +14,7 @@ import { CASCADES } from './sun.js';
 
 export const SHARED = {
   uSplit: { value: 1 }, // 1: ambient light goes to target 1; 0: single-target rendering (reflections, thumbnails)
-  uSkyVis: { value: null }, // sky-visibility atlas
+  uSkyVis: { value: null }, // sky-visibility volume, a 3D texture
   uSkyVisRect: { value: new THREE.Vector4(0, 0, 1, 1) }, // minX, minZ, 1/sizeX, 1/sizeZ (world metres)
   uSkyVisOn: { value: 0 },
   uLampMap: { value: null }, // light received on the ground from the street lamps
@@ -29,16 +29,23 @@ export const SHARED = {
   uTurf: { value: null }, // measured tone of the grass, alpha = measured (campus/turf.js)
   uBlades: { value: new THREE.Vector4(0, 0, 0, 0) }, // eye position and reach of the blades of grass, 0 = none (blades.js)
   uTurfRect: { value: new THREE.Vector4(0, 0, 0, 0) }, // minX, minY, 1/sizeX, 1/sizeY (map metres)
+  uReliefTop: { value: null }, // the campus from above, lit; alpha: height (relief.js)
+  uReliefSide: { value: null }, // its walls, lit; alpha: share
+  uReliefRect: { value: new THREE.Vector4(0, 0, 0, 0) }, // minX, maxZ, 1/sizeX, -1/sizeZ (world metres)
+  uReliefOn: { value: 0 },
+  uFold: { value: new THREE.Vector2(0, 0) }, // while the walls are drawn from above: how far they are folded out, height of the camera
 };
 
-// Heights (metres) of the horizontal layers of the sky-visibility volume; the atlas is 4 × 2 tiles.
-export const VIS_LAYERS = [0.6, 4, 9, 15, 22, 30, 40, 54];
+// Heights (metres) of the horizontal layers of the sky-visibility volume: denser near the ground, on a parabola, so that
+// the shader finds the place between two layers without a search and the graphics hardware blends them.
+const VIS_Q = [0.6, 2.9, 0.66];
+export const VIS_LAYERS = Array.from({ length: 8 }, (_, i) => VIS_Q[0] + VIS_Q[1] * i + VIS_Q[2] * i * i);
 
 export const COMMON_GLSL = /* glsl */`
 // a highlighted building glows mostly along its outlines, so that its materials stay readable
 #define HIGHLIGHT_RIM (0.28 + 0.9 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0))
 uniform float uSplit;
-uniform sampler2D uSkyVis;
+uniform mediump sampler3D uSkyVis;
 uniform vec4 uSkyVisRect;
 uniform float uSkyVisOn;
 uniform sampler2D uLampMap;
@@ -51,14 +58,6 @@ uniform float uBounce;
 vec3 campusWorldPos(vec3 viewPos) { return cameraPosition + viewPos * mat3(viewMatrix); }
 vec3 campusWorldDir(vec3 viewDir) { return viewDir * mat3(viewMatrix); }
 
-const float VIS_H[8] = float[8](${VIS_LAYERS.map((h) => h.toFixed(1)).join(', ')});
-
-vec4 visTile(vec2 uv, int i) {
-  vec2 t = vec2(float(i & 3), float(i >> 2));
-  uv = clamp(uv, vec2(0.004), vec2(0.996));
-  return texture2D(uSkyVis, (uv + t) * vec2(0.25, 0.5));
-}
-
 // xyz: mean direction of the visible sky (length = share), w: visible share of the sky
 vec4 skyVisibility(vec3 p) {
   vec2 uv = (p.xz - uSkyVisRect.xy) * uSkyVisRect.zw;
@@ -66,13 +65,46 @@ vec4 skyVisibility(vec3 p) {
   float inside = e.x * e.y * uSkyVisOn;
   vec4 open = vec4(0.0, 0.5, 0.0, 1.0);
   if (inside <= 0.0) return open;
-  int i = 0;
-  for (int k = 1; k < 7; k++) if (p.y > VIS_H[k]) i = k;
-  float f = clamp((p.y - VIS_H[i]) / (VIS_H[i + 1] - VIS_H[i]), 0.0, 1.0);
-  vec4 v = mix(visTile(uv, i), visTile(uv, i + 1), f);
+  float i = (sqrt(max(p.y - ${VIS_Q[0].toFixed(2)}, 0.0) * ${(4 * VIS_Q[2]).toFixed(3)} + ${(VIS_Q[1] ** 2).toFixed(4)}) - ${VIS_Q[1].toFixed(3)}) * ${(0.5 / VIS_Q[2]).toFixed(5)}; // number of the layer, with fraction
+  vec4 v = textureLod(uSkyVis, vec3(uv, (i + 0.5) * 0.125), 0.0);
   v.xyz = v.xyz * 2.0 - 1.0;
   v = mix(v, open, smoothstep(50.0, 60.0, p.y));
   return mix(open, v, inside);
+}
+`;
+
+// What a mirrored ray meets on the campus. P: start, R: direction (world), eye: distance from the camera.
+// rgb: light coming from there; alpha 1: hit, 0: the ray reaches the sky.
+const RELIEF_GLSL = /* glsl */`
+uniform sampler2D uReliefTop;
+uniform sampler2D uReliefSide;
+uniform vec4 uReliefRect;
+uniform float uReliefOn;
+float reliefY(vec3 p, float lod) { return textureLod(uReliefTop, (p.xz - uReliefRect.xy) * uReliefRect.zw, lod).a; }
+vec4 reliefTrace(vec3 P, vec3 R, float eye, vec3 dark) {
+  vec3 D = R / max(length(R.xz), 0.02); // per metre of map
+  float t = 1.0, dt = 1.0, last = 0.0;
+  bool open = false, hit = false;
+  for (int i = 0; i < 22; i++) {
+    vec3 q = P + D * t;
+    if (q.y > 64.0) break;
+    vec2 uv = (q.xz - uReliefRect.xy) * uReliefRect.zw;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
+    if (q.y < reliefY(q, log2(max(dt * 0.6, 1.0)))) { if (open) { hit = true; break; } if (t > 9.0 && D.y > 0.0) return vec4(dark, 1.0); } // the second: under a wide roof
+    else open = true; // out from under what the glass stands beneath
+    last = t; t += dt; dt *= 1.2;
+  }
+  if (!hit) return vec4(0.0);
+  for (int k = 0; k < 4; k++) { float m = 0.5 * (last + t); vec3 q = P + D * m; if (q.y < reliefY(q, 0.0)) t = m; else last = m; }
+  vec3 q = P + D * t;
+  vec2 uv = (q.xz - uReliefRect.xy) * uReliefRect.zw;
+  float lod = log2(max((eye + t) * 0.0016, 1.0));
+  vec4 top = textureLod(uReliefTop, uv, lod);
+  if (top.a - q.y > 1.2) { // well below the surface: a wall, or the side of a crown
+    vec4 s = textureLod(uReliefSide, uv, lod);
+    return vec4(mix(top.rgb * 0.5, s.rgb / max(s.a, 0.001), smoothstep(0.02, 0.2, s.a)), 1.0);
+  }
+  return vec4(top.rgb, 1.0);
 }
 `;
 
@@ -102,10 +134,18 @@ const LIGHT_END = /* glsl */`
   // reflections: the sky is only visible inside a cone around the mean open direction
   #if defined( RE_IndirectSpecular )
     vec3 cR = campusWorldDir(reflect(-geometryViewDir, geometryNormal));
+    #ifdef CAMPUS_RELIEF
+    if (uReliefOn > 0.5) {
+      vec4 cM = reliefTrace(cwP, cR, length(geometryPosition), irradiance * 0.11);
+      radiance = mix(radiance, cM.rgb, cM.a);
+    } else
+    #endif
+    {
     float cCos = 1.0 - cVis.w;
     float cSpec = smoothstep(cCos - 0.3, cCos + 0.22, dot(normalize(cVis.xyz + vec3(0.0, 1e-4, 0.0)), cR) + 0.12 * material.roughness);
     cSpec = mix(cSpec, 1.0, smoothstep(0.93, 1.0, cVis.w));
     radiance = mix(irradiance * 0.11, radiance, cSpec);
+    }
   #endif
   #ifdef USE_LAMPS
   if (uLamps > 0.0) {
@@ -144,22 +184,70 @@ gAmbient = vec4( campusAmb, diffuseColor.a );
   C.fog_fragment = C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
     'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );\n\tgAmbient.rgb *= 1.0 - fogFactor;');
   C.lights_fragment_end = LIGHT_END + C.lights_fragment_end;
+  // walls folded outwards for the picture from above (relief.js); level faces are left out
+  C.project_vertex += /* glsl */`
+#ifdef CAMPUS_LIT
+  if (uFold.x > 0.0) {
+    vec3 fN = normalize(transformedNormal);
+    gl_Position = projectionMatrix * vec4(mvPosition.xy + fN.xy * (0.4 + uFold.x * max(mvPosition.z + uFold.y, 0.0)), mvPosition.z, 1.0);
+    if (abs(fN.z) > 0.5) gl_Position.z = 2.0; // cut off by the far plane
+  }
+#endif
+`;
+  thinVaryings(C);
 }
 
-const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uBounce'];
+/**
+ * Millions of small triangles: what each corner hands on to the pixels costs as much as the pixels themselves. The shadow and fog
+ * code of three.js passes position, normal and depth on again although the lighting has them already; here they are derived from those.
+ * Faces turned away from the sun do not look into the shadow map (leaves do: they let light through).
+ */
+function thinVaryings(C) {
+  const swap = (chunk, a, b) => { if (!C[chunk].includes(a)) throw new Error(`three.js ${THREE.REVISION}: ${chunk} has changed`); C[chunk] = C[chunk].replace(a, b); };
+  const other = (t) => `#ifndef CAMPUS_LIT\n${t}\n#endif`;
+  for (const chunk of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) {
+    swap(chunk, 'varying vec4 vSunShadowWorldPosition;', other('varying vec4 vSunShadowWorldPosition;'));
+    swap(chunk, 'varying vec3 vSunShadowWorldNormal;', other('varying vec3 vSunShadowWorldNormal;'));
+  }
+  swap('shadowmap_vertex', 'vSunShadowWorldPosition = vec4( worldPosition.xyz, - mvPosition.z );', other('vSunShadowWorldPosition = vec4( worldPosition.xyz, - mvPosition.z );'));
+  swap('shadowmap_vertex', 'vSunShadowWorldNormal = shadowWorldNormal;', other('vSunShadowWorldNormal = shadowWorldNormal;'));
+  swap('shadowmap_pars_fragment', 'vec4 shadowWorldPosition = vec4( vSunShadowWorldPosition.xyz', /* glsl */`
+#ifdef CAMPUS_LIT
+  vec4 vSunShadowWorldPosition = vec4( campusWorldPos( - vViewPosition ), vViewPosition.z );
+  #ifdef FLAT_SHADED
+    vec3 vSunShadowWorldNormal = campusWorldDir( normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ) );
+  #else
+    vec3 vSunShadowWorldNormal = campusWorldDir( normalize( vNormal ) );
+  #endif
+  #if ! defined( DOUBLE_SIDED ) && ! defined( CAMPUS_THIN )
+    if ( dot( vSunShadowWorldNormal, uSunDirW ) < 0.0 ) return 1.0 - sunLightShadow.shadowIntensity;
+  #endif
+#endif
+vec4 shadowWorldPosition = vec4( vSunShadowWorldPosition.xyz`);
+  for (const chunk of ['fog_pars_vertex', 'fog_pars_fragment']) swap(chunk, 'varying float vFogDepth;', other('varying float vFogDepth;'));
+  swap('fog_vertex', 'vFogDepth = - mvPosition.z;', other('vFogDepth = - mvPosition.z;'));
+  C.fog_fragment = `#if defined( USE_FOG ) && defined( CAMPUS_LIT )\nfloat vFogDepth = vViewPosition.z;\n#endif\n${C.fog_fragment}`;
+}
+
+const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uBounce', 'uFold'];
+const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn'];
 
 /**
  * Prepare a MeshStandardMaterial for the campus lighting. `patch(shader)` may edit the shader further;
  * `key` must identify the patch, because programs are cached by it.
  */
-export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps = true, interior = 0, mirror = false } = {}) {
+export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps = true, interior = 0, mirror = false, thin = false, relief = false } = {}) {
   mat.defines = { ...(mat.defines || {}), CAMPUS_LIT: 1, CAMPUS_VIS_OFFSET: visOffset.toFixed(2) };
   if (lamps) mat.defines.USE_LAMPS = 1;
   if (mirror) mat.defines.CAMPUS_MIRROR = 1;
+  if (relief) mat.defines.CAMPUS_RELIEF = 1; // mirrors the campus, not only the sky
+  if (thin) mat.defines.CAMPUS_THIN = 1; // leaves and grass: lit through from behind
   if (interior) mat.defines.CAMPUS_INTERIOR = interior.toFixed(2); // strength of the room's own light
   mat.onBeforeCompile = (shader) => {
     for (const k of SHARED_KEYS) shader.uniforms[k] = SHARED[k];
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON_GLSL}`);
+    if (relief) for (const k of RELIEF_KEYS) shader.uniforms[k] = SHARED[k];
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uFold;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON_GLSL}${relief ? RELIEF_GLSL : ''}`);
     patch?.(shader);
   };
   mat.customProgramCacheKey = () => `campus|${key}`;

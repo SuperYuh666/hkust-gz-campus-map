@@ -84,30 +84,30 @@ function leafy(seed, puffs, { trunk = 2.2, rt = 0.13, cells = [LEAF.BROAD], n = 
   }
   const span = Math.max(0.5, top - low);
   for (const [x, y, z, r, f = 1] of puffs) {
-    const c = V(x, y, z), cards = lod > 1 ? 1 : lod ? far : Math.round(n * density);
+    const c = V(x, y, z), cards = lod > 1 ? 1 : lod ? far : Math.round(n * density * 1.6);
     for (let k = 0; k < cards; k++) {
       const d = lod > 1 ? c.clone().sub(H).setY((y - low) * 0.8).normalize() : T.dir(lod ? -0.25 : -0.55), rr = lod > 1 ? 0.12 : lod ? 0.42 : T.r(0.5, 0.96), q = c.clone().add(V(d.x * r * rr, d.y * r * rr * f, d.z * r * rr));
       const face = lod ? d.clone().add(V(0, 0.35, 0)) : d.clone().add(T.dir().multiplyScalar(0.75));
       // light reaches the outside and the top of the crown; the inside and the underside of every puff stay dark
       const out = Math.min(1, Math.hypot(q.x - H.x, (q.y - H.y) * 0.9, q.z - H.z) / hr), ao = Math.min(1, 0.16 + 0.62 * out ** 1.5 + 0.2 * (0.5 + 0.5 * d.y) + 0.22 * ((q.y - low) / span - 0.4));
-      T.card(q, face, r * size * (lod > 1 ? 2.5 : lod ? 1.95 : T.r(0.9, 1.3)), cells[k % cells.length], { heart: c.clone().lerp(H, 0.4), ao: lod ? ao * 0.92 : ao, bend: 0.22 });
+      T.card(q, face, r * size * (lod > 1 ? 2.5 : lod ? 1.95 : T.r(0.85, 1.2)), cells[k % cells.length], { heart: c.clone().lerp(H, 0.4), ao: lod ? ao * 0.92 : ao, bend: 0.22 });
     }
   }
   return T.geometry();
 }
 
 /** Tree with branches in flat storeys (Terminalia). */
-function tiered(seed, { h = 7.6, r = 3, tiers = 6, trunk = 1.9, rt = 0.09, n = 15, cell = LEAF.SMALL } = {}, lod = 0) {
+function tiered(seed, { h = 7.6, r = 3, tiers = 6, trunk = 1.9, rt = 0.09, n = 38, cell = LEAF.SMALL } = {}, lod = 0) {
   const T = new Leafer(seed);
   if (lod > 1) T.tube([V(0, -0.2, 0), V(0, h * 0.8, 0)], [rt * 1.3, rt * 0.5], 3);
   else T.tube([V(0, -0.2, 0), V(0.03, h * 0.35, 0.02), V(-0.02, h * 0.7, 0), V(0, h, 0)], [rt * 1.3, rt, rt * 0.6, rt * 0.16], lod ? 4 : 6);
   for (let i = 0; i < tiers; i++) {
-    const f = i / (tiers - 1), y = trunk + (h - trunk) * (f * 0.96) ** 0.92, R = r * (1 - 0.78 * f ** 1.15) * (i === 0 ? 0.86 : 1), m = lod > 1 ? 2 : lod ? 4 : Math.max(5, Math.round(n * (1 - 0.6 * f))), a0 = T.r(0, 6.28);
+    const f = i / (tiers - 1), y = trunk + (h - trunk) * (f * 0.96) ** 0.92, R = r * (1 - 0.78 * f ** 1.15) * (i === 0 ? 0.86 : 1), m = lod > 1 ? 2 : lod ? 5 : Math.max(9, Math.round(n * (1 - 0.6 * f))), a0 = T.r(0, 6.28);
     for (let k = 0; k < m; k++) {
-      const a = a0 + (k / m) * 6.283 + T.r(-0.2, 0.2), rr = R * (lod ? 0.52 : k % 3 === 0 ? 0.42 : T.r(0.66, 0.86)), q = V(Math.cos(a) * rr, y + 0.1 * R * (rr / R) + T.r(-0.12, 0.12), Math.sin(a) * rr);
+      const a = lod ? a0 + (k / m) * 6.283 + T.r(-0.2, 0.2) : a0 + k * 2.39996 + T.r(-0.2, 0.2), rr = R * (lod ? 0.52 : 0.12 + 0.76 * Math.sqrt((k + 0.5) / m) + T.r(-0.06, 0.06)), q = V(Math.cos(a) * rr, y + 0.13 * rr + T.r(-0.16, 0.16), Math.sin(a) * rr);
       const face = V(Math.cos(a) * 0.3 + T.r(-0.35, 0.35), 1, Math.sin(a) * 0.3 + T.r(-0.35, 0.35));
-      T.card(q, face, R * (lod > 1 ? 1.6 : lod ? 1.25 : T.r(0.62, 0.86)), cell, { heart: V(0, y - R * 0.9, 0), ao: 0.42 + 0.4 * (rr / R) + 0.2 * f, bend: 0.4 });
-      if (!lod && k % 2 === 0) T.tube([V(0, y - 0.25, 0), q.clone().multiplyScalar(0.8).setY(q.y - 0.05)], [rt * 0.32, rt * 0.1], 4);
+      T.card(q, face, lod > 1 ? R * 1.6 : lod ? R * 1.15 : 0.35 + R * T.r(0.24, 0.36), cell, { heart: V(0, y - R * 0.9, 0), ao: 0.42 + 0.4 * (rr / R) + 0.2 * f, bend: 0.4 });
+      if (!lod && k % 4 === 1) T.tube([V(0, y - 0.25, 0), q.clone().multiplyScalar(0.8).setY(q.y - 0.05)], [rt * 0.32, rt * 0.1], 4);
     }
   }
   return T.geometry();
@@ -177,7 +177,7 @@ export const KINDS = {
   round: { ref: [7.2, 3.1], crown: [0.66, 0.36], tint: ['#4f6a35', '#6c8743'], make: (l) => leafy(3, [...ring(6, 1.75, 3.7, 1.4, 0.95, 0.25), ...ring(4, 1.1, 5.2, 1.3, 0.95, 0.3, 0.6), [0.1, 6, 0, 1.15, 1]], { cells: [LEAF.BROAD, LEAF.BROAD, LEAF.SMALL], n: 17, trunk: 2.3, rt: 0.15 }, l) },
   dense: { ref: [6.4, 2.6], crown: [0.6, 0.42], tint: ['#435d30', '#5b773b'], make: (l) => leafy(11, [...ring(5, 1.35, 2.7, 1.3, 1, 0.2, 0.3), ...ring(5, 1.25, 4.2, 1.25, 1, 0.25, 0.9), [0, 5.4, 0.1, 1.05, 1]], { cells: [LEAF.BROAD, LEAF.BIG, LEAF.BROAD], n: 19, trunk: 1.7, rt: 0.13 }, l) },
   oval: { ref: [8.4, 2.3], crown: [0.6, 0.4], tint: ['#587339', '#76914a'], make: (l) => leafy(5, [...ring(4, 1.05, 3.4, 1.15, 1.1, 0.2), ...ring(4, 1.15, 5, 1.15, 1.1, 0.3, 0.8), ...ring(3, 0.75, 6.5, 1.05, 1.1, 0.2, 0.3), [0, 7.6, 0, 0.8, 1.1]], { cells: [LEAF.SMALL, LEAF.BROAD], n: 15, trunk: 2.1, rt: 0.12 }, l) },
-  open: { ref: [6.6, 2.4], crown: [0.66, 0.32], tint: ['#6c8a42', '#8ea655'], make: (l) => leafy(8, [...ring(5, 1.45, 3.6, 0.85, 0.8, 0.4), ...ring(4, 1, 4.9, 0.8, 0.8, 0.4, 0.5), [0.2, 5.9, 0, 0.7, 0.9]], { cells: [LEAF.SMALL], n: 8, trunk: 2.2, rt: 0.075, size: 1.12 }, l) },
+  open: { ref: [6.6, 2.4], crown: [0.66, 0.32], tint: ['#6c8a42', '#8ea655'], make: (l) => leafy(8, [...ring(7, 1.62, 3.5, 0.68, 0.75, 0.3), ...ring(6, 1.25, 4.5, 0.68, 0.75, 0.35, 0.5), ...ring(4, 0.62, 5.4, 0.62, 0.8, 0.3, 0.2), [0.1, 6.1, 0, 0.5, 0.9]], { cells: [LEAF.SMALL], n: 7, far: 2, trunk: 2.1, rt: 0.075, size: 1.2 }, l) },
   umbrella: { ref: [7.2, 4.3], crown: [0.76, 0.2], tint: ['#557236', '#728d45'], make: (l) => leafy(17, [...ring(8, 3.1, 5.2, 1.3, 0.55, 0.15), ...ring(5, 1.6, 6, 1.4, 0.5, 0.3, 0.5), [0, 6.3, 0, 1.3, 0.5]], { cells: [LEAF.FEATHER, LEAF.FEATHER, LEAF.SMALL], n: 17, trunk: 2.6, rt: 0.17, lean: 0.25 }, l) },
   tiered: { ref: [7.8, 2.9], crown: [0.58, 0.4], tint: ['#6f8d3f', '#8faa52'], make: (l) => tiered(23, {}, l) },
   cone: { ref: [7.6, 1.9], crown: [0.52, 0.46], tint: ['#3f5a31', '#567039'], make: (l) => leafy(29, [...ring(5, 0.95, 1.9, 1, 0.95, 0.2), ...ring(4, 0.8, 3.4, 0.95, 1, 0.2, 0.7), ...ring(3, 0.5, 4.9, 0.8, 1.1, 0.2, 0.2), [0, 6.3, 0, 0.62, 1.4]], { cells: [LEAF.BROAD, LEAF.SMALL], n: 12, trunk: 0.9, rt: 0.12, branches: false }, l) },

@@ -65,6 +65,15 @@ void main() {
   oCol = s;
 }`;
 
+/** One layer of the atlas, for the volume the materials read. */
+const SLICE_FRAG = /* glsl */`${HEAD}
+uniform sampler2D tRaw;
+uniform int uSlice;
+void main() {
+  ivec2 size = textureSize(tRaw, 0) / ivec2(4, 2);
+  oCol = texelFetch(tRaw, ivec2(gl_FragCoord.xy) + ivec2(uSlice & 3, uSlice >> 2) * size, 0);
+}`;
+
 const DEPTH_VERT = /* glsl */`
 in vec3 position;
 #ifdef INSTANCED
@@ -96,6 +105,7 @@ export class SkyVisibility {
     this.sum = new THREE.WebGLRenderTarget(w * 4, h * 2, { ...base, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.out = new THREE.WebGLRenderTarget(w * 4, h * 2, { ...base, type: THREE.UnsignedByteType });
     this.raw = new THREE.WebGLRenderTarget(w * 4, h * 2, { ...base, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.volume = new THREE.WebGL3DRenderTarget(w, h, 8, { ...base, type: THREE.UnsignedByteType });
     const dt = new THREE.DepthTexture(depthSize, depthSize, THREE.UnsignedIntType);
     dt.minFilter = dt.magFilter = THREE.NearestFilter;
     this.depth = new THREE.WebGLRenderTarget(depthSize, depthSize, { ...base, depthBuffer: true, depthTexture: dt, type: THREE.UnsignedByteType });
@@ -106,6 +116,7 @@ export class SkyVisibility {
     this.acc.blending = THREE.CustomBlending; this.acc.blendSrc = THREE.OneFactor; this.acc.blendDst = THREE.OneFactor; this.acc.transparent = true;
     this.resolve = raw(VERT, RESOLVE_FRAG, { tSum: { value: this.sum.texture }, uCount: { value: 1 }, uTexel: { value: new THREE.Vector2(1 / (w * 4), 1 / (h * 2)) } });
     this.smooth = raw(VERT, SMOOTH_FRAG, { tRaw: { value: this.raw.texture } });
+    this.slice = raw(VERT, SLICE_FRAG, { tRaw: { value: this.out.texture }, uSlice: { value: 0 } });
     const dfrag = 'precision highp float;\nlayout(location = 0) out vec4 oCol;\nvoid main() { oCol = vec4(1.0); }';
     this.solidMat = raw(DEPTH_VERT, dfrag, { uLight: this.uLight, uIndex: this.uIndex });
     this.treeMat = raw(DEPTH_VERT, dfrag, { uLight: this.uLight, uIndex: this.uIndex }, { INSTANCED: 1 });
@@ -166,12 +177,15 @@ export class SkyVisibility {
     }
     R.autoClear = false;
     this.resolve.uniforms.uCount.value = this.count;
-    if (this.done) { drawPass(R, this.resolve, this.raw); drawPass(R, this.smooth, this.out); }
+    if (this.done) {
+      drawPass(R, this.resolve, this.raw); drawPass(R, this.smooth, this.out);
+      for (let i = 0; i < 8; i++) { this.slice.uniforms.uSlice.value = i; drawPass(R, this.slice, this.volume, i); }
+    }
     R.setRenderTarget(old);
     R.autoClear = auto;
-    SHARED.uSkyVis.value = this.out.texture;
+    SHARED.uSkyVis.value = this.volume.texture;
     SHARED.uSkyVisOn.value = 1;
-    if (this.done) { this.depth.depthTexture.dispose(); this.depth.dispose(); this.sum.dispose(); this.raw.dispose(); }
+    if (this.done) { this.depth.depthTexture.dispose(); this.depth.dispose(); this.sum.dispose(); this.raw.dispose(); this.out.dispose(); }
     return !this.done;
   }
 }

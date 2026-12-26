@@ -33,20 +33,26 @@ function paint(S) {
   const twig = (pts, w) => { g.strokeStyle = col(52, 150); g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); };
   const cell = (i, fn) => { g.save(); g.translate((i % COLS) * S, Math.floor(i / COLS) * S); g.beginPath(); g.rect(1, 1, S - 2, S - 2); g.clip(); g.scale(k, k); fn(); g.restore(); };
 
-  // clump of leaves on a few twigs, seen from outside the crown: dark layer first, bright leaves on top
-  const clump = (n, len, wid, spread, { tip = 0.62, twigs = 7, drop = 0 } = {}) => {
-    const ends = [];
-    for (let i = 0; i < twigs; i++) { const a = (i / twigs) * 6.283 + rnd(-0.4, 0.4), r = rnd(0.45, 0.92) * spread; const p = [128 + Math.cos(a) * r, 128 + Math.sin(a) * r]; ends.push([p, a]); twig([[128, 128], [128 + Math.cos(a + 0.3) * r * 0.5, 128 + Math.sin(a + 0.3) * r * 0.5], p], 2); }
-    for (let j = 0; j < n; j++) {
-      const t = j / n, [p, a] = ends[(R() * twigs) | 0], f = Math.sqrt(R()), l = len * rnd(0.7, 1.15);
-      const x = 128 + (p[0] - 128) * f + rnd(-20, 20), y = 128 + (p[1] - 128) * f + rnd(-20, 20), out = Math.atan2(y - 128, x - 128);
-      leaf(x, y, l, wid * rnd(0.8, 1.15), out + rnd(-1.15, 1.15) + drop, 58 + 126 * t + rnd(-22, 22), 128 + rnd(-34, 34), tip);
-      void a;
+  // a spray seen from outside the crown: twigs from the middle, side twigs on both sides of them, leaves along all of these;
+  // dark ones first, bright leaves on top, and light between them
+  const spray = (n, len, wid, { reach = 106, side = 34, gap = 12, tip = 0.62, fill = 0.6 } = {}) => {
+    const list = [], leaves = (x, y, d, L, t0) => {
+      for (let u = len * 0.3, q = 1; u < L; u += len * 0.5, q = -q) { x += Math.cos(d) * len * 0.5; y += Math.sin(d) * len * 0.5; d += rnd(-0.09, 0.09); list.push([x, y, d + q * rnd(0.5, 1.05), t0 + rnd(-0.3, 0.3)]); }
+      list.push([x, y, d + rnd(-0.2, 0.2), t0 + 0.12]);
+    };
+    for (let i = 0; i < n; i++) {
+      let d = (i / n) * 6.283 + rnd(-0.28, 0.28), x = 128 + rnd(-9, 9), y = 128 + rnd(-9, 9); const L = reach * rnd(0.66, 1), t = rnd(0.15, 0.85), line = [[x, y]];
+      for (let u = 0; u < L; u += gap) {
+        x += Math.cos(d) * gap; y += Math.sin(d) * gap; d += rnd(-0.1, 0.1); line.push([x, y]);
+        for (const q of [1, -1]) if (R() < fill + 0.3 * (u / L)) leaves(x, y, d + q * rnd(0.55, 1), side * (0.55 + 0.6 * Math.sin(Math.PI * Math.min(1, 0.2 + u / L))) * rnd(0.6, 1.1), t);
+      }
+      twig(line, 2); leaves(x, y, d, len * 1.2, t);
     }
+    list.sort((p, q) => p[3] - q[3]).forEach(([x, y, d, t]) => leaf(x, y, len * rnd(0.75, 1.15), wid * rnd(0.8, 1.15), d, 62 + 116 * Math.max(0, Math.min(1, t)) + rnd(-20, 20), 128 + rnd(-34, 34), tip));
   };
-  cell(LEAF.BROAD, () => clump(430, 21.5, 6, 110, { twigs: 13 }));
-  cell(LEAF.SMALL, () => clump(900, 13, 4.2, 112, { twigs: 17 }));
-  cell(LEAF.BIG, () => clump(360, 24, 8, 108, { tip: 0.7, twigs: 12 }));
+  cell(LEAF.BROAD, () => spray(12, 14.5, 5.2, { side: 36, gap: 14, fill: 0.66 }));
+  cell(LEAF.SMALL, () => spray(14, 9.5, 3.5, { side: 32, gap: 11, fill: 0.66 }));
+  cell(LEAF.BIG, () => spray(10, 19, 7.2, { side: 38, gap: 17, tip: 0.7, fill: 0.66 }));
   cell(LEAF.FEATHER, () => { // many small pinnate sprays
     for (let s = 0; s < 96; s++) {
       const a = rnd(0, 6.283), rr = Math.sqrt(R()) * 84, x = 128 + Math.cos(a) * rr, y = 128 + Math.sin(a) * rr, L = rnd(28, 44), bend = rnd(-0.6, 0.6), lum = 58 + 122 * (s / 96) + rnd(-18, 18), hue = 128 + rnd(-30, 30);
@@ -150,7 +156,7 @@ export function foliageMaterial() {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0, alphaToCoverage: true });
   const uLeaf = { value: leafAtlas() };
   campusLit(m, {
-    key: 'foliage', visOffset: 1.2,
+    key: 'foliage', visOffset: 1.2, thin: true,
     patch(shader) {
       Object.assign(shader.uniforms, { uLeaf, uNoise: SHARED.uNoise, uA2C: FOLIAGE.uA2C });
       shader.vertexShader = shader.vertexShader

@@ -157,7 +157,7 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0
   m.defines = { GLASS_F0: f0.toFixed(3) };
   campusLit(m, {
     key: `glass-${f0}`,
-    lamps: false,
+    lamps: false, relief: true,
     patch(shader) {
       Object.assign(shader.uniforms, { uNight: SHARED.uNight, uNoise: SHARED.uNoise, uHighlight: hl });
       shader.vertexShader = shader.vertexShader

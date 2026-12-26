@@ -108,7 +108,7 @@ void RE_Direct_Blade( const in IncidentLight directLight, const in vec3 geometry
 function bladeMaterial(thin, ground) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0 });
   campusLit(m, {
-    key: 'blades', visOffset: 1.2,
+    key: 'blades', visOffset: 1.2, thin: true,
     patch(shader) {
       Object.assign(shader.uniforms, ground, { uThin: { value: new THREE.Vector3(...thin) }, uNoise: SHARED.uNoise });
       shader.vertexShader = shader.vertexShader

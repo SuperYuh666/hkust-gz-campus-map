@@ -7,42 +7,46 @@ import * as THREE from 'three';
 import { bakeTexture } from '../render/bake.js';
 import { SHARED, campusLit } from '../render/chunks.js';
 
-// tile: size of one repeat in metres · rough: multiplier · metal · bump: normal strength ·
-// macro: large-scale brightness variation · streak: run-off marks on walls · dry: hue variation · two: second scale mixed in (2: patches of a turned copy)
+// tile: size of one repeat in metres · rough: multiplier · metal · bump: normal strength · macro: large-scale brightness variation ·
+// streak: run-off marks on walls · dry: hue variation · hex: laid in hexagons that each show another part of the pattern, turned by up
+// to this share of a full turn (2: instead, patches of a turned copy) · cell: size of the slabs or sheets, shift from row to row, how much
+// their tone and their tilt differ · fine: grain seen from close by, and its strength
+/** Grains of the close-up texture: speckled granite, cement with pores, sprayed paint, chips in a binder, earth. */
+const FINE = { STONE: 0, CEMENT: 1, PAINT: 2, CHIPS: 3, EARTH: 4 }, FINE_TILE = 0.64;
 const DEFS = [
-  ['PLAIN', { tile: [4, 4], rough: 0.62, bump: 0.5, macro: 0.05, streak: 0.05 }],
-  ['STUCCO', { tile: [4, 4], rough: 1, bump: 1, macro: 0.1, streak: 0.07 }],
-  ['CONCRETE', { tile: [4.8, 4.8], rough: 1, bump: 1, macro: 0.16, streak: 0.2 }],
-  ['RIB', { tile: [1.6, 1.6], rough: 0.72, bump: 1, macro: 0.07, streak: 0.12 }],
-  ['PANEL', { tile: [2.4, 3.6], rough: 0.66, bump: 1, macro: 0.05, streak: 0.1 }],
-  ['SEAM', { tile: [2, 2], rough: 0.62, metal: 0.25, bump: 1, macro: 0.1, streak: 0.05 }],
+  ['PLAIN', { tile: [4, 4], rough: 0.62, bump: 0.5, macro: 0.05, streak: 0.05, fine: [FINE.PAINT, 0.6] }],
+  ['STUCCO', { tile: [4, 4], rough: 1, bump: 1, macro: 0.1, streak: 0.07, fine: [FINE.CEMENT, 0.7] }],
+  ['CONCRETE', { tile: [4.8, 4.8], rough: 1, bump: 1, macro: 0.16, streak: 0.2, cell: [2.4, 1.2, 0, 0.07, 0.004], fine: [FINE.CEMENT, 1] }],
+  ['RIB', { tile: [1.6, 1.6], rough: 0.72, bump: 1, macro: 0.07, streak: 0.12, fine: [FINE.PAINT, 0.8] }],
+  ['PANEL', { tile: [2.4, 3.6], rough: 0.66, bump: 1, macro: 0.05, streak: 0.1, cell: [1.2, 3.6, 0, 0.045, 0.022], fine: [FINE.PAINT, 0.8] }],
+  ['SEAM', { tile: [2, 2], rough: 0.62, metal: 0.25, bump: 1, macro: 0.1, streak: 0.05, cell: [0.5, 40, 0, 0.05, 0.02], fine: [FINE.PAINT, 0.8] }],
   ['LOUVER', { tile: [0.9, 0.9], rough: 0.7, bump: 1, macro: 0.05, streak: 0.06 }],
-  ['TIMBER', { tile: [2.4, 2.4], rough: 0.9, bump: 1, macro: 0.12, two: 0 }],
-  ['ASPHALT', { tile: [4, 4], rough: 1, bump: 1, macro: 0.22, two: 0.5 }],
-  ['SLABS', { tile: [4.8, 4.8], rough: 1, bump: 1, macro: 0.14 }],
-  ['PAVERS', { tile: [3, 3], rough: 1, bump: 1, macro: 0.16 }],
-  ['SETTS', { tile: [2, 2], rough: 1, bump: 1, macro: 0.16 }],
-  ['GRASS', { tile: [5, 5], rough: 1, bump: 1, macro: 0.34, dry: 1, two: 0.5 }],
-  ['SHRUB', { tile: [5, 5], rough: 0.9, bump: 1.2, macro: 0.3, dry: 0.5, two: 0.4 }],
-  ['SOIL', { tile: [10, 10], rough: 1, bump: 1.2, macro: 0.36, dry: 0.4, two: 0.5 }],
-  ['SCREED', { tile: [6, 6], rough: 1, bump: 1, macro: 0.2 }],
-  ['GRAVEL', { tile: [3, 3], rough: 1, bump: 1, macro: 0.14, two: 0.35 }],
-  ['RUBBER', { tile: [3, 3], rough: 1, bump: 0.7, macro: 0.2 }],
-  ['TURF', { tile: [3, 3], rough: 1, bump: 1, macro: 0.1, two: 0.4 }],
-  ['STONE', { tile: [2.4, 3.2], rough: 0.92, bump: 1, macro: 0.08, streak: 0.14 }],
+  ['TIMBER', { tile: [2.4, 2.4], rough: 0.9, bump: 1, macro: 0.12 }],
+  ['ASPHALT', { tile: [4, 4], rough: 1, bump: 1, macro: 0.22, hex: 1, fine: [FINE.CHIPS, 1] }],
+  ['SLABS', { tile: [4.8, 4.8], rough: 1, bump: 1, macro: 0.14, fine: [FINE.STONE, 1] }],
+  ['PAVERS', { tile: [3, 3], rough: 1, bump: 1, macro: 0.16, cell: [0.6, 0.3, 0.3, 0.12, 0.02], fine: [FINE.STONE, 1] }],
+  ['SETTS', { tile: [2, 2], rough: 1, bump: 1, macro: 0.16, cell: [0.2, 0.1, 0.1, 0.16, 0.02], fine: [FINE.CEMENT, 0.8] }],
+  ['GRASS', { tile: [5, 5], rough: 1, bump: 1, macro: 0.34, dry: 1, hex: 1 }],
+  ['SHRUB', { tile: [5, 5], rough: 0.9, bump: 1.2, macro: 0.3, dry: 0.5, hex: 1 }],
+  ['SOIL', { tile: [10, 10], rough: 1, bump: 1.2, macro: 0.36, dry: 0.4, hex: 0.12, fine: [FINE.EARTH, 1] }],
+  ['SCREED', { tile: [6, 6], rough: 1, bump: 1, macro: 0.2, cell: [3, 3, 0, 0.06, 0], fine: [FINE.CEMENT, 1] }],
+  ['GRAVEL', { tile: [3, 3], rough: 1, bump: 1, macro: 0.14, hex: 1, fine: [FINE.STONE, 0.8] }],
+  ['RUBBER', { tile: [3, 3], rough: 1, bump: 0.7, macro: 0.2, fine: [FINE.CHIPS, 0.6] }],
+  ['TURF', { tile: [3, 3], rough: 1, bump: 1, macro: 0.1, hex: 0.05 }],
+  ['STONE', { tile: [2.4, 3.2], rough: 0.92, bump: 1, macro: 0.08, streak: 0.14, cell: [1.2, 0.8, 0, 0.06, 0.008], fine: [FINE.STONE, 0.9] }],
   ['SKYLIGHT', { tile: [3, 3], rough: 0.3, bump: 0.6, macro: 0.04 }],
-  ['METAL', { tile: [2, 2], rough: 0.75, metal: 0.85, bump: 0.6, macro: 0.08 }],
+  ['METAL', { tile: [2, 2], rough: 0.75, metal: 0.85, bump: 0.6, macro: 0.08, fine: [FINE.PAINT, 0.5] }],
   ['GLOW', { tile: [4, 4], rough: 0.5, bump: 0 }], // lamps and lit signs: shines in its own colour after dark
-  ['MEADOW', { tile: [16, 16], rough: 1, bump: 1.2, macro: 0.14, dry: 0.12, two: 2 }], // unmown grass with weeds and clumps
+  ['MEADOW', { tile: [16, 16], rough: 1, bump: 1.2, macro: 0.14, dry: 0.12, hex: 1 }], // unmown grass with weeds and clumps
   ['FIELD', { tile: [9, 9], rough: 1, bump: 1.2, macro: 0.3, dry: 0.5 }], // crops in rows
   ['GLOSS', { tile: [4, 4], rough: 0.3, bump: 0.1, macro: 0.02 }], // car paint, polished stone
-  ['RUBBLE', { tile: [13, 13], rough: 1, bump: 1.3, macro: 0.2, dry: 0.3, two: 2 }], // building ground: earth strewn with broken stone
-  ['FLECK', { tile: [6, 6], rough: 1, bump: 1, macro: 0.12 }], // granite paving, darker slabs strewn among the pale ones
-  ['WORN', { tile: [8, 8], rough: 1, bump: 1, macro: 0.2, two: 2 }], // old concrete: joints and cracks bled white, chipped
-  ['ROWS', { tile: [4, 4], rough: 1, bump: 1, macro: 0.12 }], // street of narrow granite stones laid in rows, pale and grey mixed
-  ['POUR', { tile: [6, 6], rough: 1, bump: 1, macro: 0.18, two: 0.5 }], // poured concrete paving: broomed, stained, hair cracks
-  ['STREWN', { tile: [9, 9], rough: 1, bump: 1, macro: 0.14 }], // grey granite paving, narrow white stones strewn in
-  ['COURT', { tile: [3, 3], rough: 0.9, bump: 0.6, macro: 0.2 }], // acrylic paint of ball courts: deep from above, pale at a flat angle
+  ['RUBBLE', { tile: [13, 13], rough: 1, bump: 1.3, macro: 0.2, dry: 0.3, hex: 0.5, fine: [FINE.EARTH, 1] }], // building ground: earth strewn with broken stone
+  ['FLECK', { tile: [6, 6], rough: 1, bump: 1, macro: 0.12, cell: [0.5, 0.25, 0.25, 0.08, 0.015], fine: [FINE.STONE, 1] }], // granite paving, darker slabs strewn among the pale ones
+  ['WORN', { tile: [8, 8], rough: 1, bump: 1, macro: 0.2, hex: 2, fine: [FINE.CEMENT, 1] }], // old concrete: joints and cracks bled white, chipped
+  ['ROWS', { tile: [4, 4], rough: 1, bump: 1, macro: 0.12, fine: [FINE.STONE, 1] }], // street of narrow granite stones laid in rows, pale and grey mixed
+  ['POUR', { tile: [6, 6], rough: 1, bump: 1, macro: 0.18, hex: 0.02, fine: [FINE.CEMENT, 1] }], // poured concrete paving: broomed, stained, hair cracks
+  ['STREWN', { tile: [9, 9], rough: 1, bump: 1, macro: 0.14, fine: [FINE.STONE, 1] }], // grey granite paving, narrow white stones strewn in
+  ['COURT', { tile: [3, 3], rough: 0.9, bump: 0.6, macro: 0.2, fine: [FINE.CHIPS, 0.5] }], // acrylic paint of ball courts: deep from above, pale at a flat angle
 ];
 export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
 export const TILE = DEFS.map(([, d]) => d.tile);
@@ -269,19 +273,54 @@ vec4 texel(vec2 uv) {
   float hx = surf(uLayer, fract(uv + vec2(e, 0.0))).h - surf(uLayer, fract(uv - vec2(e, 0.0) + 1.0)).h;
   float hy = surf(uLayer, fract(uv + vec2(0.0, e))).h - surf(uLayer, fract(uv - vec2(0.0, e) + 1.0)).h;
   vec3 n = normalize(vec3(-hx / (2.0 * e * t.x), -hy / (2.0 * e * t.y), 1.0));
-  return vec4(n.xy * 0.5 + 0.5, clamp(s.r, 0.04, 1.0), s.o);
+  return vec4(n.xy * 0.5 + 0.5, clamp(s.r, 0.04, 1.0), n.z); // all three parts: in the smaller mip levels the mean normal is shorter where the relief is rougher
+}`;
+
+// What the eye sees from a few metres away: half a millimetre per texel's worth of grain, laid over the pattern close by.
+const FINE_GLSL = /* glsl */`
+uniform float uSize;
+vec3 grain(int id, vec2 uv) { // height in metres, brightness, roughness (both around 1)
+  float n1 = fbm(uv * 10.0, ivec2(10), 4, 3), n2 = fbm(uv * 60.0, ivec2(60), 3, 19), g = hash1(ivec2(floor(uv * uSize)), 9) - 0.5;
+  if (id == ${FINE.STONE}) { // granite: pale feldspar, grey quartz, black mica
+    vec3 w = worley(uv * 84.0 + 0.4 * n2, ivec2(84), 7), v = worley(uv * 130.0, ivec2(130), 11);
+    float mica = step(0.80, v.z) * smoothstep(0.52, 0.30, v.x), pale = smoothstep(0.35, 0.95, w.z);
+    return vec3(0.0004 * n2 + 0.0002 * pale - 0.0003 * mica, 0.94 + 0.20 * pale - 0.36 * mica + 0.10 * n2 + 0.05 * g, 1.04 - 0.22 * mica - 0.10 * pale);
+  } else if (id == ${FINE.CEMENT}) { // sand, pores
+    vec3 w = worley(uv * 40.0 + 0.3 * n2, ivec2(40), 5);
+    float pore = step(0.74, w.z) * smoothstep(0.30, 0.14, w.x);
+    return vec3(0.0006 * n2 + 0.0003 * g - 0.0014 * pore, 1.02 + 0.14 * n1 + 0.16 * n2 + 0.08 * g - 0.34 * pore, 1.0 + 0.1 * n1);
+  } else if (id == ${FINE.PAINT}) { // sprayed paint: orange peel, a film of dust
+    float peel = fbm(uv * 44.0, ivec2(44), 2, 5), dust = smoothstep(-0.1, 0.5, n1);
+    return vec3(0.00016 * peel, 1.01 - 0.05 * dust + 0.02 * n2, 0.9 + 0.35 * dust);
+  } else if (id == ${FINE.CHIPS}) { // chips set in a dark binder, worn smooth on top
+    vec3 w = worley(uv * 62.0 + 0.5 * n2, ivec2(62), 9);
+    float chip = smoothstep(0.50, 0.30, w.x);
+    return vec3(0.0016 * chip + 0.0003 * n2, mix(0.74, 0.92 + 0.42 * w.z, chip) + 0.06 * g, mix(1.08, 0.82, chip));
+  } // earth: crumbs and grit
+  vec3 w = worley(uv * 30.0 + 0.8 * n2, ivec2(30), 13), v = worley(uv * 90.0, ivec2(90), 17);
+  float crumb = smoothstep(0.55, 0.2, w.x) * w.z, grit = step(0.86, v.z) * smoothstep(0.5, 0.35, v.x);
+  return vec3(0.003 * crumb + 0.0012 * grit + 0.0012 * n2, 0.94 + 0.24 * n1 + 0.22 * n2 + 0.16 * crumb + 0.30 * grit, 1.0);
+}
+vec4 texel(vec2 uv) {
+  float e = 1.0 / uSize, k = 0.5 / (e * ${FINE_TILE});
+  vec3 c = grain(uLayer, uv);
+  float hx = grain(uLayer, fract(uv + vec2(e, 0.0))).x - grain(uLayer, fract(uv - vec2(e, 0.0) + 1.0)).x;
+  float hy = grain(uLayer, fract(uv + vec2(0.0, e))).x - grain(uLayer, fract(uv - vec2(0.0, e) + 1.0)).x;
+  return vec4(clamp(vec2(-hx, -hy) * k, -1.0, 1.0) * 0.5 + 0.5, clamp(c.yz * 0.5, 0.0, 1.0));
 }`;
 
 const uniforms = {
-  uSurfA: { value: null }, uSurfN: { value: null },
+  uSurfA: { value: null }, uSurfN: { value: null }, uSurfF: { value: null },
   uSurfP: { value: DEFS.map(([, d]) => new THREE.Vector4(1 / d.tile[0], 1 / d.tile[1], d.rough ?? 1, d.metal ?? 0)) },
   uSurfQ: { value: DEFS.map(([, d]) => new THREE.Vector4(d.bump ?? 1, d.macro ?? 0, d.streak ?? 0, d.dry ?? 0)) },
-  uSurfR: { value: DEFS.map(([, d]) => d.two ?? 0) },
+  uSurfR: { value: DEFS.map(([, d]) => new THREE.Vector4(d.hex ?? 0, d.fine?.[0] ?? 0, d.fine?.[1] ?? 0, d.cell?.[4] ?? 0)) },
+  uSurfC: { value: DEFS.map(([, d]) => new THREE.Vector4(...(d.cell || [1, 1, 0, 0]).slice(0, 4))) },
 };
 
 export function bakeSurfaces(renderer, { size = 512, aniso = 8 } = {}) {
   uniforms.uSurfA.value = bakeTexture(renderer, ALBEDO_GLSL, { size, layers: N, srgb: true, aniso });
   uniforms.uSurfN.value = bakeTexture(renderer, NORMAL_GLSL, { size, layers: N, aniso, uniforms: { uSize: { value: size } } });
+  uniforms.uSurfF.value = bakeTexture(renderer, FINE_GLSL, { size, layers: Object.keys(FINE).length, aniso: 4, uniforms: { uSize: { value: size } } });
 }
 
 const VERT_DECL = /* glsl */`
@@ -298,6 +337,41 @@ const VERT_BODY = /* glsl */`
   #endif
   vLayer = int(aSurf.a * 255.0 + 0.5);
 `;
+/**
+ * Natural surfaces without a visible repeat: the plane is cut into hexagons, each of which shows another part of the pattern, turned
+ * its own way, with narrow blends between them. After M. Mikkelsen, "Practical Real-Time Hex-Tiling", JCGT 11(2), 2022, and its
+ * example code (github.com/mmikk/hextile-demo, MIT licence); here only the two strongest of the three hexagons are read, and
+ * inside a hexagon only one.
+ */
+const HEX = /* glsl */`
+vec3 hash32(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+void hexCell(vec2 v, vec2 st, vec2 dx, vec2 dy, float spin, out vec4 A, out vec4 N) {
+  vec3 h = hash32(v + 0.5);
+  float a = (h.z - 0.5) * 6.2831853 * spin, c = cos(a), s = sin(a);
+  mat2 R = mat2(c, s, -s, c);
+  vec2 mid = vec2(v.x + 0.5 * v.y, 0.8660254 * v.y) * 0.28867513;
+  vec3 p = vec3(R * (st - mid) + mid + h.xy, float(vLayer));
+  dx = R * dx; dy = R * dy;
+  A = textureGrad(uSurfA, p, dx, dy); N = textureGrad(uSurfN, p, dx, dy);
+  N.xy = ((N.xy * 2.0 - 1.0) * R) * 0.5 + 0.5;
+}
+void hexPattern(vec2 st, float spin, out vec4 A, out vec4 N) {
+  vec2 dx = dFdx(st), dy = dFdy(st), q = st * 3.4641016;
+  vec2 k = vec2(q.x - 0.57735027 * q.y, 1.15470054 * q.y), b = floor(k), f = k - b; // grid of triangles; their corners are the middles of the hexagons
+  float z = 1.0 - f.x - f.y, s = step(z, 0.0), t = 2.0 * s - 1.0;
+  vec3 w = vec3(-z * t, s - f.y * t, s - f.x * t);
+  vec2 v1 = b + s, v2 = b + vec2(s, 1.0 - s), v3 = b + vec2(1.0 - s, s);
+  if (w.x < w.y) { w.xy = w.yx; vec2 o = v1; v1 = v2; v2 = o; }
+  if (w.y < w.z) { w.yz = w.zy; v2 = v3; }
+  if (w.x < w.y) { w.xy = w.yx; vec2 o = v1; v1 = v2; v2 = o; }
+  float r = w.y / w.x, m = r * r * r; m *= m * r; // strongly in favour of the nearer hexagon
+  hexCell(v1, st, dx, dy, spin, A, N);
+  if (m > 0.03) {
+    vec4 A2, N2; hexCell(v2, st, dx, dy, spin, A2, N2);
+    m *= (0.4 + 0.6 * A2.g) / (0.4 + 0.6 * A.g); m /= 1.0 + m;
+    A = mix(A, A2, m); N = mix(N, N2, m);
+  }
+}`;
 const FRAG_DECL = /* glsl */`
 uniform mediump sampler2DArray uSurfA;
 uniform mediump sampler2DArray uSurfN;
@@ -306,13 +380,16 @@ uniform sampler2D uTurf;
 uniform vec4 uTurfRect;
 uniform vec4 uSurfP[${N}];
 uniform vec4 uSurfQ[${N}];
-uniform float uSurfR[${N}];
+uniform vec4 uSurfR[${N}];
+uniform vec4 uSurfC[${N}];
+uniform mediump sampler2DArray uSurfF;
 uniform vec3 uHighlight;
 uniform float uNight;
 uniform vec4 uBlades;
 varying vec2 vMuv;
 varying vec3 vTint;
 flat varying int vLayer;
+${HEX}
 mat3 campusTangentFrame(vec3 eye, vec3 N, vec2 st) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye);
   vec2 s0 = dFdx(st), s1 = dFdy(st);
@@ -323,21 +400,22 @@ mat3 campusTangentFrame(vec3 eye, vec3 N, vec2 st) {
   return mat3(T * k, B * k, N);
 }
 `;
-/** Pattern of a layer at a place: sA albedo, sN normal, roughness and cavity; m1, m2 large-scale noise. */
+/** Pattern of a layer at a place: sA albedo and cavity, sN normal and roughness (x, y, roughness, z); m1, m2 large-scale noise. */
 const PATTERN = /* glsl */`
-  vec4 sP = uSurfP[vLayer], sQ = uSurfQ[vLayer];
-  vec2 sUv = vMuv * sP.xy;
-  vec4 sA = texture(uSurfA, vec3(sUv, float(vLayer)));
-  vec4 sN = texture(uSurfN, vec3(sUv, float(vLayer)));
-  float sTwo = uSurfR[vLayer];
-  vec2 sMp = sWp.xz + sWp.y * vec2(0.71, 0.37);
-  if (sTwo > 0.0) { // a second, turned copy hides the repeat of natural surfaces: mixed in at a larger scale, or (values above 1) taking turns in patches
-    const mat2 R2 = mat2(0.7986, 0.6018, -0.6018, 0.7986);
-    bool patches = sTwo > 1.0; vec2 u2 = R2 * sUv * (patches ? 0.87 : 0.413) + 0.37;
-    float k = patches ? smoothstep(0.46, 0.54, texture(uNoise, sMp * 0.037).x) : sTwo;
-    vec4 a2 = texture(uSurfA, vec3(u2, float(vLayer))), n2 = texture(uSurfN, vec3(u2, float(vLayer)));
-    n2.xy = ((n2.xy * 2.0 - 1.0) * R2) * 0.5 + 0.5;
-    sA = mix(sA, a2, k); sN = mix(sN, n2, patches ? k : k * 0.7);
+  vec4 sP = uSurfP[vLayer], sQ = uSurfQ[vLayer], sR = uSurfR[vLayer];
+  vec2 sUv = vMuv * sP.xy, sMp = sWp.xz + sWp.y * vec2(0.71, 0.37);
+  vec4 sA, sN;
+  if (sR.x > 0.0 && sR.x < 1.5) hexPattern(sUv, sR.x, sA, sN);
+  else {
+    sA = texture(uSurfA, vec3(sUv, float(vLayer))); sN = texture(uSurfN, vec3(sUv, float(vLayer)));
+    if (sR.x > 0.0) { // a turned copy takes turns in patches: for patterns with joints, which hexagons would cut
+      const mat2 R2 = mat2(0.7986, 0.6018, -0.6018, 0.7986);
+      vec2 u2 = R2 * sUv * 0.87 + 0.37;
+      float k = smoothstep(0.46, 0.54, texture(uNoise, sMp * 0.037).x);
+      vec4 a2 = texture(uSurfA, vec3(u2, float(vLayer))), n2 = texture(uSurfN, vec3(u2, float(vLayer)));
+      n2.xy = ((n2.xy * 2.0 - 1.0) * R2) * 0.5 + 0.5;
+      sA = mix(sA, a2, k); sN = mix(sN, n2, k);
+    }
   }
   vec4 m1 = texture(uNoise, sMp * 0.0137), m2 = texture(uNoise, sMp * 0.079 + 0.31);
   if (vLayer == ${LAYER.RUBBLE}) { // stony in places only, trodden smooth between them
@@ -359,13 +437,29 @@ const TONE = /* glsl */`
 `;
 const FRAG_COLOR = /* glsl */`
   vec3 sWp = campusWorldPos(-vViewPosition);
-${PATTERN}${TONE}
+${PATTERN}
+  float sEye = length(vViewPosition);
+  vec2 sTilt = vec2(0.0);
+  vec4 sC = uSurfC[vLayer];
+  if (sC.w > 0.0) { // no two slabs or sheets have quite the same tone, or lie quite in one plane
+    vec2 u = vec2(vMuv.x + sC.z * mod(floor(vMuv.y / sC.y), 2.0), vMuv.y) / sC.xy, fw = fwidth(vMuv) / sC.xy;
+    vec3 h = (hash32(floor(u) + float(vLayer) * 7.0) - 0.5) * (1.0 - smoothstep(0.3, 1.1, max(fw.x, fw.y)));
+    sA.rgb *= 1.0 + 2.0 * sC.w * h.x; sTilt = 2.0 * sR.w * h.yz;
+  }
+  float sFine = sR.z * (1.0 - smoothstep(4.0, 14.0, sEye));
+  if (sFine > 0.0) {
+    vec4 g = texture(uSurfF, vec3(mat2(0.8, 0.6, -0.6, 0.8) * vMuv * ${(1 / FINE_TILE).toFixed(4)}, sR.y));
+    sA.rgb *= 1.0 + (g.z * 2.0 - 1.0) * sFine; sN.b *= 1.0 + (g.w * 2.0 - 1.0) * sFine; sTilt += ((g.xy * 2.0 - 1.0) * mat2(0.8, 0.6, -0.6, 0.8)) * sFine;
+  }
+${TONE}
   if (uBlades.w > 0.0 && (vLayer == ${LAYER.GRASS} || vLayer == ${LAYER.MEADOW} || vLayer == ${LAYER.TURF} || vLayer == ${LAYER.SHRUB})) sCol *= mix(0.78, 1.0, smoothstep(2.0, uBlades.w, distance(sWp, uBlades.xyz))); // in the shade of the blades that stand on it
   float sWall = 1.0 - smoothstep(0.15, 0.5, abs(campusWorldDir(normalize(vNormal)).y));
-  float sStr = texture(uNoise, vec2(vMuv.x * 0.31, vMuv.y * 0.017 + 0.2)).z * 0.6 + texture(uNoise, vec2(vMuv.x * 1.07, vMuv.y * 0.035)).x * 0.4;
-  sCol *= 1.0 - sQ.z * sWall * smoothstep(0.42, 0.86, sStr) * 1.5;
+  if (sQ.z * sWall > 0.0) {
+    float sStr = texture(uNoise, vec2(vMuv.x * 0.31, vMuv.y * 0.017 + 0.2)).z * 0.6 + texture(uNoise, vec2(vMuv.x * 1.07, vMuv.y * 0.035)).x * 0.4;
+    sCol *= 1.0 - sQ.z * sWall * smoothstep(0.42, 0.86, sStr) * 1.5;
+  }
   float sFlat = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))); // 0 seen from straight above, 1 along the surface
-  float sSlant = smoothstep(0.15, 0.6, sFlat) * smoothstep(15.0, 60.0, length(vViewPosition)) * (1.0 - sWall);
+  float sSlant = smoothstep(0.15, 0.6, sFlat) * smoothstep(15.0, 60.0, sEye) * (1.0 - sWall);
   if (vLayer == ${LAYER.COURT}) sCol = mix(sCol, vec3(0.40, 0.42, 0.44), min(0.5 * sFlat, 0.3)); // the paint mirrors the bright sky
   else if (vLayer == ${LAYER.TURF}) sCol = mix(sCol, vec3(0.33, 0.37, 0.34), 0.2 * sFlat);
   else if (vLayer == ${LAYER.MEADOW} || vLayer == ${LAYER.GRASS}) sCol *= mix(vec3(1.0), vec3(0.62, 0.74, 0.64), sSlant); // from the side one sees stems and their shade
@@ -374,13 +468,8 @@ ${PATTERN}${TONE}
 `;
 const FRAG_NORMAL = /* glsl */`
   {
-    vec3 nT = vec3((sN.xy * 2.0 - 1.0) * sQ.x, 0.0);
-    nT.z = sqrt(max(1.0 - dot(nT.xy, nT.xy), 0.05));
-    #ifdef DOUBLE_SIDED
-      normal = normalize(campusTangentFrame(-vViewPosition, normal, vMuv) * nT);
-    #else
-      normal = normalize(campusTangentFrame(-vViewPosition, normal, vMuv) * nT);
-    #endif
+    vec3 nT = vec3((sN.xy * 2.0 - 1.0) * sQ.x + sTilt, max(sN.a, 0.2));
+    normal = normalize(campusTangentFrame(-vViewPosition, normal, vMuv) * nT);
   }
 `;
 
@@ -400,11 +489,12 @@ uniform sampler2D uTurf;
 uniform vec4 uTurfRect;
 uniform vec4 uSurfP[${N}];
 uniform vec4 uSurfQ[${N}];
-uniform float uSurfR[${N}];
+uniform vec4 uSurfR[${N}];
 varying vec2 vMuv;
 varying vec3 vTint;
 varying vec3 sWp;
 flat varying int vLayer;
+${HEX}
 void main() {
   float kind = vLayer == ${LAYER.GRASS} ? 1.0 : vLayer == ${LAYER.MEADOW} ? 2.0 : vLayer == ${LAYER.TURF} ? 3.0 : vLayer == ${LAYER.SHRUB} ? 4.0 : 0.0;
 ${PATTERN}${TONE}
@@ -413,6 +503,30 @@ ${PATTERN}${TONE}
 }`,
   });
 }
+
+/**
+ * Roughness of the layer plus that of the relief too fine to be seen from here: the mean of diverging normals is shorter than 1
+ * (Toksvig, "Mipmapping Normal Maps", 2004; as variance on GGX's alpha², Filament's normalFiltering). Ribs and joints far away
+ * turn matt instead of glittering.
+ */
+const ROUGH = /* glsl */`
+  float roughnessFactor = clamp(roughness * sN.b * sP.z * (1.0 + (m2.x - 0.5) * 0.25), 0.05, 1.0);
+  {
+    float l = clamp(length(vec3(sN.xy * 2.0 - 1.0, sN.a)), 0.3, 1.0), r2 = roughnessFactor * roughnessFactor;
+    roughnessFactor = sqrt(sqrt(min(r2 * r2 + 2.0 * max(1.0 - l - 0.006, 0.0) / l * sQ.x * sQ.x, 1.0)));
+  }
+`;
+/**
+ * The sun reaches the bottom of a groove only when it stands steeply over it: micro-shadowing from the cavity (D. Chan, "Material
+ * Advances in Call of Duty: WWII", 2018, in the form of Filament's computeMicroShadowing, Apache 2.0).
+ */
+const CAVITY = /* glsl */`
+  reflectedLight.indirectDiffuse *= mix(1.0, sA.a, 0.8); reflectedLight.indirectSpecular *= sA.a;
+  {
+    float m = min(max(dot(campusWorldDir(normal), uSunDirW), 0.0) * inversesqrt(1.0 - min(sA.a, 0.999)), 1.0);
+    m = mix(1.0, m * m, 0.7);
+    reflectedLight.directDiffuse *= m; reflectedLight.directSpecular *= m;
+  }`;
 
 /** Every caller gets its own highlight colour but shares one compiled program. */
 export function surfaceMaterial({ side = THREE.FrontSide, emissive = null, interior = 0 } = {}) {
@@ -430,11 +544,11 @@ export function surfaceMaterial({ side = THREE.FrontSide, emissive = null, inter
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${FRAG_DECL}`)
         .replace('#include <color_fragment>', FRAG_COLOR)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness * sN.b * sP.z * (1.0 + (m2.x - 0.5) * 0.25), 0.05, 1.0);')
+        .replace('#include <roughnessmap_fragment>', ROUGH)
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * sP.w;')
         .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
         .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;\n  if (vLayer == ${LAYER.GLOW}) totalEmissiveRadiance += vTint * ${interior ? '1.6' : 'uNight * 5.0'};`)
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, sA.a, 0.8); reflectedLight.indirectSpecular *= sA.a; reflectedLight.directDiffuse *= mix(1.0, sA.a, 0.35);');
+        .replace('#include <aomap_fragment>', CAVITY);
     },
   });
   return m;

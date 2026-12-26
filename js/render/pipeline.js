@@ -351,10 +351,10 @@ export class Pipeline {
     this.mOut = pass(OUT_FRAG, { tCol: null, uPx: v2(), uSharp: 0 });
   }
 
-  setSize(w, h) {
+  setSize(w, h, samples = this.msaa) {
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
-    if (w === this.w && h === this.h) return;
-    this.w = w; this.h = h;
+    if (w === this.w && h === this.h && samples === this.msaa) return;
+    this.w = w; this.h = h; this.msaa = samples;
     this.disposeTargets();
     const half = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false };
     const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
