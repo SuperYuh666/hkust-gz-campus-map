@@ -4,15 +4,17 @@ import * as THREE from 'three';
 import { LEAF, leafCell } from '../materials/foliage.js';
 
 const OFFSET = 2.56; // metres: the longest way from a corner to the middle of its card (materials/foliage.js)
+const LEAFY = 0, STIFF = 64, RINGS = 160, STUBS = 200, BARK = 255; // what a corner belongs to: soft leaves, palm leaflets with an upper side and a lower one, the trunks of two palms, bark
+const SOLID = [0.564, 0.1934]; // a spot of the atlas that is covered all over
 
 class Leafer {
   constructor(seed = 1, sink = 1) { this.sink = sink * 255; this.p = []; this.n = []; this.u = []; this.a = []; this.o = []; this.i = []; this.seed = seed * 7919 + 13; }
   R() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   r(a, b) { return a + (b - a) * this.R(); }
   dir(minY = -1) { const y = this.r(minY, 1), a = this.r(0, 6.283), s = Math.sqrt(Math.max(0, 1 - y * y)); return new THREE.Vector3(Math.cos(a) * s, y, Math.sin(a) * s); }
-  /** One corner. `from`: the middle of its card or trunk, from which it keeps its distance however the tree is stretched. */
-  v(p, n, u, v, ao, bark, rnd, from = p) {
-    this.p.push(p.x, p.y, p.z); this.n.push(n.x * 127, n.y * 127, n.z * 127, 0); this.u.push(u, v); this.a.push(Math.max(0, Math.min(255, ao * 255)), bark ? 255 : 0, rnd * 255, bark ? 0 : this.sink);
+  /** One corner. `kind`: LEAFY, STIFF or one of the kinds of bark. `from`: the middle of its card or trunk, from which it keeps its distance however the tree is stretched. */
+  v(p, n, u, v, ao, kind, rnd, from = p) {
+    this.p.push(p.x, p.y, p.z); this.n.push(n.x * 127, n.y * 127, n.z * 127, 0); this.u.push(u, v); this.a.push(Math.max(0, Math.min(255, ao * 255)), kind, rnd * 255, kind > 127 ? 0 : this.sink);
     for (const k of ['x', 'y', 'z']) this.o.push(Math.max(-127, Math.min(127, Math.round(((p[k] - from[k]) / OFFSET) * 127)))); this.o.push(0);
     return this.p.length / 3 - 1;
   }
@@ -27,7 +29,7 @@ class Leafer {
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const q = c.clone().addScaledVector(x, a * h).addScaledVector(y, (foot ? b + 1 : b) * h * aspect);
       const n = q.clone().sub(heart || c.clone().sub(f)).normalize().lerp(f, bend).normalize();
-      k.push(this.v(q, n, a < 0 ? u0 : u1, b < 0 ? v0 : v1, ao, false, rnd, keep ? c : q));
+      k.push(this.v(q, n, a < 0 ? u0 : u1, b < 0 ? v0 : v1, ao, LEAFY, rnd, keep ? c : q));
     }
     this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]);
   }
@@ -38,36 +40,47 @@ class Leafer {
     const f = new THREE.Vector3().crossVectors(x, y), [u0, v0, u1, v1] = leafCell(cell), rnd = tint ?? this.R(), m = c.clone().addScaledVector(y, size * aspect * 0.5), k = [];
     for (const [a, b] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) {
       const q = c.clone().addScaledVector(x, a * size).addScaledVector(y, b * size * aspect), n = q.clone().sub(heart).normalize().lerp(f, bend).normalize();
-      k.push(this.v(q, n, a < 0 ? u0 : u1, b ? v1 : v0, ao, false, rnd, m));
+      k.push(this.v(q, n, a < 0 ? u0 : u1, b ? v1 : v0, ao, LEAFY, rnd, m));
     }
     this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]);
   }
 
   /** Round trunk or branch through points with radii. */
-  tube(pts, rad, seg = 6, tone = 0.5) {
+  tube(pts, rad, seg = 6, tone = 0.5, kind = BARK) {
     const base = this.p.length / 3, n = pts.length, N = new THREE.Vector3();
     let len = 0;
     for (let j = 0; j < n; j++) {
       const d = pts[Math.min(n - 1, j + 1)].clone().sub(pts[Math.max(0, j - 1)]).normalize(), s = Math.abs(d.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
       const a = new THREE.Vector3().crossVectors(d, s).normalize(), b = new THREE.Vector3().crossVectors(a, d);
       if (j) len += pts[j].distanceTo(pts[j - 1]);
-      for (let k = 0; k <= seg; k++) { const t = (k / seg) * 6.283185; N.copy(a).multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t)); this.v(pts[j].clone().addScaledVector(N, rad[j]), N, (k / seg) * 0.8, len * 0.5, 0.75, true, tone, pts[j]); }
+      for (let k = 0; k <= seg; k++) { const t = (k / seg) * 6.283185; N.copy(a).multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t)); this.v(pts[j].clone().addScaledVector(N, rad[j]), N, (k / seg) * 0.8, len * 0.5, 0.75, kind, tone, pts[j]); }
     }
     for (let j = 0; j < n - 1; j++) for (let k = 0; k < seg; k++) { const a = base + j * (seg + 1) + k, b = a + seg + 1; this.i.push(a, b, b + 1, a, b + 1, a + 1); }
   }
 
-  /** Palm frond: a curved strip of two leaves folded along the rib. */
-  frond(o, az, elev, len, droop, width, segs, tone, ao = 1) {
-    const [u0, v0, u1, v1] = leafCell(LEAF.FROND), vm = (v0 + v1) / 2, h = new THREE.Vector3(Math.cos(az), 0, Math.sin(az)), side = new THREE.Vector3(-h.z, 0, h.x), rows = [];
-    let p = o.clone(), e = elev;
+  /**
+   * Palm frond: a rib that bends down towards its end, with leaflets to its left and right. `ranks`: [angle above the plane of the frond, length]
+   * of every row of leaflets, for they do not lie in one plane; `hang`: how far their outer half drops; `sway`, `twist`: sideways bend and turn of the rib.
+   */
+  frond(o, az, elev, len, droop, width, { segs = 6, ranks = [[0.4, 1]], hang = 0, twist = 0, sway = 0, tone = 0.5, ao = 1 } = {}) {
+    const [u0, v0, u1, v1] = leafCell(LEAF.FROND), vm = (v0 + v1) / 2, rib = [];
+    let p = o.clone(), e = elev, a = az;
     for (let j = 0; j <= segs; j++) {
-      const f = j / segs, d = h.clone().multiplyScalar(Math.cos(e)).add(new THREE.Vector3(0, Math.sin(e), 0)), up = new THREE.Vector3().crossVectors(side, d).normalize(); if (up.y < 0) up.negate();
-      const w = width * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, 0.25 + f * 0.75))), u = u0 + (u1 - u0) * f;
-      const L = p.clone().addScaledVector(side, w).addScaledVector(up, -w * 0.42), Q = p.clone().addScaledVector(side, -w).addScaledVector(up, -w * 0.42);
-      rows.push([this.v(L, up.clone().addScaledVector(side, 0.5).normalize(), u, v1, ao, false, tone), this.v(p, up, u, vm, ao, false, tone), this.v(Q, up.clone().addScaledVector(side, -0.5).normalize(), u, v0, ao, false, tone)]);
-      p = p.clone().addScaledVector(d, len / segs); e -= droop / segs;
+      const f = j / segs, h = V(Math.cos(a), 0, Math.sin(a)), up = V(0, Math.cos(e), 0).addScaledVector(h, -Math.sin(e)), side = V(-h.z, 0, h.x), c = Math.cos(twist * f), s = Math.sin(twist * f);
+      rib.push({ p, u: u0 + (u1 - u0) * f, side: side.clone().multiplyScalar(c).addScaledVector(up, s), up: up.clone().multiplyScalar(c).addScaledVector(side, -s), ao: ao * (0.55 + 0.45 * Math.min(1, 2.2 * f)) });
+      p = p.clone().addScaledVector(h, (Math.cos(e) * len) / segs).add(V(0, (Math.sin(e) * len) / segs, 0)); e -= (droop / segs) * (0.5 + f); a += sway / segs;
     }
-    for (let j = 0; j < segs; j++) for (const k of [0, 1]) { const a = rows[j][k], b = rows[j][k + 1], c = rows[j + 1][k + 1], d = rows[j + 1][k]; this.i.push(a, b, c, a, c, d); }
+    ranks.forEach(([lift, l], k) => {
+      for (const s of [1, -1]) {
+        const v2 = s * (k % 2 ? -1 : 1) > 0 ? v1 : v0, bends = hang ? [lift, lift - hang] : [lift], rows = rib.map(({ p: q, u, side, up, ao: g }) => {
+          const out = (t) => side.clone().multiplyScalar(s * Math.cos(t)).addScaledVector(up, Math.sin(t)), face = (t) => up.clone().multiplyScalar(Math.cos(t)).addScaledVector(side, -s * Math.sin(t)), row = [this.v(q, face(lift), u, vm, g, STIFF, tone)];
+          let x = q;
+          bends.forEach((t, i) => { x = x.clone().addScaledVector(out(t), (width * l) / bends.length); row.push(this.v(x, face(i ? t : (t + bends[bends.length - 1]) / 2), u, vm + ((v2 - vm) * (i + 1)) / bends.length, g, STIFF, tone)); });
+          return row;
+        });
+        for (let j = 0; j < rib.length - 1; j++) for (let i = 0; i < bends.length; i++) { const A = rows[j][i], B = rows[j][i + 1], C = rows[j + 1][i + 1], D = rows[j + 1][i]; this.i.push(A, B, C, A, C, D); }
+      }
+    });
   }
 
   geometry() {
@@ -152,14 +165,24 @@ function tiered(seed, { h = 7.8, r = 2.9, tiers = 8, foot = 1.7, rt = 0.085 } = 
   return T.geometry();
 }
 
-function palm(seed, { h = 7, rt = 0.17, fronds = 17, len = 3, droop = 1.9, width = 0.52, bulge = 1.25, shaft = 0.9, skirt = false } = {}, lod = 0) {
-  const T = new Leafer(seed), n = lod ? Math.round(fronds * 0.6) : fronds;
-  T.tube([V(0, -0.2, 0), V(0, h * 0.06, 0), V(0, h * 0.42, 0), V(0, h * 0.86, 0), V(0, h, 0)], [rt * 1.4, rt * 1.05, rt * bulge, rt * 0.82, rt * 0.7], lod ? 5 : 9, skirt ? 0.35 : 0.95);
-  const o = V(0, h + shaft * 0.75, 0);
-  if (shaft) T.tube([V(0, h - 0.05, 0), V(0, h + shaft, 0)], [rt * 0.74, rt * 0.36], lod ? 4 : 8, 0.2);
+/**
+ * Palm. The date palms at the gate and in the gardens have a stout trunk studded with the stubs of old leaves, thickest below the crown, and stiff
+ * leaflets that stand up from the rib in two ranks; the others a smooth ringed trunk, a green shaft of leaf sheaths and leaflets that hang.
+ */
+function palm(seed, { h = 7, rt = 0.17, fronds = 17, len = 3, droop = 1.9, width = 0.5, stubs = false } = {}, lod = 0) {
+  const T = new Leafer(seed, 0.35), n = Math.round(fronds * [1, 0.85, 0.6, 0.45][lod]), seg = [12, 8, 5, 4][lod], shaft = stubs ? 0.3 : 0.9, o = V(0, h + shaft * 0.75, 0);
+  if (stubs) T.tube([V(0, -0.2, 0), V(0, h * 0.05, 0), V(0, h * 0.45, 0), V(0, h * 0.74, 0), V(0, h * 0.9, 0), V(0, h + 0.12, 0), V(0, h + 0.3, 0)], [rt * 1.35, rt * 1.08, rt, rt * 1.06, rt * 1.34, rt * 1.2, rt * 0.4], seg, 0.45, STUBS);
+  else {
+    T.tube([V(0, -0.2, 0), V(0, h * 0.06, 0), V(0, h * 0.42, 0), V(0, h * 0.86, 0), V(0, h, 0)], [rt * 1.4, rt * 1.05, rt * 1.2, rt * 0.82, rt * 0.7], seg, 0.8, RINGS);
+    const base = T.p.length / 3; // leaf sheaths
+    for (const [y, r, g] of [[h - 0.05, 0.76, 0.7], [h + shaft * 0.5, 0.66, 0.85], [h + shaft, 0.34, 0.6]]) for (let k = 0; k <= seg; k++) { const t = (k / seg) * 6.283185, N = V(Math.cos(t), 0, Math.sin(t)); T.v(V(N.x * rt * r, y, N.z * rt * r), N, ...SOLID, g, LEAFY, 0.6, V(0, y, 0)); }
+    for (let j = 0; j < 2; j++) for (let k = 0; k < seg; k++) { const a = base + j * (seg + 1) + k, b = a + seg + 1; T.i.push(a, b, b + 1, a, b + 1, a + 1); }
+  }
+  const ranks = stubs ? [[0.62, 0.92], [0.02, 1]] : [[0.3, 0.95], [-0.42, 1]];
   for (let i = 0; i < n; i++) {
-    const f = i / n, e = 1.25 - 1.5 * f + T.r(-0.12, 0.12), a = i * 2.39996 + T.r(-0.15, 0.15);
-    T.frond(o, a, e, len * T.r(0.86, 1.08) * (1 - 0.12 * f), droop * (0.75 + 0.45 * f), width * (lod ? 1.2 : 1), lod ? 3 : 6, T.r(0.3, 0.7), 0.6 + 0.4 * (1 - f));
+    const f = (i + 0.5) / n, a = i * 2.39996 + T.r(-0.15, 0.15), e = (stubs ? 1.36 - 1.72 * f : 1.25 - 1.45 * f) + T.r(-0.12, 0.12), base = o.clone().add(V(Math.cos(a) * rt * 0.7, -0.35 * f, Math.sin(a) * rt * 0.7));
+    T.frond(stubs ? base : o, a, e, len * T.r(0.86, 1.08) * (1 - 0.14 * f), droop * (0.7 + 0.45 * f) * T.r(0.85, 1.15), width * (lod > 1 ? 1.15 : 1), {
+      segs: [7, 4, 3, 3][lod], ranks: lod > 1 ? [[stubs ? 0.3 : -0.1, 1]] : ranks, hang: lod ? 0 : stubs ? 0.22 : 0.8, twist: T.r(-0.7, 0.7), sway: T.r(-0.35, 0.35), tone: T.r(0.3, 0.7), ao: 0.66 + 0.34 * (1 - f) });
   }
   return T.geometry();
 }
@@ -223,8 +246,8 @@ export const KINDS = {
   tiered: { ref: [7.8, 2.9], crown: [0.58, 0.4], tint: ['#6f8d3f', '#8faa52'], make: (l) => tiered(23, {}, l) },
   cone: { ref: [7.6, 1.9], crown: [0.52, 0.46], tint: ['#3f5a31', '#567039'], make: (l) => leafy(29, { h: 7.6, r: 1.9, foot: 0.75, form: (f) => egg(0.2, 0.5)(Math.min(f, 0.2)) * (1 - Math.max(0, f - 0.2) / 0.84) ** 0.8, n: 84, size: 0.78, trunk: 0.9, rt: 0.095, limbs: 8 }, l) },
   bare: { ref: [10, 2.2], crown: [0.55, 0.42], tint: ['#7b8a4e', '#8f9a5a'], make: (l) => bare(61, {}, Math.max(0, l - 1)) },
-  royal: { ref: [9.2, 2.9], crown: [0.84, 0.16], tint: ['#5c6d40', '#73834c'], make: (l) => palm(31, { h: 6.8, len: 3.1, fronds: 16 }, l > 1 ? 1 : 0) },
-  date: { ref: [6.2, 3.1], crown: [0.66, 0.3], tint: ['#58684b', '#6d7c5a'], make: (l) => palm(37, { h: 3, rt: 0.27, fronds: 38, len: 3.3, droop: 1.75, width: 0.42, bulge: 1, shaft: 0.25, skirt: true }, l > 1 ? 1 : 0) },
+  royal: { ref: [9.2, 2.9], crown: [0.84, 0.16], tint: ['#5c6d40', '#73834c'], make: (l) => palm(31, { h: 6.8, len: 3.1, fronds: 17 }, l) },
+  date: { ref: [6.2, 3.1], crown: [0.66, 0.3], tint: ['#58684b', '#6d7c5a'], make: (l) => palm(37, { h: 3, rt: 0.26, fronds: 44, len: 3.3, droop: 1.5, width: 0.4, stubs: true }, l) },
 };
 
 /**
@@ -237,7 +260,7 @@ export function dome({ ref: [h, r], crown: [mid, half] }, seed = 1) {
     const c = Math.cos((e * Math.PI) / 180), y = Math.sin((e * Math.PI) / 180), n = e === 90 ? 1 : 10, row = [];
     for (let k = 0; k < n; k++) {
       const a = (k / n) * 6.283185 + e * 0.02, q = e === 90 ? 1 : 1 + 0.12 * Math.sin(3 * a + seed) + T.r(-0.07, 0.07), N = V(c * Math.cos(a), y, c * Math.sin(a));
-      row.push(T.v(V(N.x * r * palm * q, h * (mid + half * y), N.z * r * palm * q), N, 0.564, 0.1934, 0.62 + 0.38 * y, false, T.r(0.3, 0.7)));
+      row.push(T.v(V(N.x * r * palm * q, h * (mid + half * y), N.z * r * palm * q), N, SOLID[0], SOLID[1], 0.62 + 0.38 * y, LEAFY, T.r(0.3, 0.7)));
     }
     rows.push(row);
   }

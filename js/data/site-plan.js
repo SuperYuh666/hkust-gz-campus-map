@@ -133,10 +133,11 @@ export const YARD = {
   pits: [[-1, -121.5, 1.6], [3.2, -127, 1.8], [8, -131.5, 1.6], [13, -139.5, 2]],
 };
 
-/** Where walking starts for a feature: x, y, then the point to look at. The other features get a spot found on the fly. */
+/** Where walking starts for a feature: x, y, then the point to look at. The other features get a spot found on the fly (walk-spot.js). */
 export const STARTS = {
-  W1: [-45, -75, -80, -25], W2: [-20, 52, -67, 14], W3: [-12, 62, -46, 54], W4: [12, 72, -14, 90],
-  E1: [-28, -82, 10, -86], E2: [176, -150, 128, -104], E3: [46, -16, 64, -4], E4: [52, 68, 80, 32],
+  W1: [-45, -75, -80, -25], W3: [-12, 62, -46, 54], W4: [12, 72, -14, 90],
+  E1: [-28, -82, 10, -86], E2: [176, -150, 128, -104], E4: [52, 68, 80, 32],
   LIB: [12, 72, 46, 100], HUB: [12, 66, 14, 14], CANAL: [-45, -75, -38, -40], ADMIN: [-97, -182, -86, -120], REDBIRD: [-97, -192, -105, -163],
   UAC: [-42, -200, 0, -160], GYM: [283, -192, 330, -244], STAND: [446, -160, 388, -150], TENNIS: [336, -196, 352, -165], COURTS: [300, -160, 262, -120],
+  BUS: [84, -405, 71, -394], SILONG: [565, 25, 595, -27], ZHANTIAN: [-370, 115, -370, 175], SHAWAN: [200, 770, 200, 830],
 };

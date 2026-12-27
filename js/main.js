@@ -9,6 +9,7 @@ import { bakeSurfaces } from './materials/surfaces.js';
 import { LabelManager } from './labels.js';
 import { UI } from './ui.js';
 import { WalkControls } from './walk.js';
+import { walkSpot } from './walk-spot.js';
 import { pointInPolygon, pointInRing, distToRing } from './geo-utils.js';
 import { GroundHalo } from './effects.js';
 import { SHARED, installChunks } from './render/chunks.js';
@@ -27,6 +28,7 @@ import { keptView, watchContext } from './render/context.js';
 
 const DEFAULT_VIEW = { target: new THREE.Vector3(175, 0, 105), position: new THREE.Vector3(-305, 760, 935) };
 const INTRO_FROM = { target: new THREE.Vector3(150, 0, 60), position: new THREE.Vector3(-1150, 1500, 1650) };
+const MIDDLE = [120, 30]; // of the campus, map coordinates
 const featureByKey = new Map(FEATURES.map((f) => [f.key, f]));
 const media = (q) => window.matchMedia?.(q).matches ?? false;
 const REDUCED_MOTION = media('(prefers-reduced-motion: reduce)');
@@ -493,54 +495,19 @@ class CampusApp {
     return true;
   }
 
-  /** No tree crown on the first metres of the line of sight from (x, y) toward (tx, ty). */
-  viewClear(x, y, tx, ty) {
-    const l = Math.hypot(tx - x, ty - y);
-    if (l < 1e-3) return true;
-    const ux = (tx - x) / l, uy = (ty - y) / l;
-    for (let d = 3; d <= Math.min(24, l - 6); d += 3) if (!this.treeClear(x + ux * d, y + uy * d, 4.2)) return false;
-    return true;
-  }
-
-  // Fly-to puts the orbit target inside the building. Walk mode needs open ground outside the building sites,
-  // far enough back that the facade does not fill the whole view, and no tree right in front of the eye.
-  findWalkSpawn(tx, ty, yaw) {
-    const minClear = 22;
-    const bad = (x, y) => this.isWalkBlocked(x, y) || this.builder.bare.some((r) => pointInRing(x, y, r));
-    const open = (x, y) => !bad(x, y) && this.treeClear(x, y) && this.buildingClearance(x, y) >= minClear;
-    if (open(tx, ty)) return { x: tx, y: ty, yaw, moved: false };
-
-    const dirs = [yaw + Math.PI];
-    for (let i = 0; i < 20; i++) dirs.push((i / 20) * Math.PI * 2);
-
-    let best = null;
-    for (let di = 0; di < dirs.length; di++) {
-      const ang = dirs[di];
-      const sx = Math.sin(ang), sy = Math.cos(ang);
-      let local = null;
-      for (let d = 4; d <= 170; d += 3) {
-        const x = tx + sx * d, y = ty + sy * d;
-        if (bad(x, y) || !this.treeClear(x, y) || !this.viewClear(x, y, tx, ty)) continue;
-        const c = this.buildingClearance(x, y);
-        if (!local || c > local.c) local = { x, y, c, d };
-        if (c >= 46) { local = { x, y, c, d }; break; }
-      }
-      if (!local) continue;
-      if (di === 0 && local.c >= 34) { best = local; break; }
-      const prefer = di === 0 ? 6 : 0;
-      if (!best || local.c + prefer > best.c + (best.prefer || 0)) best = { ...local, prefer };
+  /** Start of a walk without a chosen place: right here on open ground, else at the best spot around. */
+  findWalkSpawn(tx, ty, yaw, key = null) {
+    const open = !key && !this.isWalkBlocked(tx, ty) && this.treeClear(tx, ty) && this.buildingClearance(tx, ty) >= 22 && !this.builder.bare.some((r) => pointInRing(tx, ty, r));
+    if (open) return { x: tx, y: ty, yaw };
+    const S = this.lighting.sunDir, up = S.y > 0.05 ? Math.hypot(S.x, S.z) : 0;
+    const gate = key && featureByKey.get(key)?.type === 'gate', out = Math.hypot(tx - MIDDLE[0], ty - MIDDLE[1]) || 1;
+    const spot = walkSpot(this, tx, ty, { key, gate, from: gate ? [(tx - MIDDLE[0]) / out, (ty - MIDDLE[1]) / out] : [-Math.sin(yaw), -Math.cos(yaw)], sun: up && !gate ? [S.x / up, -S.z / up] : null });
+    if (spot) return spot;
+    for (let r = 4; r <= 120; r += 4) for (let i = 0; i < 24; i++) { // anywhere one can stand
+      const a = (i / 12) * Math.PI, x = tx + Math.sin(a) * r, y = ty + Math.cos(a) * r;
+      if (!this.isWalkBlocked(x, y)) return { x, y, yaw: Math.atan2(tx - x, ty - y), pitch: 0.1 };
     }
-    if (!best || best.c < 8) {
-      for (let r = 4; r <= 120; r += 4) {
-        for (let a = 0; a < 24; a++) {
-          const ang = (a / 24) * Math.PI * 2;
-          const x = tx + Math.sin(ang) * r, y = ty + Math.cos(ang) * r;
-          if (!this.isWalkBlocked(x, y)) return { x, y, yaw: Math.atan2(tx - x, ty - y), moved: true };
-        }
-      }
-      return { x: tx, y: ty, yaw, moved: false };
-    }
-    return { x: best.x, y: best.y, yaw: Math.atan2(tx - best.x, ty - best.y), moved: true };
+    return { x: tx, y: ty, yaw };
   }
 
   /** Is a building in the way between the camera and a label? */
@@ -603,7 +570,7 @@ class CampusApp {
     window.addEventListener('pointerup', up);
   }
 
-  toggleWalk(force, at = null, start = null) {
+  toggleWalk(force, at = null, start = null, key = null) {
     const on = force ?? !this.walk.enabled;
     if (on === this.walk.enabled) return;
     if (on) {
@@ -614,14 +581,10 @@ class CampusApp {
       if (!start && !at && this.selected && featureByKey.get(this.selected)?.cutaway) start = this.builder.walkSpawns.get(this.selected);
       const t = at || this.controls.target;
       const yaw0 = Math.atan2(t.x - this.camera.position.x, -(t.z - this.camera.position.z));
-      const spawn = start ? { ...start, moved: false } : this.findWalkSpawn(t.x, -t.z, yaw0);
+      const spawn = start || this.findWalkSpawn(t.x, -t.z, yaw0, key);
       this.controls.enabled = false;
       this.walk.enable(spawn.x, spawn.y, spawn.yaw, this.builder.interiors.find((i) => i.land && i.contains(spawn.x, spawn.y))?.land(spawn.x, spawn.y));
-      if (spawn.moved) {
-        const dist = Math.hypot(t.x - spawn.x, -t.z - spawn.y);
-        this.walk.pitch = THREE.MathUtils.clamp(Math.atan2(10 - this.walk.eye, Math.max(dist, 12)), -0.05, 0.28);
-        this.walk.apply();
-      } else if (spawn.pitch != null) {
+      if (spawn.pitch != null) {
         this.walk.pitch = spawn.pitch;
         this.walk.apply();
       }
@@ -650,7 +613,7 @@ class CampusApp {
     const a = this.builder.anchors.get(key);
     if (!a) return;
     if (this.walk.enabled) this.toggleWalk(false);
-    this.toggleWalk(true, new THREE.Vector3(a.x, 0, -a.y), this.builder.walkSpawns.get(key));
+    this.toggleWalk(true, new THREE.Vector3(a.x, 0, -a.y), this.builder.walkSpawns.get(key), key);
   }
 
   /** Floor height under the walker: the ground outdoors; floors, stairs and bleachers inside an interior. */

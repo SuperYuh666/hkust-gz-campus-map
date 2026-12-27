@@ -452,12 +452,14 @@ export class Mesher {
   /** Copy another mesher (written in façade coordinates around the origin with `at(0,0,1,0)`) to the current frame. */
   stamp(o, { mirror = false } = {}) {
     this.grow(o.nv, o.ni);
-    const base = this.nv, mk = mirror ? -1 : 1;
-    for (let i = 0; i < o.nv; i++) {
-      const p = i * 3, q = i * 4;
-      // in the module frame: s = x, h = y, t = z
-      this.vert(o.pos[p] * mk, o.pos[p + 1], o.pos[p + 2], (o.nor[q] / 127) * mk, o.nor[q + 1] / 127, o.nor[q + 2] / 127, o.uv[i * 2], o.uv[i * 2 + 1]);
+    const base = this.nv, mk = mirror ? -1 : 1, n = o.nv, { ox, oy, oz, ax, az, nx, nz, pos: P, nor: N } = this, { pos: A, nor: B } = o;
+    for (let i = 0, p = base * 3, q = base * 4; i < n; i++, p += 3, q += 4) { // in the module frame: s = x, h = y, t = z
+      const s = A[i * 3] * mk, t = A[i * 3 + 2], u = B[i * 4] * mk, w = B[i * 4 + 2];
+      P[p] = ox + s * ax + t * nx; P[p + 1] = oy + A[i * 3 + 1]; P[p + 2] = oz + s * az + t * nz;
+      N[q] = Math.round(u * ax + w * nx); N[q + 1] = B[i * 4 + 1]; N[q + 2] = Math.round(u * az + w * nz);
     }
+    this.nv += n; this.uv.set(o.uv.subarray(0, n * 2), base * 2);
+    if (this.rooms && !o.rooms) for (let q = base * 4; q < this.nv * 4; q += 4) { this.room.set(this.rm, q); this.open.set([255, 0, 255, 255], q); }
     this.surf.set(o.surf.subarray(0, o.nv * 4), base * 4);
     if (this.rooms && o.rooms) { this.room.set(o.room.subarray(0, o.nv * 4), base * 4); this.open.set(o.open.subarray(0, o.nv * 4), base * 4); }
     if (mirror) for (let i = 0; i < o.ni; i += 3) { this.idx[this.ni + i] = o.idx[i] + base; this.idx[this.ni + i + 1] = o.idx[i + 2] + base; this.idx[this.ni + i + 2] = o.idx[i + 1] + base; }

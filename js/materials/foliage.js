@@ -73,12 +73,12 @@ function paint(S) {
   };
   cell(LEAF.TWIG, () => branch(19, 7, { side: 122, gap: 17, step: 12 }));
   cell(LEAF.SPRAY, () => branch(9.8, 4.1, { side: 128, gap: 12, step: 10.5, rose: 5, tip: 0.8 }));
-  cell(LEAF.FROND, () => { // palm frond, stalk on the left
-    twig([[0, 128], [250, 128]], 4.4);
-    for (let i = 0; i < 74; i++) {
-      const f = i / 74, x = 8 + f * 240, L = 104 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.16 + f * 0.8)), 0.7);
-      for (const q of [1, -1]) leaf(x, 128, L * rnd(0.86, 1.04), 4.3, q * (1.16 - 0.62 * f) + rnd(-0.05, 0.05), 108 + 46 * f + rnd(-26, 26), 128 + rnd(-18, 18), 0.5);
+  cell(LEAF.FROND, () => { // palm frond, stalk on the left: narrow leaflets with light between them, short and leaning forwards at its pointed end. It is drawn four times as wide as it will be
+    for (let i = 0; i < 54; i++) for (const q of [1, -1]) {
+      const f = (i + (q > 0 ? 0.25 : 0.75)) / 54, x = 14 + f * 214, L = 122 * Math.min(1, 0.5 + 2.4 * f) * (1 - 0.72 * f ** 2.6);
+      leaf(x, 128, L * rnd(0.88, 1.04), 2.9, q * (1.45 - 0.62 * f * f) + rnd(-0.05, 0.05), 104 + 40 * f + rnd(-34, 34), 128 + rnd(-26, 26), 0.5);
     }
+    g.fillStyle = col(158, 178); g.beginPath(); g.moveTo(0, 118.5); g.lineTo(90, 121.5); g.lineTo(240, 126.6); g.lineTo(240, 129.4); g.lineTo(90, 134.5); g.lineTo(0, 137.5); g.fill(); // the rib
   });
   cell(LEAF.STRAP, () => { // long leaves rising from the bottom centre
     for (let i = 0; i < 40; i++) {
@@ -148,7 +148,7 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   float thr = vLeaf.y > 0.5 ? 0.0 : 0.14 * saturate(0.4 - nl) + 0.32 * pow(saturate(-dot(geometryViewDir, directLight.direction)), 3.0);
   vec3 through = material.diffuseContribution * vec3(1.07, 1.12, 0.65);
   reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * (material.diffuseContribution * wrap + through * thr) * mix(0.6, 0.74, vLeaf.x) * mix(vec3(0.95, 1.12, 0.6), vec3(1.0), sunLeft); // what has come through leaves is greener
-  reflectedLight.directSpecular += directLight.color * saturate(nl) * BRDF_GGX(directLight.direction, geometryViewDir, geometryNormal, material) * 0.55 * vLeaf.x;
+  reflectedLight.directSpecular += directLight.color * saturate(nl) * BRDF_GGX(directLight.direction, geometryViewDir, geometryNormal, material) * vLeaf.x * (vLeaf.y > 0.5 ? 1.0 : mix(1.0, 0.3, smoothstep(0.5, 0.9, material.roughness))); // the leaves of a far crown lie every way, few of them glance
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Leaf
@@ -174,11 +174,29 @@ bool gap(vec4 t, float seen) { return uGrain.y > 0.5 ? t.b * seen < 0.02 + 0.96 
 // A card of leaves that turns its edge to an eye close by shows them drawn out into a sheaf of lines. It fades instead; its neighbours stand at other angles.
 const SEEN = /* glsl */`
   float lSeen = 1.0;
-  if (vLeaf.y < 0.5 && vViewPosition.z < 90.0) lSeen = max(smoothstep(0.18, 0.50, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)))), smoothstep(50.0, 90.0, vViewPosition.z));
+  if (vLeaf.y < 0.5 && vViewPosition.z < 90.0) lSeen = max(smoothstep(vLeaf.y > 0.1 ? 0.03 : 0.18, vLeaf.y > 0.1 ? 0.15 : 0.50, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)))), smoothstep(50.0, 90.0, vViewPosition.z));
+`;
+
+// The corners of a card carry the normals of the crown, the same on both sides, so that it is lit as a whole. Up close every leaf has a way of its own to
+// face the sun. Brightness and hue of the drawn leaves were cast by lot, so they serve as the two angles; from afar the atlas averages them out by itself.
+const LEAF_TURN = 0.8;
+const TURN = /* glsl */`
+  normal = normalize(vNormal);
+  if (vLeaf.y > 0.1 && vLeaf.y < 0.5 && dot(normal, vViewPosition) < 0.0) normal = -normal; // leaflets of palms are stiff: an upper side and a lower one
+  if (vLeaf.y > 0.5) { // relief from the slope of the height across the picture, after M. Mikkelsen, 2010
+    vec3 bX = dFdx(-vViewPosition), bY = dFdy(-vViewPosition), r1 = cross(bY, normal), r2 = cross(normal, bX);
+    float d = dot(bX, r1);
+    normal = normalize(abs(d) * normal - sign(d) * (vLeaf.y < 0.9 && vLeaf.y > 0.7 ? 0.03 : 0.006) * smoothstep(0.012, 0.004, fwidth(vLuv.x)) * (dFdx(lBark) * r1 + dFdy(lBark) * r2)); // none where a pixel holds several cracks
+  } else {
+    vec3 lA = normalize(cross(normal, vec3(0.31, 0.87, 0.38))), lB = cross(normal, lA);
+    float lQ = vLeaf.z * 57.0; vec2 lW = mat2(cos(lQ), sin(lQ), -sin(lQ), cos(lQ)) * vec2(lT.g * 255.0 - 128.0, (lT.r * 255.0 - 118.0) * 0.55) / 34.0;
+    normal = normalize(normal + (lA * lW.x + lB * lW.y) * ${LEAF_TURN.toFixed(2)});
+    roughnessFactor = mix(0.5, 0.9, smoothstep(2.0, 9.0, length(fwidth(vLuv) * vec2(textureSize(uLeaf, 0))))); // many leaves in a pixel, each with its own way: no sheen of the whole
+  }
 `;
 
 export function foliageMaterial() {
-  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, metalness: 0 });
   const uLeaf = { value: leafAtlas() };
   campusLit(m, {
     key: 'foliage', visOffset: 1.2, thin: true, sink: 'vLeaf.w',
@@ -194,15 +212,26 @@ export function foliageMaterial() {
         .replace('#include <color_fragment>', /* glsl */`
   vec4 lT = texture2D(uLeaf, vLuv);
 ${SEEN}  if (vLeaf.y < 0.5 && gap(lT, lSeen)) discard;
+  float lBark = 0.0; // height of the bark
   {
     vec4 bn = texture2D(uNoise, vLuv * vec2(1.7, 0.33));
+    if (vLeaf.y > 0.5) lBark = smoothstep(0.30, 0.62, 0.6 * texture2D(uNoise, vLuv * vec2(4.1, 0.31) + 0.37).y + 0.4 * texture2D(uNoise, vLuv * vec2(8.3, 2.3) + 0.11).x); // long cracks between scales
     vec3 bark = mix(vec3(0.115, 0.098, 0.082), vec3(0.30, 0.275, 0.24), bn.x * 0.7 + bn.z * 0.4) * (0.7 + vLeaf.z * 0.7);
+    if (vLeaf.y > 0.7 && vLeaf.y < 0.9) { // stubs of old leaves, wound round the trunk in rhombi, each with its cut end on top
+      vec2 st = vec2(vLuv.x * 13.75, vLuv.y * 15.0) + 0.3 * (texture2D(uNoise, vLuv * vec2(1.25, 0.6)).xy - 0.5) + 0.1 * (bn.xz - 0.5), q = vec2(st.x + st.y, st.x - st.y), c = fract(q); float up = 0.5 * (c.x + 1.0 - c.y);
+      float fib = texture2D(uNoise, vLuv * vec2(15.0, 2.1)).x, cut = smoothstep(0.70, 0.78, up + 0.1 * (fib - 0.5)); // fibres, and the paler cut
+      lBark = mix(0.6, smoothstep(0.0, 0.2, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y))) * (0.3 + 0.7 * up) * (0.8 + 0.4 * fib), smoothstep(0.03, 0.012, fwidth(vLuv.x)));
+      bark = mix(vec3(0.15, 0.122, 0.095), vec3(0.27, 0.235, 0.19), 0.25 + 0.5 * fib + 0.5 * (fract(sin(dot(floor(q), vec2(12.99, 78.23))) * 43758.5) - 0.5)) * (1.0 + 0.4 * cut);
+    } else if (vLeaf.y > 0.5 && vLeaf.y < 0.7) { // rings where the leaves have dropped off
+      float ring = abs(fract(vLuv.y * 11.0 + 0.3 * bn.x) - 0.5); lBark = 0.7 + 0.3 * smoothstep(0.02, 0.09, ring); bark = vec3(0.265, 0.25, 0.22) * (0.75 + 0.5 * bn.x);
+    }
+    bark *= 0.62 + 0.5 * lBark;
     float l = lT.r, h = lT.g * 2.0 - 1.0 + (vLeaf.z - 0.5) * 0.5;
     vec3 leaf = vTint * (0.34 + 1.42 * l) * mix(vec3(1.0), h > 0.0 ? vec3(1.32, 1.10, 0.72) : vec3(0.78, 0.96, 1.12), min(abs(h) * 1.3, 1.0));
     leaf *= vec3(0.98, 0.91, 1.08); leaf.r = max(leaf.r, mix(leaf.r, leaf.g, 0.85 * smoothstep(0.35, 0.75, uSunLit.g / max(uSunLit.r, 1e-4)))); // as in the photographs: rather olive than green
     diffuseColor.rgb = vLeaf.y > 0.5 ? bark : leaf * (0.86 + 0.28 * vLeaf.z);
   }`)
-        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); // crown normals: the same on both sides of a card')
+        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>${TURN}`)
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.45, 1.02, vLeaf.x); reflectedLight.indirectSpecular *= vLeaf.x * 0.5; // the deeper in the crown, the more of the sky its other leaves hide');
     },
   });

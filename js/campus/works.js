@@ -13,7 +13,7 @@ import { SOIL_MAP } from '../data/soil-map.js';
 import { TRACK_MAP } from '../data/track-map.js';
 import { SITES, BARE, FLOORS, PATCHES, WEEDY, PLATES, DUST, CONCRETE, TRENCHES, PUDDLES, PONDS, SHEETS, FILM, NETS, PILES, BASIN, BROKEN, THINGS, HOARDINGS, BARRIERS } from '../data/works-plan.js';
 import { ccw, cw } from './campus.js';
-import { car } from './props.js';
+import { car } from './vehicles.js';
 import { besideAvenue } from './avenues.js';
 import { SPORT_ZONES } from './sports.js';
 import { GROUND } from './tones.js';

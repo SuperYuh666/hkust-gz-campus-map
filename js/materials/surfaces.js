@@ -39,7 +39,7 @@ const DEFS = [
   ['GLOW', { tile: [4, 4], rough: 0.5, bump: 0 }], // lamps and lit signs: shines in its own colour after dark
   ['MEADOW', { tile: [16, 16], rough: 1, bump: 1.2, macro: 0.14, dry: 0.12, hex: 1 }], // unmown grass with weeds and clumps
   ['FIELD', { tile: [9, 9], rough: 1, bump: 1.2, macro: 0.3, dry: 0.5 }], // crops in rows
-  ['GLOSS', { tile: [4, 4], rough: 0.3, bump: 0.1, macro: 0.02 }], // car paint, polished stone
+  ['GLOSS', { tile: [4, 4], rough: 0.2, bump: 0.1, macro: 0.02 }], // car paint, polished stone
   ['RUBBLE', { tile: [13, 13], rough: 1, bump: 1.3, macro: 0.2, dry: 0.3, hex: 0.5, fine: [FINE.EARTH, 1] }], // building ground: earth strewn with broken stone
   ['FLECK', { tile: [6, 6], rough: 1, bump: 1, macro: 0.12, cell: [0.5, 0.25, 0.25, 0.08, 0.015], fine: [FINE.STONE, 1] }], // granite paving, darker slabs strewn among the pale ones
   ['WORN', { tile: [8, 8], rough: 1, bump: 1, macro: 0.2, hex: 2, fine: [FINE.CEMENT, 1] }], // old concrete: joints and cracks bled white, chipped

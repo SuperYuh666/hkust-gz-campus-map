@@ -17,6 +17,7 @@ import { ROADS, BANDS, CARS, KERBSIDE, LAMPS as ROADSIDE, LAMPS_SIDE, COACH, run
 import { PARKED } from '../data/east-plan.js';
 import { onPavement, onLane } from './yards.js';
 import { isAvenue, avenueLamps } from './avenues.js';
+import { car, truck, coach, scooter } from './vehicles.js';
 
 const POLE = '#929b9f', LIGHT = '#ffe2b4', WARM = '#ffd3a0', PALE = '#cfd4d6', D2R = Math.PI / 180;
 const hash = (a, b = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -90,55 +91,10 @@ function lamps(C, P) {
 }
 
 // ------------------------------------------------------------------ cars
-const PAINT = [ // dark, middle and light cars
-  ['#26292c', '#1f2224', '#33383d', '#2b3f66', '#6e2428'], ['#8d9397', '#a9afb2', '#70777b', '#3d5c8f', '#8a7f6c', '#9c3135'], ['#eceeee', '#e8eaea', '#dfe2e2', '#c9cdcf'],
-];
-function outline(x, y, c, s, l, w, k, off = 0) { // rounded rectangle, counter-clockwise
-  const a = l / 2, b = w / 2, r = [];
-  for (const [u, v] of [[-a + k, -b], [a - k * 1.6, -b], [a - k * 0.5, -b + k * 0.35], [a, -b + k], [a, b - k], [a - k * 0.5, b - k * 0.35], [a - k * 1.6, b], [-a + k, b], [-a + k * 0.3, b - k * 0.3], [-a, b - k], [-a, -b + k], [-a + k * 0.3, -b + k * 0.3]]) r.push([x + (u + off) * c - v * s, y + (u + off) * s + v * c]);
-  return r;
-}
-export function car(M, x, y, a, seed, { type = null, tone = 1, tint = null } = {}) {
-  const c = Math.cos(a), s = Math.sin(a), k = type || (hash(seed, 1) < 0.42 ? 'suv' : 'sedan'), suv = k === 'suv', l = suv ? 4.6 : 4.7, w = 1.84, top = suv ? 1.66 : 1.44, belt = suv ? 1.0 : 0.92, paint = tint || PAINT[tone][Math.floor(hash(seed, 2) * PAINT[tone].length)];
-  const body = outline(x, y, c, s, l, w, 0.42);
-  M.use(LAYER.GLOSS, paint).sweep(body, [[-0.1, 0.24], [0, 0.4], [0.01, 0.62], [-0.05, belt - 0.12], [-0.2, belt]], { closed: true, smooth: true }).cap(outline(x, y, c, s, l - 0.4, w - 0.4, 0.3), [], belt);
-  // glasshouse
-  const L = suv ? 3.1 : 2.55, o = suv ? -0.5 : -0.28, F = M.at(x, y, c, s, 0), hw = w / 2 - 0.12, tw = w / 2 - 0.3, s0 = o - L / 2, s1 = o + L / 2, t0 = s0 + (suv ? 0.35 : 0.62), t1 = s1 - 0.85;
-  F.use(LAYER.GLOSS, '#1d2327').quad([s0, belt - 0.02, hw], [s1, belt - 0.02, hw], [t1, top, tw], [t0, top, tw]).quad([s1, belt - 0.02, -hw], [s0, belt - 0.02, -hw], [t0, top, -tw], [t1, top, -tw]).quad([s1, belt - 0.02, hw], [s1, belt - 0.02, -hw], [t1, top, -tw], [t1, top, tw]).quad([s0, belt - 0.02, -hw], [s0, belt - 0.02, hw], [t0, top, tw], [t0, top, -tw]);
-  F.use(LAYER.GLOSS, paint).box(t0 - 0.04, t1 + 0.04, top - 0.03, top + 0.035, -tw - 0.03, tw + 0.03, BOTTOM);
-  for (const q of [t0 + (t1 - t0) * 0.42]) for (const t of [-1, 1]) F.quad(...(t > 0 ? [[q - 0.05, belt - 0.02, hw + 0.012], [q + 0.05, belt - 0.02, hw + 0.012], [q + 0.05, top, tw + 0.012], [q - 0.05, top, tw + 0.012]] : [[q + 0.05, belt - 0.02, -hw - 0.012], [q - 0.05, belt - 0.02, -hw - 0.012], [q - 0.05, top, -tw - 0.012], [q + 0.05, top, -tw - 0.012]]));
-  // lights, plates
-  F.use(LAYER.GLOSS, '#e9eef0'); for (const t of [-1, 1]) F.box(l / 2 - 0.16, l / 2 - 0.02, 0.58, 0.72, t * 0.62 - 0.2, t * 0.62 + 0.2, BACK);
-  F.use(LAYER.GLOSS, '#8e1d1c'); for (const t of [-1, 1]) F.box(-l / 2 + 0.02, -l / 2 + 0.14, 0.66, 0.8, t * 0.62 - 0.2, t * 0.62 + 0.2, BACK);
-  F.use(LAYER.POWDER, '#24282b').box(l / 2 - 0.1, l / 2 + 0.01, 0.3, 0.52, -0.6, 0.6, 0);
-  for (const q of [-l * 0.3, l * 0.31]) for (const t of [-1, 1]) {
-    const p = (d) => [x + q * c - d * s * t, y + q * s + d * c * t, 0.33];
-    M.use(LAYER.PLAIN, '#1c1e20').tube([p(w / 2 - 0.24), p(w / 2 + 0.005)], 0.33, 14); M.use(LAYER.POWDER, '#a9aeb1').tube([p(w / 2 - 0.02), p(w / 2 + 0.015)], 0.19, 10);
-  }
-}
-/** Box truck. */
-function truck(M, x, y, a) {
-  const F = M.at(x, y, Math.cos(a), Math.sin(a), 0);
-  F.use(LAYER.PANEL, '#e9ebea').box(-3.1, 1.3, 0.9, 3.1, -1.08, 1.08, 0).use(LAYER.GLOSS, '#e4e7e7').box(1.4, 2.95, 0.45, 2.15, -0.98, 0.98, 0).use(LAYER.GLOSS, '#22282c').box(2.2, 2.97, 1.25, 2.02, -0.9, 0.9, BACK | BOTTOM).use(LAYER.POWDER, '#2c3033').box(-3, 2.8, 0.5, 0.9, -0.6, 0.6, 0);
-  for (const q of [-2.1, 2.1]) for (const t of [-1, 1]) { const c = Math.cos(a), s = Math.sin(a), p = (d) => [x + q * c - d * s * t, y + q * s + d * c * t, 0.42]; M.use(LAYER.PLAIN, '#1c1e20').tube([p(0.7), p(1)], 0.42, 14); }
-}
-/** Coach, 12 m: windows all round, a white roof with its cooling unit. */
-function coach(M, x, y, a, tint) {
-  const c = Math.cos(a), s = Math.sin(a), F = M.at(x, y, c, s, 0);
-  F.use(LAYER.GLOSS, tint).box(-6, 6, 0.35, 1.55, -1.25, 1.25, 0).box(-6, 6, 2.75, 3.3, -1.25, 1.25, TOP).use(LAYER.GLOSS, '#1f262b').box(-5.97, 5.97, 1.55, 2.75, -1.22, 1.22, TOP | BOTTOM).use(LAYER.POWDER, '#e4e4e0').box(-6, 6, 3.3, 3.34, -1.24, 1.24, BOTTOM).box(-2.4, 1.6, 3.34, 3.55, -0.9, 0.9, BOTTOM);
-  for (const q of [-3.4, 3.5]) for (const t of [-1, 1]) { const p = (d) => [x + q * c - d * s * t, y + q * s + d * c * t, 0.5]; M.use(LAYER.PLAIN, '#1c1e20').tube([p(0.92), p(1.27)], 0.5, 16); }
-}
-/** Electric scooter, as they stand in rows by the thousand. */
-export function scooter(M, x, y, a, seed) {
-  const c = Math.cos(a), s = Math.sin(a), F = M.at(x, y, c, s, 0), tone = ['#2b2f33', '#8c2f2f', '#d9dcdc', '#2f5a7d', '#6f7579', '#c7a24a'][Math.floor(hash(seed, 5) * 6)];
-  for (const q of [-0.6, 0.62]) M.use(LAYER.PLAIN, '#1d1f21').tube([[x + q * c - 0.05 * s, y + q * s + 0.05 * c, 0.23], [x + q * c + 0.05 * s, y + q * s - 0.05 * c, 0.23]], 0.23, 10);
-  M.at(x, y, c, s, 0); F.use(LAYER.GLOSS, tone).box(-0.75, 0.05, 0.34, 0.66, -0.14, 0.14, BOTTOM).box(-0.1, 0.42, 0.24, 0.33, -0.15, 0.15, 0).quad([0.4, 0.3, 0.16], [0.62, 0.95, 0.12], [0.62, 0.95, -0.12], [0.4, 0.3, -0.16]).quad([0.5, 0.3, -0.16], [0.7, 0.95, -0.12], [0.7, 0.95, 0.12], [0.5, 0.3, 0.16]).use(LAYER.POWDER, '#1f2224').box(-0.72, 0, 0.66, 0.76, -0.13, 0.13, BOTTOM).box(0.55, 0.62, 0.92, 1.02, -0.32, 0.32, 0);
-}
-
 function cars(C) {
   const P = C.part('', 'cars'), M = P.M, put = [];
   const clear = (x, y, d) => !put.some((q) => Math.hypot(q[0] - x, q[1] - y) < d) && !C.walkBlockers.query(x, y).some((it) => pointInRing(x, y, it.ring) || distToRing(x, y, it.ring) < 1.2);
-  const add = (x, y, a, tone, tint = null) => { if (!clear(x, y, 2.1)) return; put.push([x, y]); car(M, x, y, a, x * 1.3 + y * 0.7, { tone, tint }); };
+  const add = (x, y, a, tone, tint = null, type = null) => { if (!clear(x, y, 2.1)) return; put.push([x, y]); car(M, x, y, a, x * 1.3 + y * 0.7, { tone, tint, type }); };
   // the bays of the two granite streets were read off one by one; detections there are left out
   const rows = BANDS.filter((q) => q[1] === 'bay').map(([k, , , ...r]) => ({ k, r, ring: ccw([...run(k, r.map(([s, a]) => [s, a - 1])), ...run(k, r.map(([s, , b]) => [s, b + 1])).reverse()]) }));
   for (const { k, r } of rows) for (let i = 0; i < CARS[k].length; i += 2) {
@@ -174,7 +130,7 @@ function cars(C) {
     const F = M.at(x, y, Math.cos(deg * D2R), Math.sin(deg * D2R), 0).use(LAYER.POWDER, '#3d4a5c'); for (const t of [-w / 2, w / 2]) F.box(-l / 2, l / 2, H.path + 0.02, H.path + 0.08, t - 0.03, t + 0.03, BOTTOM);
     for (let s = -l / 2 + 0.15; s < l / 2; s += 0.42) F.box(s - 0.015, s + 0.015, H.path + 0.08, 0.5, -w * 0.3 - 0.015, -w * 0.3 + 0.015, BOTTOM).box(s - 0.015, s + 0.015, H.path + 0.08, 0.5, w * 0.3 - 0.015, w * 0.3 + 0.015, BOTTOM).box(s - 0.015, s + 0.015, 0.47, 0.5, -w * 0.3, w * 0.3, 0);
   }
-  for (const [x, y, deg] of YARD_GATE.vans) add(x, y, (deg * Math.PI) / 180, 2);
+  for (const [x, y, deg] of YARD_GATE.vans) add(x, y, (deg * Math.PI) / 180, 2, null, 'van');
 }
 
 // ------------------------------------------------------------------ gates

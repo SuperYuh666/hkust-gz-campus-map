@@ -103,7 +103,8 @@ const GROW = /* glsl */`
     vUp = bV;
     // the ground's own tone, brighter and paler here and there: dry blades among the green ones
     float bDry = bK > 2.5 ? 0.0 : bWild ? smoothstep(0.45, 1.1, aBlade.w * 0.6 + bB * 0.5 + 0.35 * (0.6 - bT) + 0.35 * bHay * bV) : 0.8 * step(0.95, bB);
-    vGrass = bG.rgb * mix(1.16, 0.84, smoothstep(2.0, 18.0, bD)) * (0.79 + 0.42 * bC) * mix(vec3(1.0), vec3(1.5, 1.3, 1.18), bDry) * (bWild ? 1.0 + 0.6 * bT : 1.0);
+    vec3 bTone = mix(bG.rgb, vec3(1.0, 0.86, 0.42) * dot(bG.rgb, vec3(0.33, 0.55, 0.12)) * 1.12, smoothstep(1.12, 1.4, bG.r / max(bG.g, 0.001))); // thin grass on red earth is straw, not red
+    vGrass = bTone * mix(1.16, 0.84, smoothstep(2.0, 18.0, bD)) * (0.79 + 0.42 * bC) * mix(vec3(1.0), vec3(1.5, 1.3, 1.18), bDry) * (bWild ? 1.0 + 0.6 * bT : 1.0);
     objectNormal = normalize(vec3(0.0, 1.0, 0.0) + 0.5 * vec3(bLean.x, 0.0, bLean.y) + 0.30 * aBlade.x * vec3(bAcross.x, 0.0, bAcross.y));
   }
 `;
