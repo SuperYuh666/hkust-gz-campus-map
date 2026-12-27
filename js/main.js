@@ -155,7 +155,7 @@ class CampusApp {
 
     this.lighting.onChange((L) => {
       this.builder.setNight(L.windows, L.lamps);
-      this.pipe.exposure = L.exposure;
+      this.pipe.exposure = L.exposure; this.pipe.hold = L.skyHold;
       this.builder.cutMaterial.color.set('#a7adb1').multiplyScalar((0.2 + 0.8 * L.daylight) / L.exposure);
       this.shadowDirty = this.reliefDirty = this.roomDirty = true; // sun moved: refit and re-render the shadow map
       this.invalidate(150);

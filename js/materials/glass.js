@@ -37,10 +37,11 @@ flat varying vec4 vRoom;
 varying vec4 vOpen;
 // What a pane mirrors of the opening round it: the underside of the slab or lintel above, a dark band whose height changes with the
 // angle one looks from, and the sides. R: mirrored ray, N: normal of the pane (world), E: light around it.
+float openLeft = 1.0; // how much of the pane still mirrors what lies beyond the opening
 vec3 opening(vec3 radiance, vec3 R, vec3 N, vec3 E) {
   float deep = vOpen.y / max(dot(R, N), 0.02), side = dot(R, normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-5, 0.0, 0.0))) * deep;
   vec2 px = 0.5 * fwidth(vOpen.xz) + 0.012, over = vec2(R.y * deep - vOpen.x, side > 0.0 ? side - vOpen.w : -side - vOpen.z);
-  over = smoothstep(-px, px, over);
+  over = smoothstep(-px, px, over); openLeft = (1.0 - over.x) * (1.0 - over.y);
   return mix(mix(radiance, E * 0.19, over.y), E * 0.10, over.x);
 }
 float gh(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -186,10 +187,10 @@ const ROOMS = /* glsl */`
 `;
 
 /**
- * `f0`: how much of the light it mirrors head-on. The panes of the academic buildings keep the heat out with a coating that mirrors nearly a fifth,
+ * `f0`: how much of the light it mirrors head-on. The panes of the academic buildings keep the heat out with a coating that mirrors about a seventh,
  * blue more than red: set by four of the architects' photographs, beside white walls in the same light. Those of the residences are plain glass.
  */
-export function glassMaterial({ side = THREE.FrontSide, f0 = 0.18, roughness = 0.05 } = {}) {
+export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0.05 } = {}) {
   const m = new THREE.MeshStandardMaterial({ side, roughness, metalness: 0, color: '#ffffff' }), hl = glow(m, () => glassMaterial({ side, f0, roughness }));
   m.defines = { GLASS_F0: f0.toFixed(3), CAMPUS_OPENING: 1 };
   campusLit(m, {
@@ -265,7 +266,7 @@ export function clearMaterial({ coated = false, interior = false } = {}) {
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vOpa = aSurf.a;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\nuniform vec3 uHighlight;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nvarying float vOpa;\n${coated ? '' : BARS_GLSL}`)
-        .replace('#include <color_fragment>', coated ? 'diffuseColor = gl_FrontFacing ? vec4(vec3(0.05, 0.065, 0.075), 0.5) : vec4(vec3(0.0), 0.1);' : 'diffuseColor.rgb = vTint; if (vOpa > 0.002) diffuseColor.a = vOpa;')
+        .replace('#include <color_fragment>', coated ? 'diffuseColor = gl_FrontFacing ? vec4(vec3(0.042, 0.058, 0.058), 0.64) : vec4(vec3(0.0), 0.1);' : 'diffuseColor.rgb = vTint; if (vOpa > 0.002) diffuseColor.a = vOpa;')
         .replace('#include <normal_fragment_maps>', coated ? '' : BARS)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;');
       if (coated) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.specularColor = material.specularColorBlended = vec3(gl_FrontFacing ? 0.13 : 0.06);');

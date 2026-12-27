@@ -116,6 +116,7 @@ uniform mediump sampler3D uBounceVol;
 uniform float uBounceOn;
 float sunLeft = 1.0; // share of the sunlight that arrives, for materials that want to know
 vec3 sunAside = vec3(0.0); // how far from its own place a surface asks for its shadow
+float skyPart = 0.0, mirrorLum = 1.0; // how much of what a pane or water mirrors is sky; how bright that is
 
 vec3 campusWorldPos(vec3 viewPos) { return cameraPosition + viewPos * mat3(viewMatrix); }
 vec3 campusWorldDir(vec3 viewDir) { return viewDir * mat3(viewMatrix); }
@@ -307,12 +308,12 @@ const LIGHT_END = /* glsl */`
   #if defined( RE_IndirectSpecular )
     vec3 cR = campusWorldDir(reflect(-geometryViewDir, geometryNormal));
     #if defined( CAMPUS_RELIEF ) || defined( CAMPUS_MIRROR )
-    radiance *= mix(1.0, uSkyGain, smoothstep(-0.04, 0.08, cR.y)); // the sky in windows and water looks as bright as the one above them
+    skyPart = smoothstep(-0.04, 0.08, cR.y); radiance *= mix(1.0, uSkyGain, skyPart); // the sky in windows and water looks as bright as the one above them
     #endif
     #ifdef CAMPUS_RELIEF
     if (uReliefOn > 0.5) {
       vec4 cM = reliefTrace(cwP, cR, length(geometryPosition), irradiance * 0.11);
-      radiance = mix(radiance, cM.rgb, cM.a);
+      radiance = mix(radiance, cM.rgb, cM.a); skyPart *= 1.0 - cM.a;
     } else
     #endif
     {
@@ -323,8 +324,9 @@ const LIGHT_END = /* glsl */`
     radiance = mix(irradiance * 0.11, radiance, cSpec);
     }
     #ifdef CAMPUS_OPENING
-    radiance = opening(radiance, cR, campusWorldDir(normalize(vNormal)), irradiance);
+    radiance = opening(radiance, cR, campusWorldDir(normalize(vNormal)), irradiance); skyPart *= openLeft;
     #endif
+    mirrorLum = dot(radiance, vec3(0.2126, 0.7152, 0.0722));
   #endif
   #ifdef CAMPUS_WINDOW
   if (!gl_FrontFacing) { // seen from inside the hall
@@ -412,6 +414,15 @@ vec3 campusAmb = vec3(0.0);
   #endif
 #endif
 gl_FragColor = vec4( max(outgoingLight - campusAmb, vec3(0.0)), diffuseColor.a );
+#if defined( CAMPUS_LIT ) && defined( OPAQUE ) && ( defined( CAMPUS_RELIEF ) || defined( CAMPUS_MIRROR ) )
+  #ifdef CAMPUS_MIRROR
+    gl_FragColor.a = 1.0 - skyPart; // within the reflection: the pipeline still works on it
+  #else
+    // a window that returns a fifth of the sky is as dark as the ground and is exposed with it; one that glares at a flat angle, with the sky
+    float cMir = dot(reflectedLight.indirectSpecular, vec3(0.2126, 0.7152, 0.0722));
+    gl_FragColor.a = 1.0 - clamp(skyPart * smoothstep(0.35, 0.9, cMir / max(mirrorLum, 1e-4)) * cMir / max(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)), 1e-4), 0.0, 1.0);
+  #endif
+#endif
 gAmbient = vec4( campusAmb, diffuseColor.a );
 #ifdef CAMPUS_MIRROR
   gAmbient.a = 1.0 - uSplit; // water: the pipeline completes the reflection
@@ -421,6 +432,9 @@ gAmbient = vec4( campusAmb, diffuseColor.a );
   float fogWay = length(vViewPosition), fogFactor = hazeShare(fogWay, fogDensity);
   if (fogFactor > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeLight(dot(campusWorldDir(vViewPosition), uHazeDir) / -fogWay), fogFactor);
   gAmbient.rgb *= 1.0 - fogFactor;
+  #if defined( OPAQUE ) && ! defined( CAMPUS_MIRROR )
+    gl_FragColor.a *= 1.0 - fogFactor;
+  #endif
 #else
 ${C.fog_fragment}
 #endif`;

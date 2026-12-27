@@ -68,9 +68,9 @@ export const compassWord = (azRad) => DIRS[Math.round((((azRad / RAD) % 360) + 3
 //   clear / low     : how fast the pale blue low down gives way to that of the zenith (exponent), and how low the haze lies
 //   haze            : light the hazy air scatters around the sun: towards it the sky is white, away from it blue, and so is what windows mirror
 //   cloud           : brightness of sunlit cloud tops
-// The colours of the sky follow six photographs of the campus by its architects, three of them with known cameras (N1244, N1473, N1503):
-// near white at the horizon and towards the sun; away from the sun it stays light, at 30° two thirds as bright as white walls in the sun and
-// at 50° half as bright, and hardly changes any more from a right angle on.
+// The colours of the sky follow five photographs of the campus by its architects, three of them with known cameras (N1244, N1473, N1503). In
+// all of them the sky is about equally bright, whatever the ground looks like, so it keeps its own exposure (uHold in pipeline.js). It is
+// near white at the horizon and towards the sun and turns blue within 40° of either; sky and photographs differ by a sixth on average.
 // Balance: the hazy sky of the delta is pale and lights flat ground with nearly a third of what the sun gives, so shadows are
 // readable and tinted by the sky; walls in the shade come out as bright as in the architects' photographs of the campus. Exposure
 // falls as the sun climbs, as a camera's would.
@@ -80,10 +80,10 @@ const KEYS = [
   { a: -8, zen: '#16284f', mid: '#3c4b6e', hor: '#3f4d6e', gnd: '#15161d', sun: '#c79a94', sunI: 0, env: 2.7, sky: 1, clear: 3.1, low: 8, haze: 0, exp: 2.05, cloud: 0.04 },
   { a: -2, zen: '#46659c', mid: '#c3b3b4', hor: '#e2c0a8', gnd: '#25232a', sun: '#ff9462', sunI: 0.25, env: 1.68, sky: 1, clear: 3.1, low: 7, haze: 0.12, exp: 1.92, cloud: 0.3 },
   { a: 4, zen: '#4b6c9b', mid: '#c6c3cd', hor: '#e7cbbc', gnd: '#3b342f', sun: '#ffa868', sunI: 2.6, env: 1, sky: 1.1, clear: 2, low: 8, haze: 0.85, exp: 1.4, cloud: 0.85 },
-  { a: 12, zen: '#5a86b4', mid: '#d2e3f7', hor: '#eeeef0', gnd: '#4f4a3e', sun: '#ffddb8', sunI: 3.6, env: 0.92, sky: 1.35, clear: 1, low: 10, haze: 1.4, exp: 1.2, cloud: 1.05 },
-  { a: 25, zen: '#5083b5', mid: '#d0e5fc', hor: '#f0f2f4', gnd: '#5a5646', sun: '#fff0df', sunI: 4.5, env: 0.94, sky: 1.35, clear: 1, low: 10, haze: 1.4, exp: 1.05, cloud: 1.1 },
-  { a: 45, zen: '#4e82b6', mid: '#cfe5fc', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 0.88, sky: 1.3, clear: 1, low: 10, haze: 1.2, exp: 0.97, cloud: 1.15 },
-  { a: 90, zen: '#4c80b7', mid: '#cde3fb', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff8ef', sunI: 5.0, env: 0.82, sky: 1.25, clear: 1, low: 10, haze: 1, exp: 0.9, cloud: 1.15 },
+  { a: 12, zen: '#547dae', mid: '#d6e8fd', hor: '#eeeef0', gnd: '#4f4a3e', sun: '#ffddb8', sunI: 3.6, env: 0.92, sky: 1.35, clear: 1.4, low: 10, haze: 2.6, exp: 1.2, cloud: 1.05 },
+  { a: 25, zen: '#4b7aae', mid: '#d4e8ff', hor: '#f0f2f4', gnd: '#5a5646', sun: '#fff0df', sunI: 4.5, env: 0.94, sky: 1.35, clear: 1.4, low: 10, haze: 2.6, exp: 1.05, cloud: 1.1 },
+  { a: 45, zen: '#4979af', mid: '#d3e8ff', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 0.88, sky: 1.3, clear: 1.4, low: 10, haze: 2.2, exp: 0.97, cloud: 1.15 },
+  { a: 90, zen: '#4777b0', mid: '#d1e6fe', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff8ef', sunI: 5.0, env: 0.82, sky: 1.25, clear: 1.4, low: 10, haze: 1.8, exp: 0.9, cloud: 1.15 },
 ];
 const MOON_COLOR = new THREE.Color('#c0cbf4');
 const FAR_LAND = new THREE.Color().setRGB(0.42, 0.50, 0.38); // fields and trees beyond the model, as a share of the tone of open ground around the campus
@@ -158,8 +158,8 @@ void main() {
       sky = mix(sky, cl, k * 0.94);
     }
   }
-  vec3 col = sky;
-  if (uFar.x > 0.0) { if (h < 0.0) col = mix(uGround, hazeLight(turned), hazeShare(uFar.x / max(-h, 1e-5), uFar.y)); } // the land goes on behind the last field of the model, paler and paler
+  vec3 col = sky; float share = 1.0;
+  if (uFar.x > 0.0) { if (h < 0.0) { share = hazeShare(uFar.x / max(-h, 1e-5), uFar.y); col = mix(uGround, hazeLight(turned), share); } } // the land goes on behind the last field of the model, paler and paler
   else col = mix(uGround, sky, smoothstep(-0.035, 0.012, h));
   // what a façade mirrors at eye level is not the horizon but trees and neighbouring buildings; where the campus itself is mirrored (relief.js), low and hazy land remains
   if (uSkyline > 0.0) {
@@ -171,7 +171,7 @@ void main() {
   col += uSunColor * uDiscGain * uSunGlow * smoothstep(uSunDisc, mix(uSunDisc, 1.0, 0.35), sd) * smoothstep(-0.02, 0.01, h);
   float md = max(dot(d, uMoonDir), 0.0);
   col += vec3(0.86, 0.9, 1.0) * uMoon * (smoothstep(0.99988, 0.99992, md) * 1.6 + pow(md, 180.0) * 0.06);
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, 1.0 - share); // alpha: what is not sky or haze (pipeline.js, TONE_FRAG)
   gAmbient = vec4(0.0);
 }`;
 
@@ -312,6 +312,7 @@ export class SkyLighting {
     this.sun.updateMatrixWorld();
     this.scene.environmentIntensity = S.env;
     this.exposure = S.exp;
+    this.skyHold = smoothstep(-2, 8, altDeg); // by day the sky keeps its own exposure; at dusk one exposes for the sky as well
     SHARED.uSunDirW.value.copy(this.lightDir);
     SHARED.uSunLit.value.copy(this.sun.color).multiplyScalar(this.sun.intensity);
 

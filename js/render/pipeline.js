@@ -154,7 +154,9 @@ vec4 mirrored(vec3 P, vec3 R, float jitter) {
   return vec4(0.0);
 }
 void main() {
-  vec3 direct = textureLod(tDirect, vUv, 0.0).rgb;
+  vec4 dir4 = textureLod(tDirect, vUv, 0.0); // alpha: how much of the light did not come from the sky, seen or mirrored
+  vec3 direct = dir4.rgb;
+  float sky = 1.0 - clamp(dir4.a, 0.0, 1.0);
   vec4 amb4 = textureLod(tAmbient, vUv, 0.0);
   vec3 amb = amb4.rgb;
   if (uMirror > 0.5 && amb4.a < 0.5 && uDebug < 0.5) {
@@ -168,9 +170,11 @@ void main() {
       float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame, vec2(0.06711056, 0.00583715))));
       vec4 hit = mirrored(P, R, j);
       float F = 0.022 + 0.978 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 5.0);
+      sky *= (1.0 - hit.a) * dot(amb, vec3(0.2126, 0.7152, 0.0722));
       amb = mix(amb, hit.rgb * F, hit.a);
+      sky /= max(dot(direct + amb, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
     }
-    oCol = vec4(min(direct + amb, vec3(120.0)), 1.0);
+    oCol = vec4(min(direct + amb, vec3(120.0)), min(sky, 1.0));
     return;
   }
   float ao = 1.0;
@@ -194,7 +198,7 @@ void main() {
   // cracks also lose a little of their direct light (gaps smaller than a shadow-map texel)
   vec3 col = direct * mix(1.0, ao, 0.22) + amb * aoC;
   if (uDebug > 0.5) col = uDebug < 1.5 ? vec3(ao) : uDebug < 2.5 ? amb : direct;
-  oCol = vec4(min(col, vec3(120.0)), 1.0);
+  oCol = vec4(min(col, vec3(120.0)), sky);
 }`;
 
 const DOWN_FRAG = /* glsl */`${HEAD}
@@ -326,6 +330,7 @@ uniform float uBloom;
 uniform float uExposure;
 uniform sampler2D tEye;
 uniform vec4 uEye; // how the exposure follows the picture: mean brightness aimed at, how far (exponent), least and most
+uniform float uHold; // how far the sky keeps its own exposure while that of the ground follows the picture: 0 not at all, 1 entirely
 ${TONEMAP_GLSL}
 // brightness of what surrounds a pixel and is about as bright (stops)
 float around(float l) {
@@ -336,13 +341,14 @@ float around(float l) {
 }
 void main() {
   float eye = clamp(pow(uEye.x / max(texelFetch(tEye, ivec2(0), 0).r, 0.003), uEye.y), uEye.z, uEye.w);
-  vec3 c = textureLod(tHdr, vUv, 0.0).rgb;
-  c += textureLod(tBloom, vUv, 0.0).rgb * uBloom;
+  vec4 hdr = textureLod(tHdr, vUv, 0.0);
+  vec3 c = hdr.rgb + textureLod(tBloom, vUv, 0.0).rgb * uBloom;
+  float hold = -uHold * hdr.a * log2(eye); // stops
   if (uRange.x < 1.0) {
-    float d = around(log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExposure, 1e-4))) + log2(eye) - uRange.z;
+    float d = around(log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExposure, 1e-4))) + log2(eye) + hold - uRange.z;
     c *= exp2(d > 0.0 ? d * (uRange.x - 1.0) - 0.35 * max(d - 1.2, 0.0) : min(d * (uRange.y - 1.0), uRange.w)); // brighter than white walls in the sun is only the sky: held back twice as much
   }
-  oCol = vec4(toneMapCampus(c, uExposure * eye), 1.0);
+  oCol = vec4(toneMapCampus(c, uExposure * eye * exp2(hold)), 1.0);
 }`;
 
 // This frame joins the ones before it. `uStill`: nothing has moved, the plain mean is taken.
@@ -466,8 +472,8 @@ export class Pipeline {
     this.mUp.transparent = true;
     this.eyeFresh = true;
     this.mEye = pass(EYE_FRAG, { tHdr: null, uExposure: 1, uRate: 1 });
-    this.mTone = pass(TONE_FRAG, { tHdr: null, tBloom: null, uBloom: 0, uExposure: 1, tEye: null, uEye: v4(), tGrid: null, uRange: v4() });
-    this.eye = [0.19, 0.9, 0.78, 1.8]; this.range = [0.65, 1, -0.7, 1]; // see TONE_FRAG
+    this.mTone = pass(TONE_FRAG, { tHdr: null, tBloom: null, uBloom: 0, uExposure: 1, tEye: null, uEye: v4(), tGrid: null, uRange: v4(), uHold: 0 });
+    this.eye = [0.19, 0.9, 0.78, 1.8]; this.range = [0.65, 1, -0.7, 1]; this.hold = 1; // see TONE_FRAG
     this.mLum = pass(LUM_FRAG, { tHdr: null, uPx: v2(), uExposure: 1 });
     this.mGrid = pass(GRID_FRAG, { tLum: null });
     this.mSpread = pass(SPREAD_FRAG, { tGrid: null });
@@ -621,7 +627,7 @@ export class Pipeline {
     {
       const u = this.mTone.uniforms;
       u.tGrid.value = this.grid[0].texture; u.uRange.value.fromArray(this.debug ? [1, 1, 0, 0] : this.range);
-      u.tEye.value = this.rtEye.texture; u.uEye.value.fromArray(this.debug ? [1, 0, 1, 1] : this.eye);
+      u.tEye.value = this.rtEye.texture; u.uEye.value.fromArray(this.debug ? [1, 0, 1, 1] : this.eye); u.uHold.value = this.hold;
       u.tHdr.value = T.hdr.texture; u.tBloom.value = B[0].texture;
       u.uBloom.value = this.debug ? 0 : this.bloom; u.uExposure.value = this.debug === 1 ? 1 : this.exposure;
       this.blit(this.mTone, T.ldr);

@@ -66,7 +66,6 @@ export function gardenEnd(C, w, up, low) {
       up.G.use(0, DARK).roomType(room).sweep(q, [[0, zb], [0, z0]], { smooth: true, u0: w.seed * 13 + (hub.side < 0 ? 0 : hung[0] - a), v0: zb - z0 });
       M.use(LAYER.STUCCO, JOINT).sweep(q, [[0.006, z + 0.13], [0.006, z + 0.17]]); rim(q, zb);
     }
-    if (k === last) M.use(LAYER.POWDER, '#77848f').sweep(line, [[0.03, z1 - 1.5], [0.03, z1]]); // edge of the roof slab behind the top panes
     // sun shade in front of the upper third, standing out level: blades between two rails on brackets
     const cut = path(k, 0, a + PANE_F, b - PANE_F), from = M.nv;
     up.T.use(OPEN.LOUVRE, '#d3d7d9').sweep(cut, [[2.05, hs], [0.42, hs]], {});
