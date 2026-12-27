@@ -47,7 +47,7 @@ function loft(M, line, foot = -0.05, ring = false) {
 function play(C, M) {
   const { PLAY } = B, z = H.path + 0.014, ring = round(PLAY.ring), island = round(PLAY.island), brown = round(PLAY.brown), beds = PLAY.beds.map((q) => round(q, 0.35));
   const kerb = (q, w = 0.1, h = z + 0.012) => M.use(LAYER.CONCRETE, '#e2e4e2').sweep(q, [[w, H.base], [w, h], [0, h], [0, H.base]], { closed: true, smooth: true });
-  M.use(LAYER.RUBBER, '#7fb1cf').cap(ring, [cw(island), ...beds.map(cw)], z); kerb(ring);
+  M.use(LAYER.RUBBER, '#648dae').cap(ring, [cw(island), ...beds.map(cw)], z); kerb(ring);
   M.use(LAYER.GRASS, '#5d7440').cap(island, [cw(brown)], z + 0.02).use(LAYER.RUBBER, '#6a5854').cap(brown, [], z + 0.006); kerb(offsetRing(island, -0.1)); kerb(offsetRing(brown, -0.06), 0.06, z + 0.03);
   for (const q of beds) { M.use(LAYER.GRASS, '#5d7440').cap(q, [], z + 0.03); kerb(offsetRing(q, -0.1), 0.1, z + 0.06); }
   C.paved.push({ ring, holes: [island, ...beds] });

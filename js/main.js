@@ -19,6 +19,7 @@ import { Pipeline, DirectPipeline } from './render/pipeline.js';
 import { SkyLighting } from './render/sky.js';
 import { SkyVisibility } from './render/skyvis.js';
 import { Relief } from './render/relief.js';
+import { Bounce } from './render/bounce.js';
 import { RoomLight } from './render/room.js';
 import { CampusSun } from './render/sun.js';
 import { WarmUp } from './render/warm.js';
@@ -83,7 +84,7 @@ class CampusApp {
     this.addLights();
     SHARED.uNoise.value = bakeNoise(renderer);
     bakeSurfaces(renderer, { size: q.surface, aniso: q.detail ? 8 : 4 });
-    this.lighting = new SkyLighting(renderer, scene, { sun: this.sun });
+    this.lighting = new SkyLighting(renderer, scene, { sun: this.sun, skyline: float && q.relief ? 0.4 : 1 });
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -104,10 +105,11 @@ class CampusApp {
     this.skyVis = new SkyVisibility(this.renderer, SKY_RECT, this.quality.detail ? { cell: 2, dirs: 96 } : { cell: 2.6, dirs: 64, depthSize: 1024 });
     const full = this.pipe instanceof Pipeline;
     if (this.quality.relief && full) this.relief = new Relief(this.renderer, SKY_RECT, { size: this.quality.relief });
+    if (this.relief) this.bounce = new Bounce(this.renderer, SKY_RECT, this.relief);
     this.reliefDirty = true; this.lastRelief = -1e9;
     const warm = full && new WarmUp(this.renderer, this.scene, this.camera, this.pipe, {
       mats: this.builder.mats, sun: this.sun, sky: this.lighting.skyGroup.children, envSize: this.lighting.envSize,
-      passes: [...this.pipe.passes, ...this.skyVis.passes, ...(this.relief?.passes || []), ...lampPasses()],
+      passes: [...this.pipe.passes, ...this.skyVis.passes, ...(this.relief?.passes || []), ...(this.bounce?.passes || []), ...lampPasses()],
     });
     const light = () => this.lighting.update(performance.now(), true), warmed = () => !warm || warm.tick(light, (set) => this.rehearse(set));
     await this.builder.build(STAGES, (f, text) => progress(0.06 + f * 0.8, text), warmed);
@@ -120,6 +122,7 @@ class CampusApp {
     bakeWaiting(this.renderer); light(); // if there was nothing to warm up
     this.pipe.compile(this.scene, this.camera); // what the stand-ins did not cover: little of it is seen at once
     this.bakeSky(true);
+    this.bounce?.setSolids(this.builder.solids, this.builder.crowns);
     bakeLamps(this.renderer, this.builder.lampSpots);
     const { hall } = this.builder;
     if (hall && this.pipe instanceof Pipeline) {
@@ -730,6 +733,17 @@ class CampusApp {
     });
     this.builder.smoothTrees(false);
     this.shadowDirty = true; // the shadow maps were fitted to the whole campus
+    this.bounce?.renew();
+  }
+
+  /** What ground and walls throw back is worked out from the same pictures, a share per frame. True while busy. */
+  spreadLight(now) {
+    const b = this.bounce, on = SHARED.uBounceOn;
+    if (!b || (!b.busy && (on.value === 1 || !this.bounceFrom))) return false;
+    if (b.step()) this.bounceFrom ||= now;
+    if (this.bounceFrom) on.value = REDUCED_MOTION ? 1 : Math.min(1, (now - this.bounceFrom) / 500);
+    this.invalidate(60);
+    return true;
   }
 
   /**
@@ -765,7 +779,6 @@ class CampusApp {
     if (Math.abs(near - cam.near) / cam.near > (walking ? 0 : 0.15)) { cam.near = near; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
     this.lighting.follow(cam);
-    this.pipe.adapt = walking ? 1 : 0;
     this.lightWindows(walking);
     this.blades?.update(cam, cam.position.y < 16, walking ? cam.position.y - this.walk.eye : 0);
     this.builder.thin(this.fine, cam, (this.fine ? this.pipe.moving?.h : this.pipe.h) || this.host.clientHeight);
@@ -834,6 +847,7 @@ class CampusApp {
 
     this.lighting.update(now);
     this.bakeRelief(now);
+    this.spreadLight(now);
     this.lightRoom(now);
     const dist = this.prepareView();
     this.builder.animate(now / 1000);

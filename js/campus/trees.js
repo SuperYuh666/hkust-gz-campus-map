@@ -22,7 +22,7 @@ import { YOUNG } from '../data/east-plan.js';
 import { BARE } from '../data/court-plan.js';
 import { LANE_TREES } from '../data/sports-plan.js';
 
-const SAPLING = new THREE.Color('#8c9d42'), COURT_GREEN = new THREE.Color('#2c4026'), GREY_PALM = new THREE.Color('#75836b');
+const SAPLING = new THREE.Color('#7f8546'), COURT_GREEN = new THREE.Color('#2c4026'), GREY_PALM = new THREE.Color('#787f5c');
 const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 // palms seen in the reference views: [x, y, height, kind]

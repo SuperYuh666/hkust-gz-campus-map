@@ -60,6 +60,7 @@ export class Campus {
     this.tufts = []; // [x, y, h, size, kind, upper, height, tone]: bushes and hanging plants on planters and hedges, drawn with the vegetation; `upper`: hidden in the cutaway view
     this.lettering = new Lettering(this); // text on buildings and grounds, made into one mesh at the end
     this.occluder = new Mesher();
+    this.solids = []; // the same as rings and heights: { ring, holes, h0, h1 }
     this.parts = new Map();
     this.pieces = []; // every mesh made from them
     this.groups = {};
@@ -161,6 +162,7 @@ export class Campus {
       this.occluder.walls(r, h0, h1).cap(r, hs, h1);
       for (const q of hs) this.occluder.walls(q, h0, h1);
       if (h0 > 1.5) this.occluder.cap(r, hs, h0, { up: false });
+      this.solids.push({ ring: r, holes: hs, h0, h1 });
     }
     if (pick && key) {
       const m = new Mesher({ cap: 64 });

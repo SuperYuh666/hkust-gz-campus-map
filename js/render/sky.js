@@ -73,8 +73,8 @@ const GREY = new THREE.Color();
 const KEYS = [
   { a: -20, zen: '#0a142c', hor: '#263048', gnd: '#0b0d13', sun: '#9fb6ff', sunI: 0, env: 3.1, clear: 3.1, haze: 0, exp: 2.15, cloud: 0.014 },
   { a: -8, zen: '#16284f', hor: '#3c4b6e', gnd: '#15161d', sun: '#c79a94', sunI: 0, env: 2.7, clear: 3.1, haze: 0, exp: 2.05, cloud: 0.04 },
-  { a: -2, zen: '#46659c', hor: '#dabfac', gnd: '#25232a', sun: '#ff8a52', sunI: 0.25, env: 1.68, clear: 3.1, haze: 0.06, exp: 1.92, cloud: 0.3 },
-  { a: 4, zen: '#587db0', hor: '#d9bfb4', gnd: '#3b342f', sun: '#ff9a50', sunI: 2.6, env: 1.0, clear: 2.4, haze: 0.35, exp: 1.4, cloud: 0.85 },
+  { a: -2, zen: '#46659c', hor: '#dabfac', gnd: '#25232a', sun: '#ff9462', sunI: 0.25, env: 1.68, clear: 3.1, haze: 0.06, exp: 1.92, cloud: 0.3 },
+  { a: 4, zen: '#587db0', hor: '#d9bfb4', gnd: '#3b342f', sun: '#ffa868', sunI: 2.6, env: 1.0, clear: 2.4, haze: 0.35, exp: 1.4, cloud: 0.85 },
   { a: 12, zen: '#84a8da', hor: '#c9d6e8', gnd: '#4f4a3e', sun: '#ffddb8', sunI: 3.6, env: 1.0, clear: 1.8, haze: 0.8, exp: 1.2, cloud: 1.0 },
   { a: 25, zen: '#6c9ed7', hor: '#cfdeed', gnd: '#5a5646', sun: '#fff0df', sunI: 4.5, env: 1.1, clear: 2.0, haze: 0.55, exp: 1.05, cloud: 1.05 },
   { a: 45, zen: '#5f97d3', hor: '#d3e0ec', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 1.1, clear: 2.2, haze: 0.35, exp: 0.97, cloud: 1.1 },
@@ -126,7 +126,8 @@ void main() {
   vec3 sky = mix(uHorizon, uZenith, 1.0 - pow(1.0 - up, uClear));
   sky = mix(sky, uHorizon * 1.05, (1.0 - smoothstep(0.0, 0.16, up)) * 0.5);
   float turned = dot(d, uSunDir), sd = max(turned, 0.0);
-  sky += mix(uSunColor, vec3(1.0), 0.6) * uHaze * pow(0.5 + 0.5 * turned, 3.0);
+  float near = 0.5 + 0.5 * turned;
+  sky += mix(uSunColor, vec3(1.0), 0.6) * uHaze * (0.5 * pow(near, 3.0) + 0.9 * pow(near, 14.0));
   // Mie-like forward scattering around the sun, stronger near the horizon
   float horizonBoost = 1.0 - smoothstep(0.0, 0.5, up);
   sky += uSunColor * uSunGlow * (pow(sd, 6.0) * (0.06 + 0.22 * horizonBoost) + pow(sd, 64.0) * 0.30);
@@ -146,10 +147,10 @@ void main() {
     }
   }
   vec3 col = mix(uGround, sky, smoothstep(-0.035, 0.012, h));
-  // what a façade mirrors at eye level is not the horizon but trees and neighbouring buildings
+  // what a façade mirrors at eye level is not the horizon but trees and neighbouring buildings; where the campus itself is mirrored (relief.js), low and hazy land remains
   if (uSkyline > 0.0) {
     float az = atan(d.z, d.x) * 0.15915494;
-    float top = 0.030 + 0.075 * pow(texture2D(uNoise, vec2(az * 3.0, 0.37)).x, 2.0) + 0.03 * texture2D(uNoise, vec2(az * 11.0, 0.81)).z;
+    float top = uSkyline * (0.030 + 0.075 * pow(texture2D(uNoise, vec2(az * 3.0, 0.37)).x, 2.0) + 0.03 * texture2D(uNoise, vec2(az * 11.0, 0.81)).z);
     vec3 far = mix(uGround * vec3(0.55, 0.62, 0.55), uHorizon * 0.55, 0.30);
     col = mix(col, far, uSkyline * smoothstep(top + 0.02, top - 0.015, h) * smoothstep(-0.30, -0.02, h));
   }
@@ -199,7 +200,8 @@ function makeStars(count = 1400) {
 
 // ------------------------------------------------------------------------------------------
 export class SkyLighting {
-  constructor(renderer, scene, { sun }) {
+  /** @param o sun: the light · skyline: how much of the horizon is hidden in what windows mirror */
+  constructor(renderer, scene, { sun, skyline = 1 }) {
     this.renderer = renderer;
     this.scene = scene;
     this.sun = sun;
@@ -220,6 +222,7 @@ export class SkyLighting {
 
     this.envScene = new THREE.Scene();
     this.envMat = skyMaterial(true);
+    this.envMat.uniforms.uSkyline.value = skyline;
     this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 64, 32), this.envMat));
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.envRT = null;
@@ -303,6 +306,7 @@ export class SkyLighting {
     this.skyMat.uniforms.uGround.value.copy(this.scene.fog.color);
     const g = this.envMat.uniforms.uGround.value, k = (this.sun.intensity * Math.max(this.lightDir.y, 0)) / (Math.PI * S.env);
     g.setRGB(0.27 * (this.sun.color.r * k + 0.5 * (S.zen.r + S.hor.r)), 0.275 * (this.sun.color.g * k + 0.5 * (S.zen.g + S.hor.g)), 0.225 * (this.sun.color.b * k + 0.5 * (S.zen.b + S.hor.b)));
+    SHARED.uGroundE.value.copy(g).multiplyScalar(Math.PI * S.env);
 
     const glow = smoothstep(-7, 1, altDeg) * (1 + 0.9 * (1 - smoothstep(0, 25, altDeg)));
     for (const m of [this.skyMat, this.envMat]) {

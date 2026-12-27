@@ -100,12 +100,13 @@ export class Relief {
    * `shadows`: has the shadow maps drawn for a camera.
    */
   bake(scene, { hide = [], others = [], trees = null, shadows = null } = {}) {
-    const R = this.renderer, old = R.getRenderTarget(), auto = R.autoClear, shown = new Map(), haze = scene.fog.density, split = SHARED.uSplit.value;
+    const R = this.renderer, old = R.getRenderTarget(), auto = R.autoClear, shown = new Map(), haze = scene.fog.density, split = SHARED.uSplit.value, bounce = SHARED.uBounceOn.value;
     const off = (o) => { if (o && !shown.has(o)) { shown.set(o, o.visible); o.visible = false; } };
     hide.forEach(off);
     trees?.(this.far);
     scene.fog.density = 0; // seen from three kilometres
     SHARED.uSplit.value = 0; SHARED.uReliefOn.value = 0; SHARED.uFold.value.set(0, 0); SHARED.uGrain.value.y = 0;
+    SHARED.uBounceOn.value = 0; // it is worked out from these pictures: they must not depend on those before
     R.autoClear = true;
     R.setClearColor(0x000000, 0);
     shadows?.(this.cam);
@@ -130,7 +131,7 @@ export class Relief {
     R.autoClear = false;
     drawPass(R, this.mSide, this.side);
     SHARED.uFold.value.set(0, 0);
-    SHARED.uSplit.value = split; SHARED.uReliefOn.value = 1;
+    SHARED.uSplit.value = split; SHARED.uReliefOn.value = 1; SHARED.uBounceOn.value = bounce;
     for (const [o, v] of shown) o.visible = v;
     scene.fog.density = haze;
     R.setRenderTarget(old);

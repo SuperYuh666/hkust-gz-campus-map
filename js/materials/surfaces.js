@@ -491,6 +491,9 @@ const TONE = /* glsl */`
     vec4 g = textureLod(uTurf, (vec2(sWp.x, -sWp.z) - uTurfRect.xy + (vec2(m2.y, m2.w) - 0.5) * 5.0 + (vec2(sN.x, sN.y) - 0.5) * 5.0) * uTurfRect.zw, 0.0);
     sTint = mix(sTint, g.rgb, g.a);
   }
+  // plants as in the photographs from the air: rather olive than green, and darker than any paving
+  if (vLayer == ${LAYER.MEADOW}) sTint *= vec3(mix(0.98, 0.82, smoothstep(0.85, 1.08, sTint.r / max(sTint.g, 0.001))), 0.82, 0.88);
+  else if (vLayer == ${LAYER.GRASS} || vLayer == ${LAYER.SHRUB} || vLayer == ${LAYER.FIELD}) { sTint *= 0.80; sTint.r = max(sTint.r, mix(sTint.r, 0.96 * sTint.g, 0.85)); }
   vec3 sCol = sTint * sA.rgb * (1.0 / 0.72);
   sCol *= max(1.0 + sMac * sQ.y, 0.2);
   sCol *= mix(vec3(1.0), vec3(1.24, 1.02, 0.80), smoothstep(0.50, 0.80, m1.z * 0.7 + m2.x * 0.3) * 0.65 * sQ.w);

@@ -247,6 +247,50 @@ void main() {
   oCol = vec4(exp(s / w), 0.0, 0.0, uRate);
 }`;
 
+// What a photographer does afterwards with a picture of a building against the light: the sky is held back, the shade is lifted, and
+// the grain of the materials stays as it is. The brightness of a pixel is split into that of its surroundings, as far as they are about as
+// bright as itself, and the rest; only the range of the first part is narrowed. "About as bright" comes from a bilateral grid: the picture in
+// tiles, and in every tile the mean of what falls into each step of one stop.
+//   F. Durand, J. Dorsey, "Fast Bilateral Filtering for the Display of High-Dynamic-Range Images", SIGGRAPH 2002
+//   J. Chen, S. Paris, F. Durand, "Real-time Edge-Aware Image Processing with the Bilateral Grid", SIGGRAPH 2007
+const TILES = [64, 36], STOPS = 12, DARKEST = -8; // the steps lie beside each other in a picture
+const GRID_HEAD = /* glsl */`${HEAD}
+const vec2 TILES = vec2(${TILES[0]}.0, ${TILES[1]}.0);
+const float STOPS = ${STOPS}.0, DARKEST = ${DARKEST}.0;
+`;
+const LUM_FRAG = /* glsl */`${GRID_HEAD}
+layout(location = 0) out vec4 oCol;
+uniform sampler2D tHdr;
+uniform vec2 uPx;
+uniform float uExposure;
+float at(float x, float y) { return dot(min(textureLod(tHdr, vUv + vec2(x, y) * uPx, 0.0).rgb, vec3(64.0)), vec3(0.2126, 0.7152, 0.0722)); }
+void main() { oCol = vec4(log2(max(0.25 * (at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0)) * uExposure, 1e-4)), 0.0, 0.0, 1.0); }`;
+const GRID_FRAG = /* glsl */`${GRID_HEAD}
+layout(location = 0) out vec4 oCol; // sum of the brightness (stops) and number of pixels
+uniform sampler2D tLum;
+void main() {
+  vec2 p = gl_FragCoord.xy - 0.5; float k = floor(p.x / TILES.x);
+  p.x -= k * TILES.x;
+  vec2 s = vec2(0.0);
+  for (int y = 0; y < 6; y++) for (int x = 0; x < 6; x++) {
+    float l = textureLod(tLum, (p + (vec2(float(x), float(y)) + 0.5) / 6.0) / TILES, 0.0).r;
+    s += vec2(l, 1.0) * max(0.0, 1.0 - abs(clamp(l - DARKEST - 0.5, 0.0, STOPS - 1.0) - k));
+  }
+  oCol = vec4(s / 36.0, 0.0, 1.0);
+}`;
+const SPREAD_FRAG = /* glsl */`${GRID_HEAD}
+layout(location = 0) out vec4 oCol;
+uniform sampler2D tGrid;
+void main() {
+  ivec2 T = ivec2(TILES), p = ivec2(gl_FragCoord.xy); int k = p.x / T.x; p.x -= k * T.x;
+  vec2 s = vec2(0.0);
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    int j = k + z; if (j < 0 || j >= int(STOPS)) continue;
+    s += texelFetch(tGrid, clamp(p + ivec2(x, y), ivec2(0), T - 1) + ivec2(j * T.x, 0), 0).rg * float((2 - abs(x)) * (2 - abs(y)) * (2 - abs(z)));
+  }
+  oCol = vec4(s / 64.0, 0.0, 1.0);
+}`;
+
 export const TONEMAP_GLSL = /* glsl */`
 // Filmic curve after Uchimura ("Practical HDR and Wide Color Techniques", CEDEC 2017): a straight middle,
 // so façade colours stay true, a short toe for contrast and a long shoulder that keeps detail in sunlit white.
@@ -272,19 +316,32 @@ vec3 toneMapCampus(vec3 col, float exposure) {
 }
 `;
 
-const TONE_FRAG = /* glsl */`${HEAD}
+const TONE_FRAG = /* glsl */`${GRID_HEAD}
 layout(location = 0) out vec4 oCol;
+uniform sampler2D tGrid;
+uniform vec4 uRange; // share of the range that is kept above and below the middle, the middle (stops), most that is lifted (stops)
 uniform sampler2D tHdr;
 uniform sampler2D tBloom;
 uniform float uBloom;
 uniform float uExposure;
 uniform sampler2D tEye;
-uniform float uAdapt;
+uniform vec4 uEye; // how the exposure follows the picture: mean brightness aimed at, how far (exponent), least and most
 ${TONEMAP_GLSL}
+// brightness of what surrounds a pixel and is about as bright (stops)
+float around(float l) {
+  float k = clamp(l - DARKEST - 0.5, 0.0, STOPS - 1.0), k0 = min(floor(k), STOPS - 2.0);
+  vec2 p = clamp(vUv * TILES, vec2(0.5), TILES - 0.5), size = vec2(TILES.x * STOPS, TILES.y);
+  vec2 s = mix(textureLod(tGrid, vec2(p.x + k0 * TILES.x, p.y) / size, 0.0).rg, textureLod(tGrid, vec2(p.x + (k0 + 1.0) * TILES.x, p.y) / size, 0.0).rg, k - k0);
+  return s.y > 0.0001 ? s.x / s.y : l;
+}
 void main() {
-  float eye = mix(1.0, clamp(pow(0.27 / max(texelFetch(tEye, ivec2(0), 0).r, 0.003), 0.55), 0.92, 1.9), uAdapt);
+  float eye = clamp(pow(uEye.x / max(texelFetch(tEye, ivec2(0), 0).r, 0.003), uEye.y), uEye.z, uEye.w);
   vec3 c = textureLod(tHdr, vUv, 0.0).rgb;
   c += textureLod(tBloom, vUv, 0.0).rgb * uBloom;
+  if (uRange.x < 1.0) {
+    float d = around(log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExposure, 1e-4))) + log2(eye) - uRange.z;
+    c *= exp2(d > 0.0 ? d * (uRange.x - 1.0) : min(d * (uRange.y - 1.0), uRange.w));
+  }
   oCol = vec4(toneMapCampus(c, uExposure * eye), 1.0);
 }`;
 
@@ -407,10 +464,14 @@ export class Pipeline {
     this.mUp.blendEquation = THREE.AddEquation;
     this.mUp.blendSrc = THREE.OneFactor; this.mUp.blendDst = THREE.OneFactor;
     this.mUp.transparent = true;
-    this.adapt = 0; // 1: exposure follows the brightness of the picture, as an eye does (walk mode)
     this.eyeFresh = true;
     this.mEye = pass(EYE_FRAG, { tHdr: null, uExposure: 1, uRate: 1 });
-    this.mTone = pass(TONE_FRAG, { tHdr: null, tBloom: null, uBloom: 0, uExposure: 1, tEye: null, uAdapt: 0 });
+    this.mTone = pass(TONE_FRAG, { tHdr: null, tBloom: null, uBloom: 0, uExposure: 1, tEye: null, uEye: v4(), tGrid: null, uRange: v4() });
+    this.eye = [0.19, 0.9, 0.78, 1.8]; this.range = [0.65, 1, -0.7, 1]; // see TONE_FRAG
+    this.mLum = pass(LUM_FRAG, { tHdr: null, uPx: v2(), uExposure: 1 });
+    this.mGrid = pass(GRID_FRAG, { tLum: null });
+    this.mSpread = pass(SPREAD_FRAG, { tGrid: null });
+    this.grid = [0, 1].map(() => new THREE.WebGLRenderTarget(TILES[0] * STOPS, TILES[1], { ...HALF, format: THREE.RGFormat }));
     { const m = this.mEye; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.transparent = true; }
     this.mJoin = pass(JOIN_FRAG, { tNow: null, tPast: null, tDepth: null, uIn: v4(), uOut: v4(), uShift: v2(), uBack: new THREE.Matrix4(), uShare: 1, uStill: 0 });
     this.rtEye = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -418,7 +479,7 @@ export class Pipeline {
   }
 
   /** Everything that fills a target, for the driver to compile (warm.js). */
-  get passes() { return [this.mAo, this.mBlur, this.mCombine, this.mDown, this.mUp, this.mEye, this.mTone, this.mJoin, this.mOut]; }
+  get passes() { return [this.mAo, this.mBlur, this.mCombine, this.mDown, this.mUp, this.mEye, this.mLum, this.mGrid, this.mSpread, this.mTone, this.mJoin, this.mOut]; }
 
   /** Size of the picture in pixels. */
   setSize(w, h) {
@@ -443,10 +504,11 @@ export class Pipeline {
       main: new THREE.WebGLRenderTarget(w, h, { ...HALF, depthBuffer: true, count: 2, depthTexture: depth }),
       hdr: new THREE.WebGLRenderTarget(w, h, HALF), ldr: new THREE.WebGLRenderTarget(w, h, HALF),
       ao: [0, 1].map(() => new THREE.WebGLRenderTarget(aw, ah, one)),
+      lum: new THREE.WebGLRenderTarget(Math.ceil(w / 4), Math.ceil(h / 4), { ...HALF, format: THREE.RedFormat }),
     };
   }
 
-  drop(t) { if (t) for (const q of [t.main, t.hdr, t.ldr, ...t.ao, ...t.bloom]) { q.depthTexture?.dispose(); q.dispose(); } }
+  drop(t) { if (t) for (const q of [t.main, t.hdr, t.ldr, t.lum, ...t.ao, ...t.bloom]) { q.depthTexture?.dispose(); q.dispose(); } }
 
   /** The targets of a moving view. */
   get moving() {
@@ -470,7 +532,7 @@ export class Pipeline {
   }
 
   /** Something has changed: the average of the still view starts again. `cut`: another view altogether. */
-  restart({ cut = false } = {}) { this.count = 0; if (cut) this.known = false; }
+  restart({ cut = false } = {}) { this.count = 0; if (cut) { this.known = false; this.eyeFresh = true; } }
 
   get converged() { return this.count >= this.maxSamples; }
 
@@ -542,15 +604,24 @@ export class Pipeline {
       }
     }
     R.autoClear = false;
-    if (this.adapt > 0) {
+    {
       const u = this.mEye.uniforms;
       u.tHdr.value = T.hdr.texture; u.uExposure.value = this.exposure; u.uRate.value = this.eyeFresh ? 1 : 0.07;
       this.blit(this.mEye, this.rtEye);
+      this.eyeFresh = false;
     }
-    this.eyeFresh = !(this.adapt > 0);
+    {
+      const u = this.mLum.uniforms, [a, b] = this.grid;
+      u.tHdr.value = T.hdr.texture; u.uPx.value.set(1 / T.w, 1 / T.h); u.uExposure.value = this.exposure;
+      this.blit(this.mLum, T.lum);
+      this.mGrid.uniforms.tLum.value = T.lum.texture; this.blit(this.mGrid, a);
+      this.mSpread.uniforms.tGrid.value = a.texture; this.blit(this.mSpread, b);
+      this.mSpread.uniforms.tGrid.value = b.texture; this.blit(this.mSpread, a);
+    }
     {
       const u = this.mTone.uniforms;
-      u.tEye.value = this.rtEye.texture; u.uAdapt.value = this.debug ? 0 : this.adapt;
+      u.tGrid.value = this.grid[0].texture; u.uRange.value.fromArray(this.debug ? [1, 1, 0, 0] : this.range);
+      u.tEye.value = this.rtEye.texture; u.uEye.value.fromArray(this.debug ? [1, 0, 1, 1] : this.eye);
       u.tHdr.value = T.hdr.texture; u.tBloom.value = B[0].texture;
       u.uBloom.value = this.debug ? 0 : this.bloom; u.uExposure.value = this.debug === 1 ? 1 : this.exposure;
       this.blit(this.mTone, T.ldr);

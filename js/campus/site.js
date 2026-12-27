@@ -17,11 +17,11 @@ const D2R = Math.PI / 180;
 // surface, tint, edging tint
 const PATH = {
   sand: [LAYER.POUR, '#d3cabe', '#bcb4a8'], walk: [LAYER.SLABS, '#c3c2bc', '#cfcdc6'], dark: [LAYER.ASPHALT, '#7b7f82', '#c6c5bf'], brown: [LAYER.PAVERS, '#a48f87', '#c4bbb0'],
-  blue: [LAYER.RUBBER, '#6f9bcb', '#d3dbdf'], red: [LAYER.RUBBER, '#a35c52', '#d6d3cc'], play: [LAYER.RUBBER, '#93b5d8', '#dfe3e4'], timber: [LAYER.TIMBER, '#a08d88', '#6b5f5a'],
+  blue: [LAYER.RUBBER, '#668dba', '#d3dbdf'], red: [LAYER.RUBBER, '#a35c52', '#d6d3cc'], play: [LAYER.RUBBER, '#93b5d8', '#dfe3e4'], timber: [LAYER.TIMBER, '#a08d88', '#6b5f5a'],
 };
 
 /** The rubber paths north of the roundabout are newer and deeper in colour than those south of it. */
-const DEEP = { blue: '#5086ba', red: '#9d4a42' }, tone = (kind, line) => (DEEP[kind] && line.reduce((m, p) => m + p[1], 0) / line.length > -120 ? DEEP[kind] : PATH[kind][1]);
+const DEEP = { blue: '#4f77aa', red: '#9d4a42' }, tone = (kind, line) => (DEEP[kind] && line.reduce((m, p) => m + p[1], 0) / line.length > -120 ? DEEP[kind] : PATH[kind][1]);
 
 export function buildSite(C) {
   const P = C.part('', 'site'), M = P.M; P.group = 'ground';

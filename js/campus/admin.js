@@ -200,7 +200,7 @@ function canopies(C, P) {
 function pool(C, P) {
   const M = P.M, r = ccw([[-75.8, -124.4], [-80.6, -121.6], [-70.8, -99.9], [-67, -102.3]]);
   const g = new THREE.ShapeGeometry(new THREE.Shape(r.map((p) => new THREE.Vector2(p[0], p[1])))); g.rotateX(-Math.PI / 2); g.translate(0, 0.16, 0);
-  const w = new THREE.Mesh(g, waterMaterial({ color: '#4b5f4a', deep: '#2f4234', scale: 1.6 })); w.receiveShadow = true; w.matrixAutoUpdate = false; C.groups.water.add(w);
+  const w = new THREE.Mesh(g, waterMaterial({ color: '#3f4a3d', deep: '#28312a', scale: 1.6 })); w.receiveShadow = true; w.matrixAutoUpdate = false; C.groups.water.add(w);
   M.use(LAYER.STONE, '#8b8d8b').sweep(r, [[0.35, -0.05], [0.35, 0.36], [0, 0.36], [0, 0.1]], { closed: true });
   for (const [f, q] of [[0.2, 0.3], [0.34, 0.65], [0.5, 0.35], [0.62, 0.7], [0.8, 0.4], [0.88, 0.62]]) {
     const x = -78.2 + 9.4 * f + (q - 0.5) * 3, y = -123 + 17.8 * f - (q - 0.5) * 1.6;

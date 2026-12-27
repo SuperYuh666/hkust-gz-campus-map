@@ -29,7 +29,7 @@ function splice(ring, line) {
   return [...line, ...keep];
 }
 
-const WATER = { SILONG: { color: '#808a75', deep: '#6b7761' }, ZHANTIAN: { color: '#606e50', deep: '#4e6046' } }; // the western one is clear and green, the eastern one pale with silt
+const WATER = { SILONG: { color: '#625f4b', deep: '#53513f' }, ZHANTIAN: { color: '#56593f', deep: '#434a35' } }; // the western one is clear and green, the eastern one brown with silt
 
 let cache = null;
 /** Outlines of the two campus rivers and of the hole their banks leave in the ground. */

@@ -31,6 +31,9 @@ export const SHARED = {
   uSunBox: { value: Array.from({ length: CASCADES }, () => new THREE.Vector4(0, 0, 0, 0)) }, // of every shadow map: shift across and up, 1 / half its width
   uSunMap: { value: Array.from({ length: CASCADES }, () => new THREE.Vector4()) }, // its scale and place in the texture, offset and scale of its depth
   uBounce: { value: 0.05 }, // extra sunlight bounced off the ground close by; the general share is in the environment map
+  uGroundE: { value: new THREE.Color(0, 0, 0) }, // that general share: what open ground throws at a face that looks down
+  uBounceVol: { value: null }, // light thrown back by ground and walls, in units of it (bounce.js)
+  uBounceOn: { value: 0 },
   uNoise: { value: null }, // tileable noise, four independent channels
   uTurf: { value: null }, // measured tone of the grass, alpha = measured (campus/turf.js)
   uBlades: { value: new THREE.Vector4(0, 0, 0, 0) }, // eye position and reach of the blades of grass, 0 = none (blades.js)
@@ -51,36 +54,56 @@ export const SHARED = {
 const VIS_Q = [0.6, 2.9, 0.66];
 export const VIS_LAYERS = Array.from({ length: 8 }, (_, i) => VIS_Q[0] + VIS_Q[1] * i + VIS_Q[2] * i * i);
 
+// How much of the sky a place sees.
+export const VIS_GLSL = /* glsl */`
+uniform mediump sampler3D uSkyVis;
+uniform vec4 uSkyVisRect;
+uniform float uSkyVisOn;
+float visLayer(float y) { return (sqrt(max(y - ${VIS_Q[0].toFixed(2)}, 0.0) * ${(4 * VIS_Q[2]).toFixed(3)} + ${(VIS_Q[1] ** 2).toFixed(4)}) - ${VIS_Q[1].toFixed(3)}) * ${(0.5 / VIS_Q[2]).toFixed(5)}; } // number of the layer at a height, with fraction
+// inside the volume; fades towards its borders
+float visInside(vec2 uv) { vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - uv); return e.x * e.y; }
+// xyz: mean direction of the visible sky (length = share), w: visible share of the sky
+vec4 skyVisibility(vec3 p) {
+  vec2 uv = (p.xz - uSkyVisRect.xy) * uSkyVisRect.zw;
+  float inside = visInside(uv) * uSkyVisOn;
+  vec4 open = vec4(0.0, 0.5, 0.0, 1.0);
+  if (inside <= 0.0) return open;
+  vec4 v = textureLod(uSkyVis, vec3(uv, (visLayer(p.y) + 0.5) * 0.125), 0.0);
+  v.xyz = v.xyz * 2.0 - 1.0;
+  v = mix(v, open, smoothstep(50.0, 60.0, p.y));
+  return mix(open, v, inside);
+}
+`;
+
 export const COMMON_GLSL = /* glsl */`
 // a highlighted building glows mostly along its outlines, so that its materials stay readable
 #define HIGHLIGHT_RIM (0.28 + 0.9 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0))
 uniform float uSplit;
-uniform mediump sampler3D uSkyVis;
-uniform vec4 uSkyVisRect;
-uniform float uSkyVisOn;
 uniform sampler2D uLampMap;
 uniform vec4 uLampRect;
 uniform float uLamps;
 uniform vec3 uSunDirW;
 uniform vec3 uSunLit;
 uniform float uBounce;
+uniform vec3 uGroundE;
+uniform mediump sampler3D uBounceVol;
+uniform float uBounceOn;
 float sunLeft = 1.0; // share of the sunlight that arrives, for materials that want to know
 
 vec3 campusWorldPos(vec3 viewPos) { return cameraPosition + viewPos * mat3(viewMatrix); }
 vec3 campusWorldDir(vec3 viewDir) { return viewDir * mat3(viewMatrix); }
 
-// xyz: mean direction of the visible sky (length = share), w: visible share of the sky
-vec4 skyVisibility(vec3 p) {
+${VIS_GLSL}
+// Light thrown back by ground and walls that arrives at a face (bounce.js). Two values lie above each other in the volume: where the light comes from, and its colour.
+vec3 thrownBack(vec3 p, vec3 n) {
   vec2 uv = (p.xz - uSkyVisRect.xy) * uSkyVisRect.zw;
-  vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - uv);
-  float inside = e.x * e.y * uSkyVisOn;
-  vec4 open = vec4(0.0, 0.5, 0.0, 1.0);
-  if (inside <= 0.0) return open;
-  float i = (sqrt(max(p.y - ${VIS_Q[0].toFixed(2)}, 0.0) * ${(4 * VIS_Q[2]).toFixed(3)} + ${(VIS_Q[1] ** 2).toFixed(4)}) - ${VIS_Q[1].toFixed(3)}) * ${(0.5 / VIS_Q[2]).toFixed(5)}; // number of the layer, with fraction
-  vec4 v = textureLod(uSkyVis, vec3(uv, (i + 0.5) * 0.125), 0.0);
-  v.xyz = v.xyz * 2.0 - 1.0;
-  v = mix(v, open, smoothstep(50.0, 60.0, p.y));
-  return mix(open, v, inside);
+  float inside = visInside(uv);
+  vec3 open = vec3(0.5 - 0.5 * n.y);
+  if (inside <= 0.0) return open * uGroundE;
+  float z = (clamp(visLayer(p.y), 0.0, 7.0) + 0.5) * 0.0625;
+  vec4 a = textureLod(uBounceVol, vec3(uv, z), 0.0);
+  vec3 c = textureLod(uBounceVol, vec3(uv, z + 0.5), 0.0).rgb;
+  return mix(open, c * max(1.0 + dot(a.xyz, n) / max(a.w, 0.0001), 0.0), inside) * uGroundE;
 }
 `;
 
@@ -182,12 +205,16 @@ const LIGHT_END = /* glsl */`
   float cUp = 0.5 + 0.5 * cwN.y;
   float cE = max(0.5 * cVis.w + dot(cVis.xyz, cwN), 0.0) / max(cUp, 0.08);
   float cOcc = mix(cVis.w * (1.7 - 0.8 * cVis.w), clamp(cE, 0.0, 1.0), smoothstep(0.05, 0.4, cUp));
-  irradiance *= mix(0.07, 1.0, cOcc);
-  // light thrown back by the sunlit walls and paving around: strongest in half-open courts
-  irradiance += uSunLit * vec3(1.0, 0.96, 0.88) * (max(uSunDirW.y, 0.1) * 0.32 * cVis.w * (1.0 - cVis.w));
-  // sunlight bounced from the surrounding ground: strongest on faces that look down or sideways
-  float cGround = clamp(cVis.w * 1.25 - 0.1, 0.0, 1.0) * max(uSunDirW.y, 0.0);
-  irradiance += uSunLit * vec3(1.0, 0.95, 0.86) * (uBounce * cGround * (1.0 - cUp) * (1.0 - 0.6 * smoothstep(0.0, 45.0, cwP.y)));
+  vec3 cSky = irradiance;
+  if (uBounceOn < 1.0) { // no volume of the light thrown back (small devices), or not yet: an estimate of it
+    irradiance *= mix(0.07, 1.0, cOcc);
+    // from the sunlit walls and paving around: strongest in half-open courts
+    irradiance += uSunLit * vec3(1.0, 0.96, 0.88) * (max(uSunDirW.y, 0.1) * 0.32 * cVis.w * (1.0 - cVis.w));
+    // from the ground: strongest on faces that look down or sideways
+    float cGround = clamp(cVis.w * 1.25 - 0.1, 0.0, 1.0) * max(uSunDirW.y, 0.0);
+    irradiance += uSunLit * vec3(1.0, 0.95, 0.86) * (uBounce * cGround * (1.0 - cUp) * (1.0 - 0.6 * smoothstep(0.0, 45.0, cwP.y)));
+  }
+  if (uBounceOn > 0.0) irradiance = mix(irradiance, max(cSky - uGroundE * (1.0 - cUp), 0.0) * mix(0.03, 1.0, cOcc) + thrownBack(cwP + cwN * max(CAMPUS_VIS_OFFSET, 2.2), cwN), uBounceOn);
   // reflections: the sky is only visible inside a cone around the mean open direction
   #if defined( RE_IndirectSpecular )
     vec3 cR = campusWorldDir(reflect(-geometryViewDir, geometryNormal));
@@ -330,7 +357,7 @@ function thinVaryings(C) {
   C.fog_fragment = `#if defined( USE_FOG ) && defined( CAMPUS_LIT )\nfloat vFogDepth = vViewPosition.z;\n#endif\n${C.fog_fragment}`;
 }
 
-const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uFold'];
+const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uGroundE', 'uBounceVol', 'uBounceOn', 'uFold'];
 const ROOM_KEYS = ['uRoom', 'uRoomSoft', 'uRoomSoftK', 'uRoomGlow', 'uRoomGlowK', 'uRoomOn', 'uRoomLamps'];
 const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn'];
 

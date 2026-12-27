@@ -162,7 +162,7 @@ const ROOMS = /* glsl */`
     vec2 fw = fwidth(vMuv) / vec2(vRoom.x * 0.1, vRoom.y * 0.05);
     float far = smoothstep(0.30, 1.1, max(fw.x, fw.y));
     rAlb = mix(rAlb, vec3(0.42, 0.42, 0.41), far); rEmi = mix(rEmi, vec3(0.34, 0.29, 0.22) * (int(mod(vRoom.w, 16.0) + 0.5) == ${ROOM.LIBRARY} ? LIBRARY_LIGHT : vec3(1.0)), far); rDay = mix(rDay, 0.36, far);
-    float gF = GLASS_F0 * 0.7 + (1.0 - GLASS_F0 * 0.7) * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 5.0);
+    float gF = gF0 * 0.7 + (1.0 - gF0 * 0.7) * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 5.0);
     vec3 inside = rAlb * irradiance * RECIPROCAL_PI * (0.10 + 0.62 * rDay) * (1.0 - 0.75 * vDeep) + rEmi * mix(vec3(0.05), vec3(1.76, 1.62, 1.36), uNight);
     // coated glass is never clear: a thin blue-grey veil scatters some of the light that falls on it
     vec3 veil = irradiance * RECIPROCAL_PI * vec3(0.060, 0.070, 0.088) * (1.0 - 0.75 * vDeep) + reflectedLight.directDiffuse;
@@ -171,7 +171,11 @@ const ROOMS = /* glsl */`
   }
 `;
 
-export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0.05 } = {}) {
+/**
+ * `f0`: how much of the light it mirrors head-on. The panes of the academic buildings keep the heat out with a coating that mirrors a quarter: in the
+ * architects' photographs they are half as bright as the sky they face. Those of the residences mirror half as much.
+ */
+export function glassMaterial({ side = THREE.FrontSide, f0 = 0.25, roughness = 0.05 } = {}) {
   const m = new THREE.MeshStandardMaterial({ side, roughness, metalness: 0, color: '#ffffff' }), hl = glow(m, () => glassMaterial({ side, f0, roughness }));
   m.defines = { GLASS_F0: f0.toFixed(3) };
   campusLit(m, {
@@ -186,7 +190,7 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0
         .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${DECL}`)
         .replace('#include <color_fragment>', COLOR)
         .replace('#include <normal_fragment_maps>', NORMAL)
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.specularColor = vec3(GLASS_F0); material.specularColorBlended = vec3(GLASS_F0);')
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n  float gF0 = int(mod(vRoom.w, 16.0) + 0.5) == ${ROOM.DORM} ? 0.13 : GLASS_F0;\n  material.specularColor = material.specularColorBlended = vec3(gF0);`)
         .replace('#include <aomap_fragment>', ROOMS);
     },
   });
