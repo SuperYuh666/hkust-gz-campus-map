@@ -24,6 +24,7 @@ export const SHARED = {
   uLamps: { value: 0 }, // street lamps, 0 = off
   uNight: { value: 0 }, // interior lights
   uTime: { value: 0 },
+  uGrain: { value: new THREE.Vector2(0, 0) }, // number of the frame; 1: frames are being averaged, so the edges of leaves may be scattered over them
   uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
   uSunLit: { value: new THREE.Color(1, 1, 1) }, // direct light colour × intensity
   uSunRow: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, // axes of the sunlight in the world: across, up, against it (sun.js)
@@ -63,6 +64,7 @@ uniform float uLamps;
 uniform vec3 uSunDirW;
 uniform vec3 uSunLit;
 uniform float uBounce;
+float sunLeft = 1.0; // share of the sunlight that arrives, for materials that want to know
 
 vec3 campusWorldPos(vec3 viewPos) { return cameraPosition + viewPos * mat3(viewMatrix); }
 vec3 campusWorldDir(vec3 viewDir) { return viewDir * mat3(viewMatrix); }
@@ -221,6 +223,14 @@ const SUN_SHADOW = /* glsl */`
 uniform vec3 uSunRow[3];
 uniform vec4 uSunBox[${CASCADES}];
 uniform vec4 uSunMap[${CASCADES}];
+#ifdef CAMPUS_SINK
+// Leaves: the light sinks into a crown and fades with the way it has to go through it, instead of ending at the first leaf. The map is
+// read once at each of three depths (metres), which together follow an exponential.
+float sunTent(sampler2DShadow map, vec2 q, vec4 M, float along) {
+  vec2 uv = vec2(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5); float z = M.z - along * M.w, d = M.w * CAMPUS_SINK;
+  return (texture(map, vec3(uv, z - 0.18 * d)) + texture(map, vec3(uv, z - 0.69 * d)) + texture(map, vec3(uv, z - 1.79 * d))) / 3.0;
+}
+#else
 float sunTent(sampler2DShadow map, vec2 q, vec4 M, float along) {
   vec2 size = vec2(textureSize(map, 0)), px = 1.0 / size, uv = vec2(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5) * size + 0.5, base = (floor(uv) - 0.5) * px, st = fract(uv);
   float z = M.z - along * M.w;
@@ -229,6 +239,7 @@ float sunTent(sampler2DShadow map, vec2 q, vec4 M, float along) {
   return (vw.x * (uw.x * texture(map, vec3(base + vec2(u.x, v.x), z)) + uw.y * texture(map, vec3(base + vec2(u.y, v.x), z)))
         + vw.y * (uw.x * texture(map, vec3(base + vec2(u.x, v.y), z)) + uw.y * texture(map, vec3(base + vec2(u.y, v.y), z)))) * 0.0625;
 }
+#endif
 float getSunShadow(sampler2DShadow map, SunLightShadow s, int index) {
   #ifdef FLAT_SHADED
     vec3 N = campusWorldDir(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))));
@@ -248,6 +259,7 @@ float getSunShadow(sampler2DShadow map, SunLightShadow s, int index) {
     lit = sunTent(map, b, uSunMap[1], L.z); k = smoothstep(0.90, 0.98, eb);
     if (k > 0.0 && ec < 1.0) lit = mix(lit, sunTent(map, c, uSunMap[2], L.z), k);
   } else if (ec < 1.0) lit = sunTent(map, c, uSunMap[2], L.z);
+  sunLeft = lit;
   return mix(1.0, lit, s.shadowIntensity);
 }`;
 
@@ -318,12 +330,13 @@ const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn'];
  * Prepare a MeshStandardMaterial for the campus lighting. `patch(shader)` may edit the shader further;
  * `key` must identify the patch, because programs are cached by it.
  */
-export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps = true, interior = false, mirror = false, thin = false, relief = false, window = false } = {}) {
+export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps = true, interior = false, mirror = false, thin = false, sink = null, relief = false, window = false } = {}) {
   mat.defines = { ...(mat.defines || {}), CAMPUS_LIT: 1, CAMPUS_VIS_OFFSET: visOffset.toFixed(2) };
   if (lamps) mat.defines.USE_LAMPS = 1;
   if (mirror) mat.defines.CAMPUS_MIRROR = 1;
   if (relief) mat.defines.CAMPUS_RELIEF = 1; // mirrors the campus, not only the sky
   if (thin) mat.defines.CAMPUS_THIN = 1; // leaves and grass: lit through from behind
+  if (sink) mat.defines.CAMPUS_SINK = sink; // how deep the light goes into it, metres (GLSL)
   if (interior) mat.defines.CAMPUS_INTERIOR = 1; // stands in the hall that has its own light (room.js)
   if (window) mat.defines.CAMPUS_WINDOW = 1; // closes it off: campus on one side, hall on the other
   mat.onBeforeCompile = (shader) => {

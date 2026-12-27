@@ -23,7 +23,7 @@ function card({ rooms = false } = {}) {
 /** The same with the attributes of a plant (build/tree.js). */
 function leaf() {
   const g = card(); g.deleteAttribute('aSurf');
-  return g.setAttribute('aLeaf', new THREE.BufferAttribute(new Uint8Array(16), 4, true));
+  return g.setAttribute('aLeaf', new THREE.BufferAttribute(new Uint8Array(16), 4, true)).setAttribute('aOff', new THREE.BufferAttribute(new Int8Array(16), 4, true));
 }
 
 export class WarmUp {

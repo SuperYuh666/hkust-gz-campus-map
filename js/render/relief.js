@@ -90,7 +90,7 @@ export class Relief {
     hide.forEach(off);
     trees?.(this.far);
     scene.fog.density = 0; // seen from three kilometres
-    SHARED.uSplit.value = 0; SHARED.uReliefOn.value = 0; SHARED.uFold.value.set(0, 0);
+    SHARED.uSplit.value = 0; SHARED.uReliefOn.value = 0; SHARED.uFold.value.set(0, 0); SHARED.uGrain.value.y = 0;
     R.autoClear = true;
     R.setClearColor(0x000000, 0);
     shadows?.(this.cam);

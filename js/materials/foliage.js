@@ -1,11 +1,12 @@
 // Leaves: the drawn leaf atlas and the material shared by trees, palms, bushes and planters.
 //
-// The atlas is painted on a canvas at start-up: R brightness, G hue (yellow ↔ blue-green), B leaf mask. Its mip levels
-// are computed here so that every level covers the same share of a card; otherwise crowns would thin out with distance.
+// The atlas is painted on a canvas at start-up: R brightness, G hue (yellow ↔ blue-green), B share of leaves. Its mip levels are
+// computed here; alpha holds the mask stretched so that cutting it at one half covers the same share of a card on every level.
 import * as THREE from 'three';
 import { SHARED, campusLit } from '../render/chunks.js';
 
-export const LEAF = { BROAD: 0, SMALL: 1, FEATHER: 2, BIG: 3, FROND: 4, STRAP: 5, BUSH: 6, HANG: 7 };
+// BROAD, SMALL: a clump seen from outside the crown · TWIG, SPRAY: a twig growing up from the middle of the lower edge, with broad and with fine leaves
+export const LEAF = { BROAD: 0, SMALL: 1, SPRAY: 2, TWIG: 3, FROND: 4, STRAP: 5, BUSH: 6, HANG: 7 };
 const COLS = 4, ROWS = 2;
 /** Texture coordinates of a cell: [u0, v0, u1, v1]. */
 export const leafCell = (i) => { const c = i % COLS, r = Math.floor(i / COLS), e = 0.004; return [c / COLS + e, 1 - (r + 1) / ROWS + e, (c + 1) / COLS - e, 1 - r / ROWS - e]; };
@@ -50,20 +51,28 @@ function paint(S) {
     }
     list.sort((p, q) => p[3] - q[3]).forEach(([x, y, d, t]) => leaf(x, y, len * rnd(0.75, 1.15), wid * rnd(0.8, 1.15), d, 62 + 116 * Math.max(0, Math.min(1, t)) + rnd(-20, 20), 128 + rnd(-34, 34), tip));
   };
-  cell(LEAF.BROAD, () => spray(12, 14.5, 5.2, { side: 36, gap: 14, fill: 0.66 }));
-  cell(LEAF.SMALL, () => spray(14, 9.5, 3.5, { side: 32, gap: 11, fill: 0.66 }));
-  cell(LEAF.BIG, () => spray(10, 19, 7.2, { side: 38, gap: 17, tip: 0.7, fill: 0.66 }));
-  cell(LEAF.FEATHER, () => { // many small pinnate sprays
-    for (let s = 0; s < 96; s++) {
-      const a = rnd(0, 6.283), rr = Math.sqrt(R()) * 84, x = 128 + Math.cos(a) * rr, y = 128 + Math.sin(a) * rr, L = rnd(28, 44), bend = rnd(-0.6, 0.6), lum = 58 + 122 * (s / 96) + rnd(-18, 18), hue = 128 + rnd(-30, 30);
-      let px = x, py = y, d = a + rnd(-0.9, 0.9);
-      for (let i = 0; i < 13; i++) {
-        const f = i / 13; px += Math.cos(d) * (L / 13); py += Math.sin(d) * (L / 13); d += bend / 13;
-        const w = 9.5 * Math.sin(Math.PI * Math.min(1, f * 0.86 + 0.16));
-        for (const q of [1, -1]) leaf(px, py, w, 2.1, d + q * 1.2, lum * (q > 0 ? 1.05 : 0.88), hue, 0.6);
+  cell(LEAF.BROAD, () => spray(13, 15.5, 5.7, { side: 38, gap: 13, fill: 0.7 }));
+  cell(LEAF.SMALL, () => spray(17, 10, 3.9, { reach: 116, side: 35, gap: 10.5, fill: 0.72 }));
+  // a twig with side twigs to its left and right and leaves along all of them: alternate ones, or little rosettes of `rose` leaves
+  const branch = (len, wid, { side, gap, step, rose = 0, tip = 0.62 }) => {
+    const list = [], along = (x, y, d, L, t) => {
+      const line = [[x, y]]; let q = R() < 0.5 ? 1 : -1;
+      for (let u = step; u < L + step * 0.5; u += step, q = -q) {
+        x += Math.cos(d) * step; y += Math.sin(d) * step; d += rnd(-0.08, 0.08); line.push([x, y]);
+        for (let k = 0; k < (rose || 2); k++) list.push([x, y, rose ? d + (k - (rose - 1) / 2) * (4.4 / rose) + rnd(-0.25, 0.25) : d + (k ? -q : q) * rnd(0.5, 1.1), t + rnd(-0.32, 0.32)]);
       }
+      list.push([x, y, d + rnd(-0.2, 0.2), t + 0.15]); twig(line, 1.5);
+    };
+    let x = 128, y = 254, d = -Math.PI / 2, q = 1; const line = [[x, y]], ribs = [];
+    for (let u = 0; u < 190; u += gap, q = -q) {
+      x += Math.cos(d) * gap; y += Math.sin(d) * gap; d += rnd(-0.06, 0.06) + (128 - x) * 0.002; line.push([x, y]);
+      const f = u / 190; for (const e of [q, -q]) if (e === q || R() < 0.55) ribs.push([x, y, d + e * rnd(0.72, 1.08), side * Math.sin(Math.PI * Math.min(1, 0.26 + 0.7 * f)) * rnd(0.7, 1.08), rnd(0.12, 0.88)]);
     }
-  });
+    twig(line, 2.6); for (const r of ribs) along(...r); along(x, y, d, 30, 0.7);
+    list.sort((a, b) => a[3] - b[3]).forEach(([x, y, d, t]) => leaf(x, y, len * rnd(0.72, 1.14), wid * rnd(0.8, 1.15), d, 60 + 118 * Math.max(0, Math.min(1, t)) + rnd(-18, 18), 128 + rnd(-34, 34), tip));
+  };
+  cell(LEAF.TWIG, () => branch(19, 7, { side: 122, gap: 17, step: 12 }));
+  cell(LEAF.SPRAY, () => branch(9.8, 4.1, { side: 128, gap: 12, step: 10.5, rose: 5, tip: 0.8 }));
   cell(LEAF.FROND, () => { // palm frond, stalk on the left
     twig([[0, 128], [250, 128]], 4.4);
     for (let i = 0; i < 74; i++) {
@@ -101,7 +110,7 @@ export function leafAtlas(size = 512) {
   // flip rows so that v grows upwards, and turn the mask into an alpha that keeps its coverage in every mip level
   const base = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) base.set(data.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
-  for (let i = 0; i < base.length; i += 4) { base[i + 3] = base[i + 2]; base[i + 2] = 255; }
+  for (let i = 0; i < base.length; i += 4) base[i + 3] = base[i + 2];
   const mips = [{ data: base, width: w, height: h }];
   const want = (() => { let n = 0; for (let i = 3; i < base.length; i += 4) if (base[i] > 127) n++; return n / (w * h); })();
   let prev = mips[0], raw = base;
@@ -138,41 +147,58 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   // light that shines through the leaves, strongest when looking towards the sun
   float thr = vLeaf.y > 0.5 ? 0.0 : 0.2 * saturate(0.4 - nl) + 0.42 * pow(saturate(-dot(geometryViewDir, directLight.direction)), 3.0);
   vec3 through = material.diffuseContribution * vec3(1.12, 1.18, 0.5);
-  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * (material.diffuseContribution * wrap + through * thr) * mix(0.42, 1.0, vLeaf.x);
+  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * (material.diffuseContribution * wrap + through * thr) * mix(0.6, 0.74, vLeaf.x) * mix(vec3(0.95, 1.12, 0.6), vec3(1.0), sunLeft); // what has come through leaves is greener
   reflectedLight.directSpecular += directLight.color * saturate(nl) * BRDF_GGX(directLight.direction, geometryViewDir, geometryNormal, material) * 0.55 * vLeaf.x;
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Leaf
 `;
+// Trees are stretched to their measured height and width. Leaves and trunks are not: every corner knows its way from the middle of its card (aOff, tree.js).
+const KEEP = /* glsl */`
+  #ifdef USE_INSTANCING
+  {
+    vec2 lS = vec2(length(instanceMatrix[0].xyz), instanceMatrix[1].y);
+    transformed += aOff.xyz * 2.56 * (pow(lS.x * lS.x * lS.y, 0.33333) / lS.xyx - 1.0);
+  }
+  #endif
+`;
+/**
+ * Which pixels belong to a leaf. From afar a texel holds many leaves and the gaps between them. A single frame cuts it at a value that keeps
+ * the covered share (alpha of the atlas), which turns twigs into blots; as soon as frames are averaged, every one of them cuts at another
+ * value, so that a pixel gets just as much leaf as there is in it (its blue channel): hashed alpha testing, C. Wyman and M. McGuire, 2017,
+ * with the noise of J. Jimenez, 2014.
+ */
 const CUT = /* glsl */`
-  vec4 lT = texture2D(uLeaf, vLuv);
-  if (vLeaf.y < 0.5 && lT.a < 0.5) discard; // the frames put together afterwards make the edge smooth
+bool gap(vec4 t) { return uGrain.y > 0.5 ? t.b < 0.02 + 0.96 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uGrain.x, vec2(0.06711056, 0.00583715)))) : t.a < 0.5; }
 `;
 
 export function foliageMaterial() {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
   const uLeaf = { value: leafAtlas() };
   campusLit(m, {
-    key: 'foliage', visOffset: 1.2, thin: true,
+    key: 'foliage', visOffset: 1.2, thin: true, sink: 'vLeaf.w',
     patch(shader) {
-      Object.assign(shader.uniforms, { uLeaf, uNoise: SHARED.uNoise });
+      Object.assign(shader.uniforms, { uLeaf, uNoise: SHARED.uNoise, uGrain: SHARED.uGrain });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;')
+        .replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nattribute vec4 aOff;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${KEEP}`)
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vLuv = uv; vLeaf = aLeaf; vTint = vec3(1.0);\n  #ifdef USE_INSTANCING_COLOR\n    vTint = instanceColor.rgb;\n  #endif');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uLeaf;\nuniform sampler2D uNoise;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;')
+        .replace('#include <common>', `#include <common>\nuniform sampler2D uLeaf;\nuniform sampler2D uNoise;\nuniform vec2 uGrain;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;${CUT}`)
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${LEAF_RE}`)
-        .replace('#include <color_fragment>', /* glsl */`${CUT}
+        .replace('#include <color_fragment>', /* glsl */`
+  vec4 lT = texture2D(uLeaf, vLuv);
+  if (vLeaf.y < 0.5 && gap(lT)) discard;
   {
     vec4 bn = texture2D(uNoise, vLuv * vec2(1.7, 0.33));
     vec3 bark = mix(vec3(0.115, 0.098, 0.082), vec3(0.30, 0.275, 0.24), bn.x * 0.7 + bn.z * 0.4) * (0.7 + vLeaf.z * 0.7);
     float l = lT.r, h = lT.g * 2.0 - 1.0 + (vLeaf.z - 0.5) * 0.5;
     vec3 leaf = vTint * (0.34 + 1.42 * l) * mix(vec3(1.0), h > 0.0 ? vec3(1.32, 1.10, 0.72) : vec3(0.78, 0.96, 1.12), min(abs(h) * 1.3, 1.0));
-    leaf = mix(vec3(dot(leaf, vec3(0.3, 0.6, 0.1))), leaf, 0.98);
+    leaf *= vec3(1.04, 0.98, 1.2); // as in the photographs: rather olive
     diffuseColor.rgb = vLeaf.y > 0.5 ? bark : leaf * (0.86 + 0.28 * vLeaf.z);
   }`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); // crown normals: the same on both sides of a card')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.55, 1.15, vLeaf.x); reflectedLight.indirectSpecular *= vLeaf.x * 0.5;');
+        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.85, 1.15, vLeaf.x); reflectedLight.indirectSpecular *= vLeaf.x * 0.5;');
     },
   });
   return m;
@@ -183,11 +209,11 @@ export function foliageDepthMaterial() {
   const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   const uLeaf = { value: leafAtlas() };
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uLeaf = uLeaf;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nvarying vec2 vLuv;\nvarying float vBark;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLuv = uv; vBark = aLeaf.y;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;\nvarying float vBark;')
-      .replace('#include <map_fragment>', 'if (vBark < 0.5 && texture2D(uLeaf, vLuv).a < 0.5) discard;');
+    shader.uniforms.uLeaf = uLeaf; shader.uniforms.uGrain = SHARED.uGrain;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nattribute vec4 aOff;\nvarying vec2 vLuv;\nvarying float vBark;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vLuv = uv; vBark = aLeaf.y;${KEEP}`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uLeaf;\nuniform vec2 uGrain;\nvarying vec2 vLuv;\nvarying float vBark;${CUT}`)
+      .replace('#include <map_fragment>', 'if (vBark < 0.5 && gap(texture2D(uLeaf, vLuv))) discard;');
   };
   m.customProgramCacheKey = () => 'foliage-depth';
   return m;

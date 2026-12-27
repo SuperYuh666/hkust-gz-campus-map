@@ -1,17 +1,24 @@
-// Tree shapes. Every kind is built once for a reference size (metres) in three levels of detail and then instanced; the
-// crown is made of leaf cards scattered over a handful of puffs, with normals that follow the crown instead of the card.
+// Tree shapes. Every kind is built once for a reference size (metres) in four levels of detail and then instanced; the crown is made
+// of leaf cards on the twigs of a branching tree, with normals that follow the crown instead of the card.
 import * as THREE from 'three';
 import { LEAF, leafCell } from '../materials/foliage.js';
 
+const OFFSET = 2.56; // metres: the longest way from a corner to the middle of its card (materials/foliage.js)
+
 class Leafer {
-  constructor(seed = 1) { this.p = []; this.n = []; this.u = []; this.a = []; this.i = []; this.seed = seed * 7919 + 13; }
+  constructor(seed = 1, sink = 1) { this.sink = sink * 255; this.p = []; this.n = []; this.u = []; this.a = []; this.o = []; this.i = []; this.seed = seed * 7919 + 13; }
   R() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   r(a, b) { return a + (b - a) * this.R(); }
   dir(minY = -1) { const y = this.r(minY, 1), a = this.r(0, 6.283), s = Math.sqrt(Math.max(0, 1 - y * y)); return new THREE.Vector3(Math.cos(a) * s, y, Math.sin(a) * s); }
-  v(p, n, u, v, ao, bark, rnd) { this.p.push(p.x, p.y, p.z); this.n.push(n.x * 127, n.y * 127, n.z * 127, 0); this.u.push(u, v); this.a.push(Math.max(0, Math.min(255, ao * 255)), bark ? 255 : 0, rnd * 255, 0); return this.p.length / 3 - 1; }
+  /** One corner. `from`: the middle of its card or trunk, from which it keeps its distance however the tree is stretched. */
+  v(p, n, u, v, ao, bark, rnd, from = p) {
+    this.p.push(p.x, p.y, p.z); this.n.push(n.x * 127, n.y * 127, n.z * 127, 0); this.u.push(u, v); this.a.push(Math.max(0, Math.min(255, ao * 255)), bark ? 255 : 0, rnd * 255, bark ? 0 : this.sink);
+    for (const k of ['x', 'y', 'z']) this.o.push(Math.max(-127, Math.min(127, Math.round(((p[k] - from[k]) / OFFSET) * 127)))); this.o.push(0);
+    return this.p.length / 3 - 1;
+  }
 
   /** Leaf card centred at c, facing `face`; vertex normals point away from `heart`. */
-  card(c, face, size, cell, { heart, ao = 1, roll = null, aspect = 1, bend = 0.3, foot = false, tint = null } = {}) {
+  card(c, face, size, cell, { heart, ao = 1, roll = null, aspect = 1, bend = 0.3, foot = false, tint = null, keep = false } = {}) {
     const f = face.clone().normalize(), up = Math.abs(f.y) > 0.92 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     let x = new THREE.Vector3().crossVectors(up, f).normalize(), y = new THREE.Vector3().crossVectors(f, x);
     const t = roll ?? this.r(0, 6.283), cs = Math.cos(t), sn = Math.sin(t), x2 = x.clone().multiplyScalar(cs).addScaledVector(y, sn), y2 = y.clone().multiplyScalar(cs).addScaledVector(x, -sn);
@@ -20,7 +27,18 @@ class Leafer {
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const q = c.clone().addScaledVector(x, a * h).addScaledVector(y, (foot ? b + 1 : b) * h * aspect);
       const n = q.clone().sub(heart || c.clone().sub(f)).normalize().lerp(f, bend).normalize();
-      k.push(this.v(q, n, a < 0 ? u0 : u1, b < 0 ? v0 : v1, ao, false, rnd));
+      k.push(this.v(q, n, a < 0 ? u0 : u1, b < 0 ? v0 : v1, ao, false, rnd, keep ? c : q));
+    }
+    this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]);
+  }
+
+  /** Leafy twig: a card standing on `c`, growing towards `along`, its face as near as possible to `face`. */
+  twig(c, along, face, size, cell, { heart, ao = 1, aspect = 1, bend = 0.3, tint = null } = {}) {
+    const y = along.clone().normalize(), x = new THREE.Vector3().crossVectors(y, face); if (x.lengthSq() < 1e-4) x.set(y.y, -y.x, 0.1); x.normalize();
+    const f = new THREE.Vector3().crossVectors(x, y), [u0, v0, u1, v1] = leafCell(cell), rnd = tint ?? this.R(), m = c.clone().addScaledVector(y, size * aspect * 0.5), k = [];
+    for (const [a, b] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) {
+      const q = c.clone().addScaledVector(x, a * size).addScaledVector(y, b * size * aspect), n = q.clone().sub(heart).normalize().lerp(f, bend).normalize();
+      k.push(this.v(q, n, a < 0 ? u0 : u1, b ? v1 : v0, ao, false, rnd, m));
     }
     this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]);
   }
@@ -33,7 +51,7 @@ class Leafer {
       const d = pts[Math.min(n - 1, j + 1)].clone().sub(pts[Math.max(0, j - 1)]).normalize(), s = Math.abs(d.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
       const a = new THREE.Vector3().crossVectors(d, s).normalize(), b = new THREE.Vector3().crossVectors(a, d);
       if (j) len += pts[j].distanceTo(pts[j - 1]);
-      for (let k = 0; k <= seg; k++) { const t = (k / seg) * 6.283185; N.copy(a).multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t)); this.v(pts[j].clone().addScaledVector(N, rad[j]), N, (k / seg) * 0.8, len * 0.5, 0.75, true, tone); }
+      for (let k = 0; k <= seg; k++) { const t = (k / seg) * 6.283185; N.copy(a).multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t)); this.v(pts[j].clone().addScaledVector(N, rad[j]), N, (k / seg) * 0.8, len * 0.5, 0.75, true, tone, pts[j]); }
     }
     for (let j = 0; j < n - 1; j++) for (let k = 0; k < seg; k++) { const a = base + j * (seg + 1) + k, b = a + seg + 1; this.i.push(a, b, b + 1, a, b + 1, a + 1); }
   }
@@ -58,6 +76,7 @@ class Leafer {
     g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.n), 4, true));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
     g.setAttribute('aLeaf', new THREE.BufferAttribute(new Uint8Array(this.a), 4, true));
+    g.setAttribute('aOff', new THREE.BufferAttribute(new Int8Array(this.o), 4, true));
     g.setIndex(this.i);
     return g;
   }
@@ -65,49 +84,69 @@ class Leafer {
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+/** Numbers that fill 0 … 1 evenly, however many are taken: the digits of i in base b, mirrored behind the point. */
+const spread = (i, b) => { let f = 1, r = 0; for (let k = i; k > 0; k = Math.floor(k / b)) { f /= b; r += f * (k % b); } return r; };
+const CLUMPS = [1, 0.56, 0.24, 0.13], BIGGER = [1, 1.36, 2.1, 2.9]; // for every level of detail: share of the clumps, size of their leaf cards
+
 /**
- * Broadleaf tree. `puffs`: [x, y, z, radius, flatness] in metres; `leaf`: atlas cell; near: `n` cards per puff.
+ * Broadleaf tree: a trunk, limbs, and twigs that each end in a clump of leaves. The clumps fill the outline of the crown evenly, more of them
+ * outside than in its heart. That the leaves sit on branches is what lets sky and sunlight through; ez-tree (D. Greenheck, MIT licence)
+ * grows its trees like this, step by step, while here the outline comes first because it has been measured.
+ * `form(f)`: share of the crown's radius `r` at height f between its foot (0) and the top `h` (1); `n`: clumps at close range; `size` of their cards.
  */
-function leafy(seed, puffs, { trunk = 2.2, rt = 0.13, cells = [LEAF.BROAD], n = 13, far = 3, size = 1.05, lean = 0.12, branches = true, density = 1 } = {}, lod = 0) {
-  const T = new Leafer(seed);
-  let hx = 0, hy = 0, hz = 0, hr = 0, top = 0, low = 1e9;
-  for (const [x, y, z, r, f = 1] of puffs) { hx += x; hy += y; hz += z; hr = Math.max(hr, Math.hypot(x, z) + r); top = Math.max(top, y + r * f); low = Math.min(low, y - r * f); }
-  const H = V(hx / puffs.length, (low * 0.62 + top * 0.38), hz / puffs.length);
-  // trunk with a slight lean, forking towards the puffs
-  const a = T.r(0, 6.28), fork = V(Math.cos(a) * lean, trunk, Math.sin(a) * lean), seg = lod ? 4 : 7;
-  if (lod > 1) T.tube([V(0, -0.2, 0), fork], [rt * 1.3, rt], 3);
-  else T.tube([V(0, -0.25, 0), V(0, 0.12, 0), V(fork.x * 0.4, trunk * 0.5, fork.z * 0.4), fork, V(fork.x * 1.2, (trunk + top) * 0.52, fork.z * 1.2)], [rt * 1.35, rt * 1.08, rt * 0.94, rt * 0.8, rt * 0.4], seg);
-  if (branches && !lod) for (const [x, y, z, r] of puffs) {
-    if (y < trunk) continue;
-    const e = V(x * 0.9, y - r * 0.15, z * 0.9), m = fork.clone().lerp(e, 0.5).add(V(x * 0.06, -0.1, z * 0.06));
-    T.tube([fork.clone().add(V(0, (y - trunk) * 0.12, 0)), m, e], [rt * 0.5, rt * 0.34, rt * 0.14], 5);
+function leafy(seed, { h, r, foot, form, n = 110, size = 0.85, disc = LEAF.BROAD, fan = LEAF.TWIG, trunk = 2, rt = 0.12, limbs = 6, lean = 0.12, hollow = 0.6, spread: wide = 0.6 }, lod = 0) {
+  const T = new Leafer(seed), high = h - foot, a0 = T.r(0, 6.28), top = V(Math.cos(a0) * lean, h * 0.94, Math.sin(a0) * lean), heart = V(top.x * 0.5, foot + high * 0.32, top.z * 0.5);
+  // how many clumps belong to a height: as many as the outline is wide there
+  const sum = [0]; for (let i = 1; i <= 32; i++) sum.push(sum[i - 1] + 0.12 + form((i - 0.5) / 32));
+  const at = (q) => { let i = 1; while (i < 32 && sum[i] < q * sum[32]) i++; return (i - 1 + (q * sum[32] - sum[i - 1]) / (sum[i] - sum[i - 1])) / 32; };
+  const stem = (f) => V(0, trunk, 0).lerp(top, f);
+  // the woody parts
+  const seg = [7, 5, 4, 3][lod], arms = [];
+  if (lod > 1) T.tube([V(0, -0.2, 0), stem(0.5)], [rt * 1.25, rt * 0.7], seg);
+  else T.tube([V(0, -0.25, 0), V(0, 0.12, 0), V(top.x * 0.2, trunk * 0.55, top.z * 0.2), stem(0), stem(0.5), stem(1)], [rt * 1.4, rt * 1.05, rt * 0.92, rt * 0.82, rt * 0.45, rt * 0.12], seg);
+  for (let j = 0; j < limbs; j++) {
+    const f = (j + 0.5) / limbs, a = a0 + j * 2.39996 + T.r(-0.3, 0.3), g = 0.22 + 0.6 * f, q = stem(0.02 + 0.5 * f), R = r * form(g) * 0.66, e = V(Math.cos(a) * R, foot + high * g, Math.sin(a) * R), m = q.clone().lerp(e, 0.5).add(V(0, 0.1 * R * (1 - f), 0));
+    if (lod < 2) T.tube([q, m, e], [rt * 0.5, rt * 0.34, rt * 0.14], lod ? 3 : 5);
+    arms.push(q.clone().lerp(m, 0.6), m, m.clone().lerp(e, 0.5), e);
   }
-  const span = Math.max(0.5, top - low);
-  for (const [x, y, z, r, f = 1] of puffs) {
-    const c = V(x, y, z), cards = lod > 1 ? 1 : lod ? far : Math.round(n * density * 1.6);
-    for (let k = 0; k < cards; k++) {
-      const d = lod > 1 ? c.clone().sub(H).setY((y - low) * 0.8).normalize() : T.dir(lod ? -0.25 : -0.55), rr = lod > 1 ? 0.12 : lod ? 0.42 : T.r(0.5, 0.96), q = c.clone().add(V(d.x * r * rr, d.y * r * rr * f, d.z * r * rr));
-      const face = lod ? d.clone().add(V(0, 0.35, 0)) : d.clone().add(T.dir().multiplyScalar(0.75));
-      // light reaches the outside and the top of the crown; the inside and the underside of every puff stay dark
-      const out = Math.min(1, Math.hypot(q.x - H.x, (q.y - H.y) * 0.9, q.z - H.z) / hr), ao = Math.min(1, 0.16 + 0.62 * out ** 1.5 + 0.2 * (0.5 + 0.5 * d.y) + 0.22 * ((q.y - low) / span - 0.4));
-      T.card(q, face, r * size * (lod > 1 ? 2.5 : lod ? 1.95 : T.r(0.85, 1.2)), cells[k % cells.length], { heart: c.clone().lerp(H, 0.4), ao: lod ? ao * 0.92 : ao, bend: 0.22 });
+  for (let k = 1; k < 5; k++) arms.push(stem(0.35 + 0.15 * k));
+  // the clumps
+  const count = Math.max(5, Math.round(n * CLUMPS[lod])), s = size * BIGGER[lod], tuck = Math.min(0.45, (0.42 * s) / r);
+  for (let i = 0; i < count; i++) {
+    const f = at(spread(i + 1, 2)), a = i * 2.39996 + a0 + T.r(-0.2, 0.2), deep = 1 - hollow * spread(i + 1, 3) ** 1.7, bulge = 1 + 0.13 * Math.sin(3 * a + 2.1 * seed + 5 * f) + 0.08 * Math.sin(5 * a - 9 * f + seed);
+    const R = r * Math.max(0.12, form(f) * bulge - tuck) * deep, y = foot + high * (0.06 + 0.9 * f - 0.35 * tuck * f) * (1 - (1 - deep) * 0.25 * f), p = V(Math.cos(a) * R + top.x * f, y, Math.sin(a) * R + top.z * f), d = p.clone().sub(heart).normalize();
+    // light reaches the outside and the top of the crown
+    const ao = Math.min(1, 0.3 + 0.46 * deep ** 1.6 + 0.16 * (0.5 + 0.5 * d.y) + 0.2 * (f - 0.35)), h2 = p.clone().addScaledVector(d, -0.55 * s).lerp(heart, 0.45), o = { heart: h2, ao, bend: 0.25, keep: true };
+    if (lod < 1) { let b = arms[0], l = 1e9; for (const q of arms) { const w = q.distanceToSquared(p) + (q.y > p.y ? 2 * (q.y - p.y) ** 2 : 0); if (w < l) { l = w; b = q; } } T.tube([b, b.clone().lerp(p, 0.55).add(V(0, 0.05, 0)), p], [0.022, 0.015, 0.008], 3); }
+    T.card(p.clone().addScaledVector(d, 0.1 * s), d.clone().add(T.dir().multiplyScalar(lod > 1 ? 0.35 : wide)).add(V(0, lod > 1 ? 0.3 : 0, 0)), s * (lod > 1 ? T.r(0.94, 1.08) : T.r(0.85, 1.12)), disc, o);
+    for (let k = [3, 2, 1, 0][lod]; k > 0; k--) {
+      const e = d.clone().add(T.dir().multiplyScalar(0.95)).add(V(0, 0.12, 0)).normalize(), c = p.clone().addScaledVector(e, -0.32 * s);
+      T.twig(c, e, V(T.r(-1, 1), 0.7, T.r(-1, 1)), s * T.r(0.9, 1.15), fan, { heart: h2, ao: ao * T.r(0.86, 1), bend: 0.3 });
     }
   }
   return T.geometry();
 }
 
-/** Tree with branches in flat storeys (Terminalia). */
-function tiered(seed, { h = 7.6, r = 3, tiers = 6, trunk = 1.9, rt = 0.09, n = 38, cell = LEAF.SMALL } = {}, lod = 0) {
-  const T = new Leafer(seed);
-  if (lod > 1) T.tube([V(0, -0.2, 0), V(0, h * 0.8, 0)], [rt * 1.3, rt * 0.5], 3);
-  else T.tube([V(0, -0.2, 0), V(0.03, h * 0.35, 0.02), V(-0.02, h * 0.7, 0), V(0, h, 0)], [rt * 1.3, rt, rt * 0.6, rt * 0.16], lod ? 4 : 6);
-  for (let i = 0; i < tiers; i++) {
-    const f = i / (tiers - 1), y = trunk + (h - trunk) * (f * 0.96) ** 0.92, R = r * (1 - 0.78 * f ** 1.15) * (i === 0 ? 0.86 : 1), m = lod > 1 ? 2 : lod ? 5 : Math.max(9, Math.round(n * (1 - 0.6 * f))), a0 = T.r(0, 6.28);
-    for (let k = 0; k < m; k++) {
-      const a = lod ? a0 + (k / m) * 6.283 + T.r(-0.2, 0.2) : a0 + k * 2.39996 + T.r(-0.2, 0.2), rr = R * (lod ? 0.52 : 0.12 + 0.76 * Math.sqrt((k + 0.5) / m) + T.r(-0.06, 0.06)), q = V(Math.cos(a) * rr, y + 0.13 * rr + T.r(-0.16, 0.16), Math.sin(a) * rr);
-      const face = V(Math.cos(a) * 0.3 + T.r(-0.35, 0.35), 1, Math.sin(a) * 0.3 + T.r(-0.35, 0.35));
-      T.card(q, face, lod > 1 ? R * 1.6 : lod ? R * 1.15 : 0.35 + R * T.r(0.24, 0.36), cell, { heart: V(0, y - R * 0.9, 0), ao: 0.42 + 0.4 * (rr / R) + 0.2 * f, bend: 0.4 });
-      if (!lod && k % 4 === 1) T.tube([V(0, y - 0.25, 0), q.clone().multiplyScalar(0.8).setY(q.y - 0.05)], [rt * 0.32, rt * 0.1], 4);
+/** Tree with a straight stem and branches in flat storeys, fine leaves on them (Terminalia). */
+function tiered(seed, { h = 7.8, r = 2.9, tiers = 8, foot = 1.7, rt = 0.085 } = {}, lod = 0) {
+  const T = new Leafer(seed), step = lod > 2 ? 2 : 1, arms = [5, 5, 3, 2][lod], s = [0.95, 1.2, 1.9, 2.6][lod];
+  if (lod > 1) T.tube([V(0, -0.2, 0), V(0, h * 0.86, 0)], [rt * 1.3, rt * 0.4], 3);
+  else T.tube([V(0, -0.2, 0), V(0.03, h * 0.35, 0.02), V(-0.02, h * 0.7, 0), V(0, h, 0)], [rt * 1.35, rt, rt * 0.55, rt * 0.14], lod ? 4 : 6);
+  for (let i = 0; i < tiers; i += step) {
+    const f = i / (tiers - 1), y = foot + (h - 0.35 - foot) * f ** 0.94, R = Math.max(0.55, r * Math.min(1, 0.72 + 0.9 * f) * (1 - f ** 1.7) + 0.4 * f), a0 = i * 1.13 + T.r(-0.2, 0.2), heart = V(0, y - R * 0.9, 0);
+    for (let k = 0; k < arms; k++) {
+      const a = a0 + (k / arms) * 6.283 + T.r(-0.22, 0.22), l = R * T.r(0.86, 1.06), rise = l * T.r(0.1, 0.24), out = V(Math.cos(a), 0, Math.sin(a)), side = V(-out.z, 0, out.x), on = (t) => out.clone().multiplyScalar(l * t).add(V(0, y + rise * (1.6 * t - 0.6 * t * t), 0));
+      if (lod < 1) T.tube([V(0, y - 0.06, 0), on(0.5), on(0.92)], [rt * 0.34, rt * 0.22, rt * 0.08], 3); else if (lod < 2) T.tube([V(0, y - 0.06, 0), on(0.8)], [rt * 0.34, rt * 0.12], 3);
+      const light = 0.5 + 0.28 * f, up = () => V(T.r(-0.9, 0.9), 1, T.r(-0.9, 0.9));
+      if (lod > 1) { // one card lying on the branch, one standing on it
+        T.card(on(0.55), V(out.x * 0.25, 1, out.z * 0.25), Math.min(l * 1.5, s * 1.25), LEAF.SMALL, { heart, ao: light + 0.16, bend: 0.4, keep: true });
+        T.card(on(0.62), V(side.x * T.r(-1, 1) + out.x * 0.4, 0.25, side.z * T.r(-1, 1) + out.z * 0.4), Math.min(l * 0.8, s * 0.6), LEAF.SMALL, { heart, ao: light + 0.2, bend: 0.3, keep: true });
+        continue;
+      }
+      const m = Math.max(1, Math.round((l * [1.9, 1.2][lod]) / s));
+      for (let q = 0; q < m; q++) for (const w of [1, -1]) { const t = (q + 0.35 + 0.3 * (w > 0)) / m; T.twig(on(t * 0.86), out.clone().multiplyScalar(0.75).addScaledVector(side, w * T.r(0.5, 0.95)).add(V(0, T.r(-0.12, 0.42), 0)), up(), s * T.r(0.8, 1.1) * (1 - 0.3 * t), LEAF.SPRAY, { heart, ao: light + 0.32 * t, bend: 0.4 }); }
+      T.twig(on(0.78), out.clone().add(V(0, 0.14, 0)), up(), s * T.r(0.85, 1.1), LEAF.SPRAY, { heart, ao: light + 0.34, bend: 0.4 });
+      for (let q = lod; q < 2; q++) T.card(on(T.r(0.35, 0.9)).add(V(0, 0.08, 0)), T.dir(-0.2), s * T.r(0.5, 0.66), LEAF.SMALL, { heart, ao: light + 0.24, bend: 0.4, keep: true });
     }
   }
   return T.geometry();
@@ -139,9 +178,10 @@ function bare(seed, { h = 10, r = 2.2, trunk = 1.9, rt = 0.1 } = {}, lod = 0) {
   return T.geometry();
 }
 
+const LOW = 0.3; // how deep the sunlight goes into a bush, against a crown
 /** Bushes and planters: a few crossed cards standing on the ground. */
 function bush(seed, cell, { cards = 3, aspect = 0.8, tilt = 0.25, hang = false, dome = false } = {}) {
-  const T = new Leafer(seed), heart = V(0, -0.7, 0);
+  const T = new Leafer(seed, LOW), heart = V(0, -0.7, 0);
   for (let k = 0; k < cards; k++) {
     const a = (k / cards) * Math.PI + T.r(-0.2, 0.2), d = V(Math.sin(a), tilt, Math.cos(a));
     if (hang) T.card(V(T.r(-0.2, 0.2), -0.42, 0), V(0, 0.12, 1), 1, cell, { heart: V(0, 0, -1.2), roll: T.r(-0.1, 0.1), ao: 0.9 });
@@ -153,7 +193,7 @@ function bush(seed, cell, { cards = 3, aspect = 0.8, tilt = 0.25, hang = false, 
 
 /** The domed bush at arm's length: many small cards, dark ones inside so that nobody looks through it. */
 function thick(seed) {
-  const T = new Leafer(seed), heart = V(0, -0.15, 0);
+  const T = new Leafer(seed, LOW), heart = V(0, -0.15, 0);
   for (let k = 0; k < 7; k++) { const d = T.dir(0.1); T.card(V(d.x * 0.16, 0.06 + d.y * 0.22, d.z * 0.16), d, 0.5, LEAF.BROAD, { heart, ao: 0.16 }); }
   for (let k = 0; k < 58; k++) {
     const d = T.dir(-0.12), r = 0.86 + 0.2 * Math.sin(k * 5.1) + T.r(-0.06, 0.06), q = V(d.x * 0.42 * r, 0.08 + Math.max(0, d.y) * 0.42 * r, d.z * 0.42 * r);
@@ -164,26 +204,27 @@ function thick(seed) {
 
 /** The same bush from far away: one card on top, three leaning against it. */
 function clump(seed) {
-  const T = new Leafer(seed), heart = V(0, -0.1, 0);
+  const T = new Leafer(seed, LOW), heart = V(0, -0.1, 0);
   T.card(V(0, 0.4, 0), V(0, 1, 0), 1.1, LEAF.BROAD, { heart, ao: 0.95 });
   for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.4, d = V(Math.sin(a), 0.5, Math.cos(a)); T.card(V(d.x * 0.24, 0.24, d.z * 0.24), d, 0.98, k % 2 ? LEAF.BROAD : LEAF.SMALL, { heart, ao: 0.72 }); }
   return T.geometry();
 }
 
-const ring = (n, r, y, pr, f, j, ph = 0) => Array.from({ length: n }, (_, i) => { const a = ph + (i / n) * 6.283 + j * Math.sin(i * 7.1), q = r * (1 + 0.16 * Math.sin(i * 3.7 + ph)); return [Math.cos(a) * q, y + 0.3 * Math.sin(i * 5.3 + ph), Math.sin(a) * q, pr * (1 + 0.14 * Math.sin(i * 2.9)), f]; });
+/** Outlines of crowns: share of the radius at height f. `e`: height of the widest place, `p`, `q`: how full below and above it. */
+const egg = (e, p = 0.55, q = 0.55) => (f) => (f < e ? (1 - (1 - f / e) ** 2) ** p : (1 - ((f - e) / (1 - e)) ** 2) ** q);
 
 /** kinds: ref = [height, crown radius] of the model in metres; crown = [height of the crown's centre, half height] as shares of the height. */
 export const KINDS = {
-  round: { ref: [7.2, 3.1], crown: [0.66, 0.36], tint: ['#4f6a35', '#6c8743'], make: (l) => leafy(3, [...ring(6, 1.75, 3.7, 1.4, 0.95, 0.25), ...ring(4, 1.1, 5.2, 1.3, 0.95, 0.3, 0.6), [0.1, 6, 0, 1.15, 1]], { cells: [LEAF.BROAD, LEAF.BROAD, LEAF.SMALL], n: 17, trunk: 2.3, rt: 0.15 }, l) },
-  dense: { ref: [6.4, 2.6], crown: [0.6, 0.42], tint: ['#435d30', '#5b773b'], make: (l) => leafy(11, [...ring(5, 1.35, 2.7, 1.3, 1, 0.2, 0.3), ...ring(5, 1.25, 4.2, 1.25, 1, 0.25, 0.9), [0, 5.4, 0.1, 1.05, 1]], { cells: [LEAF.BROAD, LEAF.BIG, LEAF.BROAD], n: 19, trunk: 1.7, rt: 0.13 }, l) },
-  oval: { ref: [8.4, 2.3], crown: [0.6, 0.4], tint: ['#587339', '#76914a'], make: (l) => leafy(5, [...ring(4, 1.05, 3.4, 1.15, 1.1, 0.2), ...ring(4, 1.15, 5, 1.15, 1.1, 0.3, 0.8), ...ring(3, 0.75, 6.5, 1.05, 1.1, 0.2, 0.3), [0, 7.6, 0, 0.8, 1.1]], { cells: [LEAF.SMALL, LEAF.BROAD], n: 15, trunk: 2.1, rt: 0.12 }, l) },
-  open: { ref: [6.6, 2.4], crown: [0.66, 0.32], tint: ['#6c8a42', '#8ea655'], make: (l) => leafy(8, [...ring(7, 1.62, 3.5, 0.68, 0.75, 0.3), ...ring(6, 1.25, 4.5, 0.68, 0.75, 0.35, 0.5), ...ring(4, 0.62, 5.4, 0.62, 0.8, 0.3, 0.2), [0.1, 6.1, 0, 0.5, 0.9]], { cells: [LEAF.SMALL], n: 7, far: 2, trunk: 2.1, rt: 0.075, size: 1.2 }, l) },
-  umbrella: { ref: [7.2, 4.3], crown: [0.76, 0.2], tint: ['#557236', '#728d45'], make: (l) => leafy(17, [...ring(8, 3.1, 5.2, 1.3, 0.55, 0.15), ...ring(5, 1.6, 6, 1.4, 0.5, 0.3, 0.5), [0, 6.3, 0, 1.3, 0.5]], { cells: [LEAF.FEATHER, LEAF.FEATHER, LEAF.SMALL], n: 17, trunk: 2.6, rt: 0.17, lean: 0.25 }, l) },
+  round: { ref: [7.2, 3.1], crown: [0.66, 0.36], tint: ['#4f6a35', '#6c8743'], make: (l) => leafy(3, { h: 7.2, r: 3.1, foot: 2.1, form: egg(0.42), n: 78, size: 0.96, trunk: 2.3, rt: 0.115, limbs: 7 }, l) },
+  dense: { ref: [6.4, 2.6], crown: [0.6, 0.42], tint: ['#435d30', '#5b773b'], make: (l) => leafy(11, { h: 6.4, r: 2.6, foot: 1.2, form: egg(0.4, 0.42, 0.5), n: 92, size: 0.88, trunk: 1.7, rt: 0.1, limbs: 7, hollow: 0.5 }, l) },
+  oval: { ref: [8.4, 2.3], crown: [0.6, 0.4], tint: ['#587339', '#76914a'], make: (l) => leafy(5, { h: 8.4, r: 2.3, foot: 1.7, form: egg(0.38, 0.5, 0.62), n: 78, size: 0.88, disc: LEAF.SMALL, trunk: 2.1, rt: 0.095, limbs: 8 }, l) },
+  open: { ref: [6.6, 2.4], crown: [0.66, 0.32], tint: ['#6c8a42', '#8ea655'], make: (l) => leafy(8, { h: 6.6, r: 2.4, foot: 2.1, form: egg(0.36, 0.6, 0.75), n: 54, size: 0.82, disc: LEAF.SMALL, trunk: 2.1, rt: 0.07, limbs: 6, hollow: 0.75, spread: 0.8 }, l) },
+  umbrella: { ref: [7.2, 4.3], crown: [0.76, 0.2], tint: ['#557236', '#728d45'], make: (l) => leafy(17, { h: 7.2, r: 4.3, foot: 4.1, form: egg(0.3, 0.4, 0.6), n: 80, size: 1.0, disc: LEAF.SMALL, fan: LEAF.SPRAY, trunk: 2.6, rt: 0.135, limbs: 8, lean: 0.25, hollow: 0.72 }, l) },
   tiered: { ref: [7.8, 2.9], crown: [0.58, 0.4], tint: ['#6f8d3f', '#8faa52'], make: (l) => tiered(23, {}, l) },
-  cone: { ref: [7.6, 1.9], crown: [0.52, 0.46], tint: ['#3f5a31', '#567039'], make: (l) => leafy(29, [...ring(5, 0.95, 1.9, 1, 0.95, 0.2), ...ring(4, 0.8, 3.4, 0.95, 1, 0.2, 0.7), ...ring(3, 0.5, 4.9, 0.8, 1.1, 0.2, 0.2), [0, 6.3, 0, 0.62, 1.4]], { cells: [LEAF.BROAD, LEAF.SMALL], n: 12, trunk: 0.9, rt: 0.12, branches: false }, l) },
-  bare: { ref: [10, 2.2], crown: [0.55, 0.42], tint: ['#7b8a4e', '#8f9a5a'], make: (l) => bare(61, {}, l) },
-  royal: { ref: [9.2, 2.9], crown: [0.84, 0.16], tint: ['#5c6d40', '#73834c'], make: (l) => palm(31, { h: 6.8, len: 3.1, fronds: 16 }, Math.min(l, 1)) },
-  date: { ref: [6.2, 3.1], crown: [0.66, 0.3], tint: ['#58684b', '#6d7c5a'], make: (l) => palm(37, { h: 3, rt: 0.27, fronds: 38, len: 3.3, droop: 1.75, width: 0.42, bulge: 1, shaft: 0.25, skirt: true }, Math.min(l, 1)) },
+  cone: { ref: [7.6, 1.9], crown: [0.52, 0.46], tint: ['#3f5a31', '#567039'], make: (l) => leafy(29, { h: 7.6, r: 1.9, foot: 0.75, form: (f) => egg(0.2, 0.5)(Math.min(f, 0.2)) * (1 - Math.max(0, f - 0.2) / 0.84) ** 0.8, n: 84, size: 0.78, trunk: 0.9, rt: 0.095, limbs: 8 }, l) },
+  bare: { ref: [10, 2.2], crown: [0.55, 0.42], tint: ['#7b8a4e', '#8f9a5a'], make: (l) => bare(61, {}, Math.max(0, l - 1)) },
+  royal: { ref: [9.2, 2.9], crown: [0.84, 0.16], tint: ['#5c6d40', '#73834c'], make: (l) => palm(31, { h: 6.8, len: 3.1, fronds: 16 }, l > 1 ? 1 : 0) },
+  date: { ref: [6.2, 3.1], crown: [0.66, 0.3], tint: ['#58684b', '#6d7c5a'], make: (l) => palm(37, { h: 3, rt: 0.27, fronds: 38, len: 3.3, droop: 1.75, width: 0.42, bulge: 1, shaft: 0.25, skirt: true }, l > 1 ? 1 : 0) },
 };
 
 export const TUFTS = [

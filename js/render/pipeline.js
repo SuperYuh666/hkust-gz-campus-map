@@ -491,7 +491,7 @@ export class Pipeline {
     const P = camera.projectionMatrix.elements, p8 = P[8], p9 = P[9];
     P[8] += (2 * jx) / T.w; P[9] += (2 * jy) / T.h;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    SHARED.uSplit.value = 1;
+    SHARED.uSplit.value = 1; SHARED.uGrain.value.set(k % 64, still ? 1 : 0);
     R.setRenderTarget(T.main);
     R.setClearColor(0x000000, 0);
     R.render(scene, camera);

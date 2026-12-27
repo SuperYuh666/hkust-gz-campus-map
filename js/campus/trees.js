@@ -4,7 +4,7 @@
 //
 // Street trees further out come from surroundings.js (C.farTrees) and are illustrative.
 //
-// Every kind is instanced at up to three levels of detail, chosen by the distance from the camera.
+// Every kind is instanced at up to four levels of detail, chosen by the distance from the camera.
 import * as THREE from 'three';
 import { LANDSCAPE } from '../data/landscape.js';
 import { KINDS, TUFTS } from '../build/tree.js';
@@ -49,7 +49,7 @@ export function buildTrees(C) {
   const list = [], T = LANDSCAPE.trees, taken = [];
   const blocked = (x, y, pad) => C.walkBlockers.query(x, y).some((it) => pointInRing(x, y, it.ring) || distToRing(x, y, it.ring) < (it.top < 0.7 ? 0.2 : pad))
     || C.noTrees.query(x, y).some((it) => { const r = it.ring || null; return r ? pointInRing(x, y, r) : true; });
-  const leaves = LANDSCAPE.leaves.map((c) => { const q = {}, k = new THREE.Color(c).getHSL(q) && new THREE.Color(); return k.setHSL(q.h, Math.min(0.5, q.s * 1.25), q.l * 0.92); }); // sunlit cards come out paler than the crown they make up
+  const leaves = LANDSCAPE.leaves.map((c) => { const q = {}, k = new THREE.Color(c).getHSL(q) && new THREE.Color(); return k.setHSL(Math.min(0.24, q.h), Math.min(0.5, Math.max(0.17, q.s * 1.25)), q.l * 0.92); }); // sunlit cards come out paler than the crown they make up; the haze over dull ones is not theirs
   const add = (x, y, h, r, kind, z = null, tone = -1, own = null) => {
     const k = KINDS[kind], a = hash(y, x), tint = new THREE.Color(k.tint[0]).lerp(new THREE.Color(k.tint[1]), hash(x * 1.7, y * 0.9));
     if (own) tint.lerp(own, 0.65); else if (tone >= 0) tint.lerp(leaves[tone], 0.6);
@@ -125,7 +125,7 @@ function undergrowth(C, blocked) {
   });
 }
 
-const LEVELS = 3; // full crowns near the camera, a few large leaf cards further away, a handful in the distance
+const LEVELS = 4; // every twig close to the camera, full crowns near it, a few large leaf cards further away, a handful in the distance
 
 /**
  * All plants of one kind. `m`, `c`, `b`: matrices, colours and bounding spheres; the meshes (one per level of detail)
@@ -133,7 +133,7 @@ const LEVELS = 3; // full crowns near the camera, a few large leaf cards further
  * stands inside that map and as detailed as its texels can show: they do not change when the camera turns.
  */
 class Stand {
-  constructor(name, plants, levels, { mat, depth, group, bare, shade = [0.07, 0.3, Infinity] }) {
+  constructor(name, plants, levels, { mat, depth, group, bare, shade = [0.03, 0.09, 0.32, Infinity] }) {
     this.n = plants.length;
     this.m = new Float32Array(this.n * 16); this.c = new Float32Array(this.n * 3); this.b = new Float32Array(this.n * 4);
     plants.forEach((t, i) => { this.m.set(t.m.elements, i * 16); this.c.set([t.tint.r, t.tint.g, t.tint.b], i * 3); this.b.set(t.b, i * 4); });
@@ -193,6 +193,7 @@ class Stand {
 /** Send the first `n` numbers of an attribute to the graphics memory. */
 function upload(a, n) { a.clearUpdateRanges(); if (n) { a.addUpdateRange(0, n); a.needsUpdate = true; } }
 
+const CLOSE = 0.2; // share of the distance `near` up to which every twig is drawn
 const UP = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion();
 /** One plant: foot (map x, y, height), turn, scale across and upwards. */
 const plant = (x, y, h, a, sx, sy, tint, r) => ({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, h, -y), turn.setFromAxisAngle(UP, a), new THREE.Vector3(sx, sy, sx)), tint, b: [x, h + r * 0.7, -y, r] });
@@ -226,7 +227,7 @@ function instance(C, list) {
 
   /** Sort the plants by distance from the camera and leave out those that cannot be seen. */
   C.updateTrees = (cam, { near = 210, mid = 640, force = false } = {}) => {
-    const e = cam.position, limits = [near, mid], key = near * 1e4 + cam.fov + cam.aspect * 10;
+    const e = cam.position, limits = [near * CLOSE, near, mid], key = near * 1e4 + cam.fov + cam.aspect * 10;
     cam.getWorldDirection(f);
     const step = Math.min(30, Math.max(9, e.y * 0.05));
     if (!force && last && last.key === key && e.distanceToSquared(last.e) < step * step && f.dot(last.f) > 0.9976) return; // 4 degrees
