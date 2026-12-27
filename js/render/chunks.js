@@ -117,6 +117,7 @@ uniform float uBounceOn;
 float sunLeft = 1.0; // share of the sunlight that arrives, for materials that want to know
 vec3 sunAside = vec3(0.0); // how far from its own place a surface asks for its shadow
 float skyPart = 0.0, mirrorLum = 1.0; // how much of what a pane or water mirrors is sky; how bright that is
+float polish = 0.0; // 1: polished floor of a room: the pipeline completes its reflections
 
 vec3 campusWorldPos(vec3 viewPos) { return cameraPosition + viewPos * mat3(viewMatrix); }
 vec3 campusWorldDir(vec3 viewDir) { return viewDir * mat3(viewMatrix); }
@@ -245,25 +246,31 @@ uniform float uRoomOn;
 uniform float uRoomLamps;
 uniform mediump sampler3D uRoomSoft;
 uniform mediump sampler3D uRoomGlow;
+// Light on a face with normal n, from harmonics of first order: a curve that never falls below zero, however one-sided the light is.
+//   Geomerics, "Reconstructing Diffuse Lighting from Spherical Harmonic Data", CEDEC 2015, as in Godot's LightmapGI (MIT licence)
+float lobe(vec4 s, vec3 n) {
+  float l = length(s.xyz), r = min(0.5 * l / max(s.w, 1e-5), 1.0), p = 1.0 + 2.0 * r, a = (1.0 - r) / (1.0 + r);
+  return max(s.w, 0.0) * (a + (1.0 - a) * (p + 1.0) * pow(max(0.5 + 0.5 * dot(s.xyz, n) / max(l, 1e-5), 0.0), p));
+}
 vec3 roomSoft(vec3 P, vec3 n) {
-  vec3 q = (uRoom * vec4(P, 1.0)).xyz * uRoomSoftK.xyz;
-  q.z = clamp(q.z, uRoomSoftK.w, 1.0 - uRoomSoftK.w) / 3.0;
-  vec4 s = vec4(n, 1.0);
-  return max(vec3(dot(texture(uRoomSoft, q), s), dot(texture(uRoomSoft, q + vec3(0.0, 0.0, 1.0 / 3.0)), s), dot(texture(uRoomSoft, q + vec3(0.0, 0.0, 2.0 / 3.0)), s)), 0.0);
+  vec3 q = (uRoom * vec4(P, 1.0)).xyz * uRoomSoftK.xyz, k = vec3(0.0, 0.0, 0.25);
+  q.z = clamp(q.z, uRoomSoftK.w, 1.0 - uRoomSoftK.w) * 0.25;
+  float lamps = max(dot(texture(uRoomSoft, q + 3.0 * k), vec4(n, 1.0)), 0.0);
+  return vec3(lobe(texture(uRoomSoft, q), n), lobe(texture(uRoomSoft, q + k), n), lobe(texture(uRoomSoft, q + 2.0 * k), n)) + lamps * vec3(1.0, 0.955, 0.89);
 }
 // light from direction R; \`wide\`: opening of the cone, per metre; \`outside\`: what is seen through the windows
 vec3 roomGlow(vec3 P, vec3 R, float wide, vec3 outside) {
   vec3 p = (uRoom * vec4(P, 1.0)).xyz, d = mat3(uRoom) * R;
   vec4 c = vec4(0.0);
   float t = 1.4 / uRoomGlowK.w;
-  for (int i = 0; i < 30; i++) {
+  for (int i = 0; i < 40; i++) {
     float w = max(1.0 / uRoomGlowK.w, wide * t);
     vec3 q = (p + d * t) * uRoomGlowK.xyz;
     if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) break;
     float big = w * uRoomGlowK.w; vec4 s = textureLod(uRoomGlow, q, log2(big));
     c += (1.0 - c.a) * s * min(big, 1.0 / max(s.a, 0.001)); // a thin wall fills little of a big voxel, yet it closes the view
     if (c.a > 0.95) break;
-    t += w;
+    t += max(w, t * 0.12); // far enough to cross the largest room
   }
   return c.rgb + max(1.0 - c.a, 0.0) * outside;
 }
@@ -283,6 +290,7 @@ const LIGHT_END = /* glsl */`
   #if defined( RE_IndirectSpecular )
     if (uRoomOn > 0.0) radiance = roomGlow(cwP + campusWorldDir(normalize(vNormal)) * 0.2, cR, clamp(material.roughness * 0.55, 0.09, 0.7), radiance * 0.75);
     else radiance = vec3(0.7) * uRoomLamps * (0.6 + 0.6 * smoothstep(-0.2, 0.9, cR.y));
+    polish = uSplit * step(0.97, campusWorldDir(normalize(vNormal)).y) * step(material.roughness, 0.34) * step(metalnessFactor, 0.5);
   #endif
   #else
   // a soffit is lit by the ground it hangs over: what counts is how open that ground is, so look half way down to it
@@ -410,7 +418,7 @@ vec3 campusAmb = vec3(0.0);
   #ifdef CAMPUS_MIRROR
     campusAmb = reflectedLight.indirectSpecular * uSplit;
   #else
-    campusAmb = reflectedLight.indirectDiffuse * uSplit;
+    campusAmb = (polish > 0.5 ? reflectedLight.indirectSpecular : reflectedLight.indirectDiffuse) * uSplit;
   #endif
 #endif
 gl_FragColor = vec4( max(outgoingLight - campusAmb, vec3(0.0)), diffuseColor.a );
@@ -424,6 +432,9 @@ gl_FragColor = vec4( max(outgoingLight - campusAmb, vec3(0.0)), diffuseColor.a )
   #endif
 #endif
 gAmbient = vec4( campusAmb, diffuseColor.a );
+#ifdef CAMPUS_INTERIOR
+  if (polish > 0.5) gAmbient.a = -2.0; // so far below zero that a pane before it does not hide it
+#endif
 #ifdef CAMPUS_MIRROR
   gAmbient.a = 1.0 - uSplit; // water: the pipeline completes the reflection
 #endif`);
@@ -473,11 +484,13 @@ function thinVaryings(C) {
 
 const SHARED_KEYS = ['uSplit', 'uSkyGain', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uGroundE', 'uBounceVol', 'uBounceOn', 'uFold', 'uHazeAll', 'uHazeSun', 'uHazeGlow', 'uHazeDir'];
 const ROOM_KEYS = ['uRoom', 'uRoomSoft', 'uRoomSoftK', 'uRoomGlow', 'uRoomGlowK', 'uRoomOn', 'uRoomLamps'];
+/** What a room hands to its materials: the same kinds of values as in SHARED, one set for each room that has its own light (room.js). */
+export const roomUniforms = () => ({ uRoom: { value: new THREE.Matrix4() }, uRoomSoft: { value: null }, uRoomSoftK: { value: new THREE.Vector4() }, uRoomGlow: { value: null }, uRoomGlowK: { value: new THREE.Vector4() }, uRoomOn: { value: 0 }, uRoomLamps: { value: 1 } });
 const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn', 'uGrain', 'uCrownMap', 'uCrownList'];
 
 /**
  * Prepare a MeshStandardMaterial for the campus lighting. `patch(shader)` may edit the shader further;
- * `key` must identify the patch, because programs are cached by it.
+ * `key` must identify the patch, because programs are cached by it. `interior`, `window`: the uniforms of the room the material belongs to.
  */
 export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps = true, interior = false, mirror = false, thin = false, sink = null, relief = false, window = false } = {}) {
   mat.defines = { ...(mat.defines || {}), CAMPUS_LIT: 1, CAMPUS_VIS_OFFSET: visOffset.toFixed(2) };
@@ -486,12 +499,13 @@ export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps 
   if (relief) mat.defines.CAMPUS_RELIEF = 1; // mirrors the campus, not only the sky
   if (thin) mat.defines.CAMPUS_THIN = 1; // leaves and grass: lit through from behind
   if (sink) mat.defines.CAMPUS_SINK = sink; // how deep the light goes into it, metres (GLSL)
-  if (interior) mat.defines.CAMPUS_INTERIOR = 1; // stands in the hall that has its own light (room.js)
-  if (window) mat.defines.CAMPUS_WINDOW = 1; // closes it off: campus on one side, hall on the other
+  if (interior) mat.defines.CAMPUS_INTERIOR = 1; // stands in a room that has its own light (room.js)
+  if (window) mat.defines.CAMPUS_WINDOW = 1; // closes one off: campus on one side, room on the other
+  const room = [interior, window].find((r) => r && typeof r === 'object') || SHARED;
   mat.onBeforeCompile = (shader) => {
     for (const k of SHARED_KEYS) shader.uniforms[k] = SHARED[k];
     if (relief) { for (const k of RELIEF_KEYS) shader.uniforms[k] = SHARED[k]; shader.uniforms.uReliefRag = SHARED.uNoise; }
-    if (interior || window) for (const k of ROOM_KEYS) shader.uniforms[k] = SHARED[k];
+    if (interior || window) for (const k of ROOM_KEYS) shader.uniforms[k] = room[k];
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uFold;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uHazeDir;\n${HAZE_GLSL}${COMMON_GLSL}${relief ? RELIEF_GLSL : ''}${interior || window ? ROOM_GLSL : ''}`);
     patch?.(shader);

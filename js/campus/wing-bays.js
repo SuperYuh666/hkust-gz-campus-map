@@ -201,6 +201,10 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
       fins(m, s + c, e - c, 0, OPEN - 0.3, -1.0, -0.86, { step: 1.15, w: 0.07 });
       m.box(s + c, e - c, 2.45, 2.53, -1.0, -0.86, BACK | LEFT | RIGHT);
       const l = F.pt((s + e) / 2, 1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.5, r: 7, color: '#ffe2b8', power: 0.8 });
+    } else if (kind === 'bay') { // open bay in front of glass that stands further back (highbay.js)
+      M.use(LAYER.STUCCO, '#c9cccb').box(s - 0.03, s - 0.01, 0, OPEN, -4.7, 0, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, OPEN, -4.7, 0, RIGHT | TOP | BOTTOM | BACK);
+      M.use(LAYER.POWDER, '#dfe2e1').box(s, e, OPEN - 0.02, OPEN, -4.7, -0.3, FRONT | BACK | TOP | LEFT | RIGHT).use(LAYER.PANEL, '#e6e7e5').rect(s, e, 3.6, OPEN, -4.62).use(LAYER.SLABS, '#c9c6bf').box(s, e, 0, 0.06, -4.7, -0.1, BOTTOM | BACK);
+      const l = F.pt((s + e) / 2, -2.4); C.lampSpots.push({ x: l[0], y: l[1], h: 3.5, r: 8, color: '#ffe9c8', power: 0.9 });
     } else { // garage or passage: a deep opening
       const D = kind === 'passage' ? 5.2 : 4.6;
       M.use(LAYER.STUCCO, '#7d8385').box(s, e, 0, kind === 'passage' ? Z1 : OPEN, -D - 0.1, -D, BACK | LEFT | RIGHT | TOP | BOTTOM);

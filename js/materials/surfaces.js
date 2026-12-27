@@ -60,6 +60,8 @@ const DEFS = [
   ['GALV', { tile: [1.2, 1.2], rough: 1, metal: 0.75, bump: 0.6, macro: 0.08 }], // galvanised steel with its crystals: ducts, trays, gratings
   ['SPRAY', { tile: [2, 2], rough: 1, bump: 1, macro: 0.07, streak: 0.08 }], // stone-effect paint: coloured sand sprayed on walls
   ['MEMBRANE', { tile: [3, 3], rough: 1, bump: 1, macro: 0.05 }], // coated fabric of tents, welded from strips
+  ['VENEER', { tile: [2.4, 1.2], rough: 1, bump: 0.5, macro: 0.05 }], // oiled wood without joints, the grain along u: doors, table tops, treads
+  ['SIEVE', { tile: [0.512, 0.512], rough: 1, bump: 0.6, macro: 0.02 }], // powder-coated sheet, finely perforated
   ['MARK', { tile: [4, 4], rough: 1, bump: 1, macro: 0.1, fine: [FINE.CEMENT, 0.8] }], // painted road markings: rough with glass beads, cracked and worn down to the asphalt here and there
 ];
 export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
@@ -280,7 +282,7 @@ Surf surf(int id, vec2 uv) {
     s.a *= 1.0 + 0.02 * n1 + 0.02 * n3; s.h = 0.0006 * n3 + 0.0008 * n2; s.r = 0.93;
   } else if (id == ${LAYER.EPOXY}) {
     float chip = smoothstep(0.86, 0.95, hash1(ivec2(floor(uv * 512.0)), 12)), scuff = smoothstep(0.10, 0.34, fbm(vec2(uv.x * 9.0 + n1, uv.y * 26.0), ivec2(9, 26), 4, 131));
-    s.a *= 1.0 + 0.03 * n1 + 0.02 * n2 - 0.03 * chip; s.h = 0.0012 * n1 + 0.0002 * n2; s.r = 0.27 + 0.04 * n2 + 0.05 * scuff;
+    s.a *= 1.0 + 0.03 * n1 + 0.02 * n2 - 0.03 * chip; s.h = 0.0012 * n1 + 0.0002 * n2; s.r = 0.2 + 0.03 * n2 + 0.06 * scuff;
   } else if (id == ${LAYER.POWDER}) {
     s.a *= 1.0 + 0.015 * n1 + 0.02 * n3; s.h = 0.00012 * n3; s.r = 0.44 + 0.05 * n2;
   } else if (id == ${LAYER.BRUSHED}) {
@@ -289,6 +291,12 @@ Surf surf(int id, vec2 uv) {
   } else if (id == ${LAYER.PERF}) {
     vec2 q = (fract(p / 0.04) - 0.5) * 0.04; float hole = smoothstep(0.0075, 0.0050, length(q));
     s.a *= (1.0 + 0.02 * n1) * (1.0 - 0.80 * hole); s.h = -0.004 * hole; s.r = 0.46; s.o = 1.0 - 0.7 * hole;
+  } else if (id == ${LAYER.VENEER}) {
+    float wave = fbm(uv * vec2(2.0, 5.0), ivec2(2, 5), 3, 149), g = fbm(vec2(uv.x * 5.0, uv.y * 90.0 + wave * 5.0), ivec2(5, 90), 4, 151), pore = smoothstep(0.16, 0.34, fbm(vec2(uv.x * 14.0, uv.y * 260.0), ivec2(14, 260), 2, 157));
+    s.a *= vec3(1.0 + 0.10 * wave + 0.20 * g) * mix(vec3(1.0), vec3(1.03, 0.98, 0.9), 0.5 + g) * (1.0 - 0.10 * pore); s.h = 0.0003 * g - 0.0003 * pore; s.r = 0.50 + 0.08 * g + 0.08 * pore;
+  } else if (id == ${LAYER.SIEVE}) {
+    vec2 q = p / 0.016, r = fract(q) - 0.5; float hole = smoothstep(0.24, 0.16, length(r));
+    s.a *= (1.0 + 0.02 * n1) * (1.0 - 0.72 * hole); s.h = -0.0012 * hole; s.r = 0.46; s.o = 1.0 - 0.6 * hole;
   } else if (id == ${LAYER.FABRIC}) {
     vec2 q = uv * 125.0; float over = mod(floor(q.x) + floor(q.y), 2.0), w = over > 0.5 ? sin(fract(q.x) * 3.14159) : sin(fract(q.y) * 3.14159);
     float yarn = vnoise(uv * 125.0, ivec2(125), 139) - 0.5;

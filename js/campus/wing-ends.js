@@ -134,7 +134,7 @@ export function gardenEnd(C, w, up, low) {
   if (front.green) green(C, up, run((t) => w.edgeAt(t), a + 0.6, b - 0.6), Z[0] - 0.1, front.green);
 
   // ---- ledge below it: a white fascia as high as the floor behind it, whose ends run back to the glass, and a railing well behind its edge
-  const mp = w.open ? up : low, [m, t0, t1] = front.mid, out = (d) => (t) => m + w.edgeAt(t) - front.ledge + d, base = w.baseRuns().flat(), sg = front.nook ? hub.side : 0, front0 = run(out(0), t0, t1);
+  const mp = low, [m, t0, t1] = front.mid, out = (d) => (t) => m + w.edgeAt(t) - front.ledge + d, base = w.baseRuns().flat(), sg = front.nook ? hub.side : 0, front0 = run(out(0), t0, t1);
   const ring = [...front0, ...between(base, t0, t1).reverse().map(([s, t]) => w.pt(s - 0.03, sg && t === front.nook[1] ? t + sg * 0.03 : t))], n = ring.length, deep = front.ledge + front.glass - m;
   mp.M.use(LAYER.PANEL, TONE.white).sweep(ring, [[0, HEAD], [0, FLOOR]], { closed: true }).use(LAYER.POWDER, TONE.slab).sweep(ring, [[0, FLOOR], [-0.18, FLOOR], [-0.18, FLOOR - 0.2]], { closed: true });
   mp.M.use(LAYER.PANEL, UNDERSIDE).cap(ring, [], HEAD, { up: false }).use(LAYER.SCREED, TONE.deck).cap(ring, [], FLOOR - 0.18);
@@ -157,16 +157,15 @@ function green(C, P, path, h, dense) {
 
 /**
  * The two storeys under the white slab: one sheet of glass from the ground to its underside behind silver uprights, with dark joints at
- * the head of the doors and at both edges of the floor. The High Bay in W1 brings its own (highbay.js).
+ * the head of the doors and at both edges of the floor.
  */
 function baseGlass(C, w, P) {
-  if (w.open) return;
-  const { front, hub } = w, runs = w.baseRuns(), [a, b] = w.baseRange(), M = P.M, walls = [];
+  const { front, hub } = w, foot = hub?.foot, runs = w.baseRuns(), [a, b] = w.baseRange(), M = P.M, walls = [];
   runs.forEach((r, i) => walls.push([r, runs.length < 2 || r.length > 2 ? front.glass : r[0][0] === r[1][0] ? 4.6 : 9]));
   for (const sg of [-1, 1]) {
-    const t = sg < 0 ? a : b, s0 = (sg < 0 ? runs[0][0] : runs[runs.length - 1].slice(-1)[0])[0], s1 = hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.6;
+    const t = sg < 0 ? a : b, s0 = (sg < 0 ? runs[0][0] : runs[runs.length - 1].slice(-1)[0])[0], s1 = hub && hub.side === sg ? foot?.s ?? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.6;
     walls.push([sg < 0 ? [[s1, t], [s0, t]] : [[s0, t], [s1, t]], Math.abs(front.odd[sg < 0 ? 0 : 1] - t) + 0.35]);
-    if (hub && hub.side === sg) { const G = w.across(P, -1, s1, Math.min(t, hub.gap[2]), Math.max(t, hub.gap[2])); G.glass(0, G.len, 0.05, WALL, 0, { room: ROOM.CURTAIN, w: 4, sh: S, d: 8, base: 0.6, tint: DARKER }); }
+    if (hub && hub.side === sg && !foot) { const G = w.across(P, -1, s1, Math.min(t, hub.gap[2]), Math.max(t, hub.gap[2])); G.glass(0, G.len, 0.05, WALL, 0, { room: ROOM.CURTAIN, w: 4, sh: S, d: 8, base: 0.6, tint: DARKER }); }
   }
   walls.forEach(([r, over], i) => {
     const q = r.map(([s, t]) => w.pt(s, t)), o = { smooth: true, u0: i * 31 };
@@ -177,17 +176,32 @@ function baseGlass(C, w, P) {
     M.use(LAYER.POWDER, MULLION); for (const p of along(q, 1.6)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, 0, WALL, 0, 0.15, BACK | TOP | BOTTOM);
   });
   const c = w.pt(front.ledge - 1.5, (a + b) / 2); C.lampSpots.push({ x: c[0], y: c[1], h: 4, r: 9, color: '#ffe4bd', power: 0.7 });
+  if (foot) sideDoors(C, w, P);
+}
+
+/** W1 beside the hub: doors to the ground under a thin canopy, a white pier, and above them the door where the walkway from the administration building arrives. */
+function sideDoors(C, w, P) {
+  const { hub } = w, { s: far, doors: [d0, d1], canopy: [c0, c1], pier, gate: [g0, g1, z0, z1] } = hub.foot, sg = hub.side, F = w.side(P, sg, hub.gap[0] - 6, far, w.baseRange()[sg < 0 ? 0 : 1]), at = (s) => (sg > 0 ? s - hub.gap[0] + 6 : far - s), M = P.M;
+  const put = (a, b, h0, h1, u0, u1, skip = 0) => F.M.box(Math.min(at(a), at(b)), Math.max(at(a), at(b)), h0, h1, u0, u1, skip), white = () => F.M.use(LAYER.POWDER, TONE.white), H = DOORS - 0.1;
+  const stile = (s, h0, h1, k = 0.04, d = 0.17) => { white(); put(s - k, s + k, h0, h1, 0, d, BACK); }, pull = (s, h) => { F.M.use(LAYER.BRUSHED, '#8d9699'); put(s - 0.016, s + 0.016, h + 0.7, h + 1.6, 0.17, 0.22); };
+  white(); put(g0 - 1.4, g1 + 1.4, HEAD, z0, 0, 0.18, BACK); put(...pier, 0, H + 0.1, 0, 0.34, BACK);
+  for (const s of [g0, g1]) stile(s, z0, z1, 0.05, 0.28); stile((g0 + g1) / 2, z0, z1 - 0.1); white(); put(g0 - 0.05, g1 + 0.05, z1 - 0.1, z1, 0, 0.28, BACK); for (const k of [-0.12, 0.12]) pull((g0 + g1) / 2 + k, z0);
+  const n = 4, d = (d1 - d0) / n; F.glass(Math.min(at(d0), at(d1)), Math.max(at(d0), at(d1)), 0.05, H, 0.03, { room: ROOM.LOBBY, w: d1 - d0, sh: HEAD, d: 9, base: 0, tint: '#b9c8c8', seed: 5 });
+  for (let i = 0; i <= n; i++) stile(d0 + i * d, 0.05, H, i % 2 ? 0.035 : 0.05, i % 2 ? 0.17 : 0.22); white(); put(d0 - 0.05, d1 + 0.05, H, H + 0.1, 0, 0.22, BACK); put(d0, d1, 0.05, 0.2, 0, 0.14, BACK);
+  for (const i of [1, 3]) for (const k of [-0.1, 0.1]) pull(d0 + i * d + k, 0.2);
+  white(); put(c0, c1, 4.36, 4.5, 0.02, 1.5); put(c0, c1, 4.3, 4.58, 1.44, 1.52); F.M.use(LAYER.GLOW, '#fff3dd'); for (let s = c0 + 0.9; s < c1 - 0.4; s += 1.5) put(s - 0.06, s + 0.06, 4.345, 4.36, 0.7, 0.82, TOP);
+  const l = F.pt(at((d0 + d1) / 2 + 1), 0.9); C.lampSpots.push({ x: l[0], y: l[1], h: 4.2, r: 7, color: '#ffe8c4', power: 0.8 }); void M;
 }
 
 /** Tall dark wall behind the hanging boxes, the shades beside them and the white pier that ends the hub side. */
 export function hubSide(C, w, up, low) {
-  const { hub, front } = w, sg = hub.side, g = hub.gap[2], [p0, p1, pt] = hub.pier, s0 = front.s[0] + 3.2, s1 = w.open ? w.hallBack : front.s[0] + 7.2, F = (P, a, b, t) => w.side(P, sg, a, b, t);
-  // from the ground to the roof; the lower part of W1 belongs to what the cutaway view keeps
+  const { hub, front } = w, sg = hub.side, g = hub.gap[2], [p0, p1, pt] = hub.pier, s0 = front.s[0] + 3.2, s1 = hub.foot?.s ?? front.s[0] + 7.2, F = (P, a, b, t) => w.side(P, sg, a, b, t);
+  // from the ground to the roof
   const T = F(up, s0, p0 + 0.3, g), D = F(low, s1, p0 + 0.3, g);
-  if (w.open) up.M.use(LAYER.PANEL, SOFFIT).cap(w.rect(front.s[0] + 7, s1, Math.min(g, 0), Math.max(g, 0)), [], WALL - 0.004, { up: false });
-  // at its outer end the wall turns back to the pier; in W1 a white pier stands between it and the glass of the hall
+  if (hub.foot) up.M.use(LAYER.PANEL, SOFFIT).cap(w.rect(front.s[0] + 7, s1, Math.min(g, 0), Math.max(g, 0)), [], WALL - 0.004, { up: false });
+  // at its outer end the wall turns back to the pier; in W1 a white pier stands between it and the glass of the lower storeys
   const turn = (P) => w.across(P, 1, p0 + 0.3, Math.min(g, pt), Math.max(g, pt)), K = turn(up);
-  if (w.open) { const t = w.baseRange()[sg < 0 ? 0 : 1], f = w.across(low, -1, s1, Math.min(t, g), Math.max(t, g)); f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, 0, WALL, 0); }
+  if (hub.foot) { const t = w.baseRange()[sg < 0 ? 0 : 1], f = w.across(low, -1, s1, Math.min(t, g), Math.max(t, g)); f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, 0, WALL, 0); }
   const span = (s, e) => (sg > 0 ? [s - s0, e - s0] : [p0 + 0.3 - e, p0 + 0.3 - s]), over = Math.abs(hub.rear[2] - g);
   for (const [fs, z0, z1] of [[[D, turn(low)], 0.05, WALL], [[T, K], WALL, END - 0.14]]) for (const f of fs) {
     const dark = { room: ROOM.CURTAIN, w: 4.5, sh: S, d: 8, base: 1, tint: DARKER, seed: 9 };

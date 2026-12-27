@@ -1,6 +1,7 @@
-// The light inside a hall, worked out once from its own lamps, screens and windows and then read by every material in it.
+// The light inside a room, worked out once from its own lamps, screens and windows and then read by every material in it. Each room
+// has its own volumes and its own set of uniforms (roomUniforms in chunks.js).
 //
-// The hall is cut into voxels of 20 cm that know their colour and the light they give off. From a grid of points, rays are followed
+// The room is cut into voxels of 20 cm that know their colour and the light they give off. From a grid of points, rays are followed
 // through them in all directions: first for what comes straight from luminous ceilings, screens, spotlights and windows, then several
 // times over for what the lit surfaces throw back. Two volumes come out of it:
 //   soft   the light arriving at every point, as spherical harmonics of first order. A white wall beside the turquoise stair turns
@@ -17,7 +18,8 @@ const VOX = 0.2; // edge of a voxel, metres
 const CELL = [0.5, 0.5, 0.465]; // distance between the points of the soft light; see `levels`
 const COLS = 7; // the levels of the volume lie side by side in a picture while it is being worked out
 const LAMP = 12; // brightest light a voxel can give off
-const FIRST = 4; // shares in which the light straight from the lamps is gathered
+const FIRST = 4; // shares in which the light straight from the lamps is gathered, at least
+const SHARE = 4.2e6; // points times rays that a graphics card follows between two pictures without holding them up
 
 const VERT = 'in vec3 position;\nvoid main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const HEAD = /* glsl */`
@@ -31,7 +33,9 @@ uniform ivec3 uVoxels; // number of voxels
 uniform vec3 uStep;    // distance of the points, in voxels
 uniform mat3 uTurn;    // axes of the room → world
 uniform sampler3D tSolid; // rgb: root of the colour; a: 0 solid, 1 free, 2 and 3: so are all in its block of 4³ and 16³
-uniform sampler3D tLamp;  // rgb: root of the light given off; a: air of the hall
+uniform sampler3D tLamp;  // rgb: root of the light given off; a: air of the room
+uniform sampler2D tBeam;  // what comes straight from the spotlights: kept apart, or a ceiling would lose light to the lamps in it
+const vec3 WARM = vec3(1.0, 0.955, 0.89);
 bool solid(ivec3 v) { return texelFetch(tSolid, clamp(v, ivec3(0), uVoxels - 1), 0).a < 0.001; }
 vec4 at(sampler2D t, ivec3 c) { c = clamp(c, ivec3(0), uCells - 1); return texelFetch(t, c.xy + ivec2(c.z % COLS, c.z / COLS) * uCells.xy, 0); }
 vec4 soft(sampler2D t, vec3 c) { // between the points; c in points
@@ -88,7 +92,7 @@ void main() {
       else {
         vec3 c = texelFetch(tSolid, cell, 0).rgb, q = (p + d * t + n * 1.3) / uStep; vec4 N = vec4(uTurn * n, 1.0);
         c *= c / PI;
-        L = c * max(vec3(dot(soft(tR, q), N), dot(soft(tG, q), N), dot(soft(tB, q), N)), 0.0);
+        L = c * (max(vec3(dot(soft(tR, q), N), dot(soft(tG, q), N), dot(soft(tB, q), N)), 0.0) + max(dot(soft(tBeam, q), N), 0.0) * WARM);
         day = dot(c, vec3(0.3333)) * max(dot(soft(tD, q), N), 0.0);
       }
     } else if (uFirst) day = w.y > 0.0 ? 1.0 : 0.5;
@@ -101,8 +105,7 @@ void main() {
     float k = S.w * pow(max(-dot(v, T.xyz), 0.0), T.w) / max(l * l * ${(VOX * VOX).toFixed(3)}, 0.3);
     ivec3 cell; vec3 n; float t;
     if (k < 0.004 || (walk(p, v, cell, n, t) && t < l - 2.0)) continue;
-    vec4 s = vec4(0.5 * (uTurn * v), 0.25) * k;
-    oR += s; oG += s * 0.93; oB += s * 0.82; // warm white
+    oR += vec4(0.5 * (uTurn * v), 0.25) * k;
   }
 }`;
 
@@ -139,7 +142,7 @@ void main() {
   if (uAdd) { oR += at(tR0, c); oG += at(tG0, c); oB += at(tB0, c); oD += at(tD0, c); }
 }`;
 
-// One level of the finished soft light: lamps and today's daylight together. The three colours lie behind each other.
+// One level of the finished soft light: lamps and today's daylight together. The three colours lie behind each other, and behind them the spotlights.
 const SOFT_FRAG = /* glsl */`${HEAD}
 layout(location = 0) out vec4 oCol;
 uniform sampler2D tR;
@@ -150,6 +153,7 @@ uniform int uSlice;
 uniform vec4 uMix; // colour of the daylight, strength of the lamps
 void main() {
   int k = uSlice / uCells.z; ivec3 c = ivec3(ivec2(gl_FragCoord.xy), uSlice % uCells.z);
+  if (k == 3) { oCol = at(tBeam, c) * uMix.w; return; }
   vec4 l = k == 0 ? at(tR, c) : k == 1 ? at(tG, c) : at(tB, c);
   oCol = l * uMix.w + at(tD, c) * (k == 0 ? uMix.r : k == 1 ? uMix.g : uMix.b);
 }`;
@@ -167,11 +171,11 @@ void main() {
   ivec3 c = ivec3(ivec2(gl_FragCoord.xy), uSlice);
   vec4 s = texelFetch(tSolid, c, 0);
   if (s.a > 0.001) { oCol = vec4(0.0); return; }
-  vec3 n = vec3(0.0); // towards the air of the hall
+  vec3 n = vec3(0.0); // towards the air of the room
   for (int k = 0; k < 6; k++) { ivec3 o = ivec3(0); o[k >> 1] = (k & 1) * 2 - 1; ivec3 q = c + o; if (all(greaterThanEqual(q, ivec3(0))) && all(lessThan(q, uVoxels)) && texelFetch(tLamp, q, 0).a > 0.5) n += vec3(o); }
   if (dot(n, n) > 0.0) n = normalize(n);
   vec3 q = (vec3(c) + 0.5 + n * 1.3) / uStep, e = texelFetch(tLamp, c, 0).rgb; vec4 N = vec4(uTurn * n, 1.0);
-  vec3 E = max(vec3(dot(soft(tR, q), N), dot(soft(tG, q), N), dot(soft(tB, q), N)) * uMix.w + dot(soft(tD, q), N) * uMix.rgb, 0.0);
+  vec3 E = max(vec3(dot(soft(tR, q), N), dot(soft(tG, q), N), dot(soft(tB, q), N)) * uMix.w + dot(soft(tD, q), N) * uMix.rgb, 0.0) + max(dot(soft(tBeam, q), N), 0.0) * uMix.w * WARM;
   oCol = vec4(min(e * e * ${LAMP.toFixed(1)} * uMix.w + s.rgb * s.rgb * E / PI, vec3(${LAMP.toFixed(1)})), 1.0);
 }`;
 
@@ -186,33 +190,35 @@ export class RoomLight {
   /**
    * @param o map position of the room's origin · a, b: its axes on the map (unit vectors) · box: [a0, a1, b0, b1] in metres
    * levels: [height of the middle of a slab, …]: the points lie at that height and in even steps above and below, so that none of those
-   * read from the two sides of the slab is mixed with the other side.
+   * read from the two sides of the slab is mixed with the other side. a, b and up are right-handed. `uniforms`: what the materials of the room read.
    */
-  constructor(renderer, { o, a, b, box, floor = -0.3, top = 9.4, slab = 4.575, seed }, { rays = 96, rounds = 4 } = {}) {
+  constructor(renderer, { o, a, b, box, floor = -0.3, top = 9.4, slab = 4.575, seed, uniforms = SHARED }, { rays = 96, rounds = 4 } = {}) {
     this.renderer = renderer;
-    this.seed = seed;
+    this.seed = seed; this.uniforms = uniforms;
     const z0 = slab - CELL[2] * (Math.ceil((slab - floor) / CELL[2]) + 0.5), size = [box[1] - box[0], box[3] - box[2], top - z0];
     this.from = [box[0], box[2], z0];
     this.o = o; this.a = a; this.b = b;
     this.cells = size.map((l, i) => Math.ceil(l / CELL[i] + 0.3));
     this.n = this.cells.map((k, i) => Math.ceil((k * CELL[i]) / VOX));
     this.rays = rays; this.rounds = rounds;
+    const load = (this.cells[0] * this.cells[1] * this.cells[2] * rays) / SHARE;
+    this.first = Math.max(FIRST, Math.ceil(load * FIRST)); this.each = Math.max(1, Math.ceil(load)); // pictures it takes: for the light from the lamps, for every round of thrown back light
     this.parts = []; this.list = [];
     this.stage = 0;
     this.day = new THREE.Vector4(0, 0, 0, 1);
     // map (x, y) = (world x, -world z)
     const da = o[0] * a[0] + o[1] * a[1] + box[0], db = o[0] * b[0] + o[1] * b[1] + box[2];
-    SHARED.uRoom.value.set(a[0], 0, -a[1], -da, b[0], 0, -b[1], -db, 0, 1, 0, -z0, 0, 0, 0, 1);
-    SHARED.uRoomSoftK.value.set(...this.cells.map((k, i) => 1 / (k * CELL[i])), 0.5 / this.cells[2]);
-    SHARED.uRoomGlowK.value.set(...this.n.map((k) => 1 / (k * VOX)), 1 / VOX);
+    uniforms.uRoom.value.set(a[0], 0, -a[1], -da, b[0], 0, -b[1], -db, 0, 1, 0, -z0, 0, 0, 0, 1);
+    uniforms.uRoomSoftK.value.set(...this.cells.map((k, i) => 1 / (k * CELL[i])), 0.5 / this.cells[2]);
+    uniforms.uRoomGlowK.value.set(...this.n.map((k) => 1 / (k * VOX)), 1 / VOX);
     this.turn = new THREE.Matrix3().set(a[0], b[0], 0, 0, 0, 1, -a[1], -b[1], 0);
     this.middle = new THREE.Vector3(o[0] + a[0] * (box[0] + size[0] / 2) + b[0] * (box[2] + size[1] / 2), 4, -(o[1] + a[1] * (box[0] + size[0] / 2) + b[1] * (box[2] + size[1] / 2)));
   }
 
-  /** Surfaces of the hall: a mesh of the campus surface material. `glow`: strength of its lamps. */
+  /** Surfaces of the room: a mesh of the campus surface material. `glow`: strength of its lamps. */
   add(geometry, { glow = 1.6 } = {}) { this.parts.push({ g: geometry, glow }); return this; }
 
-  /** Glass: light passes, but the air of the hall ends there. */
+  /** Glass: light passes, but the air of the room ends there. */
   pane(geometry) { this.parts.push({ g: geometry, pane: true }); return this; }
 
   /** Something that shines with the colours of a picture (canvas), such as a screen. */
@@ -221,12 +227,12 @@ export class RoomLight {
   /** Spotlights: [a, b, height, direction (a, b, up), strength, narrowness]. */
   spots(list) { this.list = list; return this; }
 
-  get done() { return this.stage > FIRST + this.rounds; }
+  get done() { return this.stage > this.first + this.rounds * this.each; }
 
   // ------------------------------------------------------------------ voxels
   /** In shares: every `yield` is a place to stop until the next frame. */
   *voxelize() {
-    const [nx, ny, nz] = this.n, n = nx * ny * nz, { o, a, b, from } = this, col = new Float32Array(n * 4), lamp = new Float32Array(n * 3), lit = new Float32Array(n), pane = new Uint8Array(n), K = 1 / VOX;
+    const [nx, ny, nz] = this.n, n = nx * ny * nz, { o, a, b, from } = this, col = new Float32Array(n * 4), lamp = new Float32Array(n * 3), lit = new Float32Array(n), shut = new Uint8Array(n), K = 1 / VOX; // shut: glass, and whatever is broader than a rail
     const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     for (const { g, glow, canvas, pane: isPane } of this.parts) {
       const pic = canvas && thumbnail(canvas), P = g.attributes.position.array, U = g.attributes.uv?.array, S = g.attributes.aSurf?.array, I = g.index.array;
@@ -243,14 +249,15 @@ export class RoomLight {
           const q = I[t] * 4, layer = S[q + 3] & 63; r = (S[q] / 255) ** 2; gr = (S[q + 1] / 255) ** 2; bl = (S[q + 2] / 255) ** 2;
           if (layer === LAYER.GLOW) { er = r * glow; eg = gr * glow; eb = bl * glow; }
         }
-        const rows = Math.max(1, Math.ceil(Math.max(e[(s + 1) % 3], e[(s + 2) % 3]) / 0.6)), wide = e[s];
+        const broad = l > 0.5 * Math.max(...e), rows = Math.max(1, Math.ceil(Math.max(e[(s + 1) % 3], e[(s + 2) % 3]) / 0.6)), wide = e[s];
         for (let i = 0; i < rows; i++) {
-          const f = (i + 0.5) / rows, k = Math.max(1, Math.ceil((wide * (1 - f)) / 0.6)), w = (area * 2 * (1 - f)) / rows / k;
+          const f = (i + 0.5) / rows, k = Math.max(1, Math.ceil((wide * (1 - f)) / 0.6)), w = ((area * 2 * (1 - f)) / rows / k) * (area > 20 ? 4 : 1); // walls and floors count more, or they would have gaps where they pass a corner of a voxel
           for (let j = 0; j < k; j++) {
             const u = ((j + 0.5) / k) * (1 - f), v = 1 - f - u, at = (d) => A[d] * v + B[d] * u + C[d] * f, X = Math.floor(at(0) - mx), Y = Math.floor(at(1) - my), Z = Math.floor(at(2) - mz);
             if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue;
             const q = (Z * ny + Y) * nx + X;
-            if (isPane) { pane[q] = 1; continue; }
+            if (isPane || broad) shut[q] = 1;
+            if (isPane) continue;
             if (pic) { const d = (Math.min(pic.h - 1, Math.floor((1 - at(4)) * pic.h)) * pic.w + Math.min(pic.w - 1, Math.max(0, Math.floor(at(3) * pic.w)))) * 4; er = lin(pic.d[d]) * glow; eg = lin(pic.d[d + 1]) * glow; eb = lin(pic.d[d + 2]) * glow; r = gr = bl = 0.03; }
             col[q * 4] += r * w; col[q * 4 + 1] += gr * w; col[q * 4 + 2] += bl * w; col[q * 4 + 3] += w; lamp[q * 3] += er * w; lamp[q * 3 + 1] += eg * w; lamp[q * 3 + 2] += eb * w; if (er + eg + eb > 0) lit[q] += w;
           }
@@ -263,16 +270,16 @@ export class RoomLight {
     for (let z = 0, q = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, q++) {
       if (!x && !y && z % 12 === 11) yield;
       const w = col[q * 4 + 3], e = lamp[q * 3] + lamp[q * 3 + 1] + lamp[q * 3 + 2];
-      if (w < 0.3 && e <= 0) { solid[q * 4 + 3] = 1; continue; } // rails and posts let the light pass
+      if (w < 0.45 && e <= 0) { solid[q * 4 + 3] = 1; continue; } // rails and posts let the light pass
       const k = 1 / Math.max(1, lit[q]); for (let j = 0; j < 3; j++) { solid[q * 4 + j] = root(col[q * 4 + j] / w); light[q * 4 + j] = root((lamp[q * 3 + j] * k) / LAMP); }
       for (const m of busy) m.f[(((z / m.s) | 0) * m.h + ((y / m.s) | 0)) * m.w + ((x / m.s) | 0)] = 1;
     }
     yield;
     for (let z = 0, q = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, q++) if (solid[q * 4 + 3]) solid[q * 4 + 3] = 1 + busy.reduce((k, m) => k + (m.f[(((z / m.s) | 0) * m.h + ((y / m.s) | 0)) * m.w + ((x / m.s) | 0)] ? 0 : 1), 0);
     yield;
-    // the air of the hall: everything that can be reached from its middle
+    // the air of the room: everything that can be reached from its middle
     const todo = new Int32Array(n), S0 = this.seed.map((v, i) => Math.floor((v - from[i]) * K)); let head = 0, tail = 0;
-    const go = (q) => { if (solid[q * 4 + 3] && !light[q * 4 + 3] && !pane[q]) { light[q * 4 + 3] = 255; todo[tail++] = q; } };
+    const go = (q) => { if (solid[q * 4 + 3] && !light[q * 4 + 3] && !shut[q]) { light[q * 4 + 3] = 255; todo[tail++] = q; } };
     go((S0[2] * ny + S0[1]) * nx + S0[0]);
     while (head < tail) { const q = todo[head++], x = q % nx, y = ((q / nx) | 0) % ny; if (x) go(q - 1); if (x < nx - 1) go(q + 1); if (y) go(q - nx); if (y < ny - 1) go(q + nx); if (q >= nx * ny) go(q - nx * ny); if (q < n - nx * ny) go(q + nx * ny); }
     const tex = (d) => { const t = new THREE.Data3DTexture(d, nx, ny, nz); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
@@ -283,14 +290,14 @@ export class RoomLight {
   // ------------------------------------------------------------------ light
   start([solid, light]) {
     const { cells, n, list, from } = this, half = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-    const atlas = () => new THREE.WebGLRenderTarget(cells[0] * COLS, cells[1] * Math.ceil(cells[2] / COLS), { ...half, count: 4 });
-    this.sum = atlas(); this.direct = atlas(); this.all = [atlas(), atlas()];
-    this.soft = new THREE.WebGL3DRenderTarget(cells[0], cells[1], cells[2] * 3, half);
+    const atlas = (count = 4) => new THREE.WebGLRenderTarget(cells[0] * COLS, cells[1] * Math.ceil(cells[2] / COLS), { ...half, count });
+    this.sum = atlas(); this.direct = atlas(); this.all = [atlas(), atlas()]; this.beams = [atlas(1), atlas(1)];
+    this.soft = new THREE.WebGL3DRenderTarget(cells[0], cells[1], cells[2] * 4, half);
     this.glow = new THREE.WebGL3DRenderTarget(...n, { ...half, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const m = Math.max(1, list.length), d = new Float32Array(m * 8);
     list.forEach(([a, b, z, da, db, dz, power, narrow], i) => { const l = Math.hypot(da, db, dz); d.set([(a - from[0]) / VOX, (b - from[1]) / VOX, (z - from[2]) / VOX, power], i * 4); d.set([da / l, db / l, dz / l, narrow], (m + i) * 4); });
     const spot = new THREE.DataTexture(d, m, 2, THREE.RGBAFormat, THREE.FloatType); spot.needsUpdate = true;
-    const shared = { uCells: { value: cells }, uVoxels: { value: n }, uStep: { value: new THREE.Vector3(...CELL.map((c) => c / VOX)) }, uTurn: { value: this.turn }, tSolid: { value: solid }, tLamp: { value: light }, uMix: { value: this.day }, uSlice: { value: 0 } };
+    const shared = { uCells: { value: cells }, uVoxels: { value: n }, uStep: { value: new THREE.Vector3(...CELL.map((c) => c / VOX)) }, uTurn: { value: this.turn }, tSolid: { value: solid }, tLamp: { value: light }, tBeam: { value: null }, uMix: { value: this.day }, uSlice: { value: 0 } };
     const from4 = (t, end = '') => Object.fromEntries(['tR', 'tG', 'tB', 'tD'].map((k, i) => [k + end, { value: t?.textures[i] || null }]));
     const pass = (frag, more) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: frag, uniforms: { ...shared, ...more }, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     this.gather = pass(GATHER_FRAG, { ...from4(null), tSpot: { value: spot }, uRays: { value: [0, 0, 1] }, uSpots: { value: [0, 0] }, uFirst: { value: true } });
@@ -299,7 +306,7 @@ export class RoomLight {
     this.mSoft = pass(SOFT_FRAG, from4(null)); this.mGlow = pass(GLOW_FRAG, from4(null));
   }
 
-  read(mat, t, end = '') { ['tR', 'tG', 'tB', 'tD'].forEach((k, i) => { mat.uniforms[k + end].value = t.textures[i]; }); }
+  read(mat, t, end = '') { ['tR', 'tG', 'tB', 'tD'].forEach((k, i) => { mat.uniforms[k + end].value = t.textures[i] || null; }); }
 
   /** A share of the work; returns true once the light is ready. */
   step() {
@@ -311,15 +318,19 @@ export class RoomLight {
     }
     const R = this.renderer, was = R.getRenderTarget(), auto = R.autoClear;
     R.autoClear = false; R.setClearColor(0x000000, 0);
-    const k = this.stage, first = k < FIRST, u = this.gather.uniforms, N = first ? this.rays * FIRST : this.rays, S = this.list.length;
-    if (k < FIRST + this.rounds) {
-      if (!first || !k) { R.setRenderTarget(this.sum); R.clear(true, false, false); }
-      u.uFirst.value = first; u.uRays.value = first ? [this.rays * k, this.rays * (k + 1), N] : [0, N, N];
-      u.uSpots.value = first ? [Math.floor((S * k) / FIRST), Math.floor((S * (k + 1)) / FIRST)] : [0, 0];
+    const { first: F, each: E, stage: k } = this, first = k < F, u = this.gather.uniforms, N = first ? this.rays * FIRST : this.rays, S = this.list.length;
+    if (k < F + this.rounds * E) {
+      const n = first ? F : E, i = first ? k : (k - F) % E, share = (all) => [Math.floor((all * i) / n), Math.floor((all * (i + 1)) / n)]; // share i of n
+      if (!i) for (const t of first ? [this.sum, this.beams[0]] : [this.sum]) { R.setRenderTarget(t); R.clear(true, false, false); }
+      u.uFirst.value = first; u.uRays.value = [...share(N), N]; u.uSpots.value = [0, 0]; u.tBeam.value = first ? null : this.beams[1].texture;
       this.read(this.gather, first ? this.all[1] : this.last);
       drawPass(R, this.gather, this.sum);
-      if (k === FIRST - 1) { drawPass(R, this.fill, this.direct); this.last = this.direct; this.read(this.fill, this.direct, '0'); }
-      if (!first) { const to = this.all[k & 1]; this.fill.uniforms.uAdd.value = true; drawPass(R, this.fill, to); this.last = to; }
+      if (first && S) { u.uRays.value = [0, 0, N]; u.uSpots.value = share(S); drawPass(R, this.gather, this.beams[0]); }
+      if (i === n - 1 && first) {
+        drawPass(R, this.fill, this.direct); this.last = this.direct;
+        this.read(this.fill, this.beams[0]); drawPass(R, this.fill, this.beams[1]); this.read(this.fill, this.sum); this.read(this.fill, this.direct, '0');
+      }
+      else if (i === n - 1) { const to = this.last === this.all[0] ? this.all[1] : this.all[0]; this.fill.uniforms.uAdd.value = true; drawPass(R, this.fill, to); this.last = to; }
     } else this.publish();
     this.stage++;
     R.setRenderTarget(was); R.autoClear = auto;
@@ -336,10 +347,10 @@ export class RoomLight {
   }
 
   publish() {
-    const R = this.renderer, D = this.cells[2] * 3, H = this.n[2];
-    this.read(this.mSoft, this.last); this.read(this.mGlow, this.last);
+    const R = this.renderer, D = this.cells[2] * 4, H = this.n[2];
+    for (const m of [this.mSoft, this.mGlow]) { this.read(m, this.last); m.uniforms.tBeam.value = this.beams[1].texture; }
     for (let i = 0; i < D; i++) { this.mSoft.uniforms.uSlice.value = i; drawPass(R, this.mSoft, this.soft, i); }
     for (let i = 0; i < H; i++) { this.glow.texture.mipmapsAutoUpdate = i === H - 1; this.mGlow.uniforms.uSlice.value = i; drawPass(R, this.mGlow, this.glow, i); }
-    SHARED.uRoomSoft.value = this.soft.texture; SHARED.uRoomGlow.value = this.glow.texture;
+    this.uniforms.uRoomSoft.value = this.soft.texture; this.uniforms.uRoomGlow.value = this.glow.texture;
   }
 }

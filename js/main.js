@@ -35,13 +35,14 @@ const REDUCED_MOTION = media('(prefers-reduced-motion: reduce)');
 const COARSE = media('(pointer: coarse)');
 // What the graphics hardware is asked for. `budget`: pixels of the picture at most; `moving`: pixels drawn per frame while the view moves,
 // the frames before fill in the rest (pipeline.js); `samples`: frames averaged once the view is still;
-// `relief`: size of the map that glass and water look into for what they mirror (0: they mirror the sky only). `room`: effort for the light in the hall.
+// `relief`: size of the map that glass and water look into for what they mirror (0: they mirror the sky only). `room`: effort for the light in the rooms.
 const QUALITY = {
   high: { detail: 1, surface: 512, shadow: 2048, ao: 'high', budget: 3.8e6, moving: 2e6, samples: 32, near: 210, mid: 640, blades: true, relief: 1536, room: { rays: 128, rounds: 4 } },
   low: { detail: 0, surface: 256, shadow: 1024, ao: 'low', budget: 1.5e6, moving: 0.9e6, samples: 14, near: 90, mid: 330, relief: 0, room: { rays: 48, rounds: 3 } },
 };
 const FINE = 0.25; // while the view moves, what is narrower than this share of a pixel is left out
-const LAMPS_OUTSIDE = 0.28; // what the lamps of the hall look like by day to an eye outside, against what they look like to someone among them
+const LAMPS_OUTSIDE = 0.28; // what the lamps in the rooms look like by day to an eye outside, against what they look like to someone among them
+const ROOMS_NEAR = 170; // metres from which on the light of a room is worked out ahead
 const SKY_RECT = { minX: -420, minZ: -480, maxX: 680, maxZ: 660 }; // world metres covered by the sky-visibility volume: the campus
 const pause = () => new Promise((r) => setTimeout(r, 8));
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -128,13 +129,13 @@ class CampusApp {
     this.relief?.setCrowns(this.builder.crowns);
     this.bounce?.setSolids(this.builder.solids, this.builder.crowns);
     bakeLamps(this.renderer, this.builder.lampSpots);
-    const { hall } = this.builder;
-    if (hall && this.pipe instanceof Pipeline) {
-      this.room = new RoomLight(this.renderer, hall, this.quality.room);
-      for (const [g, glow] of hall.solids) this.room.add(g, { glow });
-      this.room.spots(hall.spots);
-      this.room.pane(hall.pane);
-      for (const s of hall.screens) this.room.screen(...s);
+    this.rooms = this.builder.rooms || [];
+    if (this.pipe instanceof Pipeline) for (const r of this.rooms) {
+      const l = (r.solver = new RoomLight(this.renderer, r.field, this.quality.room));
+      for (const [g, glow] of r.solids) l.add(g, { glow });
+      for (const g of r.panes) l.pane(g);
+      for (const s of r.screens) l.screen(...s);
+      l.spots(r.lamps);
     }
     this.fine = 0; // what is left out while the view moves
     if (this.quality.blades) this.blades = new Blades(this.renderer, this.scene);
@@ -145,7 +146,7 @@ class CampusApp {
       onPointerDown: (e, el) => this.beginLabelDrag(e, el),
     });
     this.labels.occluded = (it) => this.labelOccluded(it);
-    // an interior's own label (at its door) is noise while walking inside it
+    // an interior's own label (at its door) is noise while walking inside it or the rooms around it
     this.labels.suppress = (it) => this.walk?.enabled && it.f.type === 'interior' &&
       this.builder.interiors.some((i) => i.key === it.f.key && i.contains(this.walk.pos.x, this.walk.pos.y));
     this.selHalo = new GroundHalo(this.scene, { strength: 1, ripple: !REDUCED_MOTION, width: 11 });
@@ -578,7 +579,7 @@ class CampusApp {
       this.cancelFlight();
       this.savedView = { target: this.controls.target.clone(), position: this.camera.position.clone() };
       // start on the ground below the orbit target (or the given feature), facing the current view direction;
-      // a selected interior (the High Bay) starts inside, at its door
+      // a selected interior (the High Bay) starts inside
       if (!start && !at && this.selected && featureByKey.get(this.selected)?.cutaway) start = this.builder.walkSpawns.get(this.selected);
       const t = at || this.controls.target;
       const yaw0 = Math.atan2(t.x - this.camera.position.x, -(t.z - this.camera.position.z));
@@ -712,12 +713,27 @@ class CampusApp {
   }
 
   /**
-   * The light in the hall is worked out when the eye first comes near it, a share per frame; then it replaces the even light. True while busy.
-   * To someone among them, or looking into the hall cut open, its lamps are as bright by day as at night: the exposure changes, they do not. To
-   * an eye outside, set to daylight, they are far weaker, and the panes mirror the sky before a dim room.
+   * A room is drawn while somebody is inside, sees it from the next one, or looks in through one of its openings from near by; from afar a pane
+   * with a painted room behind it stands in each opening instead.
    */
-  lightRoom(now) {
-    const r = this.room, on = SHARED.uRoomOn, { hall, cutawayOn } = this.builder, p = this.walk.pos, goal = cutawayOn || (this.walk.enabled && hall.contains(p.x, p.y)) ? 1 : 0;
+  showRooms() {
+    const { cutawayOn } = this.builder, { x, y: h, z } = this.camera.position;
+    this.roomHere = h < 11 ? this.rooms.find((r) => r.contains(x, -z, h)) : null;
+    for (const r of this.rooms) {
+      const on = cutawayOn || r === this.roomHere || !!this.roomHere?.near.includes(r.name) || r.open(x, -z, h);
+      if (r.group.visible === on) continue;
+      r.group.visible = on; for (const m of r.stand) m.visible = !on;
+    }
+  }
+
+  /**
+   * The light in a room is worked out when the eye first comes near it, a share per frame, one room after the other; then it replaces the even
+   * light. True while busy. To someone among them, or looking into a room cut open, its lamps are as bright by day as at night: the exposure
+   * changes, they do not. To an eye outside, set to daylight, they are far weaker, and the panes mirror the sky before a dim room.
+   */
+  lightRooms(now) {
+    if (!this.rooms.length) return false;
+    const { rooms } = this, goal = this.builder.cutawayOn || (this.walk.enabled && this.roomHere) ? 1 : 0;
     if (this.among !== goal) { // half a second until one is used to it
       const step = REDUCED_MOTION || this.among === undefined ? 1 : Math.min(0.1, (now - this.amongAt) / 500);
       this.among = goal ? Math.min(1, (this.among || 0) + step) : Math.max(0, (this.among || 0) - step);
@@ -726,25 +742,27 @@ class CampusApp {
     this.amongAt = now;
     if (this.roomDirty) {
       const day = THREE.MathUtils.smoothstep(this.lighting.alt, -0.07, 0.17); this.lamps = 0.82 / this.pipe.exposure;
-      const k = SHARED.uRoomLamps.value = this.lamps * (1 - (1 - LAMPS_OUTSIDE) * day * (1 - this.among));
-      for (const [m, e] of hall.panels) m.emissiveIntensity = e * k;
+      const k = this.lamps * (1 - (1 - LAMPS_OUTSIDE) * day * (1 - this.among));
+      for (const r of rooms) { r.light.uRoomLamps.value = k; r.stale = true; for (const [m, e] of r.panels) m.emissiveIntensity = e * k; }
+      this.roomDirty = false;
     }
-    if (!r || (!r.done && this.camera.position.distanceTo(r.middle) > 240)) return false;
-    if (!r.done) { if (r.step()) { this.roomDirty = true; this.roomFrom = now; } } else if (!this.roomDirty && on.value === 1) return false;
-    if (r.done) {
-      if (this.roomDirty) { this.roomDirty = false; r.set(this.lighting.skyLight(), SHARED.uRoomLamps.value); }
-      on.value = REDUCED_MOTION ? 1 : Math.min(1, (now - this.roomFrom) / 500);
+    let busy = false, next = null, near = ROOMS_NEAR;
+    for (const r of rooms) if (r.solver && !r.solver.done) { const d = r === this.roomHere ? -2 : r.group.visible ? -1 : this.camera.position.distanceTo(r.solver.middle); if (d < near) { near = d; next = r; } }
+    if (next) { busy = true; if (next.solver.step()) { next.stale = true; next.from = now; } }
+    for (const r of rooms) {
+      if (!r.group.visible || !r.solver?.done) continue;
+      const on = r.light.uRoomOn;
+      if (r.stale) { r.stale = false; r.solver.set(this.lighting.skyLight(), r.light.uRoomLamps.value); busy = true; }
+      if (on.value < 1) { on.value = REDUCED_MOTION ? 1 : Math.min(1, (now - r.from) / 500); busy = true; }
     }
-    this.invalidate(60);
-    return true;
+    if (busy) this.invalidate(60);
+    return busy;
   }
 
-  /** Someone in the hall sees the day outside brighter than the picture is exposed for. */
+  /** Someone in a room sees the day outside brighter than the picture is exposed for. */
   lightWindows(walking) {
-    const { hall } = this.builder, p = this.walk.pos, lift = 1.3 * THREE.MathUtils.smoothstep(this.lamps, 0.45, 0.95) * (this.among ?? 1);
-    if (!hall) return;
-    hall.day.visible = walking && lift > 0 && hall.contains(p.x, p.y);
-    hall.day.material.uniforms.uLift.value = lift;
+    const lift = 1.3 * THREE.MathUtils.smoothstep(this.lamps, 0.45, 0.95) * (this.among ?? 1);
+    for (const { sky } of this.rooms) if (sky) { sky.visible = walking && lift > 0 && !!this.roomHere; sky.material.uniforms.uLift.value = lift; }
   }
 
   /** Everything that follows the camera: depth range, sky dome, tree detail, shadow cascades. */
@@ -824,7 +842,8 @@ class CampusApp {
     this.lighting.update(now);
     this.bakeRelief(now);
     this.spreadLight(now);
-    this.lightRoom(now);
+    this.showRooms();
+    this.lightRooms(now);
     const dist = this.prepareView();
     this.builder.animate(now / 1000);
     const w = this.host.clientWidth, hgt = this.host.clientHeight;

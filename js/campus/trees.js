@@ -50,11 +50,11 @@ export function buildTrees(C) {
   const blocked = (x, y, pad) => C.walkBlockers.query(x, y).some((it) => pointInRing(x, y, it.ring) || distToRing(x, y, it.ring) < (it.top < 0.7 ? 0.2 : pad))
     || C.noTrees.query(x, y).some((it) => { const r = it.ring || null; return r ? pointInRing(x, y, r) : true; });
   const leaves = LANDSCAPE.leaves.map((c) => { const q = {}, k = new THREE.Color(c).getHSL(q) && new THREE.Color(); return k.setHSL(Math.min(0.24, q.h), Math.min(0.5, Math.max(0.17, q.s * 1.25)), q.l * 0.92); }); // sunlit cards come out paler than the crown they make up; the haze over dull ones is not theirs
-  const add = (x, y, h, r, kind, z = null, tone = -1, own = null) => {
+  const add = (x, y, h, r, kind, z = null, tone = -1, own = null, upper = false) => {
     const k = KINDS[kind], a = hash(y, x), tint = new THREE.Color(k.tint[0]).lerp(new THREE.Color(k.tint[1]), hash(x * 1.7, y * 0.9));
     if (own) tint.lerp(own, 0.65); else if (tone >= 0) tint.lerp(leaves[tone], 0.6);
     else if (hash(x * 0.31, y * 0.57) < 0.02 && kind !== 'royal' && kind !== 'date') tint.lerp(new THREE.Color('#9a6a3a'), 0.4); // turning leaves
-    list.push({ x, y, h, r, kind, a: a * Math.PI * 2, tint, z: z ?? (C.groundAt?.(x, y) || 0), deck: z !== null });
+    list.push({ x, y, h, r, kind, a: a * Math.PI * 2, tint, z: z ?? (C.groundAt?.(x, y) || 0), deck: z !== null, upper });
     if (!z) C.treeGrid.insertBox(x - 0.6, y - 0.6, x + 0.6, y + 0.6, { x, y, r: 0.22 });
     const [cc, hh] = k.crown;
     C.crowns.push({ x, z: -y, foot: list[list.length - 1].z, y: (z || 0) + h * cc, r: r * 0.92, k: (h * hh) / (r * 0.92), density: kind === 'bare' ? 0.08 : kind === 'open' || kind === 'royal' ? 0.35 : 0.6 });
@@ -63,7 +63,7 @@ export function buildTrees(C) {
   for (const [x, y] of COURT_TREES) { add(x, y, 4.5, 1.85, 'dense', null, -1, COURT_GREEN); taken.push([x, y]); }
   for (const [x, y, h, kind] of PALMS) { add(x, y, h, kind === 'date' ? 3.1 : 2.9, kind); taken.push([x, y]); }
   for (const [x, y, h] of BARE) { add(x, y, h, 1.5 + 0.075 * h, 'bare'); taken.push([x, y]); }
-  for (const [x, y, h, r, kind, z, own] of C.deckTrees) { add(x, y, h, r, kind, z, -1, own); taken.push([x, y]); }
+  for (const [x, y, h, r, kind, z, own, upper] of C.deckTrees) { add(x, y, h, r, kind, z, -1, own, !!upper); taken.push([x, y]); }
   const paths = C.paved.filter((p) => p.park), places = new SpatialGrid(8), bareAt = finder(C.bare);
   for (const p of taken) places.insertBox(p[0] - 3, p[1] - 3, p[0] + 3, p[1] + 3, p);
   for (let i = 0; i < T.length; i += 4) {
@@ -212,9 +212,14 @@ const plant = (x, y, h, a, sx, sy, tint, r) => ({ m: new THREE.Matrix4().compose
 
 function instance(C, list) {
   const o = { mat: foliageMaterial(), depth: foliageDepthMaterial(), bare: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), group: C.groups.trees }, trees = [], bushes = [];
+  /** Plants on storeys that the cutaway view takes away. `visible` of a mesh itself follows the camera. */
+  const apart = (st) => { for (const im of [...st.meshes, ...st.casters]) { const g = new THREE.Group(); g.matrixAutoUpdate = false; o.group.add(g); g.add(im); C.cutaway.push(g); } };
   for (const [kind, K] of Object.entries(KINDS)) {
-    const own = list.filter((t) => t.kind === kind).map((t) => plant(t.x, t.y, t.z, t.a, t.r / K.ref[1], t.h / K.ref[0], t.tint, t.h * 0.75));
-    if (own.length) { const s = new Stand(`tree:${kind}`, own, Array.from({ length: LEVELS }, (_, l) => K.make(l)), o); s.kind = K; trees.push(s); }
+    let levels = null;
+    for (const up of [false, true]) {
+      const own = list.filter((t) => t.kind === kind && t.upper === up).map((t) => plant(t.x, t.y, t.z, t.a, t.r / K.ref[1], t.h / K.ref[0], t.tint, t.h * 0.75)); if (!own.length) continue;
+      const s = new Stand(`tree:${kind}`, own, (levels ||= Array.from({ length: LEVELS }, (_, l) => K.make(l))), o); s.kind = K; trees.push(s); if (up) apart(s);
+    }
   }
   const a = new THREE.Color(), b = new THREE.Color(), leaf = (c, tone) => (tone ? c.lerp(tone, 0.6) : c); // takes on the tone measured around it
   TUFTS.forEach((K, kind) => {
@@ -228,7 +233,7 @@ function instance(C, list) {
       if (!q.length) return;
       const st = new Stand(`tuft:${kind}`, q, K.far ? [K.close(), K.make(), K.far()] : [K.make()], { ...o, shade: K.far ? [0.04, 0.35] : [0.35] });
       bushes.push(st);
-      if (i) for (const im of [...st.meshes, ...st.casters]) { const g = new THREE.Group(); g.matrixAutoUpdate = false; o.group.add(g); g.add(im); C.cutaway.push(g); } // `visible` of the mesh itself follows the camera
+      if (i) apart(st);
     });
   });
 

@@ -206,3 +206,24 @@ export function rectUnion(rects) {
   }
   return rings;
 }
+
+/** What the outlines `adds` cover and the outlines `subs` do not, as quadrilaterals between two parallels each, corners counter-clockwise. */
+export function difference(adds, subs = []) {
+  const E = [...adds, ...subs].flatMap((r, id) => r.map((a, i) => ({ id, a, b: r[(i + 1) % r.length] }))), Y = new Set(E.map((e) => e.a[1])), out = [];
+  for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
+    const { id, a, b } = E[i], { id: other, a: c, b: d } = E[j]; if (id === other) continue;
+    const ux = b[0] - a[0], uy = b[1] - a[1], vx = d[0] - c[0], vy = d[1] - c[1], n = ux * vy - uy * vx; if (Math.abs(n) < 1e-9) continue;
+    const p = ((c[0] - a[0]) * vy - (c[1] - a[1]) * vx) / n, q = ((c[0] - a[0]) * uy - (c[1] - a[1]) * ux) / n; if (p > 0 && p < 1 && q > 0 && q < 1) Y.add(a[1] + uy * p);
+  }
+  const rows = [...Y].sort((a, b) => a - b), at = ({ a, b }, y) => a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
+  for (let i = 1; i < rows.length; i++) {
+    const y0 = rows[i - 1], y1 = rows[i], m = (y0 + y1) / 2, on = new Set(); if (y1 - y0 < 1e-4) continue;
+    let from = null;
+    for (const e of E.filter(({ a, b }) => a[1] > m !== b[1] > m).sort((p, q) => at(p, m) - at(q, m))) {
+      if (on.has(e.id)) on.delete(e.id); else on.add(e.id);
+      const ids = [...on], covered = ids.length > 0 && ids.every((id) => id < adds.length);
+      if (covered && !from) from = e; else if (!covered && from) { out.push([[at(from, y0), y0], [at(e, y0), y0], [at(e, y1), y1], [at(from, y1), y1]]); from = null; }
+    }
+  }
+  return out;
+}

@@ -282,7 +282,7 @@ export function clearMaterial({ coated = false, interior = false } = {}) {
 /** Behind the windows of a room: to an eye used to its lamps, the day outside is brighter than the room. Multiplies what has been drawn so far. */
 export function daylightMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { uLift: { value: 0 } }, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    uniforms: { uLift: { value: 0 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false,
     blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `${OUT_DECL}uniform float uLift;\nvoid main() { gl_FragColor = vec4(vec3(uLift), 0.0); gAmbient = gl_FragColor; }`,

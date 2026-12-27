@@ -20,24 +20,25 @@ export function buildCourts(C) {
 }
 
 function court(C, c) {
-  const w = C.wings[c.of], v = C.wings[c.to], P = C.part(c.key), M = P.M, G = w.plan(P), ang = Math.atan2(w.uy, w.ux);
+  const w = C.wings[c.of], v = C.wings[c.to], P = C.part(c.key, 'court'), M = P.M, G = w.plan(P), ang = Math.atan2(w.uy, w.ux);
   const A = w.bar[1], far = facing(w, v, v.bar[-1]), edgeA = w.sideOf(1).edge, edgeB = facing(w, v, v.sideOf(-1).edge);
   const s0 = w.linkOf(1)[2], s0v = w.st(v.pt(v.linkOf(-1)[2], v.bar[-1]))[0]; // court face of the glazed block
   const map = (r) => ccw(r.map(([s, t]) => w.pt(s, t))), smooth = (r) => (c.sharp ? map(r) : spline(map(r), { closed: true, step: 0.8, straight: 1e9 }));
   /** Greenery and small trees standing on a surface at height h. */
-  const plants = (r, h, gap = 9) => { for (const [x, y] of scatter(r, gap, () => M.rand(), { gap: 1.5, margin: 0.5 })) C.tufts.push([x, y, h + 0.08, 0.4 + 0.55 * M.rand(), M.rand() < 0.35 ? 3 : 0]); };
+  const plants = (r, h, gap = 9) => { for (const [x, y] of scatter(r, gap, () => M.rand(), { gap: 1.5, margin: 0.5 })) C.tufts.push([x, y, h + 0.08, 0.4 + 0.55 * M.rand(), M.rand() < 0.35 ? 3 : 0, c.hall]); };
   const lines = (list, h) => { for (const { w: wd, line } of list || []) {
     const l = spline(line.map(([s, t]) => w.pt(s, t)), { step: 0.7, straight: 1e9 });
     if (wd > 2) M.use(LAYER.CONCRETE, KERB).sweep(l, [[wd / 2 + 0.16, h - 0.02], [wd / 2 + 0.16, h + 0.1], [-wd / 2 - 0.16, h + 0.1], [-wd / 2 - 0.16, h - 0.02]], { smooth: true, caps: true });
     M.use(LAYER.STUCCO, PALE).sweep(l, [[wd / 2, h + 0.115], [-wd / 2, h + 0.115]], { smooth: true });
   } };
-  for (const [s, t, h, r, on] of c.trees || []) C.deckTrees.push([...w.pt(s, t), h, r, r / h > 0.46 ? 'round' : 'dense', on ?? null]);
+  for (const [s, t, h, r, on] of c.trees || []) C.deckTrees.push([...w.pt(s, t), h, r, r / h > 0.46 ? 'round' : 'dense', on ?? null, null, c.hall]);
 
   if (c.slope) return slope();
 
-  const [, e1] = c.end, ring = map([[s0, A - 2.5], [e1 - 0.3, A - 2.5], [e1 - 0.3, far(e1) + 2.5], [s0v, far(s0v) + 2.5]]);
+  const [, e1] = c.end, d0 = c.hall ? c.upper[1] - 0.1 : s0, ring = map([[d0, A - 2.5], [e1 - 0.3, A - 2.5], [e1 - 0.3, far(e1) + 2.5], [c.hall ? d0 : s0v, far(c.hall ? d0 : s0v) + 2.5]]);
   M.use(LAYER.SLABS, TONE.deck).cap(ring, [], Z - 0.006, { ang });
-  C.solid(c.key, map([[s0, A - 1], [e1, A - 1], [e1, far(e1) + 1], [s0v, far(s0v) + 1]]), 0, Z, { pick: false });
+  const body = C.solid(c.key, map([[s0, A - 1], [e1, A - 1], [e1, far(e1) + 1], [s0v, far(s0v) + 1]]), 0, Z, { pick: false });
+  if (c.hall) C.walkItems.set('court', body);
 
   // raised gardens
   for (const d of c.decks) {
@@ -73,9 +74,11 @@ function court(C, c) {
     f.M.use(LAYER.PANEL, TONE.white).rect(0, L, UP - 1.3, UP - 0.1, 0);
     f.M.use(LAYER.POWDER, TONE.slab).box(0, L, UP - 0.1, UP + 0.12, -0.3, 0.05, 0);
     railing(P, [f.pt(0.1, -0.1), f.pt(L - 0.1, -0.1)], UP + 0.12, { height: 1.1, post: 1.8, fill: 'bars' });
-    f.glass(0, L, Z, UP - 1.3, -back, { room: ROOM.LOBBY, w: 5, sh: 4.8, d: 10, base: Z, tint: '#a3b1b0', seed: 7 });
-    fins(f.M.use(LAYER.POWDER, TONE.frame), 0, L, Z, UP - 1.3, -back, -back + 0.16, { step: 1.45, w: 0.06 });
-    for (let s = 2.4; s < L - 1; s += 6.5) M.use(LAYER.STUCCO, TONE.pier).cyl(...f.pt(s, -0.7), Z, UP - 1.3, 0.28, 0.28, 14, { top: false });
+    if (c.hall) { f.M.use(LAYER.PANEL, TONE.white).rect(0, L, Z, UP - 1.3, -0.35).use(LAYER.POWDER, TONE.slab).box(0, L, UP - 1.34, UP - 1.3, -0.35, 0, BACK | TOP); fins(f.M.use(LAYER.POWDER, TONE.frame), 0, L, Z, UP - 1.3, -0.35, -0.3, { step: 2.4, w: 0.05 }); } else {
+      f.glass(0, L, Z, UP - 1.3, -back, { room: ROOM.LOBBY, w: 5, sh: 4.8, d: 10, base: Z, tint: '#a3b1b0', seed: 7 });
+      fins(f.M.use(LAYER.POWDER, TONE.frame), 0, L, Z, UP - 1.3, -back, -back + 0.16, { step: 1.45, w: 0.06 });
+      for (let s = 2.4; s < L - 1; s += 6.5) M.use(LAYER.STUCCO, TONE.pier).cyl(...f.pt(s, -0.7), Z, UP - 1.3, 0.28, 0.28, 14, { top: false });
+    }
     for (const l of c.top || []) { const q = smooth(l); lawn(M, q, UP, { tone: '#71884a', kerb: 0.14, rise: 0.25, edge: KERB }); plants(q, UP + 0.25, 7); }
     C.solid(c.key, r, Z, UP, { walk: false, pick: false });
   }

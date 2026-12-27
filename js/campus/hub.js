@@ -96,18 +96,21 @@ export function buildHub(C) {
     return { ...r, path, body: path.slice(i0, i1 + 1), head: path.slice(0, i0 + 1), tail: path.slice(i1) };
   });
   const EDGE = runs.flatMap((r) => [r.ends[0], ...r.path, r.ends[1], ...r.to]), BODY = runs.flatMap((r) => r.body);
+  // the terrace over the lobby of W1 is a piece of its own, taken away when the building is shown cut open
+  const L = C.part(key, 'lobby'), over = runs.findIndex((r) => r.front), next = runs[over + 1], own = (r, i) => (r.front && i ? L : r === next && !i ? L : P); L.onMeshes = (m) => C.cutaway.push(...m);
+  const TERRACE = [runs[over].path.at(-1), runs[over].ends[1], ...runs[over].to, next.ends[0], next.path[0]], ROOF = runs.flatMap((r) => [...(r === next ? [] : [r.ends[0]]), ...r.path, ...(r.front ? [] : [r.ends[1], ...r.to])]);
   const G2 = shift(BODY, -2.3, { closed: true });
 
   // the south-west lobe has no first-floor band where the outer stair climbs round it
   const R3 = runs[2], up = R3.path.findIndex((p) => Math.hypot(p[0] + 62.4, p[1] + 19.1) < 0.8), low = R3.path.findIndex((p) => Math.hypot(p[0] + 57.4, p[1] + 38.2) < 0.9);
   const stairLine = R3.path.slice(up, low + 1);
-  const F1EDGE = runs.flatMap((r) => [r.ends[0], ...(r === R3 ? [...r.path.slice(0, up), ...shift(stairLine, -2.2), ...r.path.slice(low)] : r.path), r.ends[1], ...r.to]);
+  const F1EDGE = runs.flatMap((r) => [r.ends[0], ...(r === R3 ? [...r.path.slice(0, up), ...shift(stairLine, -2.2), ...r.path.slice(low)] : r.path), ...(r.front || [r.ends[1], ...r.to])]);
 
   // ---- slabs
   const oculus = ellipse(PLAN.OCULUS.x, PLAN.OCULUS.y, PLAN.OCULUS.a, PLAN.OCULUS.b, PLAN.OCULUS.rot, 56);
   const oc1 = ellipse(PLAN.OCULUS.x, PLAN.OCULUS.y, PLAN.OCULUS.a - 0.5, PLAN.OCULUS.b - 0.5, PLAN.OCULUS.rot, 56), cwise = (r) => r.slice().reverse();
-  M.use(LAYER.SLABS, PAVE).cap(EDGE, [cwise(oculus)], RF, { ang: -0.5 });
-  M.use(LAYER.PANEL, SOFFIT).cap(inset(EDGE), [cwise(oculus)], 9.72, { up: false });
+  M.use(LAYER.SLABS, PAVE).cap(ROOF, [cwise(oculus)], RF, { ang: -0.5 }); L.M.use(LAYER.SLABS, PAVE).cap(TERRACE, [], RF, { ang: -0.5 });
+  M.use(LAYER.PANEL, SOFFIT).cap(inset(ROOF), [cwise(oculus)], 9.72, { up: false }); L.M.use(LAYER.PANEL, SOFFIT).cap(TERRACE, [], 9.72, { up: false });
   M.use(LAYER.SLABS, '#bdbebc').cap(F1EDGE, [cwise(oc1)], F1);
   M.use(LAYER.PANEL, SOFFIT).cap(inset(F1EDGE), [cwise(oc1)], (x, y) => 4.22 + lift(x, y), { up: false });
   for (const r of runs) {
@@ -118,7 +121,7 @@ export function buildHub(C) {
       slabEdge(C, P, l.slice(0, up + 1), 4.2, 5.72, { planted: true, out: 0.12 });
       slabEdge(C, P, l.slice(low), 4.2, 5.72, { planted: true, out: 0.12, ends: true });
     }
-    for (const t of [[r.ends[0], r.path[0]], [r.path[r.path.length - 1], r.ends[1]]]) { slabEdge(C, P, t, 9.7, 11.42); slabEdge(C, P, t, 4.2, 5.72, { out: 0.12 }); } // short returns to the wings
+    for (const [i, [t, u]] of [[[r.ends[0], r.path[0]]], [[r.path[r.path.length - 1], r.ends[1]], r.front && [r.path[r.path.length - 1], r.front[0]]]].entries()) { slabEdge(C, own(r, i), t, 9.7, 11.42); slabEdge(C, P, u || t, 4.2, 5.72, { out: 0.12 }); } // short returns to the wings
   }
   for (const l of PLAN.ROOF_DRAINS) M.use(LAYER.POWDER, '#aab0cb').sweep(spline(l, { step: 0.8 }), [[0.08, RF + 0.075], [-0.08, RF + 0.075]], {}); // drains in the lawns, parallel to the edge
 
@@ -141,11 +144,11 @@ export function buildHub(C) {
   const post = (x, y, r, h0, h1, tone = WHITE) => { if (!pointInRing(x, y, water) && !PLAN.HUB_WALLS.some((w) => pointInRing(x, y, w))) M.use(LAYER.GRC, tone).cyl(x, y, h0, h1, r, r, 16, { top: false }); };
   for (const p of along(shift(BODY, -1.5, { closed: true }), 8.4, { closed: true })) post(p[0], p[1], 0.34, -0.03, 4.4 + lift(p[0], p[1]));
 
-  // ---- arms: columns under and between the slabs; two of them are glazed corridors on the first floor
+  // ---- arms: they span the ways between the wings without a column (capture, video of the approach); two of them are glazed corridors on the first floor
   for (const [i, r] of runs.entries()) {
     const next = runs[(i + 1) % runs.length], a = r.path[r.path.length - 1], b = next.path[0], back = r.to;
-    M.use(LAYER.POWDER, '#7b7f80').sweep([a, b], [[0.05, RF + 0.012], [-0.05, RF + 0.012]], {}); // joint where the terrace begins
-    for (const f of [0.12, 0.88]) for (const g of [0.3, 0.8]) { // columns below the terrace
+    own(r, 1).M.use(LAYER.POWDER, '#7b7f80').sweep([a, b], [[0.05, RF + 0.012], [-0.05, RF + 0.012]], {}); // joint where the terrace begins
+    if (!r.front) for (const f of [0.12, 0.88]) for (const g of [0.3, 0.8]) { // columns below the terrace
       const p = [0, 1].map((k) => a[k] + (b[k] - a[k]) * f + (back[f < 0.5 ? 0 : 1][k] - (f < 0.5 ? a : b)[k]) * g);
       post(p[0], p[1], 0.3, -0.03, 4.3);
       M.use(LAYER.POWDER, WHITE).cyl(p[0], p[1], F1, 9.75, 0.15, 0.15, 10, { top: false });
@@ -160,15 +163,6 @@ export function buildHub(C) {
       for (const h of [F1 + 0.04, 8.75]) M.sweep(w, [[0.06, h - 0.05], [0.06, h + 0.05], [-0.06, h + 0.05], [-0.06, h - 0.05], [0.06, h - 0.05]], { smooth: true });
     }
   }
-  for (const r of runs) for (const e of [r.head, r.tail]) {
-    if (e.length < 2) continue;
-    for (const p of along(shift(e, -1), 7.4, { inset: 1.5 })) {
-      post(p[0], p[1], 0.32, -0.03, 4.3);
-      M.use(LAYER.POWDER, WHITE).cyl(p[0], p[1], F1, 9.75, 0.15, 0.15, 10, { top: false });
-      C.addBlocker([[p[0] - 0.3, p[1] - 0.3], [p[0] + 0.3, p[1] - 0.3], [p[0] + 0.3, p[1] + 0.3], [p[0] - 0.3, p[1] + 0.3]], 0, C.walkBlockers, [], { top: 4.3 });
-    }
-  }
-
   outerStair(P, stairLine);
   roofGarden(C, P);
   drum(C, P);
@@ -185,10 +179,10 @@ export function buildHub(C) {
   for (const p of along(cwise(oc2), 1.3, { closed: true })) M.at(p[0], p[1], p[2], p[3], 0).box(-0.05, 0.05, F1, 9.72, 0, 0.2, BACK | TOP | BOTTOM);
 
   // ---- simplified volumes
-  C.solid(key, EDGE, 4.2, RF, { holes: [oculus], walk: false });
-  const D = PLAN.DRUM, L = PLAN.LANTERN, T = PLAN.TENT;
+  C.solid(key, ROOF, 4.2, RF, { holes: [oculus], walk: false }); { const n = C.pickables.length; C.solid(key, TERRACE, 9.6, RF, { walk: false }); C.cutaway.push(...C.pickables.slice(n)); }
+  const D = PLAN.DRUM, N = PLAN.LANTERN, T = PLAN.TENT;
   C.solid(key, ellipse(D.x, D.y, D.a, D.b, D.rot, 32), RF, DR, { walk: false });
-  C.solid(key, ellipse(L.x, L.y, L.a, L.b, L.rot, 28), DR, LT, { walk: false });
+  C.solid(key, ellipse(N.x, N.y, N.a, N.b, N.rot, 28), DR, LT, { walk: false });
   C.solid(key, ellipse(T.x, T.y, T.a * 0.8, T.b * 0.8, T.rot, 20), 14.8, 16.4, { walk: false });
   C.addFootprint(key, EDGE);
   C.anchors.set(key, { x: 4, y: 4, h: 25 });
@@ -283,12 +277,12 @@ function terraces(C, P) {
     M.use(LAYER.SOIL, '#7d6a58').cap(ellipse(x, y, a + 0.15, b + 0.15, 0, 20), [], RF + 0.03);
     for (let i = 0; i < 6; i++) { const t = (i / 6) * Math.PI * 2, r = i % 2 ? 0.55 : 0.3; C.tufts.push([x + Math.cos(t) * a * r, y + Math.sin(t) * b * r, RF + 0.02, Math.min(a, b) * 0.85 + 0.15 * M.rand(), 2]); }
   }
-  for (const [i, q] of PLAN.TERRACE_PLANTERS.entries()) {
-    const r = ccw(q), c = [0, 1].map((k) => r.reduce((s, p) => s + p[k], 0) / r.length);
+  for (const [i, q] of PLAN.TERRACE_PLANTERS.entries()) { // the second one stands on the terrace over the lobby of W1
+    const M = C.part(P.key, i ? 'lobby' : '').M, r = ccw(q), c = [0, 1].map((k) => r.reduce((s, p) => s + p[k], 0) / r.length);
     M.use(LAYER.STONE, '#5f6263').sweep(r, [[0.2, RF], [0.2, RF + 0.42], [-0.02, RF + 0.42], [-0.02, RF + 0.2]], { closed: true });
     M.use(LAYER.GRASS, '#56683a').cap(r, [], RF + 0.3);
-    for (const [x, y] of scatter(r, 0.9, () => M.rand(), { gap: 0.6, margin: 0.3 })) C.tufts.push([x, y, RF + 0.28, 0.5 + 0.45 * M.rand(), M.rand() < 0.35 ? 3 : 0]);
-    for (const [u, v, h] of i ? [[1.6, 1.5, 2.6], [-1.7, -1.2, 2.9]] : [[0.9, 0.5, 3.4], [-1, -0.6, 2.9]]) C.deckTrees.push([c[0] + u, c[1] + v, h, 1.6, i ? 'open' : 'date', RF + 0.3]);
+    for (const [x, y] of scatter(r, 0.9, () => M.rand(), { gap: 0.6, margin: 0.3 })) C.tufts.push([x, y, RF + 0.28, 0.5 + 0.45 * M.rand(), M.rand() < 0.35 ? 3 : 0, i > 0]);
+    for (const [u, v, h] of i ? [[1.6, 1.5, 2.6], [-1.7, -1.2, 2.9]] : [[0.9, 0.5, 3.4], [-1, -0.6, 2.9]]) C.deckTrees.push([c[0] + u, c[1] + v, h, 1.6, i ? 'open' : 'date', RF + 0.3, null, i > 0]);
   }
 }
 

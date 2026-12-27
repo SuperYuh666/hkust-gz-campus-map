@@ -1,4 +1,4 @@
-// The frame: scene → ambient occlusion, reflections in the water → bloom → tone mapping → earlier frames → screen.
+// The frame: scene → ambient occlusion, reflections in water and polished floors → bloom → tone mapping → earlier frames → screen.
 //
 // Every frame looks at each pixel once only, a fraction of a pixel beside the frame before, with another rotation of the occlusion
 // samples. What the frames before have seen of a place is found again through its depth and the movement of the camera, held within the
@@ -123,7 +123,7 @@ uniform vec2 uAoRes;
 uniform float uAoPower;
 uniform float uAoOn;
 uniform float uDebug;
-uniform float uMirror;  // reflections in the water: 0 off
+uniform float uMirror;  // reflections in water and polished floors: 0 off
 uniform mat4 uCam;      // view → world
 uniform vec4 uProj;     // as in the occlusion pass
 uniform float uFrame;
@@ -153,13 +153,40 @@ vec4 mirrored(vec3 P, vec3 R, float jitter) {
   }
   return vec4(0.0);
 }
+// The same from a polished floor indoors, where things stand close together: even steps across the screen, along which 1 / depth changes evenly.
+//   M. McGuire, M. Mara, "Efficient GPU Screen-Space Ray Tracing", Journal of Computer Graphics Techniques 3(4), 2014
+vec4 polished(vec3 P, vec3 R, float jitter) {
+  const float N = 40.0;
+  float far = 60.0; if (P.z + R.z * far > -uNF.x) far = (-uNF.x - P.z) / R.z * 0.999;
+  vec3 Q = P + R * far;
+  vec2 a = toUv(P), d = toUv(Q) - a, m = (step(vec2(0.0), d) - a) / (d + 1e-6 * (step(vec2(0.0), d) - 0.5));
+  float end = min(1.0, min(m.x, m.y)), ka = -1.0 / P.z, kb = -1.0 / Q.z, was = 0.0, zw = -P.z;
+  for (float i = 0.0; i < N; i++) {
+    float f = (i + jitter) / N; f *= end * sqrt(f);
+    float z = 1.0 / mix(ka, kb, f), dz = z - viewZ(a + d * f), thick = 0.3 + 0.012 * z;
+    if (dz > 0.0 && dz < abs(z - zw) + thick) {
+      float lo = was, hi = f;
+      for (int k = 0; k < 5; k++) { float h = 0.5 * (lo + hi); if (1.0 / mix(ka, kb, h) - viewZ(a + d * h) > 0.0) hi = h; else lo = h; }
+      vec2 u = a + d * hi;
+      if (1.0 / mix(ka, kb, hi) - viewZ(u) < thick) { // else the ray has passed behind the edge of something nearer
+        vec4 A = textureLod(tAmbient, u, 0.0);
+        if (A.a < 0.5) return vec4(0.0);
+        vec2 e = smoothstep(vec2(0.0), vec2(0.05), u) * smoothstep(vec2(0.0), vec2(0.05), 1.0 - u);
+        return vec4(textureLod(tDirect, u, 0.0).rgb + A.rgb * 0.9, e.x * e.y);
+      }
+    }
+    was = f; zw = z;
+  }
+  return vec4(0.0);
+}
 void main() {
   vec4 dir4 = textureLod(tDirect, vUv, 0.0); // alpha: how much of the light did not come from the sky, seen or mirrored
   vec3 direct = dir4.rgb;
   float sky = 1.0 - clamp(dir4.a, 0.0, 1.0);
   vec4 amb4 = textureLod(tAmbient, vUv, 0.0);
   vec3 amb = amb4.rgb;
-  if (uMirror > 0.5 && amb4.a < 0.5 && uDebug < 0.5) {
+  bool tiled = amb4.a < -0.2; // a polished floor: its reflection takes the place of the soft light, which the first target holds
+  if (uMirror > 0.5 && amb4.a < 0.5 && !tiled && uDebug < 0.5) {
     float z = viewZ(vUv);
     if (z < uNF.y * 0.98) {
       vec2 n = vUv * 2.0 - 1.0;
@@ -193,8 +220,20 @@ void main() {
     ao = pow(clamp(s / w, 0.0, 1.0), uAoPower);
   }
   // light that bounces inside a crevice keeps some of its own colour instead of going black
-  vec3 albedoish = clamp(amb / (max(max(amb.r, amb.g), amb.b) + 1e-4), 0.0, 1.0) * 0.55;
+  vec3 soft = tiled ? direct : amb, albedoish = clamp(soft / (max(max(soft.r, soft.g), soft.b) + 1e-4), 0.0, 1.0) * 0.55;
   vec3 aoC = max(vec3(ao), ((ao * (2.0404 * albedoish - 0.3324) + (-4.7951 * albedoish + 0.6417)) * ao + (2.7552 * albedoish + 0.6903)) * ao);
+  if (tiled && uDebug < 0.5) {
+    float z = viewZ(vUv); vec2 n = vUv * 2.0 - 1.0; vec4 hit = vec4(0.0);
+    vec3 P = vec3((n.x + uProj.z) * uProj.x * z, (n.y + uProj.w) * uProj.y * z, -z), V = normalize(P), up = vec3(0.0, 1.0, 0.0) * mat3(uCam);
+    vec2 q = gl_FragCoord.xy, r = fract(52.9829189 * fract(vec2(dot(q, vec2(0.06711056, 0.00583715)), dot(q.yx + 31.7, vec2(0.06711056, 0.00583715)))) + uFrame * vec2(0.75487766, 0.56984029));
+    vec3 R = reflect(V, up), S = normalize(cross(R, up) + 1e-5); // a little rough: further away the picture blurs
+    if (uMirror > 0.5) hit = polished(P, normalize(R + (S * (r.x - 0.5) + up * (r.y - 0.3)) * 0.02), r.x);
+    // share that is mirrored: B. Karis, "Physically Based Shading on Mobile", 2014
+    float c = clamp(-dot(V, up), 0.0, 1.0), a = min(0.81, exp2(-9.28 * c)) * 0.9 + 0.04, F = 0.04 * (0.983 - 1.04 * a) + 1.04 * a - 0.038;
+    amb = mix(amb * ao, hit.rgb * F * min(-0.5 * amb4.a, 1.0), hit.a);
+    oCol = vec4(min(direct * aoC + amb, vec3(120.0)), sky);
+    return;
+  }
   // cracks also lose a little of their direct light (gaps smaller than a shadow-map texel)
   vec3 col = direct * mix(1.0, ao, 0.22) + amb * aoC;
   if (uDebug > 0.5) col = uDebug < 1.5 ? vec3(ao) : uDebug < 2.5 ? amb : direct;

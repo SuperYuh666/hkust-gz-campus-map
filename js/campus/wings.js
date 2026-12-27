@@ -12,7 +12,7 @@ import { gardenEnd, hubSide, outerEnd } from './wing-ends.js';
 import { roofs } from './wing-roofs.js';
 import { buildCourts, facing, gardenDeck } from './courts.js';
 
-const Z1 = LEVEL.first, WALL = LEVEL.soffit, END = LEVEL.end;
+const Z1 = LEVEL.first, WALL = LEVEL.soffit, END = LEVEL.end, OVER = 10.2; // OVER: above the ceiling of the High Bay
 const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const box4 = (r) => [Math.min(...r.map((p) => p[0])), Math.min(...r.map((p) => p[1])), Math.max(...r.map((p) => p[0])), Math.max(...r.map((p) => p[1]))];
 
@@ -32,8 +32,6 @@ export class Wing {
     [this.x0, this.y0] = plan.at; this.ux = plan.dir[0] / l; this.uy = plan.dir[1] / l;
     this.roof = LEVEL.roof; this.top = LEVEL.parapet;
     this.bar = Object.fromEntries(plan.sides.map((q) => [q.side, q.t]));
-    this.open = key === 'W1'; // its ground floor holds the High Bay (highbay.js)
-    this.hallBack = 26.6;
     this.pods = Object.fromEntries(plan.sides.map((q) => [q.side, q.pod]));
   }
 
@@ -107,64 +105,63 @@ export class Wing {
   }
 
   build() {
-    const { C, key, open, hub, low: step, end } = this, low = C.part(key), up = open ? C.part(key, 'upper') : low;
+    const { C, key, hub, low: step, end, hall } = this, low = C.part(key);
     const main = Object.assign(Object.create(this), { roof: step ? step.roof : LEVEL.roof, top: step ? step.top : LEVEL.parapet }, key === 'W4' ? ROWS.low : key === 'E4' ? ROWS.labM : ROWS.std);
-    const [m, p] = [this.sideOf(-1), this.sideOf(1)], hall = open ? this.hallBack : 0;
+    const [m, p] = [this.sideOf(-1), this.sideOf(1)];
 
-    // dark lining behind all glass, so that no gap ever shows the sky
-    const inner = (a, b) => this.rect(a, b, Math.max(m.t, this.front.even[0]) + 4, Math.min(p.t, this.front.even[1]) - 4), s0 = this.front.s[3] + 9, s1 = Math.min(end.tower[0] + 1, (end.path?.[0][0] ?? 1e3) - 1);
-    up.M.use(LAYER.STUCCO, TONE.core).walls(inner(s0, s1), open ? WALL : 0.05, main.roof - 0.2);
-    if (step) up.M.walls(inner(s0, (step.back?.[0] ?? step.from) - 1), main.roof - 0.3, this.roof - 0.2);
-    if (open) {
-      low.M.use(LAYER.STUCCO, TONE.core).walls(inner(hall, s1), 0.05, WALL);
-      const cut = new Mesher({ cap: 256 }).use(0, '#ffffff').cap(this.body(hall), [], WALL - 0.02).mesh(C.cutMaterial, { cast: false, name: `${key}:cut` }); // seen only in the cutaway view
-      cut.visible = false; C.groups.buildings.add(cut); C.cutOnly.push(cut);
+    // dark lining behind all glass, so that no gap ever shows the sky. It leaves room for the High Bay
+    const [t0, t1] = [Math.max(m.t, this.front.even[0]) + 4, Math.min(p.t, this.front.even[1]) - 4], inner = (a, b) => this.rect(a, b, t0, t1), s0 = this.front.s[3] + 9, s1 = Math.min(end.tower[0] + 1, (end.path?.[0][0] ?? 1e3) - 1);
+    low.M.use(LAYER.STUCCO, TONE.core).walls(inner(s0, s1), hall ? OVER : 0.05, main.roof - 0.2);
+    if (step) low.M.walls(inner(s0, (step.back?.[0] ?? step.from) - 1), main.roof - 0.3, this.roof - 0.2);
+    if (hall) {
+      low.M.walls(inner(s0, hall.s[0]), 0.05, OVER).walls(inner(hall.s[1], s1), 0.05, OVER);
+      for (const [sg, z, a, b] of hall.back) { const f = this.side(low, sg, a, b, sg < 0 ? t0 : t1); f.M.use(LAYER.STUCCO, TONE.core).rect(0, f.len, z, OVER, 0); }
     }
 
-    gardenEnd(C, this, up, low);
-    if (hub) hubSide(C, this, up, low);
+    gardenEnd(C, this, low, low);
+    if (hub) hubSide(C, this, low, low);
 
     for (const q of this.sides) {
-      const { side: sg, t, s: [a, b] } = q, F = this.side(up, sg, a, b, t), w = key === 'E4' ? Object.assign(Object.create(main), sg > 0 ? ROWS.labP : ROWS.labM) : main;
+      const { side: sg, t, s: [a, b] } = q, F = this.side(low, sg, a, b, t), w = key === 'E4' ? Object.assign(Object.create(main), sg > 0 ? ROWS.labP : ROWS.labM) : main;
       const place = (x, y) => (sg > 0 ? [x - a, y - a] : [b - y, b - x]);
       if (q.kind === 'A') {
         const bays = BAYS.slice(0, -1), k = (b - a) / bays.reduce((x, r) => x + r[1], 0); // the last narrow bay belongs to the stacked balconies
         sideA(F, place, a, bays.map(([n, l]) => [n, l * k]), w);
       } else sideB(F, sg < 0 ? q.corner || 0 : 0, F.len - (sg > 0 ? q.corner || 0 : 0), w, { flip: sg < 0, line: key === 'E4' ? 0.5 : 0.24 });
-      const from = open && sg > 0 ? Math.max(a, hall) : a;
-      const r = this.side(low, sg, from, b, t); recess(r, 0, r.len, { seed: this.seed % 9 });
+      const under = hall?.side === sg, r = this.side(low, sg, under ? hall.from : a, b, t); recess(r, 0, r.len, { seed: this.seed % 9 });
+      if (under && hall.plain) { const f = this.side(low, sg, hall.plain, hall.from, t); f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, Z1, WALL, 0); }
       if (q.pre) { // short recessed stretch before the long one
-        const [c, d, u] = q.pre, f = this.side(up, sg, c, d, u), g = this.across(up, -1, d, Math.min(u, t), Math.max(u, t));
+        const [c, d, u] = q.pre, f = this.side(low, sg, c, d, u), g = this.across(low, -1, d, Math.min(u, t), Math.max(u, t));
         blank(f, 0, f.len, WALL, w.top, { step: 0.9, d: 1 }); blank(g, 0, g.len, WALL, w.top, { step: 0.9, d: 1 }); const e = this.side(low, sg, c, d, u); recess(e, 0, e.len, { depth: 1 }); // in front of the dark lining
         const [i, o] = [u - sg, t - 2.6 * sg], h = this.across(low, -1, d, Math.min(i, o), Math.max(i, o)); h.M.use(LAYER.PANEL, TONE.white).rect(0, h.len, Z1, WALL, 0);
       }
-      this.beside(up, low, q, w);
+      this.beside(low, q, w);
     }
     if (step) { // wall between the two roof levels
-      const [b, t1] = step.back || [step.from, m.t], f = this.across(up, 1, step.from, t1, p.pre ? p.pre[2] : p.t);
+      const [b, t1] = step.back || [step.from, m.t], f = this.across(low, 1, step.from, t1, p.pre ? p.pre[2] : p.t);
       f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, step.roof, END, 0).use(LAYER.POWDER, TONE.slab).box(0, f.len, END, END + 0.12, -0.35, 0.06, 0);
-      railing(up, [f.pt(0.2, -0.2), f.pt(f.len - 0.2, -0.2)], END + 0.1, { fill: 'rails', height: 0.9, post: 2.2 });
+      railing(low, [f.pt(0.2, -0.2), f.pt(f.len - 0.2, -0.2)], END + 0.1, { fill: 'rails', height: 0.9, post: 2.2 });
       if (step.back) { // towards the courtyard the plant rooms stand on the edge: their ribbed metal goes down to the lower roof
-        const g = this.across(up, 1, b + 0.012, m.t, t1); // just in front of the white pier beside it
-        for (const [q, z] of [[g, step.roof], [this.side(up, -1, b, step.from, t1), step.roof], [this.side(up, -1, this.linkOf(-1)[2], b, m.t), step.top]]) q.M.use(LAYER.RIB, TONE.plant, 0.08).rect(0, q.len, z, this.roof + 0.1, 0).use(LAYER.POWDER, TONE.plantDark).box(0, q.len, this.roof + 0.1, this.roof + 0.24, -0.3, 0.05, 0);
+        const g = this.across(low, 1, b + 0.012, m.t, t1); // just in front of the white pier beside it
+        for (const [q, z] of [[g, step.roof], [this.side(low, -1, b, step.from, t1), step.roof], [this.side(low, -1, this.linkOf(-1)[2], b, m.t), step.top]]) q.M.use(LAYER.RIB, TONE.plant, 0.08).rect(0, q.len, z, this.roof + 0.1, 0).use(LAYER.POWDER, TONE.plantDark).box(0, q.len, this.roof + 0.1, this.roof + 0.24, -0.3, 0.05, 0);
         for (const [s, w] of [[g.len - 11.8, 1], [g.len - 16.2, 1.7]]) g.M.use(LAYER.POWDER, '#e2e4e3').box(s, s + w, step.roof, step.roof + 2.2, 0, 0.06, BACK | BOTTOM);
       }
     }
-    outerEnd(C, main, up);
+    outerEnd(C, main, low);
     this.podiums(low);
-    roofs(C, this, up);
+    roofs(C, this, low);
     this.volumes(main);
   }
 
   /** White wall between the glazed block and the first bay of a side. */
-  beside(up, low, q, w) {
+  beside(P, q, w) {
     const L = this.linkOf(q.side), [a] = q.s;
     if (!L || a - L[2] < 0.15) return;
-    const A = q.kind === 'A', from = L[2], f = this.side(up, q.side, from, a, q.t), g = this.side(low, q.side, from, a, q.t), h = A ? 34.1 : Math.max(w.top, this.low && from < this.low.from ? END : 0), out = q.shaft || 0.02;
+    const A = q.kind === 'A', from = L[2], f = this.side(P, q.side, from, a, q.t), g = this.side(P, q.side, from, a, q.t), h = A ? 34.1 : Math.max(w.top, this.low && from < this.low.from ? END : 0), out = q.shaft || 0.02;
     f.M.use(LAYER.PANEL, TONE.pier).box(0, f.len, q.shaft ? Z1 : WALL - 0.1, h, -3.2, out, BACK);
     if (f.len > 1.2) fins(f.M.use(LAYER.POWDER, TONE.white), 0, f.len, q.shaft ? Z1 : WALL - 0.1, h - 0.1, out, out + 0.1, { step: 0.62, w: 0.08, ends: true });
     f.M.use(LAYER.POWDER, TONE.slab).box(-0.04, f.len + 0.04, h, h + 0.1, -3.24, out + 0.12, BOTTOM);
-    if (!q.shaft) recess(g, 0, g.len, {});
+    if (!q.shaft && this.hall?.side !== q.side) recess(g, 0, g.len, {});
   }
 
   podiums(P) {
@@ -194,7 +191,7 @@ export class Wing {
     C.solid(key, this.rect(f, split || f + 9, Math.min(front.even[0], front.odd[0]) + 1, Math.max(front.even[1], front.odd[1]) - 1), WALL, END, { walk: false });
     if (split) { C.solid(key, this.rect(f + 8, split, m.t, tp), WALL, END, { walk: false }); if (low.back) C.solid(key, this.rect(split, low.from, low.back[1], tp), WALL, END, { walk: false }); }
     C.solid(key, this.rect(f + 8, Math.min(m.s[1], p.s[1]), m.t, p.t), WALL, main.top, { walk: false });
-    if (hub) { const [a, b, t] = hub.rear, g = hub.gap[2]; C.solid(key, this.rect(a, b, Math.min(t, g), Math.max(t, g)), WALL + 5, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 4, hub.pier[1], Math.min(hub.pier[2], 0), Math.max(hub.pier[2], 0)), 0, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 7.2, hub.pier[0] + 0.3, Math.min(hub.pier[2], g), Math.max(hub.pier[2], g)), this.open ? WALL : 0, END, { walk: false }); }
+    if (hub) { const [a, b, t] = hub.rear, g = hub.gap[2]; C.solid(key, this.rect(a, b, Math.min(t, g), Math.max(t, g)), WALL + 5, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 4, hub.pier[1], Math.min(hub.pier[2], 0), Math.max(hub.pier[2], 0)), 0, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 7.2, hub.pier[0] + 0.3, Math.min(hub.pier[2], g), Math.max(hub.pier[2], g)), 0, END, { walk: false }); }
     C.solid(key, this.rect(...end.tower), main.roof, end.top ?? LEVEL.tower, { walk: false });
     C.solid(key, this.rect(end.tower[0], end.tower[1], Math.min(end.tower[2], ...(end.shafts || []).map((q) => q[2])), Math.max(end.tower[3], ...(end.shafts || []).map((q) => q[3]))), Z1, main.top, { walk: false });
     const c = this.pt((this.front.s[0] + end.edge) * 0.5, (m.t + p.t) / 2);
@@ -214,7 +211,7 @@ function link(C, key, [q0, q1, o = {}]) {
   fins(G.M.use(LAYER.POWDER, TONE.white), 0, g, foot, END - 0.12, 0, 0.24, { step: d, w: 0.1, ends: true });
   fins(G.M.use(LAYER.POWDER, '#9aa5a9'), d / 2, g - d / 2, foot, END - 0.12, 0, 0.07, { step: d, w: 0.04, ends: true });
   for (const z of [16.3, 21.3, 26]) G.M.use(LAYER.POWDER, TONE.white).box(0, g, z - 0.12, z + 0.12, 0, 0.2, BACK);
-  G.M.use(LAYER.PANEL, TONE.white).box(0, g, WALL - 0.3, foot, -0.3, 0.06, BACK);
+  G.M.use(LAYER.PANEL, TONE.white).box(0, g, o.lobby ? 9.75 : WALL - 0.3, foot, -0.3, 0.06, BACK);
   if (o.door) {
     const x = Math.floor((o.door * g) / d) * d + 0.05, y = x + d - 0.1, m = (x + y) / 2;
     G.glass(x, y, 11.5, 13.9, 0.05, { room: ROOM.LOBBY, w: 5.2, sh: 5, d: 10, base: 11.45, tint: '#b3c1c2', seed: 2 });
@@ -222,14 +219,16 @@ function link(C, key, [q0, q1, o = {}]) {
     for (const q of [m - 0.12, m + 0.12]) G.M.use(LAYER.POWDER, '#7d878b').box(q - 0.015, q + 0.015, 12.2, 13, 0.1, 0.14, BACK);
     const l = G.pt(m, 1.5); C.lampSpots.push({ x: l[0], y: l[1], h: 14, r: 6, color: '#ffe4bd', power: 0.6 });
   }
-  G.glass(0, g, Z1, WALL - 0.3, -1.6, { room: ROOM.LOBBY, w: 5, sh: 4.4, d: 9, base: Z1, tint: '#a9b8b8', seed: 8 });
-  G.M.use(LAYER.PANEL, TONE.white).box(0, g, 4.4, Z1, -2, 0.06, BACK);
-  G.glass(0, g, 0.05, 4.4, -2.6, { room: ROOM.LOBBY, w: 5, sh: 5, d: 11, base: 0, tint: '#a9b8b8', seed: 4 });
-  fins(G.M.use(LAYER.POWDER, TONE.frame), 0, g, 0, 4.4, -2.6, -2.44, { step: 1.5, w: 0.06 });
+  if (!o.lobby) { // the lobby of W1 has its own front, further out (lobby.js)
+    G.glass(0, g, Z1, WALL - 0.3, -1.6, { room: ROOM.LOBBY, w: 5, sh: 4.4, d: 9, base: Z1, tint: '#a9b8b8', seed: 8 });
+    G.M.use(LAYER.PANEL, TONE.white).box(0, g, 4.4, Z1, -2, 0.06, BACK);
+    G.glass(0, g, 0.05, 4.4, -2.6, { room: ROOM.LOBBY, w: 5, sh: 5, d: 11, base: 0, tint: '#a9b8b8', seed: 4 });
+    fins(G.M.use(LAYER.POWDER, TONE.frame), 0, g, 0, 4.4, -2.6, -2.44, { step: 1.5, w: 0.06 });
+  }
   if (o.deck) gardenDeck(C, P, key, o.deck, [a0, b0]);
   // towards the court: green glass in a strong white grid
   const h = H.len;
-  curtain(H, 0, h, w, { base: Z1, seed: 6, step: h / Math.max(3, Math.round(h / 1.55)), grid: 0.1, coping: false });
+  curtain(H, 0, h, w, { base: o.lobby ? 11.3 : Z1, seed: 6, step: h / Math.max(3, Math.round(h / 1.55)), grid: 0.1, coping: false });
   for (const z of [13.4, 18.4, 23.4, 28.4]) H.M.use(LAYER.POWDER, TONE.slab).box(0, h, z, z + 0.1, -0.3, 0, BACK);
   for (const F of [G, H]) F.M.use(LAYER.POWDER, TONE.slab).box(-0.02, F.len + 0.02, END - 0.12, END + 0.1, -0.45, 0.26, 0);
   for (const F of [G, H]) railing(P, [F.pt(0.1, -0.6), F.pt(F.len - 0.1, -0.6)], LEVEL.roof, { fill: 'rails', height: 1.2, post: 2.2 });
@@ -262,5 +261,6 @@ export function buildWings(C) {
   for (const w of Object.values(C.wings)) w.build();
   for (const [key, q] of Object.entries(LINKS)) if (C.featureByKey.has(key)) link(C, key, q);
   buildCourts(C);
-  for (const p of C.parts.values()) if (p.slot === 'upper' && p.key === 'W1') p.onMeshes = (m) => C.cutaway.push(...m);
+  // the High Bay lies in W1, in W2 and under the court between them: to look into it, all of them are taken away (the other courts stay)
+  for (const p of C.parts.values()) if (['W1|', 'W1|court', 'W2|', 'LW1|'].includes(`${p.key}|${p.slot}`)) p.onMeshes = (m) => C.cutaway.push(...m);
 }

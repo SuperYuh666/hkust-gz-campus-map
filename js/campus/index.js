@@ -6,7 +6,9 @@ import { buildWorks } from './works.js';
 import { buildYards } from './yards.js';
 import { buildWings } from './wings.js';
 import { buildHighBay } from './highbay.js';
+import { buildLobby } from './lobby.js';
 import { buildHub } from './hub.js';
+import { buildInside } from './inside.js';
 import { buildGarden } from './garden.js';
 import { buildLibrary } from './library.js';
 import { buildBridges } from './bridges.js';
@@ -35,7 +37,9 @@ export const STAGES = [
   ['教学科研楼…', buildWings],
   ['院子与车库坡道…', buildYards],
   ['嗨呗天地…', buildHighBay],
+  ['门厅…', buildLobby],
   ['中心平台…', buildHub],
+  ['室内…', buildInside],
   ['花园与水道…', buildGarden],
   ['图书馆…', buildLibrary],
   ['连廊…', buildBridges],

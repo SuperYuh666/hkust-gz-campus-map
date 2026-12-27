@@ -26,6 +26,14 @@ const SEASONS = [['spring', '春分'], ['summer', '夏至'], ['autumn', '秋分'
 const SEASON_DATES = { spring: [2, 20], summer: [5, 21], autumn: [8, 23], winter: [11, 21] };
 const fmtNum = (n) => Math.round(n).toLocaleString('zh-CN');
 
+/** Title of a source, linked if it is published. */
+function sourceTitle(s) {
+  if (!s.url) return el('span', null, s.title);
+  const a = el('a', null, s.title);
+  a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  return a;
+}
+
 /** Wrap the first case-insensitive occurrence of q in a <mark>. */
 function highlightInto(node, text, q) {
   node.replaceChildren();
@@ -198,11 +206,9 @@ export class UI {
       const s = SOURCES[k];
       if (!s) continue;
       const li = el('li');
-      const a = el('a', null, s.title);
-      a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
       let host = '';
       try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch { /* keep empty */ }
-      li.append(a, el('span', 'host', host));
+      li.append(sourceTitle(s), el('span', 'host', host));
       src.appendChild(li);
     }
     $('.srcs').hidden = !src.children.length;
@@ -240,9 +246,7 @@ export class UI {
     const src = $('#about-sources');
     for (const s of Object.values(SOURCES)) {
       const li = el('li');
-      const a = el('a', null, s.title);
-      a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      li.append(a, el('div', 'src-note', s.note));
+      li.append(sourceTitle(s), el('div', 'src-note', s.note));
       src.appendChild(li);
     }
     const dlg = $('#about');
