@@ -41,6 +41,7 @@ const QUALITY = {
   low: { detail: 0, surface: 256, shadow: 1024, ao: 'low', budget: 1.5e6, moving: 0.9e6, samples: 14, near: 90, mid: 330, relief: 0, room: { rays: 48, rounds: 3 } },
 };
 const FINE = 0.25; // while the view moves, what is narrower than this share of a pixel is left out
+const LAMPS_OUTSIDE = 0.28; // what the lamps of the hall look like by day to an eye outside, against what they look like to someone among them
 const SKY_RECT = { minX: -420, minZ: -480, maxX: 680, maxZ: 660 }; // world metres covered by the sky-visibility volume: the campus
 const pause = () => new Promise((r) => setTimeout(r, 8));
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -712,11 +713,22 @@ class CampusApp {
 
   /**
    * The light in the hall is worked out when the eye first comes near it, a share per frame; then it replaces the even light. True while busy.
-   * Its lamps are as bright to the eye by day as at night: the exposure changes, they do not.
+   * To someone among them, or looking into the hall cut open, its lamps are as bright by day as at night: the exposure changes, they do not. To
+   * an eye outside, set to daylight, they are far weaker, and the panes mirror the sky before a dim room.
    */
   lightRoom(now) {
-    const r = this.room, on = SHARED.uRoomOn;
-    if (this.roomDirty) { const k = SHARED.uRoomLamps.value = 0.82 / this.pipe.exposure; for (const [m, e] of this.builder.hall.panels) m.emissiveIntensity = e * k; }
+    const r = this.room, on = SHARED.uRoomOn, { hall, cutawayOn } = this.builder, p = this.walk.pos, goal = cutawayOn || (this.walk.enabled && hall.contains(p.x, p.y)) ? 1 : 0;
+    if (this.among !== goal) { // half a second until one is used to it
+      const step = REDUCED_MOTION || this.among === undefined ? 1 : Math.min(0.1, (now - this.amongAt) / 500);
+      this.among = goal ? Math.min(1, (this.among || 0) + step) : Math.max(0, (this.among || 0) - step);
+      this.roomDirty = true; this.invalidate(60);
+    }
+    this.amongAt = now;
+    if (this.roomDirty) {
+      const day = THREE.MathUtils.smoothstep(this.lighting.alt, -0.07, 0.17); this.lamps = 0.82 / this.pipe.exposure;
+      const k = SHARED.uRoomLamps.value = this.lamps * (1 - (1 - LAMPS_OUTSIDE) * day * (1 - this.among));
+      for (const [m, e] of hall.panels) m.emissiveIntensity = e * k;
+    }
     if (!r || (!r.done && this.camera.position.distanceTo(r.middle) > 240)) return false;
     if (!r.done) { if (r.step()) { this.roomDirty = true; this.roomFrom = now; } } else if (!this.roomDirty && on.value === 1) return false;
     if (r.done) {
@@ -729,7 +741,7 @@ class CampusApp {
 
   /** Someone in the hall sees the day outside brighter than the picture is exposed for. */
   lightWindows(walking) {
-    const { hall } = this.builder, p = this.walk.pos, lift = 1.3 * THREE.MathUtils.smoothstep(SHARED.uRoomLamps.value, 0.45, 0.95);
+    const { hall } = this.builder, p = this.walk.pos, lift = 1.3 * THREE.MathUtils.smoothstep(this.lamps, 0.45, 0.95) * (this.among ?? 1);
     if (!hall) return;
     hall.day.visible = walking && lift > 0 && hall.contains(p.x, p.y);
     hall.day.material.uniforms.uLift.value = lift;

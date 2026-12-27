@@ -388,6 +388,7 @@ attribute vec4 aSurf;
 varying vec2 vMuv;
 varying vec3 vTint;
 flat varying int vLayer;
+flat varying int vWall;
 `;
 const VERT_BODY = /* glsl */`
   vMuv = uv;
@@ -395,7 +396,7 @@ const VERT_BODY = /* glsl */`
   #ifdef USE_INSTANCING_COLOR
     vTint *= instanceColor.rgb;
   #endif
-  vLayer = int(aSurf.a * 255.0 + 0.5);
+  vLayer = int(aSurf.a * 255.0 + 0.5); vWall = vLayer >> 6; vLayer &= 63;
 `;
 /**
  * Natural surfaces without a visible repeat: the plane is cut into hexagons, each of which shows another part of the pattern, turned
@@ -448,6 +449,7 @@ uniform vec4 uBlades;
 varying vec2 vMuv;
 varying vec3 vTint;
 flat varying int vLayer;
+flat varying int vWall;
 ${COURSES}${HEX}
 mat3 campusTangentFrame(vec3 eye, vec3 N, vec2 st) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye);
@@ -540,7 +542,17 @@ ${TONE}
   else if (sWp.y < 1.5 && (${['POUR', 'CONCRETE', 'SLABS', 'PAVERS', 'SETTS', 'FLECK', 'WORN', 'ROWS', 'STREWN'].map((n) => `vLayer == ${LAYER[n]}`).join(' || ')})) sCol *= 1.0 - 0.16 * sSlant; // paving: its pores shade each other
   diffuseColor.rgb = sCol;
 `;
-const FRAG_NORMAL = /* glsl */`
+/**
+ * A fin or a ledge lies closer to its wall than a shadow map can tell. When the sun stands behind that wall, it asks for its shadow a
+ * little further out, where that of the wall is certain; otherwise every façade in the shade has bright lines.
+ */
+const ASIDE = /* glsl */`
+  if (vWall > 0) { // 1, 2: seen on the right or the left side of the thing, 3: on top of it; wT: out of the wall
+    vec3 wN = normalize(vNormal), wT = vWall == 3 ? -campusWorldDir(campusTangentFrame(-vViewPosition, wN, vMuv)[1]) : (vWall == 1 ? 1.0 : -1.0) * cross(campusWorldDir(wN), vec3(0.0, 1.0, 0.0));
+    sunAside = wT * 0.4 * smoothstep(0.0, 0.1, -dot(wT, uSunDirW));
+  }
+`;
+const FRAG_NORMAL = /* glsl */`${ASIDE}
   {
     vec3 nT = vec3((sN.xy * 2.0 - 1.0) * sQ.x + sTilt, max(sN.a, 0.2));
     normal = normalize(campusTangentFrame(-vViewPosition, normal, vMuv) * nT);
@@ -554,7 +566,7 @@ const FRAG_NORMAL = /* glsl */`
 export function probeMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { ...uniforms, uNoise: SHARED.uNoise, uTurf: SHARED.uTurf, uTurfRect: SHARED.uTurfRect },
-    vertexShader: 'attribute vec4 aSurf;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nvarying vec3 sWp;\nflat varying int vLayer;\nvoid main() { vec4 w = modelMatrix * vec4(position, 1.0); sWp = w.xyz; vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vLayer = int(aSurf.a * 255.0 + 0.5); gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'attribute vec4 aSurf;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nvarying vec3 sWp;\nflat varying int vLayer;\nvoid main() { vec4 w = modelMatrix * vec4(position, 1.0); sWp = w.xyz; vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vLayer = int(aSurf.a * 255.0 + 0.5) & 63; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */`
 uniform mediump sampler2DArray uSurfA;
 uniform mediump sampler2DArray uSurfN;

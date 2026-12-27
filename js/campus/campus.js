@@ -74,7 +74,7 @@ export class Campus {
     const id = `${key}|${slot}`;
     let p = this.parts.get(id);
     if (!p) {
-      p = { key, slot, M: new Mesher(), G: new Mesher({ rooms: true }), T: new Mesher({ cap: 256 }), group: 'buildings', meshes: [] };
+      p = { key, slot, M: new Mesher({ walls: true }), G: new Mesher({ rooms: true }), T: new Mesher({ cap: 256 }), group: 'buildings', meshes: [] };
       p.M.onLawn = (ring) => this.addGrass(ring);
       this.parts.set(id, p);
     }

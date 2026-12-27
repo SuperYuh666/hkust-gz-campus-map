@@ -40,10 +40,14 @@ export function lighten(path, closed, tol) {
 }
 
 export const FRONT = 1, BACK = 2, LEFT = 4, RIGHT = 8, TOP = 16, BOTTOM = 32; // faces a box can leave out
+// What stands against a wall keeps in the two upper bits of its layer where that wall is (materials/surfaces.js, ASIDE): seen on the right side of
+// a fin, on its left side, on top of a ledge. A box without a BACK, less deep than REACH, is taken for such a thing.
+const ON_RIGHT = 64, ON_LEFT = 128, ON_TOP = 192, REACH = 0.7;
 
 export class Mesher {
-  constructor({ rooms = false, cap = 2048 } = {}) {
-    this.rooms = rooms;
+  /** `walls`: written for the façades of buildings, whose fins and ledges are to know the wall behind them. */
+  constructor({ rooms = false, walls = false, cap = 2048 } = {}) {
+    this.rooms = rooms; this.walled = walls;
     this.nv = 0; this.ni = 0;
     this.pos = new Float32Array(cap * 3); this.nor = new Int8Array(cap * 4); this.uv = new Float32Array(cap * 2);
     this.surf = new Uint8Array(cap * 4); this.room = rooms ? new Uint8Array(cap * 4) : null; this.open = rooms ? new Uint8Array(cap * 4) : null;
@@ -51,7 +55,7 @@ export class Mesher {
     this.nm = 0; this.mEnd = new Uint32Array(64); this.mWide = new Float32Array(64); // every element written: where its triangles end and how wide it is
     this.strip = null;
     this.cr = 255; this.cg = 255; this.cb = 255; this.cl = 0;
-    this.rm = [50, 84, 70, 0]; this.out = 0;
+    this.rm = [50, 84, 70, 0]; this.out = 0; this.sides = this.head = true;
     this.seed = 7919;
     this.at(0, 0, 1, 0, 0);
   }
@@ -101,20 +105,20 @@ export class Mesher {
   use(layer, color = '#ffffff', vary = 0) {
     const c = encodeColor(color);
     const k = vary ? 1 + (this.rand() - 0.5) * vary : 1;
-    this.cr = Math.min(255, c[0] * k); this.cg = Math.min(255, c[1] * k); this.cb = Math.min(255, c[2] * k); this.cl = layer; this.out = 0;
+    this.cr = Math.min(255, c[0] * k); this.cg = Math.min(255, c[1] * k); this.cb = Math.min(255, c[2] * k); this.cl = layer; this.out = 0; this.sides = this.head = true;
     return this;
   }
 
   roomType(attr) { this.rm = attr; return this; }
 
-  /** Glass: how far the wall or slab above it reaches out beyond t = 0. Panes mirror the underside of it, and the sides of their opening (glass.js). */
-  under(out) { this.out = out; return this; }
+  /** Glass: how far the wall or slab above it reaches out beyond t = 0. Panes mirror the underside of it (`head`) and the sides of their opening (glass.js). */
+  under(out, { sides = true, head = true } = {}) { this.out = out; this.sides = sides; this.head = head; return this; }
 
   /** The opening round the pane of vertices i … i + 3, which lies `depth` behind its edge: how far every corner is from the head and from the sides. */
   opening(i, w, h, depth) {
     if (!this.rooms || depth < 0.03) return;
-    const D = Math.min(255, Math.round(depth * 50)), W = Math.min(255, Math.round(w * 10)), H = Math.min(255, Math.round(h * 10));
-    this.open.set([H, D, w > 25 ? 255 : 0, W, H, D, W, w > 25 ? 255 : 0, 0, D, W, w > 25 ? 255 : 0, 0, D, w > 25 ? 255 : 0, W], i * 4);
+    const far = w > 25 || !this.sides, D = Math.min(255, Math.round(depth * 50)), W = far ? 255 : Math.round(w * 10), H = this.head ? Math.min(255, Math.round(h * 10)) : 255, N = far ? 255 : 0, T = this.head ? 0 : 255;
+    this.open.set([H, D, N, W, H, D, W, N, T, D, W, N, T, D, N, W], i * 4);
   }
 
   /** Thin translucent sheets: undersides written since vertex `from` are lit like the upper side. */
@@ -180,13 +184,17 @@ export class Mesher {
   /** Axis-aligned box in the façade frame. `skip` leaves out faces nobody can see. */
   box(s0, s1, h0, h1, t0, t1, skip = 0) {
     this.grow(24, 36);
-    const V = (s, h, t, a, b, c, u, v) => this.vert(s, h, t, a, b, c, u, v);
+    const V = (s, h, t, a, b, c, u, v) => this.vert(s, h, t, a, b, c, u, v), layer = this.cl, wall = this.walled && skip & BACK && Math.abs(t1 - t0) < REACH;
     let a;
     if (!(skip & FRONT)) { a = V(s0, h0, t1, 0, 0, 1, s0, h0); V(s1, h0, t1, 0, 0, 1, s1, h0); V(s1, h1, t1, 0, 0, 1, s1, h1); V(s0, h1, t1, 0, 0, 1, s0, h1); this.quadIdx(a); }
     if (!(skip & BACK)) { a = V(s1, h0, t0, 0, 0, -1, -s1, h0); V(s0, h0, t0, 0, 0, -1, -s0, h0); V(s0, h1, t0, 0, 0, -1, -s0, h1); V(s1, h1, t0, 0, 0, -1, -s1, h1); this.quadIdx(a); }
+    if (wall) this.cl = layer + ON_LEFT;
     if (!(skip & LEFT)) { a = V(s0, h0, t0, -1, 0, 0, t0, h0); V(s0, h0, t1, -1, 0, 0, t1, h0); V(s0, h1, t1, -1, 0, 0, t1, h1); V(s0, h1, t0, -1, 0, 0, t0, h1); this.quadIdx(a); }
+    if (wall) this.cl = layer + ON_RIGHT;
     if (!(skip & RIGHT)) { a = V(s1, h0, t1, 1, 0, 0, -t1, h0); V(s1, h0, t0, 1, 0, 0, -t0, h0); V(s1, h1, t0, 1, 0, 0, -t0, h1); V(s1, h1, t1, 1, 0, 0, -t1, h1); this.quadIdx(a); }
+    if (wall) this.cl = layer + ON_TOP;
     if (!(skip & TOP)) { a = V(s0, h1, t1, 0, 1, 0, s0, -t1); V(s1, h1, t1, 0, 1, 0, s1, -t1); V(s1, h1, t0, 0, 1, 0, s1, -t0); V(s0, h1, t0, 0, 1, 0, s0, -t0); this.quadIdx(a); }
+    this.cl = layer;
     if (!(skip & BOTTOM)) { a = V(s0, h0, t0, 0, -1, 0, s0, t0); V(s1, h0, t0, 0, -1, 0, s1, t0); V(s1, h0, t1, 0, -1, 0, s1, t1); V(s0, h0, t1, 0, -1, 0, s0, t1); this.quadIdx(a); }
     const l = Math.abs(s1 - s0), h = Math.abs(h1 - h0), d = Math.abs(t1 - t0);
     return this.mark(l + h + d - Math.min(l, h, d) - Math.max(l, h, d));
@@ -280,13 +288,14 @@ export class Mesher {
       P.push({ x: p[0], y: p[1], h: p[2] || 0, mx: mx * k, my: my * k, sx: mx, sy: my, ax: ay, ay: -ax, bx: by, by: -bx, u });
     }
     if (closed) { const a = path[n - 1], b = path[0]; P.push({ ...P[0], u: u + Math.hypot(b[0] - a[0], b[1] - a[1]) }); }
-    const m = profile.length;
+    const m = profile.length, layer = this.cl;
     let v = v0;
     for (let j = 0; j < m - 1; j++) {
       const [t0, h0] = profile[j], [t1, h1] = profile[j + 1];
       const dt = t1 - t0, dh = h1 - h0, l = Math.hypot(dt, dh);
       if (l < 1e-6) continue;
       const nt = dh / l, nh = -dt / l; // normal of this strip in the (t, h) plane
+      this.cl = this.walled && nh > 0.95 && l < REACH && t1 < 0.06 && t1 > -0.35 && h1 > 0.5 ? layer + ON_TOP : layer;
       for (let i = 0; i < P.length - 1; i++) {
         const p = P[i], q = P[i + 1];
         const n0x = smooth ? p.sx : p.bx, n0y = smooth ? p.sy : p.by, n1x = smooth ? q.sx : p.bx, n1y = smooth ? q.sy : p.by;
@@ -299,6 +308,7 @@ export class Mesher {
       }
       v += l;
     }
+    this.cl = layer;
     if (caps && !closed) {
       for (const [p, sgn] of [[P[0], -1], [P[P.length - 1], 1]]) {
         const pts = profile.map(([t, h]) => new THREE.Vector2(t, h)), cw = THREE.ShapeUtils.isClockWise(pts);
@@ -461,6 +471,7 @@ export class Mesher {
     this.nv += n; this.uv.set(o.uv.subarray(0, n * 2), base * 2);
     if (this.rooms && !o.rooms) for (let q = base * 4; q < this.nv * 4; q += 4) { this.room.set(this.rm, q); this.open.set([255, 0, 255, 255], q); }
     this.surf.set(o.surf.subarray(0, o.nv * 4), base * 4);
+    if (mirror && this.walled) for (let q = base * 4 + 3, S = this.surf; q < this.nv * 4; q += 4) if (S[q] >= ON_RIGHT && S[q] < ON_TOP) S[q] ^= ON_TOP; // left is right
     if (this.rooms && o.rooms) { this.room.set(o.room.subarray(0, o.nv * 4), base * 4); this.open.set(o.open.subarray(0, o.nv * 4), base * 4); }
     if (mirror) for (let i = 0; i < o.ni; i += 3) { this.idx[this.ni + i] = o.idx[i] + base; this.idx[this.ni + i + 1] = o.idx[i + 2] + base; this.idx[this.ni + i + 2] = o.idx[i + 1] + base; }
     else for (let i = 0; i < o.ni; i++) this.idx[this.ni + i] = o.idx[i] + base;

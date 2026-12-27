@@ -115,6 +115,7 @@ uniform vec3 uGroundE;
 uniform mediump sampler3D uBounceVol;
 uniform float uBounceOn;
 float sunLeft = 1.0; // share of the sunlight that arrives, for materials that want to know
+vec3 sunAside = vec3(0.0); // how far from its own place a surface asks for its shadow
 
 vec3 campusWorldPos(vec3 viewPos) { return cameraPosition + viewPos * mat3(viewMatrix); }
 vec3 campusWorldDir(vec3 viewDir) { return viewDir * mat3(viewMatrix); }
@@ -378,7 +379,7 @@ float getSunShadow(sampler2DShadow map, SunLightShadow s, int index) {
   #if ! defined( DOUBLE_SIDED ) && ! defined( CAMPUS_THIN )
     if (dot(N, uSunDirW) < 0.0) return 1.0 - s.shadowIntensity;
   #endif
-  vec3 P = campusWorldPos(-vViewPosition) + N * s.shadowNormalBias, L = vec3(dot(uSunRow[0], P), dot(uSunRow[1], P), dot(uSunRow[2], P));
+  vec3 P = campusWorldPos(-vViewPosition) + N * s.shadowNormalBias + sunAside, L = vec3(dot(uSunRow[0], P), dot(uSunRow[1], P), dot(uSunRow[2], P));
   vec2 a = (L.xy + uSunBox[0].xy) * uSunBox[0].z, b = (L.xy + uSunBox[1].xy) * uSunBox[1].z, c = (L.xy + uSunBox[2].xy) * uSunBox[2].z;
   float ea = max(abs(a.x), abs(a.y)), eb = max(abs(b.x), abs(b.y)), ec = max(abs(c.x), abs(c.y)), lit = 1.0, k;
   if (ea < 1.0) {

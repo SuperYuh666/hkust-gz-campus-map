@@ -9,38 +9,38 @@ import { ccw } from './campus.js';
 import { blank, corner, recess, cope } from './wing-bays.js';
 
 const COPING = 0.72; // width of the white coping round the roof
-const S = LEVEL.storey, DARK = '#687b8e', DARKER = '#5c6d7e', RIM = '#ccd3d8', SOFFIT = '#e2e2dd'; // blue-grey glass, pale rims
-// The uprights of the garden end, measured in KPF's photograph of W1 (its camera fitted to fifteen corners of the boxes, 3 pixels): silver-grey, 7 cm
-// wide, 13 cm deep, 0.89 m apart. Eight panes make a hanging box; dark joints divide them at the floor and at the ceiling.
-const FIN = '#b9b6b1', BLADE = 0.14, FIN_W = 0.07, PANE = 0.885, BOX = 8 * PANE, JOINT = '#3d4851', SHADE = 3.72; // SHADE: height of the sun shade above the floor
+const S = LEVEL.storey, DARK = '#687b8e', DARKER = '#5c6d7e', RIM = '#a9aeb2', SOFFIT = '#e2e2dd'; // blue-grey glass, pale rims
+// The uprights of the garden end, measured in KPF's photograph N1473 of W1 (camera: see wing-plan.js): silver-grey, 7 cm wide, 13 cm deep, 0.81 m
+// apart along the front and 0.865 m at the sides. Eight panes make a hanging box; dark joints divide them at the floor and at the ceiling.
+const FIN = '#97999c', BLADE = 0.14, FIN_W = 0.07, PANE = 0.865, PANE_F = 0.812, BOX = 8 * PANE, JOINT = '#3d4851', SHADE = 3.72, HANG = 1.41; // SHADE: height of the sun shade above the floor; HANG: how far the boxes beside the hub reach below it
 const Z = LEVEL.floors, END = LEVEL.end, WALL = LEVEL.soffit, SLAB = LEVEL.slab;
 
-/** Straight stretch of dark glass with white uprights, a coping and a sill band. */
-export function pane(F, a, b, z0, z1, { step = PANE, fin = BLADE, w = FIN_W, tint = DARK, seed = 0, base = z0, cap = 0.08, sill = 0.12, t = 0, ends = true, lip = 0.26 } = {}) {
+/** Straight stretch of dark glass with grey uprights, which stand a little higher than the coping behind them, and a sill. `over`: how far a box hangs out over it, whose underside lies at `soffit`. */
+export function pane(F, a, b, z0, z1, { step = PANE, fin = BLADE, w = FIN_W, tint = DARK, seed = 0, base = z0, cap = 0.05, sill = 0.08, t = 0, ends = true, lip = 0.26, over = 0, soffit = z1 } = {}) {
   if (b - a < 0.05) return;
-  F.glass(a, b, z0, z1, t, { room: ROOM.CURTAIN, w: 4.4, sh: S, d: 8, base, tint, seed });
-  if (b - a > 0.5) fins(F.M.use(LAYER.POWDER, FIN), a, b, z0, z1, t, t + fin, { step, w, ends });
-  for (const z of [base + 0.15, base + 3.5]) if (z > z0 + 0.3 && z < z1 - 0.3) F.M.use(LAYER.POWDER, JOINT).rect(a, b, z - 0.013, z + 0.013, t + 0.006);
-  if (cap) F.M.use(LAYER.POWDER, TONE.slab).box(a - 0.04, b + 0.04, z1, z1 + cap, t - lip, t + fin + 0.03, 0);
-  if (sill) F.M.use(LAYER.POWDER, RIM).box(a - 0.04, b + 0.04, z0 - sill, z0, t - 0.3, t + fin + 0.03, BACK);
+  const room = { room: ROOM.CURTAIN, w: 4.4, sh: S, d: 8, base, tint, seed };
+  F.glass(a, b, z0, soffit, t, { ...room, over }); if (soffit < z1) F.glass(a, b, soffit, z1, t, room);
+  if (b - a > 0.5) fins(F.M.use(LAYER.POWDER, FIN), a, b, z0, cap && !over ? z1 + 0.12 : z1, t, t + fin, { step, w, ends, skip: cap && !over ? BOTTOM : BACK | TOP | BOTTOM });
+  for (const z of [base + 0.15, base + 3.5]) if (z > z0 + 0.3 && z < z1 - 0.3) F.M.use(LAYER.STUCCO, JOINT).rect(a, b, z - 0.02, z + 0.02, t + 0.006);
+  if (cap) F.M.use(LAYER.POWDER, TONE.slab).box(a, b, z1, z1 + cap, t - lip, t + 0.02, 0);
+  if (sill) F.M.use(LAYER.POWDER, RIM).box(a - 0.04, b + 0.04, z0 - sill, z0, t - 0.3, t + fin + 0.02, BACK);
 }
 
 /** Glass box [s0, s1] x [t0, t1] standing out from a wall: `faces` names its glazed sides (g garden, o outer end, m -t, p +t). */
-function glassBox(w, P, [s0, s1, t0, t1], z0, z1, faces, { seed = 0, base = z0, roof = null, step = PANE, lip = 0.26 } = {}) {
+function glassBox(w, P, [s0, s1, t0, t1], z0, z1, faces, { seed = 0, base = z0, roof = null, step = PANE, lip = 0.26, over = 0, soffit = z1 } = {}) {
   for (const f of faces) {
     const F = f === 'g' ? w.across(P, -1, s0, t0, t1) : f === 'o' ? w.across(P, 1, s1, t0, t1) : w.side(P, f === 'p' ? 1 : -1, s0, s1, f === 'p' ? t1 : t0);
-    pane(F, 0, F.len, z0, z1, { seed: seed + f.charCodeAt(0) % 7, base, step, lip });
+    pane(F, 0, F.len, z0, z1, { seed: seed + f.charCodeAt(0) % 7, base, step, lip, ...(f === 'm' || f === 'p' ? { over, soffit } : {}) });
   }
   const ring = w.rect(s0, s1, t0, t1);
   P.M.use(LAYER.PANEL, SOFFIT).cap(ring, [], z0 - 0.13, { up: false });
   P.M.use(LAYER.SCREED, TONE.roof).cap(ring, [], roof ?? z1 - 0.02);
 }
 
-/** Rail round three sides of a box roof. */
-function roofRail(w, P, [s0, s1, t0, t1], h, sg, open = '') {
-  const o = sg > 0 ? t1 - 0.12 : t0 + 0.12, i = sg > 0 ? t0 : t1, a = s0 + 0.12, b = s1 - 0.12;
-  const path = [...(open.includes('g') ? [] : [w.pt(a, i)]), w.pt(a, o), w.pt(b, o), ...(open.includes('o') ? [] : [w.pt(b, i)])];
-  railing(P, sg > 0 ? path.slice().reverse() : path, h, { height: 1.1, post: 1.6, fill: 'bars' });
+/** Rail round three sides of a box roof, so far behind its garden side, its outer end and its long side; `inner`: the wall it starts from. */
+function roofRail(w, P, [s0, s1, t0, t1], h, sg, { back: [g, e, l] = [0.12, 0.12, 0.12], inner = sg > 0 ? t0 : t1 } = {}) {
+  const o = sg > 0 ? t1 - l : t0 + l, path = [w.pt(s0 + g, inner), w.pt(s0 + g, o), w.pt(s1 - e, o), w.pt(s1 - e, inner)];
+  railing(P, sg > 0 ? path.reverse() : path, h, { height: 1.12, post: 1.6, fill: 'bars' });
 }
 
 // ------------------------------------------------------------------ garden end
@@ -52,20 +52,27 @@ export function gardenEnd(C, w, up, low) {
   Z.forEach((z, k) => {
     const [a, b] = range(k), z0 = z + 0.14, z1 = k < last ? Z[k + 1] + 0.05 : END - 0.14, line = path(k, 0, a, b);
     const hs = z + SHADE, room = roomAttr(ROOM.CURTAIN, 5, S, 8, (k * 5 + w.seed) & 15); // below the shade the panes mirror its underside
+    const hung = hub && k % 2 ? (hub.side < 0 ? [a, front.odd[0]] : [front.odd[1], b]) : null, zb = z0 - HANG; // the panes beside the gap belong to the hanging box and reach down to its bottom
     up.G.use(0, DARK).under(2.05).roomType(room).sweep(line, [[0, z0], [0, hs]], { smooth: true, u0: w.seed * 13 });
     up.G.use(0, DARK).under(BLADE).roomType(room).sweep(line, [[0, hs], [0, z1]], { smooth: true, u0: w.seed * 13, v0: hs - z0 });
-    M.use(LAYER.POWDER, JOINT).sweep(line, [[0.006, z + 3.5 - 0.013], [0.006, z + 3.5 + 0.013]]);
+    M.use(LAYER.STUCCO, JOINT).sweep(line, [[0.006, z + 3.5 - 0.02], [0.006, z + 3.5 + 0.02]]);
     M.use(LAYER.POWDER, FIN);
-    for (const p of along(line, PANE)) M.at(p[0], p[1], p[2], p[3], 0).box(-FIN_W / 2, FIN_W / 2, z0, z1, 0, BLADE, BACK | TOP | BOTTOM);
-    M.use(LAYER.POWDER, TONE.slab).sweep(line, [[BLADE + 0.02, z1], [BLADE + 0.02, z1 + 0.1], [k < last ? -0.2 : -COPING, z1 + 0.14], [k < last ? -0.2 : -COPING, z1]], { caps: true });
-    M.use(LAYER.POWDER, RIM).sweep(line, [[-0.3, z0 - 0.14], [BLADE + 0.01, z0 - 0.14], [BLADE + 0.01, z0], [0, z0]], { caps: true });
+    for (const p of along(line, PANE_F)) M.at(p[0], p[1], p[2], p[3], 0).box(-FIN_W / 2, FIN_W / 2, hung && a + p[4] > hung[0] - 0.02 && a + p[4] < hung[1] + 0.02 ? zb : z0, z1 + 0.12, 0, BLADE, BOTTOM);
+    M.use(LAYER.POWDER, TONE.slab).sweep(line, [[0.02, z1], [0.02, z1 + 0.06], [k < last ? -0.2 : -COPING, z1 + 0.1], [k < last ? -0.2 : -COPING, z1]], { caps: true });
+    const rim = (q, h) => M.use(LAYER.POWDER, RIM).sweep(q, [[-0.3, h - 0.1], [BLADE + 0.01, h - 0.1], [BLADE + 0.01, h], [0, h]], { caps: true });
+    rim(!hung ? line : hub.side < 0 ? path(k, 0, hung[1], b) : path(k, 0, a, hung[0]), z0);
+    if (hung) {
+      const q = path(k, 0, ...hung);
+      up.G.use(0, DARK).roomType(room).sweep(q, [[0, zb], [0, z0]], { smooth: true, u0: w.seed * 13 + (hub.side < 0 ? 0 : hung[0] - a), v0: zb - z0 });
+      M.use(LAYER.STUCCO, JOINT).sweep(q, [[0.006, z + 0.13], [0.006, z + 0.17]]); rim(q, zb);
+    }
     if (k === last) M.use(LAYER.POWDER, '#77848f').sweep(line, [[0.03, z1 - 1.5], [0.03, z1]]); // edge of the roof slab behind the top panes
     // sun shade in front of the upper third, standing out level: blades between two rails on brackets
-    const cut = path(k, 0, a + PANE, b - PANE), from = M.nv;
+    const cut = path(k, 0, a + PANE_F, b - PANE_F), from = M.nv;
     up.T.use(OPEN.LOUVRE, '#d3d7d9').sweep(cut, [[2.05, hs], [0.42, hs]], {});
-    M.use(LAYER.POWDER, '#e2e7ea').sweep(cut, [[0.4, hs - 0.03], [0.46, hs - 0.03], [0.46, hs + 0.04], [0.4, hs + 0.04], [0.4, hs - 0.03]], {}).lit(from);
-    M.use(LAYER.POWDER, '#dfe7ec').sweep(cut, [[2.04, hs - 0.11], [2.09, hs - 0.11], [2.09, hs + 0.05], [2.04, hs + 0.05]]).lit(from);
-    for (const p of along(cut, 2 * PANE)) { // a bracket at every other upright
+    M.use(LAYER.POWDER, '#a7b0ba').sweep(cut, [[0.4, hs - 0.03], [0.46, hs - 0.03], [0.46, hs + 0.04], [0.4, hs + 0.04], [0.4, hs - 0.03]], {}).lit(from);
+    M.use(LAYER.POWDER, '#b4bcc4').sweep(cut, [[2.04, hs - 0.11], [2.09, hs - 0.11], [2.09, hs + 0.05], [2.04, hs + 0.05]]).lit(from);
+    for (const p of along(cut, 2 * PANE_F)) { // a bracket at every other upright
       const m = M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#a7abab');
       m.box(-0.025, 0.025, hs - 0.11, hs - 0.02, 0.03, 2.04, BACK | FRONT | TOP).box(-0.022, 0.022, hs + 0.012, hs + 0.04, 0.42, 2.06, BACK | BOTTOM);
     }
@@ -78,20 +85,22 @@ export function gardenEnd(C, w, up, low) {
       M.use(LAYER.SCREED, TONE.deck).cap(ring, [], z1 + 0.02);
       const nx = range(k + 1), a2 = Math.max(a, nx[0] - 0.4) + 0.2, b2 = Math.min(b, nx[1] + 0.4) - 0.2;
       hedge(C, up, path(k, 0, a2, b2), z1 + 0.03, z1 + 0.3, -1.1, -0.24, { size: 0.3, tufts: 2.1, color: '#4d6a38' });
-      for (const [p, q] of [[a, a2], [b2, b]]) if (q - p > 1.5) railing(up, path(k, 0, p + 0.1, q - 0.1), z1 + 0.14, { t: -0.1, height: 1.05, post: 1.5, fill: 'bars' }); // terrace beside the next storey
+      for (const [p, q] of [[a, a2], [b2, b]]) if (q - p > 1.5 && !(hung && (p === a) === (hub.side < 0))) railing(up, path(k, 0, p + 0.1, q - 0.1), z1 + 0.14, { t: -0.1, height: 1.05, post: 1.5, fill: 'bars' }); // terrace beside the next storey
     } else M.use(LAYER.SCREED, TONE.roof).cap(ring, [], w.roof + 0.006);
 
     // ---- sides
     for (const sg of [-1, 1]) {
       const T = sg < 0 ? a : b, f = w.frontAt(k, T), o = sg > 0 ? 'p' : 'm', box = (s0, s1, ta, tb) => [s0, s1, Math.min(ta, tb), Math.max(ta, tb)];
       if (hub && hub.side === sg) {
-        const g = hub.gap[2], hang = k % 2 ? 1.35 : 0, odd = front.odd[sg < 0 ? 0 : 1];
+        const g = hub.gap[2], hang = k % 2 ? HANG : 0, odd = front.odd[sg < 0 ? 0 : 1];
         if (hang) { // box hanging over the storey below: the part beyond that storey reaches lower
           glassBox(w, up, box(f + 0.02, f + BOX, T, g), z0 - hang, z1, `${o}o`, { seed: k * 3, base: z, roof: k < last ? z1 : w.roof + 0.01, lip: k < last ? 0.26 : COPING });
-          const e = w.across(up, -1, f, Math.min(T, odd), Math.max(T, odd)); pane(e, 0, e.len, z0 - hang, z0, { cap: 0, base: z, seed: k, step: 1.02 });
           glassBox(w, up, box(hub.rear[0], hub.rear[1], hub.rear[2], g), z0 - hang, z1, `g${o}o`, { seed: k * 3 + 1, base: z, roof: k < last ? z1 : w.roof + 0.01, lip: k < last ? 0.26 : COPING });
-          if (k < last) for (const r of [box(f, f + BOX, T, g), box(hub.rear[0], hub.rear[1], hub.rear[2], g)]) roofRail(w, up, r, z1 + 0.14, sg);
-        } else glassBox(w, up, box(f + 0.02, f + BOX, T, g), z0, z1, `${o}o`, { seed: k * 3 });
+          if (k < last) { // the rails stand well back from the edges, as KPF's photograph shows them; on the front box they end at the side of the next storey
+            roofRail(w, up, box(f, f + BOX, T, g), z1 + 0.02, sg, { back: [1.4, 1.4, 0.75], inner: odd });
+            roofRail(w, up, box(hub.rear[0], hub.rear[1], hub.rear[2], g), z1 + 0.02, sg, { back: [0.75, 0.05, 0.8] });
+          }
+        } else glassBox(w, up, box(f + 0.02, f + BOX, T, g), z0, z1, `${o}o`, { seed: k * 3, over: Math.abs(front.even[sg < 0 ? 0 : 1] - T), soffit: Z[k + 1] - HANG });
       } else {
         const B = w.bar[sg], n = T - 0.7 * sg, e = T + 2.9 * sg, x = f + 4.7, y = f + 6.2, q = f + 9.3, hang = 1.2, F = (s0, s1, t) => w.side(up, sg, s0, s1, t);
         pane(F(f, x, T), 0, 4.7, z0, z1, { seed: k + 2, base: z });
@@ -140,7 +149,7 @@ function baseGlass(C, w, P, path, L0) {
   if (w.open) return;
   const g = path(0, d, a, b);
   P.G.use(0, '#b9c8c8').roomType(roomAttr(ROOM.LOBBY, 6.5, 4.6, 12, 3)).sweep(g, [[0, 0.05], [0, 4.5]], { smooth: true });
-  P.G.use(0, '#a9b8b9').roomType(roomAttr(ROOM.CURTAIN, 5, 3.8, 9, 7)).sweep(g, [[0, 5.3], [0, WALL]], { smooth: true });
+  P.G.use(0, '#a9b8b9').under(2.5).roomType(roomAttr(ROOM.CURTAIN, 5, 3.8, 9, 7)).sweep(g, [[0, 5.3], [0, WALL]], { smooth: true });
   M.use(LAYER.POWDER, TONE.frame);
   for (const p of along(g, 1.5)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, 0, WALL, 0, 0.17, BACK | TOP | BOTTOM);
   M.use(LAYER.POWDER, TONE.white).sweep(g, [[-0.1, 4.45], [0.1, 4.45], [0.1, 5.35], [-0.1, 5.35]], {});
@@ -163,8 +172,14 @@ export function hubSide(C, w, up, low) {
   // at its outer end the wall turns back to the pier; in W1 a white pier stands between it and the glass of the hall
   const turn = (P) => w.across(P, 1, p0 + 0.3, Math.min(g, pt), Math.max(g, pt)), K = turn(up);
   if (w.open) { const t = w.baseRange()[sg < 0 ? 0 : 1], f = w.across(low, -1, s1, Math.min(t, g), Math.max(t, g)); f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, 0, WALL, 0); }
+  const span = (s, e) => (sg > 0 ? [s - s0, e - s0] : [p0 + 0.3 - e, p0 + 0.3 - s]), over = Math.abs(hub.rear[2] - g);
   for (const [fs, z0, z1] of [[[D, turn(low)], 0.05, WALL], [[T, K], WALL, END - 0.14]]) for (const f of fs) {
-    f.glass(0, f.len, z0, z1, 0, { room: ROOM.CURTAIN, w: 4.5, sh: S, d: 8, base: 1, tint: DARKER, seed: 9 });
+    const dark = { room: ROOM.CURTAIN, w: 4.5, sh: S, d: 8, base: 1, tint: DARKER, seed: 9 };
+    if (f !== T) f.glass(0, f.len, z0, z1, 0, dark);
+    else { // between the pairs of boxes it stands in a deep niche; behind the rear ones it shows below and between them and mirrors their undersides
+      f.glass(...span(s0, hub.gap[0]), z0, z1, 0, dark).glass(...span(...hub.gap), z0, z1, 0, { ...dark, niche: over }).glass(...span(hub.rear[1], p0 + 0.3), z0, z1, 0, dark);
+      for (const [a, b] of [[z0, Z[1] - HANG], [Z[2], Z[3] - HANG]]) f.glass(...span(...hub.rear), a, b, 0, { ...dark, over });
+    }
     fins(f.M.use(LAYER.POWDER, '#a3aeb6'), 0, f.len, z0, z1, 0, 0.12, { step: 1.5, w: 0.05, ends: true });
     for (const z of [5.3, ...Z]) if (z > z0 && z < z1) f.M.use(LAYER.POWDER, '#8d979c').box(0, f.len, z - 0.04, z + 0.04, 0, 0.06, BACK);
   }

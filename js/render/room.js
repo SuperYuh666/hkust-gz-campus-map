@@ -240,7 +240,7 @@ export class RoomLight {
         const area = l / 2; mx *= 0.15 / l; my *= 0.15 / l; mz *= 0.15 / l; // a little inwards, away from the borders of the voxels
         let r = 0.8, gr = 0.8, bl = 0.8, er = 0, eg = 0, eb = 0;
         if (S) {
-          const q = I[t] * 4, layer = S[q + 3]; r = (S[q] / 255) ** 2; gr = (S[q + 1] / 255) ** 2; bl = (S[q + 2] / 255) ** 2;
+          const q = I[t] * 4, layer = S[q + 3] & 63; r = (S[q] / 255) ** 2; gr = (S[q + 1] / 255) ** 2; bl = (S[q + 2] / 255) ** 2;
           if (layer === LAYER.GLOW) { er = r * glow; eg = gr * glow; eb = bl * glow; }
         }
         const rows = Math.max(1, Math.ceil(Math.max(e[(s + 1) % 3], e[(s + 2) % 3]) / 0.6)), wide = e[s];

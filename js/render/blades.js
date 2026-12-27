@@ -184,7 +184,7 @@ export class Blades {
     for (const l of [LAYER.GRASS, LAYER.MEADOW, LAYER.TURF, LAYER.SHRUB]) grown[l] = 1;
     this.scene.traverse((o) => {
       const a = o.isMesh && !o.isInstancedMesh && o.geometry.attributes, S = a?.aSurf?.array, P = a?.position?.array; if (!S || !P) return;
-      for (let i = 0, n = P.length / 3; i < n; i++) if (grown[S[i * 4 + 3]]) {
+      for (let i = 0, n = P.length / 3; i < n; i++) if (grown[S[i * 4 + 3] & 63]) {
         const u = Math.floor(P[i * 3] / TILE) + FIELD / 2, v = Math.floor(P[i * 3 + 2] / TILE) + FIELD / 2, y = P[i * 3 + 1]; if (u < 0 || v < 0 || u >= FIELD || v >= FIELD) continue;
         const k = v * FIELD + u; if (y < low[k]) low[k] = y; if (y > high[k]) high[k] = y;
       }
