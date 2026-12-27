@@ -37,7 +37,7 @@ export function buildGarden(C) {
   // ---- water with a granite coping and dark walls
   const W = new THREE.ShapeGeometry(new THREE.Shape(ring.map((p) => new THREE.Vector2(p[0], p[1]))));
   W.rotateX(-Math.PI / 2); W.translate(0, WL, 0);
-  const water = new THREE.Mesh(W, waterMaterial({ color: '#4a513f', deep: '#2d352c', scale: 1.4 }));
+  const water = new THREE.Mesh(W, waterMaterial({ color: '#4a513f', deep: '#2d352c', ripple: 1.5, scale: 2 }));
   water.receiveShadow = true; water.matrixAutoUpdate = false;
   C.groups.water.add(water);
   if (C.featureByKey.has('CANAL')) { C.register('CANAL', water); C.addFootprint('CANAL', ring); C.pickGeometry('CANAL', W); C.anchors.set('CANAL', { x: -53, y: -62, h: 3 }); }

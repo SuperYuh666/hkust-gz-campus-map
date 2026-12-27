@@ -80,7 +80,7 @@ export function buildUAC(C) {
   M.sweep(split.map(lift), [[-0.2, -0.95], [0.3, -0.92], [0.36, -0.8], [0.3, -0.62], [0.3, 0], [0.38, 0.06], [0.38, 0.36], [0, 0.36], [0, -0.02]], {});
 
   // ---- walls: metal sections, five to a group with a dark slot between the groups; bays of glass, small dark windows. `unit`: width of a group
-  const CANE = '#afada0', POST = '#a19f90', BRONZE = '#48463c';
+  const CANE = '#d8cca2', POST = '#b3a67f', BRONZE = '#4b4738';
   const wall = (path, top, { from = () => 0, seed, bays = '', vents = 0.16, windows = [], unit = 1 } = {}) => {
     const L = pathLength(path), n = Math.max(1, Math.round(L / unit)), w = L / n, small = new Map(windows.map(([x, y, z0, z1]) => [Math.min(n - 1, Math.floor(place(path, [x, y]) / w)), [z0, z1]]));
     for (let i = 0; i < n; i++) {

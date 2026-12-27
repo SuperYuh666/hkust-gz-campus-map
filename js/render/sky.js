@@ -64,30 +64,31 @@ export const compassWord = (azRad) => DIRS[Math.round((((azRad / RAD) % 360) + 3
 //   gnd             : below-horizon tint (ground bounce in the env map)
 //   sun / sunI      : direct light colour and intensity (irradiance; a white surface returns sunI / PI)
 //   env             : strength of the ambient light from the sky      exp : exposure before tone mapping
+//   sky             : how much brighter than that light the blue of the sky is shown: photographers hold back the ground, not the sky
 //   clear / low     : how fast the pale blue low down gives way to that of the zenith (exponent), and how low the haze lies
-//   haze            : light the hazy air scatters around the sun: towards it the sky is white, away from it deep blue, and so is what windows mirror
+//   haze            : light the hazy air scatters around the sun: towards it the sky is white, away from it blue, and so is what windows mirror
 //   cloud           : brightness of sunlit cloud tops
-// The three colours of the sky follow six photographs of the campus by its architects: near white at the horizon, at 12° two thirds as
-// bright and clearly blue. At 30° it is near white up to 40° from the sun, half as bright and deep blue at a right angle to it (photographs N1473
-// and N1503, whose cameras are known).
+// The colours of the sky follow six photographs of the campus by its architects, three of them with known cameras (N1244, N1473, N1503):
+// near white at the horizon and towards the sun; away from the sun it stays light, at 30° two thirds as bright as white walls in the sun and
+// at 50° half as bright, and hardly changes any more from a right angle on.
 // Balance: the hazy sky of the delta is pale and lights flat ground with nearly a third of what the sun gives, so shadows are
 // readable and tinted by the sky; walls in the shade come out as bright as in the architects' photographs of the campus. Exposure
 // falls as the sun climbs, as a camera's would.
 const GREY = new THREE.Color();
 const KEYS = [
-  { a: -20, zen: '#0a142c', mid: '#263048', hor: '#263048', gnd: '#0b0d13', sun: '#9fb6ff', sunI: 0, env: 3.1, clear: 3.1, low: 8, haze: 0, exp: 2.15, cloud: 0.014 },
-  { a: -8, zen: '#16284f', mid: '#3c4b6e', hor: '#3f4d6e', gnd: '#15161d', sun: '#c79a94', sunI: 0, env: 2.7, clear: 3.1, low: 8, haze: 0, exp: 2.05, cloud: 0.04 },
-  { a: -2, zen: '#46659c', mid: '#c3b3b4', hor: '#e2c0a8', gnd: '#25232a', sun: '#ff9462', sunI: 0.25, env: 1.68, clear: 3.1, low: 7, haze: 0.12, exp: 1.92, cloud: 0.3 },
-  { a: 4, zen: '#415f8c', mid: '#c1b9c1', hor: '#e7cbbc', gnd: '#3b342f', sun: '#ffa868', sunI: 2.6, env: 1.05, clear: 2.6, low: 8, haze: 1.1, exp: 1.4, cloud: 0.85 },
-  { a: 12, zen: '#627ea9', mid: '#b3cded', hor: '#eeeef0', gnd: '#4f4a3e', sun: '#ffddb8', sunI: 3.6, env: 1.15, clear: 2.6, low: 10, haze: 2.3, exp: 1.2, cloud: 1.05 },
-  { a: 25, zen: '#557aa8', mid: '#b2cbed', hor: '#f0f2f4', gnd: '#5a5646', sun: '#fff0df', sunI: 4.5, env: 1.2, clear: 2.6, low: 10, haze: 2.4, exp: 1.05, cloud: 1.1 },
-  { a: 45, zen: '#517db1', mid: '#b6d0f3', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 1.17, clear: 2.6, low: 10, haze: 1.8, exp: 0.97, cloud: 1.15 },
-  { a: 90, zen: '#4f7db6', mid: '#b4cff3', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff8ef', sunI: 5.0, env: 1.2, clear: 2.6, low: 10, haze: 1.4, exp: 0.9, cloud: 1.15 },
+  { a: -20, zen: '#0a142c', mid: '#263048', hor: '#263048', gnd: '#0b0d13', sun: '#9fb6ff', sunI: 0, env: 3.1, sky: 1, clear: 3.1, low: 8, haze: 0, exp: 2.15, cloud: 0.014 },
+  { a: -8, zen: '#16284f', mid: '#3c4b6e', hor: '#3f4d6e', gnd: '#15161d', sun: '#c79a94', sunI: 0, env: 2.7, sky: 1, clear: 3.1, low: 8, haze: 0, exp: 2.05, cloud: 0.04 },
+  { a: -2, zen: '#46659c', mid: '#c3b3b4', hor: '#e2c0a8', gnd: '#25232a', sun: '#ff9462', sunI: 0.25, env: 1.68, sky: 1, clear: 3.1, low: 7, haze: 0.12, exp: 1.92, cloud: 0.3 },
+  { a: 4, zen: '#4b6c9b', mid: '#c6c3cd', hor: '#e7cbbc', gnd: '#3b342f', sun: '#ffa868', sunI: 2.6, env: 1, sky: 1.1, clear: 2, low: 8, haze: 0.85, exp: 1.4, cloud: 0.85 },
+  { a: 12, zen: '#5a86b4', mid: '#d2e3f7', hor: '#eeeef0', gnd: '#4f4a3e', sun: '#ffddb8', sunI: 3.6, env: 0.92, sky: 1.35, clear: 1, low: 10, haze: 1.4, exp: 1.2, cloud: 1.05 },
+  { a: 25, zen: '#5083b5', mid: '#d0e5fc', hor: '#f0f2f4', gnd: '#5a5646', sun: '#fff0df', sunI: 4.5, env: 0.94, sky: 1.35, clear: 1, low: 10, haze: 1.4, exp: 1.05, cloud: 1.1 },
+  { a: 45, zen: '#4e82b6', mid: '#cfe5fc', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 0.88, sky: 1.3, clear: 1, low: 10, haze: 1.2, exp: 0.97, cloud: 1.15 },
+  { a: 90, zen: '#4c80b7', mid: '#cde3fb', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff8ef', sunI: 5.0, env: 0.82, sky: 1.25, clear: 1, low: 10, haze: 1, exp: 0.9, cloud: 1.15 },
 ];
 const MOON_COLOR = new THREE.Color('#c0cbf4');
 const FAR_LAND = new THREE.Color().setRGB(0.42, 0.50, 0.38); // fields and trees beyond the model, as a share of the tone of open ground around the campus
 const COLOR_FIELDS = ['zen', 'mid', 'hor', 'gnd', 'sun'];
-const NUM_FIELDS = ['sunI', 'env', 'clear', 'low', 'haze', 'exp', 'cloud'];
+const NUM_FIELDS = ['sunI', 'env', 'sky', 'clear', 'low', 'haze', 'exp', 'cloud'];
 const KEYS_LIN = KEYS.map((k) => {
   const o = { a: k.a };
   for (const f of COLOR_FIELDS) o[f] = new THREE.Color(k[f]);
@@ -322,6 +323,7 @@ export class SkyLighting {
     this.skyMat.uniforms.uGround.value.copy(g).multiply(FAR_LAND).multiplyScalar(S.env);
 
     const glow = smoothstep(-7, 1, altDeg) * (1 + 0.9 * (1 - smoothstep(0, 25, altDeg)));
+    SHARED.uSkyGain.value = S.sky;
     SHARED.uHazeAll.value.copy(S.hor);
     SHARED.uHazeSun.value.copy(S.sun).lerp(GREY.setRGB(1, 1, 1), 0.6).multiplyScalar(S.haze);
     SHARED.uHazeGlow.value.copy(S.sun).multiplyScalar(glow);
@@ -329,7 +331,8 @@ export class SkyLighting {
     this.scene.fog.color.copy(SHARED.uHazeAll.value);
     for (const m of [this.skyMat, this.envMat]) {
       const u = m.uniforms;
-      u.uZenith.value.copy(S.zen); u.uMid.value.copy(S.mid); u.uHorizon.value.copy(S.hor);
+      const gain = m === this.skyMat ? S.sky : 1;
+      u.uZenith.value.copy(S.zen).multiplyScalar(gain); u.uMid.value.copy(S.mid).multiplyScalar(gain); u.uHorizon.value.copy(S.hor);
       // the camera balances its white between sun and shade: the light of the sky is less blue than the sky looks,
       // and after sunset less red
       if (m === this.envMat) for (const [c, w] of [[u.uZenith.value, 0.09 + 0.49 * smoothstep(4, -5, altDeg)], [u.uMid.value, Math.max(0.09, 0.6 * smoothstep(7, -1, altDeg))], [u.uHorizon.value, 0.6 * smoothstep(7, -1, altDeg)]]) c.lerp(GREY.setScalar(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b), w);

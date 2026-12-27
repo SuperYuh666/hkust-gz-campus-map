@@ -23,6 +23,7 @@ export function whole(data, w, h) {
 
 export const SHARED = {
   uSplit: { value: 1 }, // 1: ambient light goes to target 1; 0: single-target rendering (reflections, thumbnails)
+  uSkyGain: { value: 1 }, // how much brighter the sky is shown, and mirrored in windows and water, than the light that comes from it (sky.js)
   uSkyVis: { value: null }, // sky-visibility volume, a 3D texture
   uSkyVisRect: { value: new THREE.Vector4(0, 0, 1, 1) }, // minX, minZ, 1/sizeX, 1/sizeZ (world metres)
   uSkyVisOn: { value: 0 },
@@ -94,8 +95,8 @@ uniform vec3 uHazeGlow;
 // Share of it at a distance. Much less over the campus itself: photographers take that veil off their pictures.
 float hazeShare(float way, float density) { float w2 = way * way; return 1.0 - exp(-density * way * (w2 / (w2 + 5.4e6))); }
 vec3 hazeLight(float turned) {
-  float near = 0.5 + 0.5 * turned, sd = max(turned, 0.0); // the white glow of a hazy sky is wide: half as strong at 37° from the sun, a tenth at 66°
-  return uHazeAll + uHazeSun * pow(near, 6.5) + uHazeGlow * (0.28 * pow(sd, 6.0) + 0.30 * pow(sd, 64.0));
+  float near = 0.5 + 0.5 * turned, sd = max(turned, 0.0); // the white glow of a hazy sky is wide: half as strong at 47° from the sun, a tenth at 83°
+  return uHazeAll + uHazeSun * pow(near, 4.0) + uHazeGlow * (0.28 * pow(sd, 6.0) + 0.30 * pow(sd, 64.0));
 }
 `;
 
@@ -103,6 +104,7 @@ export const COMMON_GLSL = /* glsl */`
 // a highlighted building glows mostly along its outlines, so that its materials stay readable
 #define HIGHLIGHT_RIM (0.28 + 0.9 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0))
 uniform float uSplit;
+uniform float uSkyGain;
 uniform sampler2D uLampMap;
 uniform vec4 uLampRect;
 uniform float uLamps;
@@ -303,6 +305,9 @@ const LIGHT_END = /* glsl */`
   // reflections: the sky is only visible inside a cone around the mean open direction
   #if defined( RE_IndirectSpecular )
     vec3 cR = campusWorldDir(reflect(-geometryViewDir, geometryNormal));
+    #if defined( CAMPUS_RELIEF ) || defined( CAMPUS_MIRROR )
+    radiance *= mix(1.0, uSkyGain, smoothstep(-0.04, 0.08, cR.y)); // the sky in windows and water looks as bright as the one above them
+    #endif
     #ifdef CAMPUS_RELIEF
     if (uReliefOn > 0.5) {
       vec4 cM = reliefTrace(cwP, cR, length(geometryPosition), irradiance * 0.11);
@@ -451,7 +456,7 @@ function thinVaryings(C) {
   swap('fog_vertex', 'vFogDepth = - mvPosition.z;', other('vFogDepth = - mvPosition.z;'));
 }
 
-const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uGroundE', 'uBounceVol', 'uBounceOn', 'uFold', 'uHazeAll', 'uHazeSun', 'uHazeGlow', 'uHazeDir'];
+const SHARED_KEYS = ['uSplit', 'uSkyGain', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uGroundE', 'uBounceVol', 'uBounceOn', 'uFold', 'uHazeAll', 'uHazeSun', 'uHazeGlow', 'uHazeDir'];
 const ROOM_KEYS = ['uRoom', 'uRoomSoft', 'uRoomSoftK', 'uRoomGlow', 'uRoomGlowK', 'uRoomOn', 'uRoomLamps'];
 const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn', 'uGrain', 'uCrownMap', 'uCrownList'];
 

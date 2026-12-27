@@ -14,8 +14,10 @@ export const ADMIN_PLAN = {
   south: [-29.1, -29.1, -8.4, -14, -14, -19.9, -19.9, -19.9],
   // open passage through the lower storeys: end angles of the slab edges, index = level (1 and 3 reach further in)
   gap: { outE: [44.1, 44.1, 42.5, 44.1, 42.4], outW: [72.3, 72.3, 73.5, 72.3, 73.8], inE: [45.3, 45.3, 43.8, 45.3, 43.7], inW: [69.8, 69.8, 71.1, 69.8, 71.4] },
-  // glazed top storey that projects on both sides, between different angles on the garden side (from, to) and the plaza side (inner)
-  box: { from: 32.7, to: 81.4, inner: [27.6, 72], ri: 39, ro: 67.2 },
+  // glazed top storey that projects on both sides, between different angles on the garden side (from, to) and the plaza side (inner).
+  // Radii on the plaza side and the garden side, from vertical sections of the capture: the roof reaches 2 m further than the slab
+  // under the glass, and that one a little further than the glass
+  box: { from: 32.7, to: 81.4, inner: [27.6, 72], roof: [39, 67.5], slab: [40.9, 65.6], glass: [41.15, 65.4] },
   plant: [[74, 102, 50.3, 57.2, 39.4], [5.5, 39.4, 50.2, 57, 39.4], [-0.9, 5.5, 50.2, 57.4, 41.4]], // roof boxes: angles, radii, top
   shaft: [24.5, 28.5, 50.4, 54], // opening in the second of them
   // raised beds on the terraces: at the south end, then on the three western ones from the lowest up
