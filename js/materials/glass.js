@@ -46,7 +46,7 @@ vec3 opening(vec3 radiance, vec3 R, vec3 N, vec3 E) {
 float gh(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
 // albedo of what the ray hits, light emitted there, and how much daylight reaches it
-void room(vec2 uvm, vec4 rp, vec3 rd, out vec3 alb, out vec3 emi, out float day) {
+void room(vec2 uvm, float px, vec4 rp, vec3 rd, out vec3 alb, out vec3 emi, out float day) { // px: width of a pixel on the pane in metres
   float W = rp.x * 0.1, H = rp.y * 0.05, D = rp.z * 0.1;
   int kind = int(mod(rp.w, 16.0) + 0.5);
   float seed = floor(rp.w / 16.0 + 0.001);
@@ -84,10 +84,11 @@ void room(vec2 uvm, vec4 rp, vec3 rd, out vec3 alb, out vec3 emi, out float day)
   } else if (ty <= tx) {
     if (rd.y > 0.0) {
       alb = vec3(0.74);
-      vec2 g = kind == ${ROOM.LIBRARY} || kind == ${ROOM.LOBBY} ? vec2(W / 3.0, 40.0) : vec2(W / 2.0, 2.4);
+      // narrow warm strips, a metre and a half apart
+      vec2 g = vec2(W / max(1.0, floor(W / 1.6 + 0.5)), kind == ${ROOM.LIBRARY} || kind == ${ROOM.LOBBY} ? 40.0 : 2.4);
       vec2 l = abs(fract(vec2(q.x / g.x, q.z / g.y)) - 0.5) * g;
-      float pn = kind == ${ROOM.DORM} ? step(length(vec2(q.x - W * 0.5, q.z - D * 0.45)), 0.26) : step(l.x, 0.16) * step(l.y, g.y * 0.5 - 0.35);
-      emi = lamp * pn * 7.0;
+      float e = max(px * 0.7, 0.003), pn = kind == ${ROOM.DORM} ? step(length(vec2(q.x - W * 0.5, q.z - D * 0.45)), 0.26) : clamp((min(l.x + e, 0.055) - max(l.x - e, -0.055)) / (2.0 * e), 0.0, 1.0) * step(l.y, g.y * 0.5 - 0.35);
+      emi = lamp * vec3(1.1, 0.98, 0.78) * pn * 13.0;
     } else {
       alb = kind == ${ROOM.DORM} ? vec3(0.44, 0.38, 0.31) : kind == ${ROOM.LIBRARY} ? vec3(0.40, 0.33, 0.25) : vec3(0.36, 0.37, 0.38);
     }
@@ -168,9 +169,9 @@ const ROOMS = /* glsl */`
     vec3 up = cross(wn, along);
     vec3 rd = vec3(dot(wv, along), dot(wv, up), max(-dot(wv, wn), 0.03));
     vec3 rAlb, rEmi; float rDay;
-    room(vMuv, vRoom, rd, rAlb, rEmi, rDay);
-    // far away, single rooms are smaller than a pixel: fade to their mean
-    vec2 fw = fwidth(vMuv) / vec2(vRoom.x * 0.1, vRoom.y * 0.05);
+    vec2 fw = fwidth(vMuv);
+    room(vMuv, fw.x, vRoom, rd, rAlb, rEmi, rDay);
+    fw /= vec2(vRoom.x * 0.1, vRoom.y * 0.05); // far away, single rooms are smaller than a pixel: fade to their mean
     float far = smoothstep(0.30, 1.1, max(fw.x, fw.y));
     rAlb = mix(rAlb, vec3(0.42, 0.42, 0.41), far); rEmi = mix(rEmi, vec3(0.34, 0.29, 0.22) * (int(mod(vRoom.w, 16.0) + 0.5) == ${ROOM.LIBRARY} ? LIBRARY_LIGHT : vec3(1.0)), far); rDay = mix(rDay, 0.36, far);
     float gF = gF0 * 0.7 + (1.0 - gF0 * 0.7) * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 5.0);
@@ -209,19 +210,20 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.25, roughness = 0
 }
 
 /** Layer bytes of see-through metalwork drawn on single sheets by the clear glass material: rows of bars (see BARS_GLSL). */
-export const OPEN = { BARS: 240, GRATE: 241, MESH: 242, RODS: 243, SLATS: 244 };
+export const OPEN = { BARS: 240, GRATE: 241, MESH: 242, RODS: 243, SLATS: 244, LOUVRE: 245 };
 
 // Bars far thinner than a pixel, without a triangle for any of them: a sheet through the middle of the railing asks how much of the
 // pixel its bars hide. Seen at a slant a flat bar shows its broad side, so it covers width + depth × slope; that stripe pattern is
 // integrated over the pixel exactly, which keeps it calm at every distance. Each kind has a row across u and one across v:
 // period, width and depth of the bars in metres.
 const BARS_GLSL = /* glsl */`
-const vec3 ROW[10] = vec3[10](
+const vec3 ROW[12] = vec3[12](
   vec3(0.11, 0.012, 0.05), vec3(0.0),                    // balustrade of upright flat bars
   vec3(0.10, 0.008, 0.012), vec3(0.05, 0.005, 0.03),     // grating
   vec3(0.06, 0.004, 0.004), vec3(0.06, 0.004, 0.004),    // wire mesh
   vec3(0.12, 0.018, 0.018), vec3(0.0),                   // round rods
-  vec3(0.0), vec3(0.14, 0.02, 0.07));                    // level slats
+  vec3(0.0), vec3(0.14, 0.02, 0.07),                     // level slats
+  vec3(0.0), vec3(0.15, 0.07, 0.025));                   // sun shade: broad blades lying in the sheet
 float rowOf(float x, float w, vec3 b, float slope) {
   if (b.x == 0.0) return 0.0;
   float L = min((b.y + b.z * slope) / b.x, 1.0);

@@ -14,6 +14,13 @@ import * as THREE from 'three';
 /** Shadow maps of the sun, side by side in one texture; three.js has two in its shader. */
 export const CASCADES = 3;
 
+/** Texture of whole numbers. A shader that expects one cannot be drawn with the empty texture that stands in for a missing one. */
+export function whole(data, w, h) {
+  const t = new THREE.DataTexture(data, w, h, THREE.RedIntegerFormat, THREE.UnsignedShortType);
+  t.internalFormat = 'R16UI'; t.unpackAlignment = 2; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+  return t;
+}
+
 export const SHARED = {
   uSplit: { value: 1 }, // 1: ambient light goes to target 1; 0: single-target rendering (reflections, thumbnails)
   uSkyVis: { value: null }, // sky-visibility volume, a 3D texture
@@ -42,6 +49,7 @@ export const SHARED = {
   uReliefSide: { value: null }, // its walls, lit; alpha: share
   uReliefRect: { value: new THREE.Vector4(0, 0, 0, 0) }, // minX, maxZ, 1/sizeX, -1/sizeZ (world metres)
   uReliefOn: { value: 0 },
+  uCrownMap: { value: whole(new Uint16Array(1), 1, 1) }, uCrownList: { value: null }, // number of the tree crown a place lies under; the crowns
   uRoom: { value: new THREE.Matrix4() }, // light inside the hall (room.js): world → metres in the room
   uRoomSoft: { value: null }, uRoomSoftK: { value: new THREE.Vector4() },
   uRoomGlow: { value: null }, uRoomGlowK: { value: new THREE.Vector4() },
@@ -85,8 +93,8 @@ uniform vec3 uHazeGlow;
 // Share of it at a distance. Much less over the campus itself: photographers take that veil off their pictures.
 float hazeShare(float way, float density) { float w2 = way * way; return 1.0 - exp(-density * way * (w2 / (w2 + 5.4e6))); }
 vec3 hazeLight(float turned) {
-  float near = 0.5 + 0.5 * turned, sd = max(turned, 0.0);
-  return uHazeAll + uHazeSun * (0.5 * pow(near, 3.0) + 0.9 * pow(near, 14.0)) + uHazeGlow * (0.28 * pow(sd, 6.0) + 0.30 * pow(sd, 64.0));
+  float near = 0.5 + 0.5 * turned, sd = max(turned, 0.0); // the white glow of a hazy sky is wide: half as strong at 37° from the sun, a tenth at 66°
+  return uHazeAll + uHazeSun * pow(near, 6.5) + uHazeGlow * (0.28 * pow(sd, 6.0) + 0.30 * pow(sd, 64.0));
 }
 `;
 
@@ -129,6 +137,9 @@ uniform sampler2D uReliefTop;
 uniform sampler2D uReliefSide;
 uniform vec4 uReliefRect;
 uniform float uReliefOn;
+uniform highp usampler2D uCrownMap;
+uniform highp sampler2D uCrownList;
+uniform sampler2D uReliefRag;
 float reliefY(vec3 p, float lod) { return textureLod(uReliefTop, (p.xz - uReliefRect.xy) * uReliefRect.zw, lod).a; }
 vec4 reliefTrace(vec3 P, vec3 R, float eye, vec3 dark) {
   vec3 D = R / max(length(R.xz), 0.02); // per metre of map
@@ -144,28 +155,66 @@ vec4 reliefTrace(vec3 P, vec3 R, float eye, vec3 dark) {
   vec2 size = vec2(textureSize(uReliefTop, 0)), k = uReliefRect.zw * size, q0 = (P.xz - uReliefRect.xy) * k, d = D.xz * k;
   d = mix(d, vec2(1e-5), lessThan(abs(d), vec2(1e-5)));
   vec2 inv = 1.0 / d, up = step(vec2(0.0), d);
-  int mip = 0;
-  for (int i = 0; i < 44; i++) {
+  int mip = 0, last = 0, i = 0;
+  float shade = 0.0; // light on the leaves it meets, or on the ground below them, as a share of that on top of the crown
+  vec2 at = vec2(0.0);
+  for (; i < 72; i++) {
     vec3 q = P + D * t;
     vec2 p = q0 + d * (t + 0.003);
     if (q.y > 64.0 || any(lessThan(p, vec2(0.0))) || any(greaterThanEqual(p, size))) break;
-    ivec2 c = ivec2(p) >> mip;
-    vec2 e = ((vec2(c) + up) * float(1 << mip) - q0) * inv;
+    ivec2 c = ivec2(p) >> mip, line = c + ivec2(up);
+    vec2 e = (vec2(line << mip) - q0) * inv;
     float next = max(min(e.x, e.y), t + 0.01);
-    if (min(q.y, q.y + D.y * (next - t)) >= texelFetch(uReliefTop, c, mip).a) { t = next; mip = min(mip + 1, 5); }
-    else if (mip > 0) mip--;
+    if (min(q.y, q.y + D.y * (next - t)) >= texelFetch(uReliefTop, c, mip).a) {
+      t = next;
+      int l = e.x < e.y ? line.x : line.y;
+      if ((l & 1) == 0) mip = min(mip + 1, 6); // with this one it leaves the larger one around it
+    } else if (mip > 0) mip--;
     else {
+      int id = int(texelFetch(uCrownMap, c >> 1, 0).r);
+      if (id > 0) {
+        ivec2 k = ivec2(id & 1023, (id >> 10) * 2);
+        vec4 C = texelFetch(uCrownList, k, 0), E = texelFetch(uCrownList, k + ivec2(0, 1), 0); // middle, radius; half its height, ground, radius of the trunk
+        if (texelFetch(uReliefTop, c, 0).a < C.y + 1.15 * E.x + 1.5) { // nothing stands above it
+          float mid = dot(C.xz - P.xz, D.xz) / dot(D.xz, D.xz), off = length(P.xz + D.xz * mid - C.xz), wide = C.w * 1.14, from = max(t - 2.0 * C.w, -1.5);
+          if (id != last) {
+            last = id;
+            vec3 k = vec3(1.0 / C.w, 1.0 / E.x, 1.0 / C.w), a = (P - C.xyz) * k, b = D * k;
+            float A = dot(b, b), B = dot(a, b) / A, m = dot(a, a) - B * B * A; // m: how near to the middle the ray passes, squared
+            vec3 g = P - D * B - C.xyz;
+            vec4 rag = textureLod(uReliefRag, vec2(dot(g.xz, vec2(-D.z, D.x)) / length(D.xz), g.y) * 0.13 + C.xz * 0.37, log2(max((eye + mid) * 0.05, 1.0)));
+            float edge = 0.42 + 0.85 * smoothstep(0.38, 0.74, rag.y); // at most 1.3, as in the map of heights
+            float s = -B - sqrt(max(edge - m, 0.0) / A);
+            if (B < 0.0 && m < edge && s > from) {
+              t = max(s, 0.5);
+              vec3 n = normalize(normalize((P + D * t - C.xyz) * k * k) + 1.3 * (rag.xwz - 0.5)); // clumps of leaves
+              shade = (0.2 + 1.6 * rag.z) * (0.4 + 0.15 * n.y + 0.65 * max(dot(n, uSunDirW), 0.0) + 0.5 * smoothstep(0.3, 1.0, m / edge)); // light comes through where the crown is thin
+              at = mix((P + D * t).xz, C.xz, 0.45); hit = true; break;
+            }
+            float y = P.y + D.y * mid;
+            if (off < E.z && mid > max(from, 0.5) && y > E.y && y < C.y) return vec4(dark * vec3(1.05, 0.95, 0.85), 1.0); // the trunk
+          }
+          e = (vec2(((c >> 1) + ivec2(up)) << 1) - q0) * inv;
+          t = max(max(next, min(e.x, e.y)), mid + sqrt(max(wide * wide - off * off, 0.0))); // on below the crown, or past it
+          if (P.y + D.y * t < E.y) { t = (E.y - P.y) / min(D.y, -1e-4); shade = 0.42; hit = true; break; } // to the ground in its shade
+          continue;
+        }
+      }
       vec3 r = P + D * next;
       float a = q.y - reliefY(q, 0.0), b = r.y - reliefY(r, 0.0);
       if (a < 0.0 || b < 0.0) { t += a < 0.0 ? 0.0 : (next - t) * a / (a - b); hit = true; break; }
       t = next;
     }
-    hit = i == 43; // so long a way close above the ground ends on it
+  }
+  if (i == 72) { // so long a way close above the ground or below the trees ends there
+    float y = P.y + D.y * t;
+    if (y < texelFetch(uReliefTop, ivec2(q0 + d * t) >> 3, 3).a) { hit = true; shade = 0.5; } else hit = D.y < 0.0;
   }
   if (!hit) return vec4(0.0);
   vec3 q = P + D * t;
   vec2 uv = (q.xz - uReliefRect.xy) * uReliefRect.zw;
   float lod = log2(max((eye + t) * 0.0016, 1.0));
+  if (shade > 0.0) return vec4(shade * textureLod(uReliefTop, at.x != 0.0 ? (at - uReliefRect.xy) * uReliefRect.zw : uv, max(lod, 1.0)).rgb, 1.0);
   vec4 top = textureLod(uReliefTop, uv, lod);
   if (max(top.a, reliefY(P + D * (t + 1.6), 0.0)) - q.y > 1.2) { // the surface goes on rising behind it: a wall, or the side of a crown
     vec4 s = textureLod(uReliefSide, uv, lod + 1.7); // the steps of the map along a slanting wall must not show: a wider piece of it
@@ -393,7 +442,7 @@ function thinVaryings(C) {
 
 const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uGroundE', 'uBounceVol', 'uBounceOn', 'uFold', 'uHazeAll', 'uHazeSun', 'uHazeGlow', 'uHazeDir'];
 const ROOM_KEYS = ['uRoom', 'uRoomSoft', 'uRoomSoftK', 'uRoomGlow', 'uRoomGlowK', 'uRoomOn', 'uRoomLamps'];
-const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn'];
+const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn', 'uCrownMap', 'uCrownList'];
 
 /**
  * Prepare a MeshStandardMaterial for the campus lighting. `patch(shader)` may edit the shader further;
@@ -410,7 +459,7 @@ export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps 
   if (window) mat.defines.CAMPUS_WINDOW = 1; // closes it off: campus on one side, hall on the other
   mat.onBeforeCompile = (shader) => {
     for (const k of SHARED_KEYS) shader.uniforms[k] = SHARED[k];
-    if (relief) for (const k of RELIEF_KEYS) shader.uniforms[k] = SHARED[k];
+    if (relief) { for (const k of RELIEF_KEYS) shader.uniforms[k] = SHARED[k]; shader.uniforms.uReliefRag = SHARED.uNoise; }
     if (interior || window) for (const k of ROOM_KEYS) shader.uniforms[k] = SHARED[k];
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uFold;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uHazeDir;\n${HAZE_GLSL}${COMMON_GLSL}${relief ? RELIEF_GLSL : ''}${interior || window ? ROOM_GLSL : ''}`);

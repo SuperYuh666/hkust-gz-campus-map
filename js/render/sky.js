@@ -65,10 +65,11 @@ export const compassWord = (azRad) => DIRS[Math.round((((azRad / RAD) % 360) + 3
 //   sun / sunI      : direct light colour and intensity (irradiance; a white surface returns sunI / PI)
 //   env             : strength of the ambient light from the sky      exp : exposure before tone mapping
 //   clear / low     : how fast the pale blue low down gives way to that of the zenith (exponent), and how low the haze lies
-//   haze            : light the hazy air scatters around the sun: towards it the sky is white, away from it blue, and so is the shade
+//   haze            : light the hazy air scatters around the sun: towards it the sky is white, away from it deep blue, and so is what windows mirror
 //   cloud           : brightness of sunlit cloud tops
 // The three colours of the sky follow six photographs of the campus by its architects: near white at the horizon, at 12° two thirds as
-// bright and clearly blue, overhead a third.
+// bright and clearly blue. At 30° it is near white up to 40° from the sun, half as bright and deep blue at a right angle to it (photographs N1473
+// and N1503, whose cameras are known).
 // Balance: the hazy sky of the delta is pale and lights flat ground with nearly a third of what the sun gives, so shadows are
 // readable and tinted by the sky; walls in the shade come out as bright as in the architects' photographs of the campus. Exposure
 // falls as the sun climbs, as a camera's would.
@@ -76,12 +77,12 @@ const GREY = new THREE.Color();
 const KEYS = [
   { a: -20, zen: '#0a142c', mid: '#263048', hor: '#263048', gnd: '#0b0d13', sun: '#9fb6ff', sunI: 0, env: 3.1, clear: 3.1, low: 8, haze: 0, exp: 2.15, cloud: 0.014 },
   { a: -8, zen: '#16284f', mid: '#3c4b6e', hor: '#3f4d6e', gnd: '#15161d', sun: '#c79a94', sunI: 0, env: 2.7, clear: 3.1, low: 8, haze: 0, exp: 2.05, cloud: 0.04 },
-  { a: -2, zen: '#46659c', mid: '#c3b3b4', hor: '#e2c0a8', gnd: '#25232a', sun: '#ff9462', sunI: 0.25, env: 1.68, clear: 3.1, low: 7, haze: 0.06, exp: 1.92, cloud: 0.3 },
-  { a: 4, zen: '#5277ae', mid: '#ccc4cc', hor: '#e7cbbc', gnd: '#3b342f', sun: '#ffa868', sunI: 2.6, env: 1.0, clear: 2.4, low: 8, haze: 0.32, exp: 1.4, cloud: 0.85 },
-  { a: 12, zen: '#7c9fd4', mid: '#c1dcff', hor: '#eeeef0', gnd: '#4f4a3e', sun: '#ffddb8', sunI: 3.6, env: 1.0, clear: 2.0, low: 10, haze: 0.55, exp: 1.2, cloud: 1.05 },
-  { a: 25, zen: '#6c9ad3', mid: '#bfdaff', hor: '#f0f2f4', gnd: '#5a5646', sun: '#fff0df', sunI: 4.5, env: 1.1, clear: 2.0, low: 10, haze: 0.42, exp: 1.05, cloud: 1.1 },
-  { a: 45, zen: '#6093d0', mid: '#bfdaff', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 1.1, clear: 2.2, low: 10, haze: 0.3, exp: 0.97, cloud: 1.15 },
-  { a: 90, zen: '#5b8fcf', mid: '#bdd9ff', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff8ef', sunI: 5.0, env: 1.1, clear: 2.2, low: 10, haze: 0.26, exp: 0.9, cloud: 1.15 },
+  { a: -2, zen: '#46659c', mid: '#c3b3b4', hor: '#e2c0a8', gnd: '#25232a', sun: '#ff9462', sunI: 0.25, env: 1.68, clear: 3.1, low: 7, haze: 0.12, exp: 1.92, cloud: 0.3 },
+  { a: 4, zen: '#415f8c', mid: '#c1b9c1', hor: '#e7cbbc', gnd: '#3b342f', sun: '#ffa868', sunI: 2.6, env: 1.05, clear: 2.6, low: 8, haze: 1.1, exp: 1.4, cloud: 0.85 },
+  { a: 12, zen: '#627ea9', mid: '#b3cded', hor: '#eeeef0', gnd: '#4f4a3e', sun: '#ffddb8', sunI: 3.6, env: 1.15, clear: 2.6, low: 10, haze: 2.3, exp: 1.2, cloud: 1.05 },
+  { a: 25, zen: '#557aa8', mid: '#b2cbed', hor: '#f0f2f4', gnd: '#5a5646', sun: '#fff0df', sunI: 4.5, env: 1.2, clear: 2.6, low: 10, haze: 2.4, exp: 1.05, cloud: 1.1 },
+  { a: 45, zen: '#517db1', mid: '#b6d0f3', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 1.17, clear: 2.6, low: 10, haze: 1.8, exp: 0.97, cloud: 1.15 },
+  { a: 90, zen: '#4f7db6', mid: '#b4cff3', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff8ef', sunI: 5.0, env: 1.2, clear: 2.6, low: 10, haze: 1.4, exp: 0.9, cloud: 1.15 },
 ];
 const MOON_COLOR = new THREE.Color('#c0cbf4');
 const FAR_LAND = new THREE.Color().setRGB(0.42, 0.50, 0.38); // fields and trees beyond the model, as a share of the tone of open ground around the campus
@@ -135,11 +136,11 @@ void main() {
   float turned = dot(d, uSunDir), sd = max(turned, 0.0);
   // the flatter one looks, the longer the way through the haze: near the horizon it hides the blue
   vec3 sky = mix(mix(uMid, uZenith, 1.0 - pow(1.0 - up, uClear)), uHorizon, exp(-uLow * up));
-  sky += hazeLight(turned) - uHazeAll;
-  sky -= uHazeGlow * pow(sd, 6.0) * 0.22 * smoothstep(0.0, 0.5, up); // around the sun it lights up less high in the sky
+  sky += (hazeLight(turned) - uHazeAll) * (1.0 - exp(-0.3 / (up + 0.07))); // the higher one looks, the less haze there is on the way
   if (h > 0.0) {
     // ice clouds: long thin veils high up
     vec2 v = mat2(0.86, 0.5, -0.5, 0.86) * d.xz / (up + 0.2);
+    v += 5.0 * (texture2D(uNoise, v * 0.03).yz - 0.5); // bent by the wind, or they would all run into one point as straight beams
     float veil = 0.62 * texture2D(uNoise, v * vec2(0.030, 0.105) + 0.3).x + 0.38 * texture2D(uNoise, v * vec2(0.085, 0.41) + 0.7).x;
     sky = mix(sky, uCloud, 0.42 * smoothstep(0.47, 0.80, veil) * smoothstep(0.02, 0.22, up));
     // fair-weather cumulus on a flat layer, denser towards the horizon

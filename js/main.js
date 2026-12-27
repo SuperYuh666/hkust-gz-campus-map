@@ -122,6 +122,7 @@ class CampusApp {
     bakeWaiting(this.renderer); light(); // if there was nothing to warm up
     this.pipe.compile(this.scene, this.camera); // what the stand-ins did not cover: little of it is seen at once
     this.bakeSky(true);
+    this.relief?.setCrowns(this.builder.crowns);
     this.bounce?.setSolids(this.builder.solids, this.builder.crowns);
     bakeLamps(this.renderer, this.builder.lampSpots);
     const { hall } = this.builder;

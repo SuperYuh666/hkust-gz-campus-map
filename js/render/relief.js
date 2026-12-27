@@ -8,10 +8,12 @@
 // In the smaller sizes of the first picture alpha is the greatest height below each texel, not the mean, so that long steps do not pass
 // over a crown or a corner of a roof: A. Tevs, I. Ihrke, H.-P. Seidel, "Maximum Mipmaps for Fast, Accurate, and Scalable Dynamic Height
 // Field Rendering", 2008. Crowns are drawn as smooth bodies (build/tree.js dome).
+// Over a map of heights a tree would be a pillar. Where a crown is the highest thing, the ray is held against the tree itself instead: an
+// egg with a ragged outline on a trunk, with room below. A map of half the size tells which crown that is.
 // A window therefore shows the trees, lawns and buildings that stand in front of it, in the right place and in today's light,
 // for some twenty texture reads per pixel of glass and without drawing the scene again for every mirror.
 import * as THREE from 'three';
-import { SHARED } from './chunks.js';
+import { SHARED, whole } from './chunks.js';
 import { drawPass } from './bake.js';
 
 const EYE = 3000, TOP = 90; // height of the camera above the campus, highest thing it looks at (metres)
@@ -26,11 +28,22 @@ const TOP_FRAG = /* glsl */`${HEAD}
 uniform sampler2D tCol;
 uniform highp sampler2D tDepth;
 uniform vec3 uCam; // height, near, far
+uniform vec4 uReliefRect;
+uniform highp usampler2D uCrownMap;
+uniform highp sampler2D uCrownList;
 float at(ivec2 p) { return uCam.x - uCam.y - texelFetch(tDepth, clamp(p, ivec2(0), textureSize(tDepth, 0) - 1), 0).r * (uCam.z - uCam.y); }
 float pair(ivec2 p, ivec2 d) { return max(at(p + d), at(p - d)); }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   float h = min(min(at(p), min(pair(p, ivec2(2, 0)), pair(p, ivec2(0, 2)))), min(pair(p, ivec2(2, 2)), pair(p, ivec2(2, -2))));
+  int id = int(texelFetch(uCrownMap, p >> 1, 0).r);
+  if (id > 0) { // a ray that may touch a crown must not pass above it (chunks.js, reliefTrace)
+    ivec2 k = ivec2(id & 1023, (id >> 10) * 2);
+    vec4 C = texelFetch(uCrownList, k, 0), E = texelFetch(uCrownList, k + ivec2(0, 1), 0);
+    vec2 d = (gl_FragCoord.xy / vec2(textureSize(tDepth, 0)) / uReliefRect.zw + uReliefRect.xy - C.xz) / C.w;
+    float most = 1.3 - dot(d, d);
+    if (most > 0.0 && at(p) < C.y + E.x + 1.5) h = max(h, C.y + E.x * sqrt(most) + 0.4);
+  }
   oCol = vec4(min(texelFetch(tCol, p, 0).rgb, vec3(24.0)), max(h, -6.0));
 }`;
 
@@ -85,14 +98,34 @@ export class Relief {
     this.side = new THREE.WebGLRenderTarget(w >> 1, h >> 1, mips);
     this.half = new THREE.WebGLRenderTarget(w >> 1, h >> 1, half);
     this.mTop = pass(TOP_FRAG, { tCol: this.raw.texture, tDepth: depth, uCam: new THREE.Vector3(EYE, cam.near, cam.far) });
+    for (const k of ['uReliefRect', 'uCrownMap', 'uCrownList']) this.mTop.uniforms[k] = SHARED[k];
     this.mSide = pass(SIDE_FRAG, { tCol: this.raw.texture });
     this.mHigh = pass(HIGH_FRAG, { tFrom: this.top.texture, uLevel: 0 });
     SHARED.uReliefRect.value.set(rect.minX, rect.maxZ, 1 / sx, -1 / sz);
     SHARED.uReliefTop.value = this.top.texture;
+    this.rect = rect; this.cells = [w >> 1, h >> 1];
     SHARED.uReliefSide.value = this.side.texture;
   }
 
   get passes() { return [this.mTop, this.mSide, this.mHigh]; }
+
+  /** Trees: [{x, z, y, r, k, foot}] crowns (centre, radius, height ratio) and the height of the ground they stand on, world metres. */
+  setCrowns(crowns) {
+    const { rect: { minX, maxX, minZ, maxZ }, cells: [w, h] } = this, map = new Uint16Array(w * h), high = new Float32Array(w * h).fill(-1e3), rows = Math.ceil((crowns.length + 1) / 1024), list = new Float32Array(1024 * 2 * rows * 4);
+    const kx = w / (maxX - minX), kz = h / (maxZ - minZ);
+    crowns.forEach(({ x, z, y, r, k, foot }, i) => {
+      const id = i + 1, at = ((id >> 10) * 2048 + (id & 1023)) * 4, R = r * 1.14 + 2.2; // so far the slopes round the crown reach in the smoothed map of heights
+      list.set([x, y, z, r], at); list.set([r * k, foot, 0.1 + 0.035 * r, 0], at + 4096);
+      const X0 = Math.max(0, Math.floor((x - R - minX) * kx)), X1 = Math.min(w - 1, Math.floor((x + R - minX) * kx)), Y0 = Math.max(0, Math.floor((maxZ - z - R) * kz)), Y1 = Math.min(h - 1, Math.floor((maxZ - z + R) * kz));
+      for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
+        const d = Math.hypot((X + 0.5) / kx + minX - x, maxZ - (Y + 0.5) / kz - z), top = d < r * 1.14 ? y + r * k * Math.sqrt(1.3 - (d / r) ** 2) : -d; // the highest of those above it, else the nearest
+        if (d < R && top > high[Y * w + X]) { high[Y * w + X] = top; map[Y * w + X] = id; }
+      }
+    });
+    const l = new THREE.DataTexture(list, 1024, 2 * rows, THREE.RGBAFormat, THREE.FloatType);
+    l.minFilter = l.magFilter = THREE.NearestFilter; l.needsUpdate = true;
+    SHARED.uCrownMap.value = whole(map, w, h); SHARED.uCrownList.value = l;
+  }
 
   /**
    * Take both pictures. `hide`: objects without a place in the relief (the sky, blades of grass, marks round a selection),

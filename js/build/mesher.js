@@ -262,7 +262,7 @@ export class Mesher {
    * the visible side is on the right when walking up the profile. Corners are mitred; `smooth` rounds the shading.
    * Points that hardly bend the path are left out: `tol`, how far it may move, metres.
    */
-  sweep(path, profile, { closed = false, smooth = false, caps = false, u0 = 0, flip = false, tol = 0.0015 } = {}) {
+  sweep(path, profile, { closed = false, smooth = false, caps = false, u0 = 0, v0 = 0, flip = false, tol = 0.0015 } = {}) {
     this.at(0, 0, 1, 0, 0);
     path = lighten(path, closed, tol);
     const n = path.length, P = [];
@@ -281,7 +281,7 @@ export class Mesher {
     }
     if (closed) { const a = path[n - 1], b = path[0]; P.push({ ...P[0], u: u + Math.hypot(b[0] - a[0], b[1] - a[1]) }); }
     const m = profile.length;
-    let v = 0;
+    let v = v0;
     for (let j = 0; j < m - 1; j++) {
       const [t0, h0] = profile[j], [t1, h1] = profile[j + 1];
       const dt = t1 - t0, dh = h1 - h0, l = Math.hypot(dt, dh);

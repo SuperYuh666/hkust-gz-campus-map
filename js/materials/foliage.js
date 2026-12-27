@@ -145,8 +145,8 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   float nl = dot(geometryNormal, directLight.direction);
   float wrap = vLeaf.y > 0.5 ? saturate(nl) : saturate((nl + 0.34) / 1.34);
   // light that shines through the leaves, strongest when looking towards the sun
-  float thr = vLeaf.y > 0.5 ? 0.0 : 0.2 * saturate(0.4 - nl) + 0.42 * pow(saturate(-dot(geometryViewDir, directLight.direction)), 3.0);
-  vec3 through = material.diffuseContribution * vec3(1.12, 1.18, 0.5);
+  float thr = vLeaf.y > 0.5 ? 0.0 : 0.14 * saturate(0.4 - nl) + 0.32 * pow(saturate(-dot(geometryViewDir, directLight.direction)), 3.0);
+  vec3 through = material.diffuseContribution * vec3(1.07, 1.12, 0.65);
   reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * (material.diffuseContribution * wrap + through * thr) * mix(0.6, 0.74, vLeaf.x) * mix(vec3(0.95, 1.12, 0.6), vec3(1.0), sunLeft); // what has come through leaves is greener
   reflectedLight.directSpecular += directLight.color * saturate(nl) * BRDF_GGX(directLight.direction, geometryViewDir, geometryNormal, material) * 0.55 * vLeaf.x;
 }
@@ -169,7 +169,12 @@ const KEEP = /* glsl */`
  * with the noise of J. Jimenez, 2014.
  */
 const CUT = /* glsl */`
-bool gap(vec4 t) { return uGrain.y > 0.5 ? t.b < 0.02 + 0.96 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uGrain.x, vec2(0.06711056, 0.00583715)))) : t.a < 0.5; }
+bool gap(vec4 t, float seen) { return uGrain.y > 0.5 ? t.b * seen < 0.02 + 0.96 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uGrain.x, vec2(0.06711056, 0.00583715)))) : t.a * seen < 0.5; }
+`;
+// A card of leaves that turns its edge to an eye close by shows them drawn out into a sheaf of lines. It fades instead; its neighbours stand at other angles.
+const SEEN = /* glsl */`
+  float lSeen = 1.0;
+  if (vLeaf.y < 0.5 && vViewPosition.z < 90.0) lSeen = max(smoothstep(0.18, 0.50, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)))), smoothstep(50.0, 90.0, vViewPosition.z));
 `;
 
 export function foliageMaterial() {
@@ -188,7 +193,7 @@ export function foliageMaterial() {
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${LEAF_RE}`)
         .replace('#include <color_fragment>', /* glsl */`
   vec4 lT = texture2D(uLeaf, vLuv);
-  if (vLeaf.y < 0.5 && gap(lT)) discard;
+${SEEN}  if (vLeaf.y < 0.5 && gap(lT, lSeen)) discard;
   {
     vec4 bn = texture2D(uNoise, vLuv * vec2(1.7, 0.33));
     vec3 bark = mix(vec3(0.115, 0.098, 0.082), vec3(0.30, 0.275, 0.24), bn.x * 0.7 + bn.z * 0.4) * (0.7 + vLeaf.z * 0.7);
@@ -198,7 +203,7 @@ export function foliageMaterial() {
     diffuseColor.rgb = vLeaf.y > 0.5 ? bark : leaf * (0.86 + 0.28 * vLeaf.z);
   }`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); // crown normals: the same on both sides of a card')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.85, 1.15, vLeaf.x); reflectedLight.indirectSpecular *= vLeaf.x * 0.5;');
+        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.45, 1.02, vLeaf.x); reflectedLight.indirectSpecular *= vLeaf.x * 0.5; // the deeper in the crown, the more of the sky its other leaves hide');
     },
   });
   return m;
@@ -213,7 +218,7 @@ export function foliageDepthMaterial() {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nattribute vec4 aOff;\nvarying vec2 vLuv;\nvarying float vBark;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vLuv = uv; vBark = aLeaf.y;${KEEP}`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uLeaf;\nuniform vec2 uGrain;\nvarying vec2 vLuv;\nvarying float vBark;${CUT}`)
-      .replace('#include <map_fragment>', 'if (vBark < 0.5 && gap(texture2D(uLeaf, vLuv))) discard;');
+      .replace('#include <map_fragment>', 'if (vBark < 0.5 && gap(texture2D(uLeaf, vLuv), 1.0)) discard;');
   };
   m.customProgramCacheKey = () => 'foliage-depth';
   return m;
