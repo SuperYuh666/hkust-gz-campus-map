@@ -173,21 +173,23 @@ const ROOMS = /* glsl */`
     room(vMuv, fw.x, vRoom, rd, rAlb, rEmi, rDay);
     fw /= vec2(vRoom.x * 0.1, vRoom.y * 0.05); // far away, single rooms are smaller than a pixel: fade to their mean
     float far = smoothstep(0.30, 1.1, max(fw.x, fw.y));
-    rAlb = mix(rAlb, vec3(0.42, 0.42, 0.41), far); rEmi = mix(rEmi, vec3(0.34, 0.29, 0.22) * (int(mod(vRoom.w, 16.0) + 0.5) == ${ROOM.LIBRARY} ? LIBRARY_LIGHT : vec3(1.0)), far); rDay = mix(rDay, 0.36, far);
-    float gF = gF0 * 0.7 + (1.0 - gF0 * 0.7) * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 5.0);
-    vec3 inside = rAlb * irradiance * RECIPROCAL_PI * (0.10 + 0.62 * rDay) * (1.0 - 0.75 * vDeep) + rEmi * mix(vec3(0.05), vec3(1.76, 1.62, 1.36), uNight);
-    // coated glass is never clear: a thin blue-grey veil scatters some of the light that falls on it
-    vec3 veil = irradiance * RECIPROCAL_PI * vec3(0.060, 0.070, 0.088) * (1.0 - 0.75 * vDeep) + reflectedLight.directDiffuse;
+    rAlb = mix(rAlb, vec3(0.42, 0.42, 0.41), far); rEmi = mix(rEmi, vec3(0.34, 0.29, 0.22) * (gKind == ${ROOM.LIBRARY} ? LIBRARY_LIGHT : vec3(1.0)), far); rDay = mix(rDay, 0.36, far);
+    float gF = gF0.g * 0.7 + (1.0 - gF0.g * 0.7) * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 5.0);
+    // Daylight has to pass the pane twice, on its way in and out again: with a coating that lets half of it through, rooms look dark by day.
+    float through = gKind == ${ROOM.DORM} ? 0.5 : gKind == ${ROOM.LOBBY} || gKind == ${ROOM.HALL} || gKind == ${ROOM.SHOP} ? 0.4 : 0.22;
+    vec3 inside = rAlb * irradiance * RECIPROCAL_PI * (0.10 + 0.62 * rDay) * through * (1.0 - 0.75 * vDeep) + rEmi * mix(vec3(0.03), vec3(1.76, 1.62, 1.36), uNight);
+    // dust and the coating scatter a little of the light that falls on the pane
+    vec3 veil = irradiance * RECIPROCAL_PI * vec3(0.018, 0.021, 0.026) * (1.0 - 0.75 * vDeep) + reflectedLight.directDiffuse;
     reflectedLight.indirectSpecular *= 1.0 - 0.9 * vDeep; // a pane at the back of a balcony mirrors its walls, not the sky
     totalEmissiveRadiance += inside * mix(vTint, sqrt(vTint), uNight) * (1.0 - gF) + veil + uHighlight * HIGHLIGHT_RIM;
   }
 `;
 
 /**
- * `f0`: how much of the light it mirrors head-on. The panes of the academic buildings keep the heat out with a coating that mirrors a quarter: in the
- * architects' photographs they are half as bright as the sky they face. Those of the residences mirror half as much.
+ * `f0`: how much of the light it mirrors head-on. The panes of the academic buildings keep the heat out with a coating that mirrors nearly a fifth,
+ * blue more than red: set by four of the architects' photographs, beside white walls in the same light. Those of the residences are plain glass.
  */
-export function glassMaterial({ side = THREE.FrontSide, f0 = 0.25, roughness = 0.05 } = {}) {
+export function glassMaterial({ side = THREE.FrontSide, f0 = 0.18, roughness = 0.05 } = {}) {
   const m = new THREE.MeshStandardMaterial({ side, roughness, metalness: 0, color: '#ffffff' }), hl = glow(m, () => glassMaterial({ side, f0, roughness }));
   m.defines = { GLASS_F0: f0.toFixed(3), CAMPUS_OPENING: 1 };
   campusLit(m, {
@@ -202,7 +204,7 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.25, roughness = 0
         .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${DECL}`)
         .replace('#include <color_fragment>', COLOR)
         .replace('#include <normal_fragment_maps>', NORMAL)
-        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n  float gF0 = int(mod(vRoom.w, 16.0) + 0.5) == ${ROOM.DORM} ? 0.13 : GLASS_F0;\n  material.specularColor = material.specularColorBlended = vec3(gF0);`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n  int gKind = int(mod(vRoom.w, 16.0) + 0.5);\n  vec3 gF0 = gKind == ${ROOM.DORM} ? vec3(0.13) : GLASS_F0 * vec3(0.86, 1.0, 1.22);\n  material.specularColor = material.specularColorBlended = gF0;`)
         .replace('#include <aomap_fragment>', ROOMS);
     },
   });
