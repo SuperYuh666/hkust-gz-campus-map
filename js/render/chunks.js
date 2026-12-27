@@ -46,6 +46,8 @@ export const SHARED = {
   uRoomSoft: { value: null }, uRoomSoftK: { value: new THREE.Vector4() },
   uRoomGlow: { value: null }, uRoomGlowK: { value: new THREE.Vector4() },
   uRoomOn: { value: 0 }, uRoomLamps: { value: 1 }, // is that light ready; its strength (falls as the exposure rises)
+  uHazeAll: { value: new THREE.Color(0, 0, 0) }, uHazeSun: { value: new THREE.Color(0, 0, 0) }, uHazeGlow: { value: new THREE.Color(0, 0, 0) }, // light of the hazy air along the ground: everywhere, on the side of the sun, close to it
+  uHazeDir: { value: new THREE.Vector3(0, 1, 0) }, // where the sun really is, also when the moon gives the light
   uFold: { value: new THREE.Vector2(0, 0) }, // while the walls are drawn from above: how far they are folded out, height of the camera
 };
 
@@ -72,6 +74,19 @@ vec4 skyVisibility(vec3 p) {
   v.xyz = v.xyz * 2.0 - 1.0;
   v = mix(v, open, smoothstep(50.0, 60.0, p.y));
   return mix(open, v, inside);
+}
+`;
+
+// What distant things fade into, and the sky just above the horizon: the light of the hazy air along the ground. `turned`: cosine to the sun.
+export const HAZE_GLSL = /* glsl */`
+uniform vec3 uHazeAll;
+uniform vec3 uHazeSun;
+uniform vec3 uHazeGlow;
+// Share of it at a distance. Much less over the campus itself: photographers take that veil off their pictures.
+float hazeShare(float way, float density) { float w2 = way * way; return 1.0 - exp(-density * way * (w2 / (w2 + 5.4e6))); }
+vec3 hazeLight(float turned) {
+  float near = 0.5 + 0.5 * turned, sd = max(turned, 0.0);
+  return uHazeAll + uHazeSun * (0.5 * pow(near, 3.0) + 0.9 * pow(near, 14.0)) + uHazeGlow * (0.28 * pow(sd, 6.0) + 0.30 * pow(sd, 64.0));
 }
 `;
 
@@ -117,25 +132,35 @@ uniform float uReliefOn;
 float reliefY(vec3 p, float lod) { return textureLod(uReliefTop, (p.xz - uReliefRect.xy) * uReliefRect.zw, lod).a; }
 vec4 reliefTrace(vec3 P, vec3 R, float eye, vec3 dark) {
   vec3 D = R / max(length(R.xz), 0.02); // per metre of map
-  float t = 1.0, dt = 1.0, last = 0.0;
+  float t = 1.0, dt = 0.8;
   bool open = false, hit = false;
-  for (int i = 0; i < 22; i++) {
+  for (int i = 0; i < 8 && !open; i++) { // out from under what the glass stands beneath
     vec3 q = P + D * t;
-    if (q.y > 64.0) break;
-    vec2 uv = (q.xz - uReliefRect.xy) * uReliefRect.zw;
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
-    if (q.y < reliefY(q, open ? log2(max(dt, 1.0)) : 0.0)) {
-      if (open) { // something stands near this step: is it in the way? Then close in on the place
-        float a = last, b = t, m = t;
-        for (int k = 0; k < 5; k++) {
-          q = P + D * m;
-          if (q.y < reliefY(q, 0.0)) { b = m; hit = true; } else if (hit) a = m;
-          m = hit ? 0.5 * (a + b) : mix(last, t, fract(0.5 + 0.618 * float(k)));
-        }
-        if (hit) { t = b; break; }
-      } else if (t > 9.0 && D.y > 0.0) return vec4(dark, 1.0); // under a wide roof
-    } else open = true; // out from under what the glass stands beneath
-    last = t; t += dt; dt *= 1.2;
+    if (q.y >= reliefY(q, 0.0)) open = true; else { t += dt; dt *= 1.3; }
+  }
+  if (!open) return vec4(dark, 1.0); // a wide roof
+  // From texel to texel, in large ones as long as the ray stays above everything in them. In the finest, the surface is smooth
+  // between the middles of the texels, or every crown would have the outline of a staircase.
+  vec2 size = vec2(textureSize(uReliefTop, 0)), k = uReliefRect.zw * size, q0 = (P.xz - uReliefRect.xy) * k, d = D.xz * k;
+  d = mix(d, vec2(1e-5), lessThan(abs(d), vec2(1e-5)));
+  vec2 inv = 1.0 / d, up = step(vec2(0.0), d);
+  int mip = 0;
+  for (int i = 0; i < 44; i++) {
+    vec3 q = P + D * t;
+    vec2 p = q0 + d * (t + 0.003);
+    if (q.y > 64.0 || any(lessThan(p, vec2(0.0))) || any(greaterThanEqual(p, size))) break;
+    ivec2 c = ivec2(p) >> mip;
+    vec2 e = ((vec2(c) + up) * float(1 << mip) - q0) * inv;
+    float next = max(min(e.x, e.y), t + 0.01);
+    if (min(q.y, q.y + D.y * (next - t)) >= texelFetch(uReliefTop, c, mip).a) { t = next; mip = min(mip + 1, 5); }
+    else if (mip > 0) mip--;
+    else {
+      vec3 r = P + D * next;
+      float a = q.y - reliefY(q, 0.0), b = r.y - reliefY(r, 0.0);
+      if (a < 0.0 || b < 0.0) { t += a < 0.0 ? 0.0 : (next - t) * a / (a - b); hit = true; break; }
+      t = next;
+    }
+    hit = i == 43; // so long a way close above the ground ends on it
   }
   if (!hit) return vec4(0.0);
   vec3 q = P + D * t;
@@ -228,8 +253,12 @@ const LIGHT_END = /* glsl */`
     float cCos = 1.0 - cVis.w;
     float cSpec = smoothstep(cCos - 0.3, cCos + 0.22, dot(normalize(cVis.xyz + vec3(0.0, 1e-4, 0.0)), cR) + 0.12 * material.roughness);
     cSpec = mix(cSpec, 1.0, smoothstep(0.93, 1.0, cVis.w));
+    cSpec = mix(cSpec, cVis.w, smoothstep(0.1, -0.25, cR.y)); // what looks down mirrors the ground: as bright as that is open to the sky
     radiance = mix(irradiance * 0.11, radiance, cSpec);
     }
+    #ifdef CAMPUS_OPENING
+    radiance = opening(radiance, cR, campusWorldDir(normalize(vNormal)), irradiance);
+    #endif
   #endif
   #ifdef CAMPUS_WINDOW
   if (!gl_FrontFacing) { // seen from inside the hall
@@ -321,8 +350,14 @@ gAmbient = vec4( campusAmb, diffuseColor.a );
 #ifdef CAMPUS_MIRROR
   gAmbient.a = 1.0 - uSplit; // water: the pipeline completes the reflection
 #endif`);
-  C.fog_fragment = C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
-    'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );\n\tgAmbient.rgb *= 1.0 - fogFactor;');
+  // haze: thins out what lies behind it and adds its own light, which depends on the side the sun is on
+  C.fog_fragment = `#if defined( USE_FOG ) && defined( CAMPUS_LIT )
+  float fogWay = length(vViewPosition), fogFactor = hazeShare(fogWay, fogDensity);
+  if (fogFactor > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeLight(dot(campusWorldDir(vViewPosition), uHazeDir) / -fogWay), fogFactor);
+  gAmbient.rgb *= 1.0 - fogFactor;
+#else
+${C.fog_fragment}
+#endif`;
   C.lights_fragment_end = LIGHT_END + C.lights_fragment_end;
   // walls folded outwards for the picture from above (relief.js); level faces are left out
   C.project_vertex += /* glsl */`
@@ -354,10 +389,9 @@ function thinVaryings(C) {
   swap('shadowmap_pars_fragment', '\t\t\treturn shadow;\n\t\t}\n\t#endif\n\t#if NUM_POINT_LIGHT_SHADOWS > 0', '\t\t\treturn shadow;\n\t\t}\n#endif\n\t#endif\n\t#if NUM_POINT_LIGHT_SHADOWS > 0');
   for (const chunk of ['fog_pars_vertex', 'fog_pars_fragment']) swap(chunk, 'varying float vFogDepth;', other('varying float vFogDepth;'));
   swap('fog_vertex', 'vFogDepth = - mvPosition.z;', other('vFogDepth = - mvPosition.z;'));
-  C.fog_fragment = `#if defined( USE_FOG ) && defined( CAMPUS_LIT )\nfloat vFogDepth = vViewPosition.z;\n#endif\n${C.fog_fragment}`;
 }
 
-const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uGroundE', 'uBounceVol', 'uBounceOn', 'uFold'];
+const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uGroundE', 'uBounceVol', 'uBounceOn', 'uFold', 'uHazeAll', 'uHazeSun', 'uHazeGlow', 'uHazeDir'];
 const ROOM_KEYS = ['uRoom', 'uRoomSoft', 'uRoomSoftK', 'uRoomGlow', 'uRoomGlowK', 'uRoomOn', 'uRoomLamps'];
 const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn'];
 
@@ -379,7 +413,7 @@ export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps 
     if (relief) for (const k of RELIEF_KEYS) shader.uniforms[k] = SHARED[k];
     if (interior || window) for (const k of ROOM_KEYS) shader.uniforms[k] = SHARED[k];
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uFold;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON_GLSL}${relief ? RELIEF_GLSL : ''}${interior || window ? ROOM_GLSL : ''}`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uHazeDir;\n${HAZE_GLSL}${COMMON_GLSL}${relief ? RELIEF_GLSL : ''}${interior || window ? ROOM_GLSL : ''}`);
     patch?.(shader);
   };
   mat.customProgramCacheKey = () => `campus|${key}`;

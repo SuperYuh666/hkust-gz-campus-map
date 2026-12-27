@@ -5,7 +5,8 @@
 // stand in the way (chunks.js).
 //
 // Texture coordinates are metres along the façade and metres above the building's base; the `aRoom` attribute
-// holds room width (dm), storey height (5 cm), room depth (dm) and kind + 16 × seed.
+// holds room width (dm), storey height (5 cm), room depth (dm) and kind + 16 × seed; `aOpen` the opening a pane sits in: distance
+// from its head (dm), depth (2 cm), distance from its left and right side (dm).
 import * as THREE from 'three';
 import { SHARED, OUT_DECL, campusLit, glow } from '../render/chunks.js';
 
@@ -33,6 +34,15 @@ varying vec2 vMuv;
 varying vec3 vTint;
 varying float vDeep;
 flat varying vec4 vRoom;
+varying vec4 vOpen;
+// What a pane mirrors of the opening round it: the underside of the slab or lintel above, a dark band whose height changes with the
+// angle one looks from, and the sides. R: mirrored ray, N: normal of the pane (world), E: light around it.
+vec3 opening(vec3 radiance, vec3 R, vec3 N, vec3 E) {
+  float deep = vOpen.y / max(dot(R, N), 0.02), side = dot(R, normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-5, 0.0, 0.0))) * deep;
+  vec2 px = 0.5 * fwidth(vOpen.xz) + 0.012, over = vec2(R.y * deep - vOpen.x, side > 0.0 ? side - vOpen.w : -side - vOpen.z);
+  over = smoothstep(-px, px, over);
+  return mix(mix(radiance, E * 0.19, over.y), E * 0.10, over.x);
+}
 float gh(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
 // albedo of what the ray hits, light emitted there, and how much daylight reaches it
@@ -119,7 +129,7 @@ void room(vec2 uvm, vec4 rp, vec3 rd, out vec3 alb, out vec3 emi, out float day)
     float bw = W / max(1.0, floor(W / 1.6 + 0.5)); vec2 p = f + rd.xy * (0.12 * inv.z);
     float hb = gh(vec2(floor(p.x / bw) + id.x * 9.0, id.y + 3.0) + seed);
     float drop = hb > 0.62 ? (hb - 0.62) * 2.3 : 0.0;
-    if (p.y > (H - slab) - drop * (H - slab - 0.9)) { alb = vec3(0.70, 0.71, 0.70); day = 0.95; emi = lamp * on * 0.30; }
+    if (p.y > (H - slab) - drop * (H - slab - 0.9)) { alb = vec3(0.60, 0.61, 0.60); day = 0.45; emi = lamp * on * 0.30; }
   } else if (kind == ${ROOM.LIBRARY}) { // orange blinds in some rooms
     vec2 p = f + rd.xy * (0.10 * inv.z);
     if (h2 > 0.62 && gh(vec2(floor(p.x / 1.2) + id.x * 9.0, id.y + 5.0) + seed) > 0.45) { alb = vec3(0.62, 0.24, 0.06); day = 0.7; emi = alb * lamp * on * vec3(1.1, 0.9, 0.7); }
@@ -139,14 +149,15 @@ const COLOR = /* glsl */`
 const NORMAL = /* glsl */`
   vec3 gN0 = normal;
   {
-    // every pane sits a fraction of a degree differently in its frame, which breaks up the mirror image
+    // Every pane sits a quarter of a degree differently in its frame, and the rollers of the furnace leave waves in toughened glass: over the
+    // hundreds of metres to what it mirrors, a thousandth is enough to break up the picture and bend its lines.
     vec2 pane = vec2(floor(vMuv.x / 1.45), floor(vMuv.y / 1.4));
     float g1 = gh(pane + 3.7), g2 = gh(pane * 1.3 + 9.1);
-    vec2 wob = texture2D(uNoise, vMuv * 0.043).xz - 0.5;
+    vec2 wob = 0.006 * (texture2D(uNoise, vMuv * 0.043).xz - 0.5) + 0.0055 * (texture2D(uNoise, vMuv * vec2(0.17, 0.12) + g1).zx - 0.5);
     vec3 gU = normalize(cross(vec3(viewMatrix[1].xyz), normal) + vec3(1e-5));
     vec3 gV = cross(normal, gU);
     float gA = 1.0 - smoothstep(120.0, 700.0, vViewPosition.z);
-    normal = normalize(normal + (gU * ((g1 - 0.5) * 0.020 + wob.x * 0.010) + gV * ((g2 - 0.5) * 0.014 + wob.y * 0.008)) * gA);
+    normal = normalize(normal + (gU * ((g1 - 0.5) * 0.008 + wob.x) + gV * ((g2 - 0.5) * 0.006 + wob.y)) * gA);
   }
 `;
 
@@ -177,15 +188,15 @@ const ROOMS = /* glsl */`
  */
 export function glassMaterial({ side = THREE.FrontSide, f0 = 0.25, roughness = 0.05 } = {}) {
   const m = new THREE.MeshStandardMaterial({ side, roughness, metalness: 0, color: '#ffffff' }), hl = glow(m, () => glassMaterial({ side, f0, roughness }));
-  m.defines = { GLASS_F0: f0.toFixed(3) };
+  m.defines = { GLASS_F0: f0.toFixed(3), CAMPUS_OPENING: 1 };
   campusLit(m, {
     key: `glass-${f0}`,
     lamps: false, relief: true,
     patch(shader) {
       Object.assign(shader.uniforms, { uNight: SHARED.uNight, uNoise: SHARED.uNoise, uHighlight: hl });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nattribute vec4 aRoom;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nvarying float vDeep;\nflat varying vec4 vRoom;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vDeep = aSurf.a; vRoom = aRoom;');
+        .replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nattribute vec4 aRoom;\nattribute vec4 aOpen;\nvarying vec2 vMuv;\nvarying vec3 vTint;\nvarying float vDeep;\nflat varying vec4 vRoom;\nvarying vec4 vOpen;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMuv = uv; vTint = aSurf.rgb * aSurf.rgb; vDeep = aSurf.a; vRoom = aRoom; vOpen = aOpen * vec4(0.1, 0.02, 0.1, 0.1);');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${DECL}`)
         .replace('#include <color_fragment>', COLOR)

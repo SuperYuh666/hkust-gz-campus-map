@@ -12,7 +12,7 @@ import { ADMIN_PLAN as A, KIOSK, PASSAGE_BEDS } from '../data/south-plan.js';
 import * as THREE from 'three';
 
 const [ox, oy] = A.o, { ri, ro, levels: Z, west, south, gap, box } = A, [b0, b1] = box.inner;
-const WHITE = '#eeece5', STONE = '#e4e1d8', GLASS = '#7f929c', BRONZE = '#82664a', PLANTER = '#a9aaa8', FRAME = '#9a9fa3';
+const WHITE = '#eeece5', STONE = '#e4e1d8', GLASS = '#7f929c', BRONZE = '#85735f', PLANTER = '#a9aaa8', FRAME = '#817d77';
 const at = (r, a) => [ox + Math.cos((a * Math.PI) / 180) * r, oy + Math.sin((a * Math.PI) / 180) * r];
 const ar = (r, a0, a1) => arc(ox, oy, r, a0, a1, 1.9);
 
@@ -30,9 +30,15 @@ export function buildAdmin(C) {
   for (let k = 1; k <= 7; k++) for (const r of rings(k, west[k], south[k])) {
     const z = Z[k], roof = k === 7;
     M.use(LAYER.GRC, WHITE).sweep(r, [[-0.4, z - 0.8], [0.26, z - 0.76], [0.26, z - 0.36], [0.62, z - 0.3], [0.68, z - 0.02], [0.68, z + (roof ? 1.2 : 0.2)], [roof ? 0.3 : -0.2, z + (roof ? 1.2 : 0.2)], ...(roof ? [[0.3, z]] : [])], { closed: true });
-    M.use(LAYER.PANEL, BRONZE).cap(r, [], z - 0.78, { up: false });
+    M.use(LAYER.PLAIN, BRONZE, 0.02).cap(r, [], z - 0.78, { up: false });
     M.use(LAYER.POWDER, '#3d3029').sweep(r, [[-0.12, z - 0.79], [-0.46, z - 0.79]].reverse(), { closed: true }); // dark groove behind the lip
     M.use(LAYER.SLABS, roof ? TONE.roof : '#a8a59d').cap(r, [], z);
+  }
+  // the soffits are large smooth sheets of bronze colour: a fine pale joint across every 2.8 m, one along the middle
+  for (let k = 1; k <= 7; k++) {
+    const h = Z[k] - 0.785, step = (2.8 / ri) * (180 / Math.PI), cross = (a) => { const t = (a * Math.PI) / 180; M.at(ox, oy, Math.cos(t), Math.sin(t), 0).quad([ri + 0.5, h, -0.008], [ro - 0.5, h, -0.008], [ro - 0.5, h, 0.008], [ri + 0.5, h, 0.008]); };
+    M.use(LAYER.POWDER, '#b0a28f');
+    for (const [a0, a1] of k < 5 ? [[oW(k), west[k]], [south[k], oE(k)]] : [[south[k], west[k]]]) { for (let a = a0 + step / 2; a < a1; a += step) cross(a); M.sweep(ar((ri + ro) / 2, a0, a1), [[0.008, h], [-0.008, h]].reverse(), {}); }
   }
   { // roof: joints, glass rail
     const r = rings(7, west[7], south[7])[0];
@@ -105,7 +111,7 @@ export function buildAdmin(C) {
 function facade(C, P, path, z0, z1, { seed = 1, tall = false } = {}) {
   const M = P.M, L = pathLength(path), mid = (s) => { const c = cut(path, Math.max(0, s - 0.3), Math.min(L, s + 0.3)), a = c[0], b = c[c.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   if (L < 1) return;
-  P.G.use(0, GLASS).roomType(roomAttr(tall && z0 < 1 ? ROOM.LOBBY : ROOM.OFFICE, 5.4, Math.min(12, z1 - z0 + 0.7), 8, seed)).sweep(path, [[-0.12, z0], [-0.12, z1]], { smooth: true, u0: seed * 13 });
+  P.G.use(0, GLASS).under(0.4).roomType(roomAttr(tall && z0 < 1 ? ROOM.LOBBY : ROOM.OFFICE, 5.4, Math.min(12, z1 - z0 + 0.7), 8, seed)).sweep(path, [[-0.12, z0], [-0.12, z1]], { smooth: true, u0: seed * 13 });
   // after dark lamps behind the lip of the slab above draw a line round the storey and light the heads of the piers
   if (z0 > 1) { const at = (h) => shift(path, 0.17).map(([x, y]) => [x, y, h]); C.shine.line(at(z1 - 0.17), () => [0, 0, 1], 0.16, '#ffdf9a', 1.7).fall(at(z1 - 0.1), at(z1 - 3.6), '#ffd58c', 0.55); }
   let s = 0;
@@ -130,7 +136,7 @@ function facade(C, P, path, z0, z1, { seed = 1, tall = false } = {}) {
 /** All-glass wall with slim posts and one rail. */
 function glazed(P, path, z0, z1, seed, step = 1.55) {
   const M = P.M;
-  P.G.use(0, '#74889a').roomType(roomAttr(z0 < 1 ? ROOM.LOBBY : ROOM.OFFICE, 6.2, Math.min(12, z1 - z0 + 0.7), 9, seed)).sweep(path, [[-0.06, z0], [-0.06, z1]], { smooth: true, u0: seed * 7 });
+  P.G.use(0, '#74889a').under(0.9).roomType(roomAttr(z0 < 1 ? ROOM.LOBBY : ROOM.OFFICE, 6.2, Math.min(12, z1 - z0 + 0.7), 9, seed)).sweep(path, [[-0.06, z0], [-0.06, z1]], { smooth: true, u0: seed * 7 });
   for (const p of along(path, step)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.ALU, FRAME).box(-0.035, 0.035, z0, z1, -0.06, 0.06, BACK | TOP | BOTTOM);
   M.use(LAYER.ALU, FRAME).sweep(path, [[-0.05, z0 + 0.92], [0.04, z0 + 0.92], [0.04, z0 + 1], [-0.05, z0 + 1]], {});
 }

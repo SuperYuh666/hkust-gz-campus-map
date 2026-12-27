@@ -5,7 +5,7 @@
 // so reflections on glass and water and the ambient light always match the visible sky.
 // There is no separate fill light: all ambient light comes from this sky and is occluded by the massing (skyvis.js).
 import * as THREE from 'three';
-import { SHARED, OUT_DECL } from './chunks.js';
+import { SHARED, OUT_DECL, HAZE_GLSL } from './chunks.js';
 
 const RAD = Math.PI / 180;
 export const SITE = { lat: 22.8914, lon: 113.4776, tz: 8 }; // GEO.origin, China Standard Time
@@ -60,29 +60,33 @@ export const compassWord = (azRad) => DIRS[Math.round((((azRad / RAD) % 360) + 3
 
 // ------------------------------------------------------------------------------------------
 // Keyframes by sun altitude (degrees). Colours are sRGB hex; interpolation happens in linear space.
-//   zen / hor / gnd : sky zenith, horizon (also fog), below-horizon tint (ground bounce in the env map)
+//   zen / mid / hor  : sky overhead, the blue sky low down, and the haze along the horizon in front of it (what distant things fade into)
+//   gnd             : below-horizon tint (ground bounce in the env map)
 //   sun / sunI      : direct light colour and intensity (irradiance; a white surface returns sunI / PI)
 //   env             : strength of the ambient light from the sky      exp : exposure before tone mapping
-//   clear           : how fast the pale colour of the horizon gives way to that of the zenith (exponent)
+//   clear / low     : how fast the pale blue low down gives way to that of the zenith (exponent), and how low the haze lies
 //   haze            : light the hazy air scatters around the sun: towards it the sky is white, away from it blue, and so is the shade
 //   cloud           : brightness of sunlit cloud tops
+// The three colours of the sky follow six photographs of the campus by its architects: near white at the horizon, at 12° two thirds as
+// bright and clearly blue, overhead a third.
 // Balance: the hazy sky of the delta is pale and lights flat ground with nearly a third of what the sun gives, so shadows are
 // readable and tinted by the sky; walls in the shade come out as bright as in the architects' photographs of the campus. Exposure
 // falls as the sun climbs, as a camera's would.
 const GREY = new THREE.Color();
 const KEYS = [
-  { a: -20, zen: '#0a142c', hor: '#263048', gnd: '#0b0d13', sun: '#9fb6ff', sunI: 0, env: 3.1, clear: 3.1, haze: 0, exp: 2.15, cloud: 0.014 },
-  { a: -8, zen: '#16284f', hor: '#3c4b6e', gnd: '#15161d', sun: '#c79a94', sunI: 0, env: 2.7, clear: 3.1, haze: 0, exp: 2.05, cloud: 0.04 },
-  { a: -2, zen: '#46659c', hor: '#dabfac', gnd: '#25232a', sun: '#ff9462', sunI: 0.25, env: 1.68, clear: 3.1, haze: 0.06, exp: 1.92, cloud: 0.3 },
-  { a: 4, zen: '#587db0', hor: '#d9bfb4', gnd: '#3b342f', sun: '#ffa868', sunI: 2.6, env: 1.0, clear: 2.4, haze: 0.35, exp: 1.4, cloud: 0.85 },
-  { a: 12, zen: '#84a8da', hor: '#c9d6e8', gnd: '#4f4a3e', sun: '#ffddb8', sunI: 3.6, env: 1.0, clear: 1.8, haze: 0.8, exp: 1.2, cloud: 1.0 },
-  { a: 25, zen: '#6c9ed7', hor: '#cfdeed', gnd: '#5a5646', sun: '#fff0df', sunI: 4.5, env: 1.1, clear: 2.0, haze: 0.55, exp: 1.05, cloud: 1.05 },
-  { a: 45, zen: '#5f97d3', hor: '#d3e0ec', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 1.1, clear: 2.2, haze: 0.35, exp: 0.97, cloud: 1.1 },
-  { a: 90, zen: '#5b93d2', hor: '#d1dfee', gnd: '#5f5b4a', sun: '#fff8ef', sunI: 5.0, env: 1.1, clear: 2.2, haze: 0.3, exp: 0.9, cloud: 1.1 },
+  { a: -20, zen: '#0a142c', mid: '#263048', hor: '#263048', gnd: '#0b0d13', sun: '#9fb6ff', sunI: 0, env: 3.1, clear: 3.1, low: 8, haze: 0, exp: 2.15, cloud: 0.014 },
+  { a: -8, zen: '#16284f', mid: '#3c4b6e', hor: '#3f4d6e', gnd: '#15161d', sun: '#c79a94', sunI: 0, env: 2.7, clear: 3.1, low: 8, haze: 0, exp: 2.05, cloud: 0.04 },
+  { a: -2, zen: '#46659c', mid: '#c3b3b4', hor: '#e2c0a8', gnd: '#25232a', sun: '#ff9462', sunI: 0.25, env: 1.68, clear: 3.1, low: 7, haze: 0.06, exp: 1.92, cloud: 0.3 },
+  { a: 4, zen: '#5277ae', mid: '#ccc4cc', hor: '#e7cbbc', gnd: '#3b342f', sun: '#ffa868', sunI: 2.6, env: 1.0, clear: 2.4, low: 8, haze: 0.32, exp: 1.4, cloud: 0.85 },
+  { a: 12, zen: '#7c9fd4', mid: '#c1dcff', hor: '#eeeef0', gnd: '#4f4a3e', sun: '#ffddb8', sunI: 3.6, env: 1.0, clear: 2.0, low: 10, haze: 0.55, exp: 1.2, cloud: 1.05 },
+  { a: 25, zen: '#6c9ad3', mid: '#bfdaff', hor: '#f0f2f4', gnd: '#5a5646', sun: '#fff0df', sunI: 4.5, env: 1.1, clear: 2.0, low: 10, haze: 0.42, exp: 1.05, cloud: 1.1 },
+  { a: 45, zen: '#6093d0', mid: '#bfdaff', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff4e6', sunI: 4.9, env: 1.1, clear: 2.2, low: 10, haze: 0.3, exp: 0.97, cloud: 1.15 },
+  { a: 90, zen: '#5b8fcf', mid: '#bdd9ff', hor: '#f3f4f6', gnd: '#5f5b4a', sun: '#fff8ef', sunI: 5.0, env: 1.1, clear: 2.2, low: 10, haze: 0.26, exp: 0.9, cloud: 1.15 },
 ];
 const MOON_COLOR = new THREE.Color('#c0cbf4');
-const COLOR_FIELDS = ['zen', 'hor', 'gnd', 'sun'];
-const NUM_FIELDS = ['sunI', 'env', 'clear', 'haze', 'exp', 'cloud'];
+const FAR_LAND = new THREE.Color().setRGB(0.42, 0.50, 0.38); // fields and trees beyond the model, as a share of the tone of open ground around the campus
+const COLOR_FIELDS = ['zen', 'mid', 'hor', 'gnd', 'sun'];
+const NUM_FIELDS = ['sunI', 'env', 'clear', 'low', 'haze', 'exp', 'cloud'];
 const KEYS_LIN = KEYS.map((k) => {
   const o = { a: k.a };
   for (const f of COLOR_FIELDS) o[f] = new THREE.Color(k[f]);
@@ -100,6 +104,10 @@ function sampleKeys(altDeg, out) {
   return out;
 }
 
+// Share of what one sees that the haze takes away and replaces by its own light, per metre (chunks.js): a day with a view of 40 km. In the
+// architects' photograph from the north-east it is a fifth at 2.7 km and half at 6 km.
+const HAZE = 1e-4;
+
 // ------------------------------------------------------------------------------------------
 const SKY_VERT = /* glsl */`
 varying vec3 vDir;
@@ -113,8 +121,9 @@ ${OUT_DECL}
 uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGround;
 uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunGlow; uniform float uSunDisc; uniform float uDiscGain;
 uniform vec3 uMoonDir; uniform float uMoon;
-uniform sampler2D uNoise; uniform float uCloud; uniform float uCover; uniform float uSkyline; uniform float uClear; uniform float uHaze;
+uniform sampler2D uNoise; uniform vec3 uCloud; uniform float uCover; uniform float uSkyline; uniform float uClear; uniform float uLow; uniform vec3 uMid; uniform vec3 uFar;
 varying vec3 vDir;
+${HAZE_GLSL}
 float cloudField(vec2 p) {
   float a = texture2D(uNoise, p).x, b = texture2D(uNoise, p * 2.7 + 0.21).y, c = texture2D(uNoise, p * 7.9 + 0.57).y;
   return a * 0.62 + b * 0.30 + c * 0.13;
@@ -123,16 +132,17 @@ void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
   float up = clamp(h, 0.0, 1.0);
-  vec3 sky = mix(uHorizon, uZenith, 1.0 - pow(1.0 - up, uClear));
-  sky = mix(sky, uHorizon * 1.05, (1.0 - smoothstep(0.0, 0.16, up)) * 0.5);
   float turned = dot(d, uSunDir), sd = max(turned, 0.0);
-  float near = 0.5 + 0.5 * turned;
-  sky += mix(uSunColor, vec3(1.0), 0.6) * uHaze * (0.5 * pow(near, 3.0) + 0.9 * pow(near, 14.0));
-  // Mie-like forward scattering around the sun, stronger near the horizon
-  float horizonBoost = 1.0 - smoothstep(0.0, 0.5, up);
-  sky += uSunColor * uSunGlow * (pow(sd, 6.0) * (0.06 + 0.22 * horizonBoost) + pow(sd, 64.0) * 0.30);
-  // fair-weather cumulus on a flat layer, denser towards the horizon
+  // the flatter one looks, the longer the way through the haze: near the horizon it hides the blue
+  vec3 sky = mix(mix(uMid, uZenith, 1.0 - pow(1.0 - up, uClear)), uHorizon, exp(-uLow * up));
+  sky += hazeLight(turned) - uHazeAll;
+  sky -= uHazeGlow * pow(sd, 6.0) * 0.22 * smoothstep(0.0, 0.5, up); // around the sun it lights up less high in the sky
   if (h > 0.0) {
+    // ice clouds: long thin veils high up
+    vec2 v = mat2(0.86, 0.5, -0.5, 0.86) * d.xz / (up + 0.2);
+    float veil = 0.62 * texture2D(uNoise, v * vec2(0.030, 0.105) + 0.3).x + 0.38 * texture2D(uNoise, v * vec2(0.085, 0.41) + 0.7).x;
+    sky = mix(sky, uCloud, 0.42 * smoothstep(0.47, 0.80, veil) * smoothstep(0.02, 0.22, up));
+    // fair-weather cumulus on a flat layer, denser towards the horizon
     vec2 p = d.xz / (up + 0.13) * 0.145 + vec2(0.13, 0.61);
     float f = cloudField(p);
     float k = smoothstep(uCover, uCover + 0.17, f) * smoothstep(0.015, 0.13, up);
@@ -140,13 +150,15 @@ void main() {
       vec2 toSun = normalize(uSunDir.xz + 1e-4) * 0.012;
       float thick = clamp((f - uCover) * 3.2, 0.0, 1.0);
       float lit = clamp(0.62 + (f - cloudField(p + toSun)) * 5.5, 0.0, 1.0) * (1.0 - 0.38 * thick);
-      vec3 shade = mix(uZenith, uHorizon, 0.72) * 0.74, sun = mix(uSunColor, vec3(1.0), 0.45) * uCloud;
-      vec3 cl = mix(shade, max(sun, shade), lit) + uSunColor * uSunGlow * pow(sd, 14.0) * 0.5 * (1.0 - thick);
-      cl = mix(cl, uHorizon, 1.0 - smoothstep(0.02, 0.34, up)); // aerial perspective
+      vec3 shade = mix(uZenith, uHorizon, 0.72) * 0.74, sun = uCloud;
+      vec3 cl = mix(shade, max(sun, shade), lit) + uCloud * uSunGlow * pow(sd, 14.0) * 0.4 * (1.0 - thick);
+      cl = mix(cl, sky, 1.0 - smoothstep(0.02, 0.34, up)); // aerial perspective
       sky = mix(sky, cl, k * 0.94);
     }
   }
-  vec3 col = mix(uGround, sky, smoothstep(-0.035, 0.012, h));
+  vec3 col = sky;
+  if (uFar.x > 0.0) { if (h < 0.0) col = mix(uGround, hazeLight(turned), hazeShare(uFar.x / max(-h, 1e-5), uFar.y)); } // the land goes on behind the last field of the model, paler and paler
+  else col = mix(uGround, sky, smoothstep(-0.035, 0.012, h));
   // what a façade mirrors at eye level is not the horizon but trees and neighbouring buildings; where the campus itself is mirrored (relief.js), low and hazy land remains
   if (uSkyline > 0.0) {
     float az = atan(d.z, d.x) * 0.15915494;
@@ -169,7 +181,8 @@ function skyMaterial(env) {
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() },
       uSunGlow: { value: 1 }, uSunDisc: { value: Math.cos(0.5 * RAD) }, uDiscGain: { value: env ? 0 : 26 },
       uMoonDir: { value: new THREE.Vector3(0, 1, 0) }, uMoon: { value: 0 },
-      uNoise: SHARED.uNoise, uCloud: { value: 1 }, uCover: { value: 0.585 }, uSkyline: { value: env ? 1 : 0 }, uClear: { value: 3 }, uHaze: { value: 0 },
+      uNoise: SHARED.uNoise, uCloud: { value: new THREE.Color() }, uCover: { value: 0.585 }, uSkyline: { value: env ? 1 : 0 }, uClear: { value: 3 }, uLow: { value: 10 }, uMid: { value: new THREE.Color() }, uFar: { value: new THREE.Vector3() },
+      uHazeAll: SHARED.uHazeAll, uHazeSun: SHARED.uHazeSun, uHazeGlow: SHARED.uHazeGlow,
     },
     vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
   });
@@ -230,7 +243,7 @@ export class SkyLighting {
     this.envDirty = true;
     this.lastEnv = -1e9;
 
-    scene.fog = new THREE.FogExp2(0xdce8f1, 0.00013); // hardly any haze over the campus, a third at 5 km, most of it at the horizon
+    scene.fog = new THREE.FogExp2(0xdce8f1, HAZE); // its density counts per metre here (chunks.js)
     scene.background = null; // the sky dome covers everything
 
     const today = new Date();
@@ -297,27 +310,31 @@ export class SkyLighting {
     this.sun.updateMatrixWorld();
     this.scene.environmentIntensity = S.env;
     this.exposure = S.exp;
-    this.scene.fog.color.copy(S.hor).multiplyScalar(0.92);
     SHARED.uSunDirW.value.copy(this.lightDir);
     SHARED.uSunLit.value.copy(this.sun.color).multiplyScalar(this.sun.intensity);
 
     // below the horizon: haze in the visible sky; in the environment map the light the ground really returns
     // (albedo × (sun + sky) / π), which walls and windows see in their lower half
-    this.skyMat.uniforms.uGround.value.copy(this.scene.fog.color);
     const g = this.envMat.uniforms.uGround.value, k = (this.sun.intensity * Math.max(this.lightDir.y, 0)) / (Math.PI * S.env);
-    g.setRGB(0.27 * (this.sun.color.r * k + 0.5 * (S.zen.r + S.hor.r)), 0.275 * (this.sun.color.g * k + 0.5 * (S.zen.g + S.hor.g)), 0.225 * (this.sun.color.b * k + 0.5 * (S.zen.b + S.hor.b)));
+    g.setRGB(0.27 * (this.sun.color.r * k + 0.5 * (S.zen.r + S.mid.r)), 0.275 * (this.sun.color.g * k + 0.5 * (S.zen.g + S.mid.g)), 0.225 * (this.sun.color.b * k + 0.5 * (S.zen.b + S.mid.b)));
     SHARED.uGroundE.value.copy(g).multiplyScalar(Math.PI * S.env);
+    this.skyMat.uniforms.uGround.value.copy(g).multiply(FAR_LAND).multiplyScalar(S.env);
 
     const glow = smoothstep(-7, 1, altDeg) * (1 + 0.9 * (1 - smoothstep(0, 25, altDeg)));
+    SHARED.uHazeAll.value.copy(S.hor);
+    SHARED.uHazeSun.value.copy(S.sun).lerp(GREY.setRGB(1, 1, 1), 0.6).multiplyScalar(S.haze);
+    SHARED.uHazeGlow.value.copy(S.sun).multiplyScalar(glow);
+    SHARED.uHazeDir.value.copy(this.sunDir);
+    this.scene.fog.color.copy(SHARED.uHazeAll.value);
     for (const m of [this.skyMat, this.envMat]) {
       const u = m.uniforms;
-      u.uZenith.value.copy(S.zen); u.uHorizon.value.copy(S.hor);
+      u.uZenith.value.copy(S.zen); u.uMid.value.copy(S.mid); u.uHorizon.value.copy(S.hor);
       // the camera balances its white between sun and shade: the light of the sky is less blue than the sky looks,
       // and after sunset less red
-      if (m === this.envMat) { const l = 0.2126 * S.zen.r + 0.7152 * S.zen.g + 0.0722 * S.zen.b, w = 0.06 + 0.52 * smoothstep(4, -5, altDeg), h = 0.2126 * S.hor.r + 0.7152 * S.hor.g + 0.0722 * S.hor.b; u.uZenith.value.lerp(GREY.setRGB(l, l, l), w); u.uHorizon.value.lerp(GREY.setRGB(h, h, h), 0.6 * smoothstep(7, -1, altDeg)); }
+      if (m === this.envMat) for (const [c, w] of [[u.uZenith.value, 0.09 + 0.49 * smoothstep(4, -5, altDeg)], [u.uMid.value, Math.max(0.09, 0.6 * smoothstep(7, -1, altDeg))], [u.uHorizon.value, 0.6 * smoothstep(7, -1, altDeg)]]) c.lerp(GREY.setScalar(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b), w);
       u.uSunDir.value.copy(this.sunDir); u.uSunColor.value.copy(S.sun); u.uSunGlow.value = glow;
       u.uMoonDir.value.copy(this.moonDir); u.uMoon.value = moonF;
-      u.uCloud.value = S.cloud; u.uClear.value = S.clear; u.uHaze.value = S.haze;
+      u.uCloud.value.copy(S.sun).lerp(GREY.setRGB(1, 1, 1), 0.45 + 0.37 * smoothstep(3, 13, altDeg)).multiplyScalar(S.cloud); u.uClear.value = S.clear; u.uLow.value = S.low;
     }
     this.stars.material.opacity = 1 - smoothstep(-14, -5, altDeg);
     this.stars.visible = this.stars.material.opacity > 0.01;
@@ -346,10 +363,10 @@ export class SkyLighting {
   /** Mean radiance of the sky and the ground in front of a window. */
   skyLight(out = new THREE.Color()) {
     const u = this.envMat.uniforms, k = 0.5 * this.scene.environmentIntensity;
-    return out.copy(u.uZenith.value).add(u.uHorizon.value).multiplyScalar(k);
+    return out.copy(u.uZenith.value).add(u.uMid.value).multiplyScalar(k);
   }
 
-  follow(camera) { this.skyGroup.position.copy(camera.position); }
+  follow(camera) { this.skyGroup.position.copy(camera.position); this.skyMat.uniforms.uFar.value.set(Math.max(camera.position.y, 1), this.scene.fog.density, 0); }
 
   describe() {
     const altDeg = this.alt / RAD;

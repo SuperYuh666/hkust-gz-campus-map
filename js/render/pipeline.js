@@ -340,7 +340,7 @@ void main() {
   c += textureLod(tBloom, vUv, 0.0).rgb * uBloom;
   if (uRange.x < 1.0) {
     float d = around(log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExposure, 1e-4))) + log2(eye) - uRange.z;
-    c *= exp2(d > 0.0 ? d * (uRange.x - 1.0) : min(d * (uRange.y - 1.0), uRange.w));
+    c *= exp2(d > 0.0 ? d * (uRange.x - 1.0) - 0.35 * max(d - 1.2, 0.0) : min(d * (uRange.y - 1.0), uRange.w)); // brighter than white walls in the sun is only the sky: held back twice as much
   }
   oCol = vec4(toneMapCampus(c, uExposure * eye), 1.0);
 }`;

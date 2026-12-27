@@ -46,12 +46,12 @@ export class Mesher {
     this.rooms = rooms;
     this.nv = 0; this.ni = 0;
     this.pos = new Float32Array(cap * 3); this.nor = new Int8Array(cap * 4); this.uv = new Float32Array(cap * 2);
-    this.surf = new Uint8Array(cap * 4); this.room = rooms ? new Uint8Array(cap * 4) : null;
+    this.surf = new Uint8Array(cap * 4); this.room = rooms ? new Uint8Array(cap * 4) : null; this.open = rooms ? new Uint8Array(cap * 4) : null;
     this.idx = new Uint32Array(cap * 2);
     this.nm = 0; this.mEnd = new Uint32Array(64); this.mWide = new Float32Array(64); // every element written: where its triangles end and how wide it is
     this.strip = null;
     this.cr = 255; this.cg = 255; this.cb = 255; this.cl = 0;
-    this.rm = [50, 84, 70, 0];
+    this.rm = [50, 84, 70, 0]; this.out = 0;
     this.seed = 7919;
     this.at(0, 0, 1, 0, 0);
   }
@@ -66,7 +66,7 @@ export class Mesher {
       const n = Math.max(this.nv + v, Math.ceil((this.pos.length / 3) * 1.8));
       const g = (A, a, k) => { const b = new A(n * k); b.set(a); return b; };
       this.pos = g(Float32Array, this.pos, 3); this.nor = g(Int8Array, this.nor, 4); this.uv = g(Float32Array, this.uv, 2); this.surf = g(Uint8Array, this.surf, 4);
-      if (this.rooms) this.room = g(Uint8Array, this.room, 4);
+      if (this.rooms) { this.room = g(Uint8Array, this.room, 4); this.open = g(Uint8Array, this.open, 4); }
     }
     if (this.ni + i > this.idx.length) { const b = new Uint32Array(Math.max(this.ni + i, Math.ceil(this.idx.length * 1.8))); b.set(this.idx); this.idx = b; }
   }
@@ -101,11 +101,21 @@ export class Mesher {
   use(layer, color = '#ffffff', vary = 0) {
     const c = encodeColor(color);
     const k = vary ? 1 + (this.rand() - 0.5) * vary : 1;
-    this.cr = Math.min(255, c[0] * k); this.cg = Math.min(255, c[1] * k); this.cb = Math.min(255, c[2] * k); this.cl = layer;
+    this.cr = Math.min(255, c[0] * k); this.cg = Math.min(255, c[1] * k); this.cb = Math.min(255, c[2] * k); this.cl = layer; this.out = 0;
     return this;
   }
 
   roomType(attr) { this.rm = attr; return this; }
+
+  /** Glass: how far the wall or slab above it reaches out beyond t = 0. Panes mirror the underside of it, and the sides of their opening (glass.js). */
+  under(out) { this.out = out; return this; }
+
+  /** The opening round the pane of vertices i … i + 3, which lies `depth` behind its edge: how far every corner is from the head and from the sides. */
+  opening(i, w, h, depth) {
+    if (!this.rooms || depth < 0.03) return;
+    const D = Math.min(255, Math.round(depth * 50)), W = Math.min(255, Math.round(w * 10)), H = Math.min(255, Math.round(h * 10));
+    this.open.set([H, D, w > 25 ? 255 : 0, W, H, D, W, w > 25 ? 255 : 0, 0, D, W, w > 25 ? 255 : 0, 0, D, w > 25 ? 255 : 0, W], i * 4);
+  }
 
   /** Thin translucent sheets: undersides written since vertex `from` are lit like the upper side. */
   lit(from) { for (let q = from * 4; q < this.nv * 4; q += 4) if (this.nor[q + 1] < -40) { this.nor[q] *= -1; this.nor[q + 1] *= -1; this.nor[q + 2] *= -1; } return this; }
@@ -126,7 +136,7 @@ export class Mesher {
     this.nor[q] = (ns * this.ax + nt * this.nx) * 127; this.nor[q + 1] = nh * 127; this.nor[q + 2] = (ns * this.az + nt * this.nz) * 127;
     this.uv[i * 2] = u; this.uv[i * 2 + 1] = v;
     this.surf[q] = this.cr; this.surf[q + 1] = this.cg; this.surf[q + 2] = this.cb; this.surf[q + 3] = this.cl;
-    if (this.rooms) { const r = this.rm; this.room[q] = r[0]; this.room[q + 1] = r[1]; this.room[q + 2] = r[2]; this.room[q + 3] = r[3]; }
+    if (this.rooms) { const r = this.rm; this.room[q] = r[0]; this.room[q + 1] = r[1]; this.room[q + 2] = r[2]; this.room[q + 3] = r[3]; const o = this.open; o[q] = 255; o[q + 1] = 0; o[q + 2] = 255; o[q + 3] = 255; }
     return i;
   }
 
@@ -139,6 +149,7 @@ export class Mesher {
     this.vert(s1, h0, t, 0, 0, 1, s1 + u0, h0 + v0);
     this.vert(s1, h1, t, 0, 0, 1, s1 + u0, h1 + v0);
     this.vert(s0, h1, t, 0, 0, 1, s0 + u0, h1 + v0);
+    this.opening(a, s1 - s0, h1 - h0, this.out - t);
     this.quadIdx(a);
     return this.mark(Math.min(Math.abs(s1 - s0), Math.abs(h1 - h0)));
   }
@@ -159,6 +170,7 @@ export class Mesher {
     this.vert(b[0], b[1], b[2], nx, ny, nz, w[1][0], w[1][1]);
     this.vert(c[0], c[1], c[2], nx, ny, nz, w[2][0], w[2][1]);
     this.vert(d[0], d[1], d[2], nx, ny, nz, w[3][0], w[3][1]);
+    if (nz > 0.99) this.opening(i, lu, lv, this.out - a[2]);
     this.quadIdx(i);
     const x3 = c[0] - a[0], y3 = c[1] - a[1], z3 = c[2] - a[2];
     this.markQuad(i, (Math.hypot(y1 * z3 - z1 * y3, z1 * x3 - x1 * z3, x1 * y3 - y1 * x3) + Math.hypot(y3 * z2 - z3 * y2, z3 * x2 - x3 * z2, x3 * y2 - y3 * x2)) / 2);
@@ -282,6 +294,7 @@ export class Mesher {
         const w = (r, t, h, nx, ny, uu, vv) => this.vert(r.x + r.mx * t, r.h + h, -(r.y + r.my * t), nx * nt, nh, -ny * nt, uu, vv);
         const a = w(p, t0, h0, n0x, n0y, p.u, v);
         w(q, t0, h0, n1x, n1y, q.u, v); w(q, t1, h1, n1x, n1y, q.u, v + l); w(p, t1, h1, n0x, n0y, p.u, v + l);
+        if (dt === 0 && dh > 0) this.opening(a, 99, dh, this.out - t0);
         this.quadIdx(a);
       }
       v += l;
@@ -446,7 +459,7 @@ export class Mesher {
       this.vert(o.pos[p] * mk, o.pos[p + 1], o.pos[p + 2], (o.nor[q] / 127) * mk, o.nor[q + 1] / 127, o.nor[q + 2] / 127, o.uv[i * 2], o.uv[i * 2 + 1]);
     }
     this.surf.set(o.surf.subarray(0, o.nv * 4), base * 4);
-    if (this.rooms && o.rooms) this.room.set(o.room.subarray(0, o.nv * 4), base * 4);
+    if (this.rooms && o.rooms) { this.room.set(o.room.subarray(0, o.nv * 4), base * 4); this.open.set(o.open.subarray(0, o.nv * 4), base * 4); }
     if (mirror) for (let i = 0; i < o.ni; i += 3) { this.idx[this.ni + i] = o.idx[i] + base; this.idx[this.ni + i + 1] = o.idx[i + 2] + base; this.idx[this.ni + i + 2] = o.idx[i + 1] + base; }
     else for (let i = 0; i < o.ni; i++) this.idx[this.ni + i] = o.idx[i] + base;
     const from = this.ni;
@@ -461,7 +474,7 @@ export class Mesher {
     g.setAttribute('normal', new THREE.BufferAttribute(this.nor.slice(0, n * 4), 4, true));
     g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2));
     g.setAttribute('aSurf', new THREE.BufferAttribute(this.surf.slice(0, n * 4), 4, true));
-    if (this.rooms) g.setAttribute('aRoom', new THREE.BufferAttribute(this.room.slice(0, n * 4), 4, false));
+    if (this.rooms) { g.setAttribute('aRoom', new THREE.BufferAttribute(this.room.slice(0, n * 4), 4, false)); g.setAttribute('aOpen', new THREE.BufferAttribute(this.open.slice(0, n * 4), 4, false)); }
     g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(this.idx.subarray(0, this.ni)) : this.idx.slice(0, this.ni), 1));
     g.computeBoundingSphere();
     g.computeBoundingBox();
