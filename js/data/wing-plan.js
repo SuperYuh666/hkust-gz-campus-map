@@ -14,6 +14,10 @@
 // to 85 points on the uprights and corners of W1 (0.8 pixels of 1440), with the sizes of the boxes as unknowns. That gave boxes of
 // eight panes, 6.9 m, the rear pair in line with the front pair. In W4, E1 and E4 the length follows W1, the place the capture.
 //
+// The two glazed storeys under the white slab, its edge and the ledge in front of them were read from horizontal cuts between 1.4
+// and 12.5 m, to about 0.4 m because the capture is blurred there; in W1 the photograph gives them to about 0.1 m, with the joints
+// and uprights of the glass that all wings share. The corner of W4 beside the hub follows W1.
+//
 // Wing frame: `at` is the origin, `dir` the direction of s, from the garden end outwards; t points to the right of s
 // (W wings: north, E wings: south). Metres. In lists the storeys run from the lowest to the top one.
 
@@ -28,7 +32,10 @@ export const LEVEL = {
 export const BAYS = [['n', 5.3], ['w', 12.8], ['n', 6.4], ['w', 12.8], ['c', 17.7], ['w', 12.8], ['n', 6.4], ['w', 12.7], ['n', 3.2]];
 
 // front   s of the glass of each storey at t = 0; bend: how much further out the front lies at its -t and +t end;
-//         even/odd: t-range of storeys 2 and 4 / 1 and 3; ledge: edge of the white slab; mid: planted ledge below it [s, t0, t1]
+//         even/odd: t-range of storeys 2 and 4 / 1 and 3; ledge: edge of the white slab, lip: its own bend where it is
+//         straighter than the storeys; mid: ledge below it [s, t0, t1]; glass: how far the glass of the two lower storeys
+//         stands behind the slab's edge; nook: beside the hub it stands further back, at s, up to t [s, t]; green: planting
+//         along the edges, 1 dense, less where the capture shows it thin
 // hub     the side with the two pairs of glass boxes: gap between them [s0, s1, t], rear box [s0, s1, t], white pier
 //         [s0, s1, t], small blades [s0, s1, t0, t1], covered walkway leaving under the rear box [s0, s1]
 // sides   long façades: kind A (mixed) or B (straight), t of the face, s-range; pre: a recessed first stretch [s0, s1, t];
@@ -48,7 +55,7 @@ export const BAYS = [['n', 5.3], ['w', 12.8], ['n', 6.4], ['w', 12.8], ['c', 17.
 export const WINGS = {
   W1: {
     at: [-79.96, -35.3], dir: [-0.96001, 0.27996],
-    front: { s: [6.5, 7.8, 9.1, 10.4], bend: [-1, 0.15], even: [-17.7, 20.4], odd: [-14.5, 22.3], ledge: 5.3, mid: [4.4, -6.7, 13] },
+    front: { s: [6.5, 7.8, 9.1, 10.4], bend: [-1, 0.15], even: [-17.7, 20.4], odd: [-14.5, 22.3], ledge: 4.87, lip: [-0.4, 0.15], mid: [3.94, -7, 19], glass: 1.05, nook: [9.55, -4] },
     hub: { side: -1, gap: [16.3, 19.9, -12.7], rear: [19.9, 26.8, -17.9], pier: [28.2, 34.5, -9.7], blades: [26.9, 28.2, -17.6, -10.2], walk: [19.7, 24.6] },
     sides: [{ kind: 'A', side: -1, t: -7.3, s: [34.9, 121.5], edge: -10.6, pod: 34.5, base: [['garage', 35.4, 49.5], ['fins', 49.5, 60.3], ['small', 60.3, 62], ['fins', 62, 84.3], ['garage', 84.3, 87.8], ['fins', 87.8, 103.5], ['door', 104.2, 111.2], ['door', 113.9, 121], ['canopy', 124, 137]] }, { kind: 'B', side: 1, t: 21.9, s: [29.8, 132], edge: 24.2, pod: 113.4, corner: 3.4 }],
     link: [1, 20.5, 29.8],
@@ -58,7 +65,7 @@ export const WINGS = {
   },
   W2: {
     at: [-67.23, 9.64], dir: [-0.90834, 0.41822],
-    front: { s: [3.6, 4.95, 6.2, 7.55], bend: [0.1, -0.25], even: [-12.5, 16.1], odd: [-10.3, 18.4], ledge: 2.6 },
+    front: { s: [3.6, 4.95, 6.2, 7.55], bend: [0.1, -0.25], even: [-12.5, 16.1], odd: [-10.3, 18.4], ledge: 2.6, mid: [3.6, -10.4, 16.7], glass: 1.5 },
     sides: [{ kind: 'A', side: 1, t: 16.1, s: [32.4, 119.2], edge: 19.7, pod: 28.5, shaft: 1.2 }, { kind: 'B', side: -1, t: -13.5, s: [29, 130], edge: -15.3, pod: 107.6, corner: 3.4 }],
     link: [1, 15, 28.5], link2: [-1, 17.9, 27.6],
     end: { path: [[119.2, 16.1], [119.2, 14.8], [122, 14.8], [122, 11.6], [130.1, 11.4]], tower: [124.5, 133.7, -11.3, 1.3], shafts: [[126.8, 130, 1.3, 5.2], [124.7, 130, 5.2, 9.5]], flights: [130, 133.9, 1.4, 7.8], deck: 135.3, edge: 136.6,
@@ -67,7 +74,7 @@ export const WINGS = {
   },
   W3: {
     at: [-42.13, 53.99], dir: [-0.81587, 0.57824],
-    front: { s: [3.2, 4.5, 5.85, 7.25], bend: [-0.25, -0.05], even: [-18.9, 10], odd: [-21.1, 7.5], ledge: 1.8 },
+    front: { s: [3.2, 4.5, 5.85, 7.25], bend: [-0.25, -0.05], even: [-18.9, 10], odd: [-21.1, 7.5], ledge: 1.8, mid: [1.45, -21.4, 7.6], glass: 2.1 },
     sides: [{ kind: 'A', side: -1, t: -16.7, s: [31.8, 118.5], edge: -20.3, pod: 28, shaft: 1.9 }, { kind: 'B', side: 1, t: 12.9, s: [28.5, 130], edge: 14.4, pod: 113.2, corner: 3.4 }],
     link: [1, 17.8, 27.2], link2: [-1, 14, 28],
     end: { path: [[118.5, -16.7], [118.5, -15.2], [122, -15.2], [122, -12.2], [130, -12.3]], tower: [122.3, 133.7, -1.2, 11.2], shafts: [[124.6, 130.1, -9.5, -5.1], [126.8, 130.1, -5.1, -1.2]], flights: [130, 133.7, -7.6, -1.3], deck: 135.2, edge: 136.5,
@@ -76,7 +83,7 @@ export const WINGS = {
   },
   W4: {
     at: [-11.83, 86.94], dir: [-0.71813, 0.69591],
-    front: { s: [4.8, 6.15, 7.5, 8.9], bend: [-0.6, -0.9], even: [-21.4, 14.2], odd: [-23.3, 12.2], ledge: 3.6, mid: [1.1, -18.3, 5.9] },
+    front: { s: [4.8, 6.15, 7.5, 8.9], bend: [-0.6, -0.9], even: [-21.4, 14.2], odd: [-23.3, 12.2], ledge: 3.6, lip: [-0.15, -0.7], mid: [1.1, -18.5, 5.9], glass: 1.5, nook: [7.6, 2.9] },
     hub: { side: 1, gap: [14.9, 17.7, 12.1], rear: [17.7, 24.6, 18.6], pier: [26.3, 33.3, 9.4], blades: [24.9, 26.6, 10, 18.2], walk: [19.5, 23.5] },
     sides: [{ kind: 'B', side: -1, t: -21.3, s: [28, 131], edge: -22.6, pod: 112.8, corner: 3.4 }, { kind: 'B', side: 1, t: 7.2, s: [37.7, 131.4], pre: [33.3, 37.7, 4.4], edge: 10.9, pod: 33.3, corner: 5.6, base: [['garage', 34, 47.6], ['fins', 47.6, 52.6], ['small', 56, 57.4], ['small', 63, 64.4], ['door', 70.4, 75], ['fins', 77.6, 82.3], ['garage', 83.4, 87.8], ['fins', 97, 108.6], ['door', 108.6, 116.8], ['fins', 116.8, 119.4], ['small', 124, 125.4]] }],
     link: [-1, 18, 28],
@@ -87,7 +94,7 @@ export const WINGS = {
   },
   E1: {
     at: [5.32, -84.11], dir: [0.71627, -0.69782],
-    front: { s: [-8, -6.6, -5.4, -4], bend: [-0.2, -0.7], even: [-14.9, 23.4], odd: [-17, 20.3], ledge: -9.3, mid: [-11.6, -12.3, 11.8] },
+    front: { s: [-8, -6.6, -5.4, -4], bend: [-0.2, -0.7], even: [-14.9, 23.4], odd: [-17, 20.3], ledge: -9.3, mid: [-11.6, -12.3, 11.8], glass: 1.5, nook: [-4.7, 10.6], green: 1 },
     hub: { side: 1, gap: [2.2, 5.5, 18], rear: [5.5, 12.4, 24.6], pier: [13.3, 20.5, 15.4], slits: true, walk: [4.8, 10.3] },
     sides: [{ kind: 'A', side: 1, t: 13.3, s: [20.7, 107.8], edge: 16.5, pod: 20.5 }, { kind: 'B', side: -1, t: -16.5, s: [14.6, 117], edge: -18.3, pod: 54.4, corner: 3.4 }],
     link: [-1, 5.8, 15],
@@ -97,7 +104,7 @@ export const WINGS = {
   },
   E2: {
     at: [36.54, -49.6], dir: [0.81848, -0.57454],
-    front: { s: [-10, -8.8, -7.5, -6.1], bend: [-0.4, -0.5], even: [-12.8, 15.7], odd: [-15.1, 13.7], ledge: -11.4 },
+    front: { s: [-10, -8.8, -7.5, -6.1], bend: [-0.4, -0.5], even: [-12.8, 15.7], odd: [-15.1, 13.7], ledge: -11.4, lip: [-0.15, -0.15], mid: [-11.4, -14.7, 14.1], glass: 1.3, green: 1 },
     sides: [{ kind: 'A', side: -1, t: -11, s: [18.3, 105.2], edge: -13.5, pod: 14.6, shaft: 2.3 }, { kind: 'B', side: 1, t: 18.6, s: [12.5, 115.5], edge: 20.2, pod: 53.6, corner: 3.4 }],
     link: [1, 3.7, 13.2], link2: [-1, 0.8, 14.6],
     end: { path: [[105.2, -11], [105.2, -9.2], [108.6, -9.3], [108.5, -5.8], [116.2, -6]], tower: [111, 120, 4.5, 17], shafts: [[111, 116.4, -3.4, 4.5]], flights: [116.4, 120, -1.3, 4.4], deck: 121.5, edge: 123,
@@ -106,7 +113,7 @@ export const WINGS = {
   },
   E3: {
     at: [60.92, -7.05], dir: [0.91022, -0.41412],
-    front: { s: [-10.4, -9.1, -7.7, -6.3], bend: [-0.4, -0.6], even: [-11.1, 17.4], odd: [-9, 19.7], ledge: -11.7 },
+    front: { s: [-10.4, -9.1, -7.7, -6.3], bend: [-0.4, -0.6], even: [-11.1, 17.4], odd: [-9, 19.7], ledge: -11.7, lip: [-0.15, -0.5], mid: [-10.6, -8.8, 17.8], glass: 1.9, green: 0.4 },
     sides: [{ kind: 'A', side: 1, t: 16.8, s: [18, 104.9], edge: 19.9, pod: 13.8, shaft: 1.6 }, { kind: 'B', side: -1, t: -12.6, s: [12.3, 115], edge: -14, pod: 100.4, corner: 3.4 }],
     link: [-1, 3.5, 13], link2: [1, 0.8, 13.8],
     end: { path: [[104.9, 16.8], [105, 16.2], [108.2, 16.2], [108, 12.9], [115.7, 13]], tower: [110.5, 119.9, -10.3, 2.5], shafts: [[110.5, 115.9, 2.5, 10.2]], flights: [115.9, 119.9, 2.6, 8.2], deck: 121.2, edge: 122.7,
@@ -115,7 +122,7 @@ export const WINGS = {
   },
   E4: {
     at: [76.62, 36.91], dir: [0.95962, -0.28131],
-    front: { s: [-10.4, -9.1, -7.7, -6.3], bend: [-1.1, -0.3], even: [-15.8, 19.3], odd: [-14, 21.4], ledge: -11.8 },
+    front: { s: [-10.4, -9.1, -7.7, -6.3], bend: [-1.1, -0.3], even: [-15.8, 19.3], odd: [-14, 21.4], ledge: -11.8, lip: [-0.3, -0.3], mid: [-12.7, -8.1, 16.7], glass: 0.5, nook: [-8.6, -6.1], green: 0.4 },
     hub: { side: -1, gap: [-0.5, 2.3, -13.8], rear: [2.3, 9.2, -20.2], pier: [9.2, 15.6, -10.9], walk: [3.3, 8] },
     sides: [{ kind: 'B', side: -1, t: -9.2, s: [17, 119.5], edge: -12.2, pod: 15.6, corner: 3.4, base: [['garage', 17, 31.6], ['fins', 32.6, 44.4], ['fins', 46.1, 55.8], ['small', 57.6, 59.2], ['fins', 62, 76.2], ['small', 77.2, 78.8], ['fins', 79.9, 88.8], ['canopy', 101, 106], ['canopy', 108, 113], ['canopy', 115, 120]] }, { kind: 'B', side: 1, t: 21.2, s: [14.5, 118], edge: 22.5, pod: 102.4 }],
     link: [1, 3.3, 13.5],

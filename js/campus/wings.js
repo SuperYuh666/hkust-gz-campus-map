@@ -56,16 +56,29 @@ export class Wing {
     return s[k] + bend[t < 0 ? 0 : 1] * (t / T) ** 2;
   }
 
+  /** Edge of the white slab under the garden boxes at t. */
+  edgeAt(t) {
+    const { ledge, lip, bend, even, odd } = this.front, T = t < 0 ? Math.min(even[0], odd[0]) : Math.max(even[1], odd[1]);
+    return ledge + (lip || bend)[t < 0 ? 0 : 1] * (t / T) ** 2;
+  }
+
   /** t-range of the glazed storeys under the garden boxes. */
   baseRange() {
     const { odd } = this.front, g = this.hub?.gap[2];
-    return [this.hub?.side < 0 ? g + 1.05 : odd[0] + 0.7, this.hub?.side > 0 ? g - 1.3 : odd[1] - 0.7];
+    return [this.hub?.side < 0 ? g + 0.33 : odd[0] + 0.7, this.hub?.side > 0 ? g - 0.33 : odd[1] - 0.7];
+  }
+
+  /** Garden glass of these storeys from its -t end to its +t end as straight or gently bent runs of [s, t] that meet in corners. */
+  baseRuns(step = 1.6) {
+    const { front: { glass, nook }, hub } = this, [a, b] = this.baseRange(), sg = nook ? hub.side : 0, p = sg < 0 ? nook[1] : a, q = sg > 0 ? nook[1] : b, n = Math.round((q - p) / step), run = [];
+    for (let i = 0; i <= n; i++) { const t = p + ((q - p) * i) / n; run.push([this.edgeAt(t) + glass, t]); }
+    if (sg < 0) return [[[nook[0], a], [nook[0], p]], [[nook[0], p], run[0]], run];
+    return sg > 0 ? [run, [run[n], [nook[0], q]], [[nook[0], q], [nook[0], b]]] : [run];
   }
 
   /** Outline of the ground floor with the podium: garden glass, both sides, outer end. */
   outline() {
-    const { front, hub, end } = this, [a, b] = this.baseRange(), d = front.ledge - front.s[0] + 2.5, o = [];
-    for (let i = 0; i <= 8; i++) { const t = a + ((b - a) * i) / 8; o.push([this.frontAt(0, t) + d, t]); }
+    const { front, hub, end } = this, [a, b] = this.baseRange(), o = this.baseRuns().flat();
     const line = (sg) => {
       const q = this.sideOf(sg), t = sg > 0 ? b : a, r = [], pod = this.pods[sg];
       if (hub?.side === sg) { const [p0, p1, pt] = hub.pier; r.push([front.s[0] + 7.2, t], [front.s[0] + 7.2, hub.gap[2]], [p0, hub.gap[2]], [p0, pt], [p1, pt], [p1, q.pre ? q.pre[2] : q.t]); } else { const s = this.linkOf(sg)[1]; r.push([s, t], [s, q.t]); }

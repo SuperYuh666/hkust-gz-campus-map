@@ -9,11 +9,12 @@ import { ccw } from './campus.js';
 import { blank, corner, recess, cope } from './wing-bays.js';
 
 const COPING = 0.72; // width of the white coping round the roof
-const S = LEVEL.storey, DARK = '#687b8e', DARKER = '#5c6d7e', RIM = '#a9aeb2', SOFFIT = '#e2e2dd'; // blue-grey glass, pale rims
+const S = LEVEL.storey, DARK = '#687b8e', DARKER = '#5c6d7e', RIM = '#a9aeb2', SOFFIT = '#d3d3cd', UNDERSIDE = '#a9aaa6'; // blue-grey glass, pale rims, undersides of the boxes and of the slab
 // The uprights of the garden end, measured in KPF's photograph N1473 of W1 (camera: see wing-plan.js): silver-grey, 7 cm wide, 13 cm deep, 0.81 m
 // apart along the front and 0.865 m at the sides. Eight panes make a hanging box; dark joints divide them at the floor and at the ceiling.
-const FIN = '#97999c', BLADE = 0.14, FIN_W = 0.07, PANE = 0.865, PANE_F = 0.812, BOX = 8 * PANE, JOINT = '#3d4851', SHADE = 3.72, HANG = 1.41; // SHADE: height of the sun shade above the floor; HANG: how far the boxes beside the hub reach below it
+const FIN = '#97999c', BLADE = 0.14, FIN_W = 0.07, PANE = 0.865, PANE_F = 0.812, BOX = 8 * PANE, SHADE = 3.72, HANG = 1.41; // SHADE: height of the sun shade above the floor; HANG: how far the boxes beside the hub reach below it
 const Z = LEVEL.floors, END = LEVEL.end, WALL = LEVEL.soffit, SLAB = LEVEL.slab;
+export const DOORS = 3.21, HEAD = 4.68, FLOOR = 6.2, MULLION = '#b4b8ba', JOINT = '#3d4851'; // joints of the glass under the slab, measured in the same photograph: head of the doors, underside and top of the floor; its uprights, all joints
 
 /** Straight stretch of dark glass with grey uprights, which stand a little higher than the coping behind them, and a sill. `over`: how far a box hangs out over it, whose underside lies at `soffit`. */
 export function pane(F, a, b, z0, z1, { step = PANE, fin = BLADE, w = FIN_W, tint = DARK, seed = 0, base = z0, cap = 0.05, sill = 0.08, t = 0, ends = true, lip = 0.26, over = 0, soffit = z1 } = {}) {
@@ -83,7 +84,7 @@ export function gardenEnd(C, w, up, low) {
     if (k < last) {
       M.use(LAYER.SCREED, TONE.deck).cap(ring, [], z1 + 0.02);
       const nx = range(k + 1), a2 = Math.max(a, nx[0] - 0.4) + 0.2, b2 = Math.min(b, nx[1] + 0.4) - 0.2;
-      hedge(C, up, path(k, 0, a2, b2), z1 + 0.03, z1 + 0.3, -1.1, -0.24, { size: 0.3, tufts: 2.1, color: '#4d6a38' });
+      if (front.green) green(C, up, path(k, 0, a2, b2), z1 + 0.03, front.green);
       for (const [p, q] of [[a, a2], [b2, b]]) if (q - p > 1.5 && !(hung && (p === a) === (hub.side < 0))) railing(up, path(k, 0, p + 0.1, q - 0.1), z1 + 0.14, { t: -0.1, height: 1.05, post: 1.5, fill: 'bars' }); // terrace beside the next storey
     } else M.use(LAYER.SCREED, TONE.roof).cap(ring, [], w.roof + 0.006);
 
@@ -122,43 +123,59 @@ export function gardenEnd(C, w, up, low) {
     railing(up, rail, w.roof, { fill: 'rails', post: 2.2, height: 1.2 });
   }
 
-  // ---- white slab under the boxes: planted trough along its edge
-  const [a, b] = front.odd, L0 = front.ledge - front.s[0], edge = (d, p = a - 0.35, q = b + 0.35) => path(0, L0 + d, p, q);
-  const back = (sg) => (hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.4);
-  const line = [w.pt(back(-1), a - 0.35), ...edge(0), w.pt(back(1), b + 0.35)];
+  // ---- white slab under the boxes, with an upstand along its edge; planted where the capture shows green
+  const [a, b] = front.odd, run = (f, p, q) => { const n = Math.max(1, Math.ceil((q - p) / 1.6)), o = []; for (let i = 0; i <= n; i++) { const t = p + ((q - p) * i) / n; o.push(w.pt(f(t), t)); } return o; };
+  const edge = run((t) => w.edgeAt(t), a - 0.35, b + 0.35), back = (sg) => (hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.4);
+  const line = [w.pt(back(-1), a - 0.35), ...edge, w.pt(back(1), b + 0.35)];
   up.M.use(LAYER.PANEL, TONE.white).sweep(line, [[0, WALL], [0, SLAB - 0.1]]).use(LAYER.POWDER, TONE.slab).sweep(line, [[0, SLAB - 0.1], [0.05, SLAB - 0.1], [0.05, SLAB], [-0.2, SLAB], [-0.2, Z[0] - 0.3]]);
-  for (const p of along(edge(0), 1.55)) up.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#c5cacc').box(-0.012, 0.012, WALL, SLAB - 0.1, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
+  for (const p of along(edge, 1.55)) up.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#c5cacc').box(-0.012, 0.012, WALL, SLAB - 0.1, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
   const slabRing = [...line, w.pt(front.s[0] + 7.2, b - 1), w.pt(front.s[0] + 7.2, a + 1)];
-  up.M.use(LAYER.PANEL, SOFFIT).cap(ccw(slabRing), [], WALL, { up: false }).use(LAYER.SCREED, TONE.deck).cap(ccw(slabRing), [], Z[0] - 0.12);
-  hedge(C, up, edge(0, a + 0.6, b - 0.6), Z[0] - 0.1, Z[0] + 0.24, -1.05, -0.24, { size: 0.32, tufts: 1.7, color: '#4d6a38' });
+  up.M.use(LAYER.PANEL, UNDERSIDE).cap(ccw(slabRing), [], WALL, { up: false }).use(LAYER.SCREED, TONE.deck).cap(ccw(slabRing), [], Z[0] - 0.12);
+  if (front.green) green(C, up, run((t) => w.edgeAt(t), a + 0.6, b - 0.6), Z[0] - 0.1, front.green);
 
-  // ---- planted ledge below it
-  const mid = front.mid || [front.ledge + 0.1, a + 3, b - 3], dm = mid[0] - front.s[0], ml = path(0, dm, mid[1], mid[2]), deep = L0 + 2.6 - dm;
-  const mp = w.open ? up : low;
-  mp.M.use(LAYER.PANEL, TONE.white).sweep(ml, [[-deep, 4.45], [0, 4.45], [0, 5.72], [-0.2, 5.72], [-0.2, 5.3], [-deep, 5.3]], { caps: true });
-  for (const p of along(ml, 1.55)) mp.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#c5cacc').box(-0.012, 0.012, 4.45, 5.7, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
-  hedge(C, mp, path(0, dm, mid[1] + 0.3, mid[2] - 0.3), 5.32, 5.95, -1.1, -0.24, { size: 0.42, tufts: 1.1 });
-  railing(mp, [w.pt(w.frontAt(0, mid[1]) + dm + deep - 0.4, mid[1] + 0.12), ...path(0, dm + 1.35, mid[1] + 0.12, mid[2] - 0.12), w.pt(w.frontAt(0, mid[2]) + dm + deep - 0.4, mid[2] - 0.12)], 5.3, { height: 1.25, fill: 'bars' });
-  baseGlass(C, w, low, path, L0);
+  // ---- ledge below it: a white fascia as high as the floor behind it, whose ends run back to the glass, and a railing well behind its edge
+  const mp = w.open ? up : low, [m, t0, t1] = front.mid, out = (d) => (t) => m + w.edgeAt(t) - front.ledge + d, base = w.baseRuns().flat(), sg = front.nook ? hub.side : 0, front0 = run(out(0), t0, t1);
+  const ring = [...front0, ...between(base, t0, t1).reverse().map(([s, t]) => w.pt(s - 0.03, sg && t === front.nook[1] ? t + sg * 0.03 : t))], n = ring.length, deep = front.ledge + front.glass - m;
+  mp.M.use(LAYER.PANEL, TONE.white).sweep(ring, [[0, HEAD], [0, FLOOR]], { closed: true }).use(LAYER.POWDER, TONE.slab).sweep(ring, [[0, FLOOR], [-0.18, FLOOR], [-0.18, FLOOR - 0.2]], { closed: true });
+  mp.M.use(LAYER.PANEL, UNDERSIDE).cap(ring, [], HEAD, { up: false }).use(LAYER.SCREED, TONE.deck).cap(ring, [], FLOOR - 0.18);
+  for (const p of along([ring[n - 1], ...front0, ring[front0.length]], 1.55)) mp.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#c5cacc').box(-0.012, 0.012, HEAD, FLOOR, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
+  if (deep > 1.2) { const d = Math.min(1.05, deep - 0.3), end = (t) => w.pt(between(base, t, t)[0][0] - 0.1, t); railing(mp, [end(t0 + d), ...run(out(d), t0 + d, t1 - d), end(t1 - d)], FLOOR - 0.18, { height: 1.4, fill: 'bars' }); }
+  if (front.green) green(C, mp, run(out(0), t0 + 0.3, t1 - 0.3), FLOOR - 0.16, front.green);
+  baseGlass(C, w, low);
 }
 
-/** Two glazed storeys under the white slab. The High Bay in W1 brings its own glass (highbay.js). */
-function baseGlass(C, w, P, path, L0) {
-  const { front, hub } = w, M = P.M, d = L0 + 2.5, [a, b] = w.baseRange();
+/** The part of a line of [s, t] between two places across the wing; beyond its ends it runs straight on. */
+function between(line, t0, t1) {
+  const at = (t) => { const i = line.findIndex((p) => p[1] >= t); if (i < 1) return [line[i < 0 ? line.length - 1 : 0][0], t]; const [p, q] = [line[i - 1], line[i]]; return [p[0] + ((q[0] - p[0]) * (t - p[1])) / (q[1] - p[1]), t]; };
+  return [at(t0), ...line.filter((p) => p[1] > t0 && p[1] < t1), at(t1)];
+}
+
+/** Planting behind the upstand of an edge: a low hedge, thinner where the capture shows little of it. */
+function green(C, P, path, h, dense) {
+  const full = dense === 1; hedge(C, P, path, h, h + (full ? 0.34 : 0.17), full ? -1.02 : -0.62, -0.24, { size: full ? 0.32 : 0.2, tufts: full ? 1.7 : 2.6, color: full ? '#4d6a38' : '#5b6f3f' });
+}
+
+/**
+ * The two storeys under the white slab: one sheet of glass from the ground to its underside behind silver uprights, with dark joints at
+ * the head of the doors and at both edges of the floor. The High Bay in W1 brings its own (highbay.js).
+ */
+function baseGlass(C, w, P) {
   if (w.open) return;
-  const g = path(0, d, a, b);
-  P.G.use(0, '#b9c8c8').roomType(roomAttr(ROOM.LOBBY, 6.5, 4.6, 12, 3)).sweep(g, [[0, 0.05], [0, 4.5]], { smooth: true });
-  P.G.use(0, '#a9b8b9').under(2.5).roomType(roomAttr(ROOM.CURTAIN, 5, 3.8, 9, 7)).sweep(g, [[0, 5.3], [0, WALL]], { smooth: true });
-  M.use(LAYER.POWDER, TONE.frame);
-  for (const p of along(g, 1.5)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, 0, WALL, 0, 0.17, BACK | TOP | BOTTOM);
-  M.use(LAYER.POWDER, TONE.white).sweep(g, [[-0.1, 4.45], [0.1, 4.45], [0.1, 5.35], [-0.1, 5.35]], {});
+  const { front, hub } = w, runs = w.baseRuns(), [a, b] = w.baseRange(), M = P.M, walls = [];
+  runs.forEach((r, i) => walls.push([r, runs.length < 2 || r.length > 2 ? front.glass : r[0][0] === r[1][0] ? 4.6 : 9]));
   for (const sg of [-1, 1]) {
-    const t = sg < 0 ? a : b, s0 = w.frontAt(0, t) + d, s1 = hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.6, F = w.side(P, sg, s0, s1, t);
-    F.glass(0, F.len, 0.05, 4.5, 0, { room: ROOM.LOBBY, w: 4, sh: 4.6, d: 9, tint: '#b9c8c8' }); F.glass(0, F.len, 5.3, WALL, 0, { room: ROOM.CURTAIN, w: 4, sh: 3.8, d: 9, tint: '#a9b8b9' });
-    fins(F.M.use(LAYER.POWDER, TONE.frame), 0, F.len, 0, WALL, 0, 0.15, { step: 1.5, w: 0.06, ends: true });
-    F.M.use(LAYER.POWDER, TONE.white).box(0, F.len, 4.45, 5.35, -0.1, 0.1, BACK);
+    const t = sg < 0 ? a : b, s0 = (sg < 0 ? runs[0][0] : runs[runs.length - 1].slice(-1)[0])[0], s1 = hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.6;
+    walls.push([sg < 0 ? [[s1, t], [s0, t]] : [[s0, t], [s1, t]], Math.abs(front.odd[sg < 0 ? 0 : 1] - t) + 0.35]);
     if (hub && hub.side === sg) { const G = w.across(P, -1, s1, Math.min(t, hub.gap[2]), Math.max(t, hub.gap[2])); G.glass(0, G.len, 0.05, WALL, 0, { room: ROOM.CURTAIN, w: 4, sh: S, d: 8, base: 0.6, tint: DARKER }); }
   }
+  walls.forEach(([r, over], i) => {
+    const q = r.map(([s, t]) => w.pt(s, t)), o = { smooth: true, u0: i * 31 };
+    P.G.use(0, '#b9c8c8').under(over).roomType(roomAttr(ROOM.LOBBY, 6.4, HEAD, 12, 3 + i)).sweep(q, [[0, 0.05], [0, HEAD]], o);
+    P.G.use(0, '#a9b8b9').under(over).roomType(roomAttr(ROOM.CURTAIN, 4.8, WALL - FLOOR + 0.2, 9, 7 + i)).sweep(q, [[0, FLOOR], [0, WALL]], o);
+    M.use(LAYER.GLOSS, '#454d52').sweep(q, [[0, HEAD], [0, FLOOR]], { smooth: true }).use(LAYER.STUCCO, JOINT);
+    for (const z of [DOORS, HEAD, FLOOR]) M.sweep(q, [[0.006, z - 0.02], [0.006, z + 0.02]]);
+    M.use(LAYER.POWDER, MULLION); for (const p of along(q, 1.6)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, 0, WALL, 0, 0.15, BACK | TOP | BOTTOM);
+  });
   const c = w.pt(front.ledge - 1.5, (a + b) / 2); C.lampSpots.push({ x: c[0], y: c[1], h: 4, r: 9, color: '#ffe4bd', power: 0.7 });
 }
 

@@ -12,16 +12,20 @@ import { clearMaterial, daylightMaterial } from '../materials/glass.js';
 import { campusLit } from '../render/chunks.js';
 import { pointInRing, distToRing, offsetRing } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
+import { DOORS, HEAD, FLOOR, MULLION, JOINT } from './wing-ends.js';
 
 const KEY = 'HIGHBAY';
 // Paint and materials as the published photographs show them: turquoise and white, a pale poured floor, brushed steel, aluminium cabinets.
 const TURQ = '#5fb0c0', TURQ_FLOOR = '#74bdca', WHITE = '#ecebe8', PALE = '#d9d5d0', ALU = '#d3d7d8', DARK = '#2b3035';
 
-// Hall frame: a runs along the hall (north end -> south end, about 33 m), b from the back wall (b = 0, towards the rest
-// of W1) to the glazed garden front (about 19 m). Metres; heights above the ground floor.
-const Z2 = 4.8, SLAB = 0.95, EDGE = 0.45, CEIL = 9.05; // upper floor, depth of its luminous ceiling and of its rim behind the glass, ceiling
+// Hall frame: a runs along the hall (north end -> south end, about 34 m), b from the back wall (b = 0, towards the rest
+// of W1) to the glazed garden front (about 21 m; 17 m in the corner beside the hub, where the glass stands back). Metres;
+// heights above the ground floor. The upper floor lies level with the deck of the walkway that arrives at it and with the
+// joints of the glass (KPF's photograph N1473), the ceiling just under the white slab over the hall.
+const MID = 4.975; // t of the middle of the hall in the frame of W1
+const Z2 = FLOOR, SLAB = FLOOR - HEAD, CEIL = 9.55; // upper floor, depth of its luminous ceiling, ceiling
 const VOID = { a0: -12.6, a1: 8, b0: 4.6, b1: 15.2, r: 3.2 };
-const STAIR = { a0: -0.4, a1: 8, b0: 4.75, b1: 7.45, n: 28 };
+const STAIR = { a0: -2.8, a1: 8, b0: 4.75, b1: 7.45, n: 36 };
 const BLEACH = { a0: 2.6, a1: 8, b0: 7.45, b1: 15.2, n: 5, h: 0.48 };
 const WALL_S = { a0: 8, a1: 8.3 }; // the tall wall behind the bleachers, and the arch wall under the south platform
 const ARCH = { b0: 1.55, b1: 4.45, h: 3.4, r: 1.1 };
@@ -31,18 +35,17 @@ const POOL = { a: -9.4, b: 12.9, ra: 2.2, rb: 1.5, h: 1.1 };
 const ARENA = { a0: 9.9, a1: 15.1, b0: 6.4, b1: 13.6 };
 const DOOR = { a0: -4.6, a1: -0.4, h: 3.1 };
 const GATE = { b: 3.7, w: 2.4, z: 6.22, h: 2.7 }; // door in the south glass where the covered walkway from the administration building arrives (data/walk-plan.js)
-const STEPS = { a0: 13.15, b0: 2.2, b1: 5.2, n: 8, d: 0.28 }; // from its landing down to the upper floor
-const SIDE = { b0: 6.9, b1: 10.1, h: 2.75 }; // doors below it, under a thin canopy
+const PITCH = 1.61, SIDE = { b0: 7.39, b1: 10.61, h: DOORS - 0.1 }; // uprights of the south glass, counted from its corner; the doors fill two bays below the walkway, under a thin canopy
 const SHELF = { a0: -10.8, a1: 3.6 }; // display cabinets and the LED strip along the back wall
 const BACK = 0.25; // back wall, in front of the rest of W1
 const bulge = (a) => 1.5 * Math.exp(-(((a + 4.6) / 3) ** 2)); // the platform edge swells into the void
 // Turquoise floor around the foot of the bleachers and the column, and the UGV track loop (a, b): out through the
 // arch, around the robot arena under the south platform, back along the wall and round the column.
-const TURQ_ZONE = [[8.2, 15.4], [2.4, 15.4], [0.2, 15.1], [-1.8, 14.4], [-3.9, 13.4], [-5.4, 11.8], [-5.6, 9.6], [-4.6, 7.9],
-  [-2.7, 6.9], [-1.1, 5.6], [-0.6, 4.6], [8.2, 4.6]];
+const TURQ_ZONE = [[8.2, 15.4], [2.4, 15.4], [0.2, 15.1], [-1.8, 14.4], [-3.9, 13.4], [-5.5, 11.8], [-6.2, 9.4], [-6.1, 7.2],
+  [-5.2, 5.6], [-3.8, 4.7], [-2.4, 4.6], [8.2, 4.6]];
 const TRACK = [[-6.6, 3.0], [-2, 2.3], [2.5, 2.2], [7.4, 2.4], [9.6, 2.5], [14, 2.9], [15.9, 5.4], [15.9, 14.2], [14.4, 16.4],
-  [10.4, 16.4], [9.2, 14.2], [9.1, 6.6], [8.7, 4.2], [6, 3.9], [0.4, 4.0], [-1.4, 4.5], [-2.7, 6.6], [-0.7, 10.2],
-  [-1.5, 13.2], [-3.9, 14.2], [-6.1, 13], [-6.7, 9.6], [-7.3, 5.2]];
+  [10.4, 16.4], [9.2, 14.2], [9.1, 6.6], [8.7, 4.2], [6, 3.9], [0, 3.9], [-3, 4.0], [-4.7, 5.4], [-4.2, 7.7], [-1.6, 8.7], [-0.9, 10.8],
+  [-1.6, 13.3], [-3.9, 14.2], [-6.3, 13], [-7.1, 9.6], [-7.5, 5.2]];
 
 function arc(ca, cb, r, d0, d1, steps = 12) {
   const out = [];
@@ -126,11 +129,11 @@ function curtain(lines, tile = 0, axis = null) {
 // ---------------------------------------------------------------- the hall
 export function buildHighBay(C) {
   const w1 = C.wings?.W1, f = C.featureByKey.get(KEY); if (!w1 || !f) return;
-  const [t0, t1] = w1.baseRange(), tc = (t0 + t1) / 2, BACK_S = w1.hallBack, set = w1.front.ledge - w1.front.s[0] + 2.5; // the glass stands back under the white slab
-  const P = (a, b) => w1.pt(BACK_S - b, tc - a), toH = (x, y) => { const [s, t] = w1.st([x, y]); return [tc - t, BACK_S - s]; };
+  const [t0, t1] = w1.baseRange(), BACK_S = w1.hallBack;
+  const P = (a, b) => w1.pt(BACK_S - b, MID - a), toH = (x, y) => { const [s, t] = w1.st([x, y]); return [MID - t, BACK_S - s]; };
   const O = P(0, 0), pa = P(1, 0), pb = P(0, 1), eA = [pa[0] - O[0], pa[1] - O[1]], eB = [pb[0] - O[0], pb[1] - O[1]];
   const PH = (pts) => pts.map((p) => P(p[0], p[1]));
-  const front = []; for (let i = 0; i <= 34; i++) { const t = t1 - ((t1 - t0) * i) / 34; front.push([tc - t, BACK_S - (w1.frontAt(0, t) + set)]); } // north to south
+  const runs = w1.baseRuns(), front = runs.flat().reverse().map(([s, t]) => [MID - t, BACK_S - s]).filter((p, i, l) => !i || Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) > 0.01); // garden glass, north to south
   const gH = [[front[0][0], 0], ...front, [front[front.length - 1][0], 0]], aN = gH[0][0], aS = gH[gH.length - 1][0], bTop = Math.max(...front.map((p) => p[1]));
   const glass = ccw(PH(gH)), bAt = (a) => { for (let i = 1; i < front.length; i++) if (front[i][0] >= a) { const [p, q] = [front[i - 1], front[i]]; return p[1] + ((a - p[0]) / (q[0] - p[0])) * (q[1] - p[1]); } return front[front.length - 1][1]; };
 
@@ -254,15 +257,6 @@ export function buildHighBay(C) {
   }
   for (const [a, b, tone] of [[11.0, 8.6, '#d8463c'], [12.6, 11.4, '#d8463c'], [13.2, 8.2, '#3f6fd8'], [13.9, 12, '#3f6fd8'], [2.6, 2.2, '#e2e5e5'], [-5.6, 13.1, '#e07a2c'], [15.6, 14.9, '#e2e5e5']]) rover(a, b, F0, 0.95, tone);
 
-  // ---------------------------------------------------------------- landing behind the door to the walkway, steps down to the upper floor
-  const drop = (GATE.z - Z2) / STEPS.n, foot = STEPS.a0, head = foot + (STEPS.n - 1) * STEPS.d;
-  for (let i = 0; i < STEPS.n; i++) box(I.use(LAYER.EPOXY, TURQ), foot + i * STEPS.d, aS - 0.08, STEPS.b0, STEPS.b1, Z2 + i * drop, Z2 + (i + 1) * drop, RIGHT | BOTTOM);
-  for (const b of [STEPS.b0 + 0.05, STEPS.b1 - 0.05]) { // glass between a steel rail and the treads
-    const f = [foot + 0.05, Z2 + drop], k = [head, GATE.z], e = [aS - 0.1, GATE.z], P3 = [f, k, e];
-    for (let i = 1; i < 3; i++) { const [p, q] = [P3[i - 1], P3[i]]; at(T.use(0, '#d9eef0')).quad([p[0], p[1] + 0.03, -b], [q[0], q[1] + 0.03, -b], [q[0], q[1] + 1.0, -b], [p[0], p[1] + 1.0, -b]); }
-    I.use(LAYER.BRUSHED, '#d9dad8').tube(P3.map(([a, z]) => [...P(a, b), z + 1.03]), 0.024, 8); for (const [a, z] of [f, k]) box(I, a - 0.02, a + 0.02, b - 0.02, b + 0.02, z, z + 1.02, TOP | BOTTOM);
-  }
-
   // ---------------------------------------------------------------- upstairs: upholstered blocks, round tables, desks
   const table = (a, b, r) => { const p = P(a, b), o = pill(a, b, r * 2.3, r * 2, a, r * 0.98); I.use(LAYER.POWDER, '#efeeea').sweep(o, [[-0.03, Z2 + 0.68], [0, Z2 + 0.7], [0, Z2 + 0.715], [-0.01, Z2 + 0.725]], { closed: true, smooth: true }).cap(offsetRing(o, -0.01), [], Z2 + 0.725).cap(offsetRing(o, -0.03), [], Z2 + 0.68, { up: false }).use(LAYER.POWDER, '#4aa9bd').cyl(...p, Z2, Z2 + 0.68, 0.15, 0.15, 24, { top: false }).cyl(...p, Z2, Z2 + 0.015, 0.28, 0.28, 24); };
   for (const [a, b, turn] of [[-9.6, 2.5, 0.1], [-5.6, 3.2, -0.15], [-1.2, 2.7, 0.08], [2.4, 2.4, 0], [11, 9.8, 0.6], [14.3, 8.7, -0.5], [13, 14, 0.2]]) {
@@ -296,27 +290,30 @@ export function buildHighBay(C) {
   const E = C.part(KEY).M, rev = line.slice().reverse();
   const south = (a) => a > aS - 0.05, g0 = GATE.b - GATE.w / 2, g1 = GATE.b + GATE.w / 2, g2 = GATE.z + GATE.h, TOPZ = CEIL + 0.05;
   const free = (a, b) => (inDoor(a, b) ? [[DOOR.h, TOPZ]] : south(a) && b > g0 && b < g1 ? [[0, GATE.z], [g2, TOPZ]] : south(a) && b > SIDE.b0 && b < SIDE.b1 ? [[SIDE.h, TOPZ]] : [[0, TOPZ]]); // where the uprights leave room for doors
-  for (const p of along(rev, 1.5)) for (const [z0, z1] of free(...toH(p[0], p[1]))) E.use(LAYER.POWDER, TONE.frame).at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, z0, z1, -0.06, 0.1, TOP | BOTTOM);
-  E.use(LAYER.POWDER, WHITE).sweep(rev, [[0.08, Z2 - EDGE], [0.08, Z2 + 0.02], [-0.1, Z2 + 0.02], [-0.1, Z2 - EDGE]], {}).use(LAYER.STONE, '#b9b7b0').sweep(rev, [[0.12, -0.05], [0.12, 0.1], [-0.12, 0.1], [-0.12, -0.05]], {});
+  const posts = []; for (let b = runs[0][0][0]; b < BACK_S; b += PITCH) posts.push([...w1.pt(b, t0), -w1.ux, -w1.uy]); // south side, then the garden glass and the north side
+  runs.forEach((r, i) => posts.push(...along(r.map(([s, t]) => w1.pt(s, t)), i === 1 ? 1.2 : 1.6))); posts.push(...along(rev.slice(-2), 1.6));
+  for (const p of posts) for (const [z0, z1] of free(...toH(p[0], p[1]))) E.use(LAYER.POWDER, MULLION).at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, z0, z1, -0.06, 0.1, TOP | BOTTOM);
+  E.use(LAYER.STONE, '#b9b7b0').sweep(rev, [[0.12, -0.05], [0.12, 0.106], [-0.12, 0.106], [-0.12, -0.05]], {}).use(LAYER.STUCCO, JOINT); // plinth; dark joints on both faces of the glass
+  for (const z of [DOORS, HEAD, FLOOR]) E.sweep(rev, [[0.006, z - 0.02], [0.006, z + 0.02]]).sweep(rev, [[-0.006, z + 0.02], [-0.006, z - 0.02]]);
   const boxE = (a0, a1, b0, b1, z0, z1) => box(E.use(LAYER.POWDER, WHITE), a0, a1, b0, b1, z0, z1);
   for (const a of [DOOR.a0 - 0.18, DOOR.a1]) boxE(a, a + 0.18, doorB - 1.2, doorB + 0.5, 0, DOOR.h); boxE(DOOR.a0 - 0.18, DOOR.a1 + 0.18, doorB - 1.2, doorB + 0.5, DOOR.h, DOOR.h + 0.28);
-  { // south side: door of the walkway above a white band that closes the end of its deck; doors to the ground below, under the canopy
+  { // south side: door of the walkway above the end of its deck; doors to the ground below, under the canopy, beside them a white pier
     const f = aS + 0.02, stile = (b, z0, z1, w = 0.04, d = 0.09) => boxE(aS - 0.05, aS + d, b - w, b + w, z0, z1), pull = (b, z) => box(E.use(LAYER.BRUSHED, '#8d9699'), aS + 0.09, aS + 0.14, b - 0.016, b + 0.016, z + 0.7, z + 1.6);
-    boxE(aS - 0.1, aS + 0.08, GATE.b - 2.6, GATE.b + 2.6, Z2, GATE.z);
+    boxE(aS + 0.01, aS + 0.08, GATE.b - 2.6, GATE.b + 2.6, HEAD, GATE.z); boxE(aS - 0.02, aS + 0.3, 5.75, 6.4, 0, SIDE.h + 0.1);
     for (const b of [g0, g1]) stile(b, GATE.z, g2, 0.05, 0.2); stile(GATE.b, GATE.z, g2 - 0.1); boxE(aS - 0.05, aS + 0.2, g0 - 0.05, g1 + 0.05, g2 - 0.1, g2); for (const k of [-0.12, 0.12]) pull(GATE.b + k, GATE.z);
     const n = 4, d = (SIDE.b1 - SIDE.b0) / n; for (let i = 0; i <= n; i++) stile(SIDE.b0 + i * d, 0.05, SIDE.h, i % 2 ? 0.035 : 0.05, i % 2 ? 0.09 : 0.14);
     boxE(aS - 0.05, aS + 0.14, SIDE.b0 - 0.05, SIDE.b1 + 0.05, SIDE.h, SIDE.h + 0.1); for (let i = 0; i < n; i++) boxE(aS - 0.03, aS + 0.06, SIDE.b0 + i * d, SIDE.b0 + (i + 1) * d, 0.08, 0.2);
     for (const i of [1, 3]) for (const k of [-0.1, 0.1]) pull(SIDE.b0 + i * d + k, 0.2);
-    boxE(f, aS + 1.5, 0.95, SIDE.b1 + 1.1, 3.96, 4.06); boxE(aS + 1.44, aS + 1.52, 0.95, SIDE.b1 + 1.1, 3.9, 4.12);
-    for (let b = 1.7; b < SIDE.b1 + 1; b += 1.5) box(I.use(LAYER.GLOW, '#fff3dd'), aS + 0.7, aS + 0.82, b - 0.06, b + 0.06, 3.945, 3.96, TOP);
-    const l = P(aS + 0.9, 7.4); C.lampSpots.push({ x: l[0], y: l[1], h: 3.8, r: 7, color: '#ffe8c4', power: 0.8 });
+    boxE(f, aS + 1.5, 0.95, SIDE.b1 + 1.57, 4.36, 4.5); boxE(aS + 1.44, aS + 1.52, 0.95, SIDE.b1 + 1.57, 4.3, 4.58);
+    for (let b = 1.7; b < SIDE.b1 + 1.4; b += 1.5) box(I.use(LAYER.GLOW, '#fff3dd'), aS + 0.7, aS + 0.82, b - 0.06, b + 0.06, 4.345, 4.36, TOP);
+    const l = P(aS + 0.9, 7.4); C.lampSpots.push({ x: l[0], y: l[1], h: 4.2, r: 7, color: '#ffe8c4', power: 0.8 });
   }
   for (let a = DOOR.a0 - 1.2; a <= DOOR.a1 + 1.2; a += 0.2) box(I.use(LAYER.POWDER, '#9aa0a2'), a - 0.03, a + 0.03, vb1 + 0.3, doorB - 1.3, UNDER - 0.22, UNDER - 0.02, TOP); // slatted vestibule ceiling
   box(I.use(LAYER.GLOW, '#fffaf0'), DOOR.a0 - 1.3, DOOR.a1 + 1.3, vb1 + 0.2, vb1 + 0.26, UNDER - 0.08, UNDER - 0.02, TOP);
   C.lampSpots.push({ x: P(-2.5, doorB + 2)[0], y: P(-2.5, doorB + 2)[1], h: 4.2, r: 12, color: '#ffe8c4', power: 1.2 });
 
   // ---------------------------------------------------------------- ceiling (hidden by the cutaway view): painted beams, pipes, spotlights, an air duct
-  top.use(LAYER.PLASTER, WHITE).cap(offsetRing(glass, 0.6), [], CEIL, { up: false });
+  top.use(LAYER.PLASTER, WHITE).cap(glass, [], CEIL, { up: false });
   for (let a = va0 + 0.9; a <= va1 - 0.3; a += 2.35) box(top, a - 0.24, a + 0.24, BACK, bAt(a) - 0.3, CEIL - 0.72, CEIL - 0.01, TOP);
   for (const b of [7.2, 9.6, 12.0, 14.2]) { top.use(LAYER.POWDER, '#6b6f70').tube([[...P(va0, b), CEIL - 0.92], [...P(va1, b), CEIL - 0.92]], 0.025, 8); for (let a = va0 + 0.9; a < va1; a += 2.35) top.tube([[...P(a, b), CEIL - 0.92], [...P(a, b), CEIL - 0.72]], 0.012, 6, { caps: false }); }
   for (const b of [6.4, 10.6, 14.8]) { box(top.use(LAYER.POWDER, DARK), va0, va1, b - 0.02, b + 0.02, CEIL - 0.84, CEIL - 0.8); for (let a = va0 + 1.5; a < va1; a += 2.5) { hall.spots.push([a, b, CEIL - 1.1, 0, (9.6 - b) * 0.06, -1, 46, 4], [a, b, CEIL - 1.9, 0, 0, 1, 5, 1]); for (const d of [-0.2, 0, 0.2]) { const p = P(a + d, b); top.use(LAYER.POWDER, DARK).cyl(p[0], p[1], CEIL - 1.06, CEIL - 0.84, 0.055, 0.055, 14, { top: false }).use(LAYER.GLOW, '#fff0d8').cyl(p[0], p[1], CEIL - 1.055, CEIL - 1.05, 0.045, 0.045, 14, { top: false, bottom: true }); } } }
@@ -330,7 +327,7 @@ export function buildHighBay(C) {
   add(T.mesh(clearMaterial({ interior: true }), { cast: false, name: 'highbay:glass' }), { cast: false });
   // what the light of the hall is worked out from (render/room.js)
   const from = (x, step, edge) => edge - step * Math.ceil((edge - x) / step);
-  C.hall = { o: O, a: eA, b: eB, box: [from(aN - 0.4, 0.5, WALL_S.a0 - 0.1), aS + 0.4, from(-0.2, 0.5, BACK), bTop + 0.5], slab: Z2 - SLAB / 2, seed: [-6, 13, 1.5], solids: [[solids[0].geometry, 3.6], [solids[1].geometry, 13]], pane: panes.geometry, contains: (x, y) => pointInRing(x, y, glass), ...hall };
+  C.hall = { o: O, a: eA, b: eB, box: [from(aN - 0.4, 0.5, WALL_S.a0 - 0.1), aS + 0.4, from(-0.2, 0.5, BACK), bTop + 0.5], slab: Z2 - SLAB / 2, top: CEIL + 0.35, seed: [-6, 13, 1.5], solids: [[solids[0].geometry, 3.6], [solids[1].geometry, 13]], pane: panes.geometry, contains: (x, y) => pointInRing(x, y, glass), ...hall };
 
   // ---------------------------------------------------------------- walking: two floors joined by the stair
   const R = 0.32, inBox = (a, b, x0, x1, y0, y1, m = 0) => a > x0 - m && a < x1 + m && b > y0 - m && b < y1 + m;
@@ -345,10 +342,6 @@ export function buildHighBay(C) {
     const [a, b] = toH(x, y);
     if (b < BACK + R || Math.hypot(a - COL.a, b - COL.b) < COL.r + R || inBox(a, b, WALL_S.a0, WALL_S.a1, BLEACH.b0, BLEACH.b1, R)) return null;
     if (a > STAIR.a0 - 0.3 && a < STAIR.a1 && (Math.abs(b - STAIR.b0) < 0.12 + R || Math.abs(b - STAIR.b1) < 0.12 + R)) return null;
-    if (z > Z2 - 0.62 && inBox(a, b, STEPS.a0, aS, STEPS.b0, STEPS.b1, R)) { // steps to the walkway's door, which stays shut
-      const q = Z2 + Math.min(1, Math.max(0, (a - STEPS.a0) / (head - STEPS.a0))) * (GATE.z - Z2);
-      return b < STEPS.b0 + R || b > STEPS.b1 - R || a > aS - R || Math.abs(q - z) > 0.62 ? null : q;
-    }
     const opts = [];
     if (a >= STAIR.a0 && a <= STAIR.a1 && b > STAIR.b0 && b < STAIR.b1) opts.push(((a - STAIR.a0) / (STAIR.a1 - STAIR.a0)) * Z2);
     else if (a >= BLEACH.a0 && a < BLEACH.a1 && b > BLEACH.b0 && b < BLEACH.b1) opts.push(BLEACH.h * Math.min(BLEACH.n, Math.floor((a - BLEACH.a0) / tier) + 1));
@@ -368,5 +361,5 @@ export function buildHighBay(C) {
   // pointer volumes: while the wing is cut open, the hall can be picked and the storeys above it cannot
   for (const m of C.pickables) if (m.userData.key === 'W1') C.cutaway.push(m);
   const prism = (key, ring, h) => { const M = new Mesher({ cap: 64 }), r = ccw(ring); M.walls(r, 0, h).cap(r, [], h); const m = C.pickGeometry(key, M.geometry()); m.visible = false; C.cutOnly.push(m); };
-  prism(KEY, glass, 5); prism('W1', w1.rect(BACK_S + 0.4, w1.end.edge, w1.bar[-1], w1.bar[1]), 9.7);
+  prism(KEY, glass, Z2); prism('W1', w1.rect(BACK_S + 0.4, w1.end.edge, w1.bar[-1], w1.bar[1]), 9.7);
 }
