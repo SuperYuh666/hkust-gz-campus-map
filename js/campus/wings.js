@@ -122,7 +122,8 @@ export class Wing {
       const r = this.side(low, sg, from, b, t); recess(r, 0, r.len, { seed: this.seed % 9 });
       if (q.pre) { // short recessed stretch before the long one
         const [c, d, u] = q.pre, f = this.side(up, sg, c, d, u), g = this.across(up, -1, d, Math.min(u, t), Math.max(u, t));
-        blank(f, 0, f.len, WALL, w.top, { step: 0.9, d: 1 }); blank(g, 0, g.len, WALL, w.top, { step: 0.9, d: 1 }); const e = this.side(low, sg, c, d, u); recess(e, 0, e.len, { depth: 1.4 });
+        blank(f, 0, f.len, WALL, w.top, { step: 0.9, d: 1 }); blank(g, 0, g.len, WALL, w.top, { step: 0.9, d: 1 }); const e = this.side(low, sg, c, d, u); recess(e, 0, e.len, { depth: 1 }); // in front of the dark lining
+        const [i, o] = [u - sg, t - 2.6 * sg], h = this.across(low, -1, d, Math.min(i, o), Math.max(i, o)); h.M.use(LAYER.PANEL, TONE.white).rect(0, h.len, Z1, WALL, 0);
       }
       this.beside(up, low, q, w);
     }
@@ -180,7 +181,7 @@ export class Wing {
     C.solid(key, this.rect(f, split || f + 9, Math.min(front.even[0], front.odd[0]) + 1, Math.max(front.even[1], front.odd[1]) - 1), WALL, END, { walk: false });
     if (split) { C.solid(key, this.rect(f + 8, split, m.t, tp), WALL, END, { walk: false }); if (low.back) C.solid(key, this.rect(split, low.from, low.back[1], tp), WALL, END, { walk: false }); }
     C.solid(key, this.rect(f + 8, Math.min(m.s[1], p.s[1]), m.t, p.t), WALL, main.top, { walk: false });
-    if (hub) { const [a, b, t] = hub.rear, g = hub.gap[2]; C.solid(key, this.rect(a, b, Math.min(t, g), Math.max(t, g)), WALL + 5, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 4, hub.pier[1], Math.min(hub.pier[2], 0), Math.max(hub.pier[2], 0)), 0, END, { walk: false }); }
+    if (hub) { const [a, b, t] = hub.rear, g = hub.gap[2]; C.solid(key, this.rect(a, b, Math.min(t, g), Math.max(t, g)), WALL + 5, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 4, hub.pier[1], Math.min(hub.pier[2], 0), Math.max(hub.pier[2], 0)), 0, END, { walk: false }); C.solid(key, this.rect(front.s[0] + 7.2, hub.pier[0] + 0.3, Math.min(hub.pier[2], g), Math.max(hub.pier[2], g)), this.open ? WALL : 0, END, { walk: false }); }
     C.solid(key, this.rect(...end.tower), main.roof, end.top ?? LEVEL.tower, { walk: false });
     C.solid(key, this.rect(end.tower[0], end.tower[1], Math.min(end.tower[2], ...(end.shafts || []).map((q) => q[2])), Math.max(end.tower[3], ...(end.shafts || []).map((q) => q[3]))), Z1, main.top, { walk: false });
     const c = this.pt((this.front.s[0] + end.edge) * 0.5, (m.t + p.t) / 2);

@@ -2,7 +2,7 @@
 // Traced plan: data/site-plan.js.
 import { LAYER, BOTTOM, TOP, along } from '../build/facade.js';
 import { spline, ellipse, shift, edgeDistance, fbm, scatter } from '../build/shape.js';
-import { bbox } from '../geo-utils.js';
+import { bbox, obb } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { decodeRing } from '../data/landscape.js';
 import { PARK } from '../data/park-plan.js';
@@ -11,6 +11,7 @@ import { H, ribbon, stretches } from './ground.js';
 import { onPavement } from './yards.js';
 import { openRamp } from './ramps.js';
 import { PATHS, PADS, DOTS, SHEDS, SHELLS, RAMPS } from '../data/site-plan.js';
+import * as THREE from 'three';
 
 const D2R = Math.PI / 180;
 // surface, tint, edging tint
@@ -68,6 +69,22 @@ function park(C, M) {
     boulder(M.use(LAYER.STUCCO, ['#c6c5b8', '#b9b7a9', '#d0cfc6', '#aeab9b'][(i / 5) % 4], 0.08).at(x, y, Math.cos(a), Math.sin(a), 0), long, wide, wide * (0.75 + 0.6 * M.rand()));
   }
 }
+
+/**
+ * A planter filled from edge to edge: tufts of pale-edged grass, dark-red coleus towards one end (`red`: share of the length), a green
+ * bush here and there. After KPF's photograph of a roof terrace of the administration building; which plant stands where is a guess.
+ */
+export function planted(C, M, ring, z, { red = 0.3, high = 0.46 } = {}) {
+  const o = obb(ring), turn = M.rand() < 0.5 ? 0.5 : -0.5;
+  M.use(LAYER.SOIL, '#54463a').cap(ring, [], z - 0.04);
+  for (const [x, y] of scatter(ring, 0.09, () => M.rand(), { gap: 0.33, margin: 0.13 })) {
+    const s = 0.5 + (turn * ((x - o.cx) * o.ux + (y - o.cy) * o.uy)) / o.hl + 0.12 * (M.rand() - 0.5), q = M.rand(), k = 0.8 + 0.4 * M.rand();
+    if (s < red) C.tufts.push([x, y, z - 0.06, 0.27 + 0.08 * q, 4, false, high * k, COLEUS]);
+    else if (q < 0.05) C.tufts.push([x, y, z - 0.06, 0.34, 0, false, high * 1.7 * k]);
+    else C.tufts.push([x, y, z - 0.06, 0.48 + 0.14 * q, 5, false, high * k]);
+  }
+}
+const COLEUS = new THREE.Color('#58222e');
 
 /** Mass of shrubs grown together: height, colour (THREE.Color), random numbers, distance from its edge over which it rises, tone its leaves are mixed with. */
 export function shrubs(C, M, outline, h, t, r, rise = 0.8, leaf = t) {

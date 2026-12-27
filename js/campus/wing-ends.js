@@ -6,7 +6,7 @@ import * as Plant from './plant.js';
 import { roomAttr } from '../materials/glass.js';
 import { LEVEL } from '../data/wing-plan.js';
 import { ccw } from './campus.js';
-import { blank, corner } from './wing-bays.js';
+import { blank, corner, recess, cope } from './wing-bays.js';
 
 const COPING = 0.72; // width of the white coping round the roof
 const S = LEVEL.storey, DARK = '#687b8e', DARKER = '#5c6d7e', FIN = '#e1e4e5', BLADE = 0.34, RIM = '#ccd3d8', SOFFIT = '#e2e2dd'; // blue-grey glass, white blades and how far they stand out, pale rims
@@ -150,11 +150,15 @@ export function hubSide(C, w, up, low) {
   // from the ground to the roof; the lower part of W1 belongs to what the cutaway view keeps
   const T = F(up, s0, p0 + 0.3, g), D = F(low, s1, p0 + 0.3, g);
   if (w.open) up.M.use(LAYER.PANEL, SOFFIT).cap(w.rect(front.s[0] + 7, s1, Math.min(g, 0), Math.max(g, 0)), [], WALL - 0.004, { up: false });
-  for (const [f, z0, z1] of [[D, 0.05, WALL], [T, WALL, END - 0.14]]) {
+  // at its outer end the wall turns back to the pier; in W1 a white pier stands between it and the glass of the hall
+  const turn = (P) => w.across(P, 1, p0 + 0.3, Math.min(g, pt), Math.max(g, pt)), K = turn(up);
+  if (w.open) { const t = w.baseRange()[sg < 0 ? 0 : 1], f = w.across(low, -1, s1, Math.min(t, g), Math.max(t, g)); f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, 0, WALL, 0); }
+  for (const [fs, z0, z1] of [[[D, turn(low)], 0.05, WALL], [[T, K], WALL, END - 0.14]]) for (const f of fs) {
     f.glass(0, f.len, z0, z1, 0, { room: ROOM.CURTAIN, w: 4.5, sh: S, d: 8, base: 1, tint: DARKER, seed: 9 });
     fins(f.M.use(LAYER.POWDER, '#a3aeb6'), 0, f.len, z0, z1, 0, 0.12, { step: 1.5, w: 0.05, ends: true });
+    for (const z of [5.3, ...Z]) if (z > z0 && z < z1) f.M.use(LAYER.POWDER, '#8d979c').box(0, f.len, z - 0.04, z + 0.04, 0, 0.06, BACK);
   }
-  for (const z of [5.3, ...Z]) (z < WALL ? D : T).M.use(LAYER.POWDER, '#8d979c').box(0, (z < WALL ? D : T).len, z - 0.04, z + 0.04, 0, 0.06, BACK);
+  K.M.use(LAYER.POWDER, TONE.slab).box(0, K.len, END - 0.14, END, -COPING, 0.25, 0);
   for (const [x, y] of [[hub.gap[0] - COPING, hub.gap[1] + COPING], [hub.rear[1] - COPING, p0 + 0.3]]) T.M.use(LAYER.POWDER, TONE.slab).box(...(sg > 0 ? [x - s0, y - s0] : [p0 + 0.3 - y, p0 + 0.3 - x]), END - 0.14, END, -COPING, 0.25, 0); // coping only where nothing is built in front
   if (hub.blades) { // shades along the outer side of the rear box
     const [a, b, t0, t1] = hub.blades;
@@ -172,6 +176,17 @@ export function hubSide(C, w, up, low) {
     }
   }
   P.M.use(LAYER.POWDER, TONE.slab).box(-0.05, L + 0.05, LEVEL.pier, LEVEL.pier + 0.12, -4.55, 0.12, BOTTOM);
+  // the pier reaches back to the long side; what is left between them is a strip of wall, of dark glass where it is wide
+  const q = w.sideOf(sg), [qs, qt] = q.pre ? [q.pre[0], q.pre[2]] : [q.s[0], q.t], back = Math.abs(pt - qt) + 1.6, top = w.low && qs >= w.low.from ? w.low.top : w.top;
+  if (back > 4.5) for (const [f, z0, z1] of [[Q, 0, WALL], [P, WALL, top]]) f.M.use(LAYER.PANEL, TONE.pier).box(0, L, z0, z1, -back, -4.5, FRONT | BOTTOM);
+  if (qs - p1 > 0.02) {
+    const f = F(up, p1, qs, qt), e = F(low, p1, qs, qt), l = f.len;
+    if (l > 0.6) {
+      f.glass(0, l, WALL - 0.1, top - 0.1, -0.5, { room: ROOM.CURTAIN, w: 4.5, sh: S, d: 6, base: 1, tint: DARKER, seed: 4 });
+      for (const z of [...Z, top - 0.1]) if (z < top) f.M.use(LAYER.POWDER, TONE.slab).box(0, l, z - 0.1, z + 0.1, -0.5, -0.3, BACK | LEFT | RIGHT);
+      recess(e, 0, l); cope(f, 0, l, { roof: top - 1.2, top }, 0);
+    } else { f.M.use(LAYER.PANEL, TONE.pier).rect(0, l, WALL, top, -0.1); e.M.use(LAYER.PANEL, TONE.pier).rect(0, l, LEVEL.first, WALL, -0.1); }
+  }
 }
 
 // ------------------------------------------------------------------ outer end

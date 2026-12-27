@@ -725,9 +725,10 @@ class CampusApp {
     this.relief.bake(this.scene, {
       hide: [this.lighting.skyGroup, this.blades?.group, this.selHalo.mesh, this.hoverHalo.mesh],
       others: Object.keys(groups).filter((k) => k !== 'buildings').map((k) => groups[k]),
-      trees: (cam) => this.builder.updateTrees(cam, { force: true }),
+      trees: (cam) => { this.builder.updateTrees(cam, { force: true }); this.builder.smoothTrees(true); },
       shadows: (cam) => { this.shadowDirty = true; this.drawShadows(cam); },
     });
+    this.builder.smoothTrees(false);
     this.shadowDirty = true; // the shadow maps were fitted to the whole campus
   }
 

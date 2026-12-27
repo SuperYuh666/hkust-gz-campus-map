@@ -99,9 +99,14 @@ void room(vec2 uvm, vec4 rp, vec3 rd, out vec3 alb, out vec3 emi, out float day)
         if (m > 0.5 && b > 0.35) { s = 1.0; col = vec3(0.08); emi = mix(emi, vec3(0.35, 0.5, 0.75) * 0.5 * on, step(0.6, b)); }
       }
       if (a > 0.80) { // someone standing or sitting
-        float py = b > 0.5 ? 1.62 : 1.22;
-        float body = step(length(vec2((x + 0.2) / 0.23, (p.y - py + 0.55) / 0.52)), 1.0), head = step(length(vec2(x + 0.2, p.y - py - 0.02)), 0.12);
-        if (body + head > 0.5) { s = 1.0; col = head > 0.5 ? vec3(0.42, 0.30, 0.23) : 0.15 + 0.6 * vec3(gh(ci + 3.0), gh(ci + 5.0), gh(ci + 9.0)); }
+        vec2 w = vec2(abs(x + 0.2 + 0.03 * sin(p.y * 5.0 + a * 60.0)), p.y - (b > 0.5 ? 1.58 : 1.18)); // from the middle of the head
+        float head = step(length(w / vec2(0.080, 0.112)), 1.0), neck = step(w.x, 0.05) * step(-0.18, w.y) * step(w.y, 0.0);
+        float top = step(w.x, 0.215 - 0.05 * smoothstep(-0.28, -0.62, w.y) - 0.13 * smoothstep(-0.2, -0.125, w.y)) * step(-0.72, w.y) * step(w.y, -0.125);
+        float legs = step(abs(w.x - 0.08), 0.072) * step(w.y, -0.72) * step(0.5, b);
+        if (head + neck + top + legs > 0.5) {
+          float c1 = gh(ci + 3.0), c2 = gh(ci + 5.0); s = 1.0;
+          col = head + neck > 0.5 ? (w.y > 0.03 ? vec3(0.03, 0.025, 0.022) : vec3(0.42, 0.27, 0.19)) : top > 0.5 ? (c1 < 0.35 ? vec3(0.62, 0.62, 0.60) : c1 < 0.55 ? vec3(0.05, 0.07, 0.13) : c1 < 0.75 ? vec3(0.03 + 0.25 * c2) : 0.08 + 0.32 * vec3(c2, gh(ci + 9.0), gh(ci + 11.0))) : mix(vec3(0.02, 0.022, 0.03), vec3(0.10, 0.12, 0.17), c2);
+        }
       }
       if (s > 0.5) { alb = col; day = exp(-z * 0.36); t = tk; emi *= step(0.5, step(length(col), 0.15)); q.y = p.y; break; }
     }

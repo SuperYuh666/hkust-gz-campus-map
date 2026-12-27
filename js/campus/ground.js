@@ -162,8 +162,8 @@ function yard(C, M) {
 }
 
 /** Yellow grid of a fire-access area inside a rectangle given by its corners. */
-export function hatching(M, rect, tint = '#e0bb6c', step = 1.57) {
-  const o = obb(rect), hl = o.hl, hw = o.hw, w = 0.07;
+export function hatching(M, rect, tint = '#e2b768', step = 1.5) {
+  const o = obb(rect), hl = o.hl, hw = o.hw, w = 0.12; // half the width of a line: the paint covers nearly half of the ground in the capture
   M.use(LAYER.MARK, tint).at(o.cx, o.cy, o.ux, o.uy, 0);
   const bar = (s0, t0, s1, t1) => {
     const l = Math.hypot(s1 - s0, t1 - t0), nx = ((t1 - t0) / l) * w, ny = (-(s1 - s0) / l) * w;

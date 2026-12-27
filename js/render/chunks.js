@@ -101,12 +101,20 @@ vec4 reliefTrace(vec3 P, vec3 R, float eye, vec3 dark) {
     if (q.y > 64.0) break;
     vec2 uv = (q.xz - uReliefRect.xy) * uReliefRect.zw;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
-    if (q.y < reliefY(q, log2(max(dt * 0.6, 1.0)))) { if (open) { hit = true; break; } if (t > 9.0 && D.y > 0.0) return vec4(dark, 1.0); } // the second: under a wide roof
-    else open = true; // out from under what the glass stands beneath
+    if (q.y < reliefY(q, open ? log2(max(dt, 1.0)) : 0.0)) {
+      if (open) { // something stands near this step: is it in the way? Then close in on the place
+        float a = last, b = t, m = t;
+        for (int k = 0; k < 5; k++) {
+          q = P + D * m;
+          if (q.y < reliefY(q, 0.0)) { b = m; hit = true; } else if (hit) a = m;
+          m = hit ? 0.5 * (a + b) : mix(last, t, fract(0.5 + 0.618 * float(k)));
+        }
+        if (hit) { t = b; break; }
+      } else if (t > 9.0 && D.y > 0.0) return vec4(dark, 1.0); // under a wide roof
+    } else open = true; // out from under what the glass stands beneath
     last = t; t += dt; dt *= 1.2;
   }
   if (!hit) return vec4(0.0);
-  for (int k = 0; k < 4; k++) { float m = 0.5 * (last + t); vec3 q = P + D * m; if (q.y < reliefY(q, 0.0)) t = m; else last = m; }
   vec3 q = P + D * t;
   vec2 uv = (q.xz - uReliefRect.xy) * uReliefRect.zw;
   float lod = log2(max((eye + t) * 0.0016, 1.0));

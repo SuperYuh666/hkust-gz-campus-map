@@ -227,10 +227,29 @@ export const KINDS = {
   date: { ref: [6.2, 3.1], crown: [0.66, 0.3], tint: ['#58684b', '#6d7c5a'], make: (l) => palm(37, { h: 3, rt: 0.27, fronds: 38, len: 3.3, droop: 1.75, width: 0.42, bulge: 1, shaft: 0.25, skirt: true }, l > 1 ? 1 : 0) },
 };
 
+/**
+ * A crown as a smooth body, for the map in which windows look up what they mirror (render/relief.js): a crown of single leaves would be a
+ * bundle of spikes there. Its leaf colour comes from a spot of the atlas that is covered all over.
+ */
+export function dome({ ref: [h, r], crown: [mid, half] }, seed = 1) {
+  const T = new Leafer(seed), palm = mid > 0.8 ? 0.62 : 0.92, rows = [];
+  for (const e of [90, 62, 34, 8, -14]) {
+    const c = Math.cos((e * Math.PI) / 180), y = Math.sin((e * Math.PI) / 180), n = e === 90 ? 1 : 10, row = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * 6.283185 + e * 0.02, q = e === 90 ? 1 : 1 + 0.12 * Math.sin(3 * a + seed) + T.r(-0.07, 0.07), N = V(c * Math.cos(a), y, c * Math.sin(a));
+      row.push(T.v(V(N.x * r * palm * q, h * (mid + half * y), N.z * r * palm * q), N, 0.564, 0.1934, 0.62 + 0.38 * y, false, T.r(0.3, 0.7)));
+    }
+    rows.push(row);
+  }
+  for (let j = 1; j < rows.length; j++) for (let k = 0; k < 10; k++) { const A = rows[j - 1], B = rows[j], n = (k + 1) % 10; if (A.length === 1) T.i.push(A[0], B[n], B[k]); else T.i.push(A[k], A[n], B[n], A[k], B[n], B[k]); }
+  return T.geometry();
+}
+
 export const TUFTS = [
   { make: () => bush(41, LEAF.BUSH, { cards: 3, aspect: 0.8 }), tint: ['#4f6c34', '#7a9346'], size: 1.5 },
   { make: () => bush(43, LEAF.HANG, { cards: 2, hang: true }), tint: ['#4d6b33', '#6f8b42'], size: 1.25 },
   { make: () => bush(47, LEAF.BUSH, { cards: 3, aspect: 0.7, dome: true }), close: () => thick(47), far: () => clump(47), tint: ['#466430', '#6b863f'], size: 2 },
   { make: () => bush(53, LEAF.STRAP, { cards: 3, aspect: 0.95 }), tint: ['#5b7a3c', '#86a052'], size: 1.7 },
   { make: () => bush(59, LEAF.BUSH, { cards: 3, aspect: 0.7, dome: true }), close: () => thick(59), far: () => clump(59), tint: ['#6b2f35', '#8d4440'], size: 2 },
+  { make: () => bush(67, LEAF.STRAP, { cards: 4, aspect: 0.8, tilt: 0.35 }), tint: ['#8ba163', '#b7c38c'], size: 1.6 }, // grass with pale edges, for planters
 ];

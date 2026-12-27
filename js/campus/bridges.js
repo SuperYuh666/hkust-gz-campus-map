@@ -1,7 +1,7 @@
 // Covered walkways at first-floor level (data/walk-plan.js): a white deck beam with a guard of flat bars, slim square posts and
 // a flat roof between white rims. Those of the library have a roof of white panels that ends in a frame of square
 // openings. The hub's five arms belong to hub.js, the open bridges across the courts to courts.js.
-import { Face, LAYER, ROOM, TOP, BOTTOM, BACK, along, railing, fins } from '../build/facade.js';
+import { Face, LAYER, ROOM, TOP, BOTTOM, BACK, LEFT, RIGHT, along, railing, fins } from '../build/facade.js';
 import { shift, cut, pathLength, place } from '../build/shape.js';
 import { ccw } from './campus.js';
 import { WALKWAYS } from '../data/walk-plan.js';
@@ -12,7 +12,7 @@ export function buildBridges(C) {
   for (const w of WALKWAYS) walkway(C, w);
 }
 
-function walkway(C, { key, w, roof: [r0, r1], beam: [b0, b1], posts, tone, piers = [], open = 0, hang = false, panels = false, gap = null, line }) {
+function walkway(C, { key, w, roof: [r0, r1], beam: [b0, b1], posts, tone, piers = [], open = 0, hang = false, panels = false, gap = null, from = null, line }) {
   const P = C.part(key), M = P.M, h = w / 2, L = pathLength(line), floor = b1 - 0.08, bed = r1 - (panels ? 0.1 : 0.46);
   const band = (a, b, d = 0) => { const c = cut(line, a, b); return ccw([...shift(c, h - d), ...shift(c, d - h).reverse()]); };
   const sides = [shift(line, h), shift(line, -h).reverse()], roofed = L - open;
@@ -60,6 +60,12 @@ function walkway(C, { key, w, roof: [r0, r1], beam: [b0, b1], posts, tone, piers
       M.use(LAYER.STUCCO, WHITE).cyl(x, y, -0.05, b0 - 1, 0.33, 0.33, 20, { top: false });
       C.addBlocker([[x - 0.35, y - 0.35], [x + 0.35, y - 0.35], [x + 0.35, y + 0.35], [x - 0.35, y + 0.35]], 0, C.walkBlockers, [], { top: 3.4 });
     }
+  }
+  if (from) { // a glazed door where the deck meets the dark wall of the wing
+    const W = C.wings[from], [s] = W.st(line[0]), D = W.side(C.part(from), W.hub.side, s - 1.3, s + 1.3, W.hub.gap[2]), n = D.len, m = n / 2, z = floor + 2.75;
+    D.glass(0.1, n - 0.1, floor, z - 0.1, 0.16, { room: ROOM.LOBBY, w: 4, sh: 3.6, d: 9, base: floor, tint: '#b9c8c8', seed: 3 });
+    D.M.use(LAYER.POWDER, WHITE).box(0, 0.1, floor, z, 0, 0.3, BACK | BOTTOM).box(n - 0.1, n, floor, z, 0, 0.3, BACK | BOTTOM).box(0.1, n - 0.1, z - 0.1, z, 0, 0.3, BACK | LEFT | RIGHT).box(m - 0.04, m + 0.04, floor, z - 0.1, 0.16, 0.22, BACK | TOP | BOTTOM);
+    for (const x of [m - 0.13, m + 0.13]) D.M.use(LAYER.BRUSHED, '#8d9699').box(x - 0.018, x + 0.018, floor + 0.7, floor + 1.7, 0.2, 0.25, BACK);
   }
   for (const q of piers) { // two square columns below a cross head
     const [p] = along(line, 0.25).sort((a, b) => Math.hypot(a[0] - q[0], a[1] - q[1]) - Math.hypot(b[0] - q[0], b[1] - q[1])), F = new Face(P, p[0], p[1], p[2], p[3]);

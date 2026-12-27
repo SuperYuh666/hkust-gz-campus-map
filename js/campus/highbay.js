@@ -30,6 +30,9 @@ const NET = { a0: -12, a1: -8.2, b0: 5.6, b1: 10.4, h: 8.0 };
 const POOL = { a: -9.4, b: 12.9, ra: 2.2, rb: 1.5, h: 1.1 };
 const ARENA = { a0: 9.9, a1: 15.1, b0: 6.4, b1: 13.6 };
 const DOOR = { a0: -4.6, a1: -0.4, h: 3.1 };
+const GATE = { b: 3.7, w: 2.4, z: 6.22, h: 2.7 }; // door in the south glass where the covered walkway from the administration building arrives (data/walk-plan.js)
+const STEPS = { a0: 13.15, b0: 2.2, b1: 5.2, n: 8, d: 0.28 }; // from its landing down to the upper floor
+const SIDE = { b0: 6.9, b1: 10.1, h: 2.75 }; // doors below it, under a thin canopy
 const SHELF = { a0: -10.8, a1: 3.6 }; // display cabinets and the LED strip along the back wall
 const BACK = 0.25; // back wall, in front of the rest of W1
 const bulge = (a) => 1.5 * Math.exp(-(((a + 4.6) / 3) ** 2)); // the platform edge swells into the void
@@ -251,9 +254,18 @@ export function buildHighBay(C) {
   }
   for (const [a, b, tone] of [[11.0, 8.6, '#d8463c'], [12.6, 11.4, '#d8463c'], [13.2, 8.2, '#3f6fd8'], [13.9, 12, '#3f6fd8'], [2.6, 2.2, '#e2e5e5'], [-5.6, 13.1, '#e07a2c'], [15.6, 14.9, '#e2e5e5']]) rover(a, b, F0, 0.95, tone);
 
+  // ---------------------------------------------------------------- landing behind the door to the walkway, steps down to the upper floor
+  const drop = (GATE.z - Z2) / STEPS.n, foot = STEPS.a0, head = foot + (STEPS.n - 1) * STEPS.d;
+  for (let i = 0; i < STEPS.n; i++) box(I.use(LAYER.EPOXY, TURQ), foot + i * STEPS.d, aS - 0.08, STEPS.b0, STEPS.b1, Z2 + i * drop, Z2 + (i + 1) * drop, RIGHT | BOTTOM);
+  for (const b of [STEPS.b0 + 0.05, STEPS.b1 - 0.05]) { // glass between a steel rail and the treads
+    const f = [foot + 0.05, Z2 + drop], k = [head, GATE.z], e = [aS - 0.1, GATE.z], P3 = [f, k, e];
+    for (let i = 1; i < 3; i++) { const [p, q] = [P3[i - 1], P3[i]]; at(T.use(0, '#d9eef0')).quad([p[0], p[1] + 0.03, -b], [q[0], q[1] + 0.03, -b], [q[0], q[1] + 1.0, -b], [p[0], p[1] + 1.0, -b]); }
+    I.use(LAYER.BRUSHED, '#d9dad8').tube(P3.map(([a, z]) => [...P(a, b), z + 1.03]), 0.024, 8); for (const [a, z] of [f, k]) box(I, a - 0.02, a + 0.02, b - 0.02, b + 0.02, z, z + 1.02, TOP | BOTTOM);
+  }
+
   // ---------------------------------------------------------------- upstairs: upholstered blocks, round tables, desks
   const table = (a, b, r) => { const p = P(a, b), o = pill(a, b, r * 2.3, r * 2, a, r * 0.98); I.use(LAYER.POWDER, '#efeeea').sweep(o, [[-0.03, Z2 + 0.68], [0, Z2 + 0.7], [0, Z2 + 0.715], [-0.01, Z2 + 0.725]], { closed: true, smooth: true }).cap(offsetRing(o, -0.01), [], Z2 + 0.725).cap(offsetRing(o, -0.03), [], Z2 + 0.68, { up: false }).use(LAYER.POWDER, '#4aa9bd').cyl(...p, Z2, Z2 + 0.68, 0.15, 0.15, 24, { top: false }).cyl(...p, Z2, Z2 + 0.015, 0.28, 0.28, 24); };
-  for (const [a, b, turn] of [[-9.6, 2.5, 0.1], [-5.6, 3.2, -0.15], [-1.2, 2.7, 0.08], [2.4, 2.4, 0], [11, 9.8, 0.6], [13.6, 5.2, -0.5], [13, 14, 0.2]]) {
+  for (const [a, b, turn] of [[-9.6, 2.5, 0.1], [-5.6, 3.2, -0.15], [-1.2, 2.7, 0.08], [2.4, 2.4, 0], [11, 9.8, 0.6], [14.3, 8.7, -0.5], [13, 14, 0.2]]) {
     table(a, b, 0.5); const c = Math.cos(turn), s = Math.sin(turn), q = (u, v) => [a + u * c - v * s, b + u * s + v * c];
     cushion('#5fb3c4', pill(...q(0.55, -1.02), 1.9, 0.72, turn, 0.14), Z2, 0.42); cushion('#5fb3c4', pill(...q(1.2, -0.28), 0.72, 0.72, turn, 0.14), Z2, 0.42);
     cushion('#a9b4b6', pill(...q(-0.95, 0.1), 0.52, 0.52, turn + 0.3, 0.12), Z2, 0.42); cushion('#4d9fb2', pill(...q(-0.15, 0.98), 0.52, 0.52, turn - 0.2, 0.12), Z2, 0.42);
@@ -282,10 +294,23 @@ export function buildHighBay(C) {
     F.rect(0, l, DOOR.h, CEIL + 0.05, 0); if (h[1] < 10 || h[0] < DOOR.a0 || g[0] > DOOR.a1) F.rect(0, l, 0.1, DOOR.h, 0); else { const u = (DOOR.a1 - g[0]) / (h[0] - g[0]), v = (DOOR.a0 - g[0]) / (h[0] - g[0]); if (u < 1) F.rect(0, l * (1 - u), 0.1, DOOR.h, 0); if (v > 0) F.rect(l * (1 - v), l, 0.1, DOOR.h, 0); }
   }
   const E = C.part(KEY).M, rev = line.slice().reverse();
-  for (const p of along(rev, 1.5)) { const [a, b] = toH(p[0], p[1]); E.use(LAYER.POWDER, TONE.frame).at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, inDoor(a, b) ? DOOR.h : 0, CEIL + 0.05, -0.06, 0.1, TOP | BOTTOM); }
+  const south = (a) => a > aS - 0.05, g0 = GATE.b - GATE.w / 2, g1 = GATE.b + GATE.w / 2, g2 = GATE.z + GATE.h, TOPZ = CEIL + 0.05;
+  const free = (a, b) => (inDoor(a, b) ? [[DOOR.h, TOPZ]] : south(a) && b > g0 && b < g1 ? [[0, GATE.z], [g2, TOPZ]] : south(a) && b > SIDE.b0 && b < SIDE.b1 ? [[SIDE.h, TOPZ]] : [[0, TOPZ]]); // where the uprights leave room for doors
+  for (const p of along(rev, 1.5)) for (const [z0, z1] of free(...toH(p[0], p[1]))) E.use(LAYER.POWDER, TONE.frame).at(p[0], p[1], p[2], p[3], 0).box(-0.035, 0.035, z0, z1, -0.06, 0.1, TOP | BOTTOM);
   E.use(LAYER.POWDER, WHITE).sweep(rev, [[0.08, Z2 - EDGE], [0.08, Z2 + 0.02], [-0.1, Z2 + 0.02], [-0.1, Z2 - EDGE]], {}).use(LAYER.STONE, '#b9b7b0').sweep(rev, [[0.12, -0.05], [0.12, 0.1], [-0.12, 0.1], [-0.12, -0.05]], {});
   const boxE = (a0, a1, b0, b1, z0, z1) => box(E.use(LAYER.POWDER, WHITE), a0, a1, b0, b1, z0, z1);
   for (const a of [DOOR.a0 - 0.18, DOOR.a1]) boxE(a, a + 0.18, doorB - 1.2, doorB + 0.5, 0, DOOR.h); boxE(DOOR.a0 - 0.18, DOOR.a1 + 0.18, doorB - 1.2, doorB + 0.5, DOOR.h, DOOR.h + 0.28);
+  { // south side: door of the walkway above a white band that closes the end of its deck; doors to the ground below, under the canopy
+    const f = aS + 0.02, stile = (b, z0, z1, w = 0.04, d = 0.09) => boxE(aS - 0.05, aS + d, b - w, b + w, z0, z1), pull = (b, z) => box(E.use(LAYER.BRUSHED, '#8d9699'), aS + 0.09, aS + 0.14, b - 0.016, b + 0.016, z + 0.7, z + 1.6);
+    boxE(aS - 0.1, aS + 0.08, GATE.b - 2.6, GATE.b + 2.6, Z2, GATE.z);
+    for (const b of [g0, g1]) stile(b, GATE.z, g2, 0.05, 0.2); stile(GATE.b, GATE.z, g2 - 0.1); boxE(aS - 0.05, aS + 0.2, g0 - 0.05, g1 + 0.05, g2 - 0.1, g2); for (const k of [-0.12, 0.12]) pull(GATE.b + k, GATE.z);
+    const n = 4, d = (SIDE.b1 - SIDE.b0) / n; for (let i = 0; i <= n; i++) stile(SIDE.b0 + i * d, 0.05, SIDE.h, i % 2 ? 0.035 : 0.05, i % 2 ? 0.09 : 0.14);
+    boxE(aS - 0.05, aS + 0.14, SIDE.b0 - 0.05, SIDE.b1 + 0.05, SIDE.h, SIDE.h + 0.1); for (let i = 0; i < n; i++) boxE(aS - 0.03, aS + 0.06, SIDE.b0 + i * d, SIDE.b0 + (i + 1) * d, 0.08, 0.2);
+    for (const i of [1, 3]) for (const k of [-0.1, 0.1]) pull(SIDE.b0 + i * d + k, 0.2);
+    boxE(f, aS + 1.5, 0.95, SIDE.b1 + 1.1, 3.96, 4.06); boxE(aS + 1.44, aS + 1.52, 0.95, SIDE.b1 + 1.1, 3.9, 4.12);
+    for (let b = 1.7; b < SIDE.b1 + 1; b += 1.5) box(I.use(LAYER.GLOW, '#fff3dd'), aS + 0.7, aS + 0.82, b - 0.06, b + 0.06, 3.945, 3.96, TOP);
+    const l = P(aS + 0.9, 7.4); C.lampSpots.push({ x: l[0], y: l[1], h: 3.8, r: 7, color: '#ffe8c4', power: 0.8 });
+  }
   for (let a = DOOR.a0 - 1.2; a <= DOOR.a1 + 1.2; a += 0.2) box(I.use(LAYER.POWDER, '#9aa0a2'), a - 0.03, a + 0.03, vb1 + 0.3, doorB - 1.3, UNDER - 0.22, UNDER - 0.02, TOP); // slatted vestibule ceiling
   box(I.use(LAYER.GLOW, '#fffaf0'), DOOR.a0 - 1.3, DOOR.a1 + 1.3, vb1 + 0.2, vb1 + 0.26, UNDER - 0.08, UNDER - 0.02, TOP);
   C.lampSpots.push({ x: P(-2.5, doorB + 2)[0], y: P(-2.5, doorB + 2)[1], h: 4.2, r: 12, color: '#ffe8c4', power: 1.2 });
@@ -320,6 +345,10 @@ export function buildHighBay(C) {
     const [a, b] = toH(x, y);
     if (b < BACK + R || Math.hypot(a - COL.a, b - COL.b) < COL.r + R || inBox(a, b, WALL_S.a0, WALL_S.a1, BLEACH.b0, BLEACH.b1, R)) return null;
     if (a > STAIR.a0 - 0.3 && a < STAIR.a1 && (Math.abs(b - STAIR.b0) < 0.12 + R || Math.abs(b - STAIR.b1) < 0.12 + R)) return null;
+    if (z > Z2 - 0.62 && inBox(a, b, STEPS.a0, aS, STEPS.b0, STEPS.b1, R)) { // steps to the walkway's door, which stays shut
+      const q = Z2 + Math.min(1, Math.max(0, (a - STEPS.a0) / (head - STEPS.a0))) * (GATE.z - Z2);
+      return b < STEPS.b0 + R || b > STEPS.b1 - R || a > aS - R || Math.abs(q - z) > 0.62 ? null : q;
+    }
     const opts = [];
     if (a >= STAIR.a0 && a <= STAIR.a1 && b > STAIR.b0 && b < STAIR.b1) opts.push(((a - STAIR.a0) / (STAIR.a1 - STAIR.a0)) * Z2);
     else if (a >= BLEACH.a0 && a < BLEACH.a1 && b > BLEACH.b0 && b < BLEACH.b1) opts.push(BLEACH.h * Math.min(BLEACH.n, Math.floor((a - BLEACH.a0) / tier) + 1));

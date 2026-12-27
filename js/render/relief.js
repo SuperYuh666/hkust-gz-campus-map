@@ -5,6 +5,9 @@
 // that are taken of the real scene, with its materials, sun and shadows, whenever the light has changed:
 //   top    everything from straight above; alpha is the height of the surface in metres
 //   side   the walls, folded outwards so that they can be seen from above, then blurred along their foot; alpha is their share
+// In the smaller sizes of the first picture alpha is the greatest height below each texel, not the mean, so that long steps do not pass
+// over a crown or a corner of a roof: A. Tevs, I. Ihrke, H.-P. Seidel, "Maximum Mipmaps for Fast, Accurate, and Scalable Dynamic Height
+// Field Rendering", 2008. Crowns are drawn as smooth bodies (build/tree.js dome).
 // A window therefore shows the trees, lawns and buildings that stand in front of it, in the right place and in today's light,
 // for some twenty texture reads per pixel of glass and without drawing the scene again for every mirror.
 import * as THREE from 'three';
@@ -31,6 +34,16 @@ void main() {
   oCol = vec4(min(texelFetch(tCol, p, 0).rgb, vec3(24.0)), max(h, -6.0));
 }`;
 
+const HIGH_FRAG = /* glsl */`${HEAD}
+uniform sampler2D tFrom;
+uniform int uLevel;
+void main() {
+  ivec2 p = 2 * ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(tFrom, p, uLevel), b = texelFetch(tFrom, p + ivec2(1, 0), uLevel), c = texelFetch(tFrom, p + ivec2(0, 1), uLevel), d = texelFetch(tFrom, p + 1, uLevel);
+  oCol = vec4(0.25 * (a.rgb + b.rgb + c.rgb + d.rgb), max(max(a.a, b.a), max(c.a, d.a)));
+}`;
+const LEVELS = 6; // sizes made that way: the longest step is as wide as a texel of the last one
+
 const SIDE_FRAG = /* glsl */`${HEAD}
 uniform sampler2D tCol;
 void main() {
@@ -52,7 +65,7 @@ export class Relief {
   /** @param rect {minX, minZ, maxX, maxZ} world metres · size: texels along the longer side */
   constructor(renderer, rect, { size = 1536 } = {}) {
     this.renderer = renderer;
-    const sx = rect.maxX - rect.minX, sz = rect.maxZ - rect.minZ, k = size / Math.max(sx, sz), w = Math.round(sx * k), h = Math.round(sz * k);
+    const sx = rect.maxX - rect.minX, sz = rect.maxZ - rect.minZ, k = size / Math.max(sx, sz), [w, h] = [sx, sz].map((l) => Math.round((l * k) / 64) * 64); // can be halved to the last level
     const cam = new THREE.OrthographicCamera(-sx / 2, sx / 2, sz / 2, -sz / 2, EYE - TOP, EYE + 12);
     cam.position.set((rect.minX + rect.maxX) / 2, EYE, (rect.minZ + rect.maxZ) / 2);
     cam.up.set(0, 0, -1); // north is up
@@ -70,14 +83,16 @@ export class Relief {
     const mips = { ...half, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true };
     this.top = new THREE.WebGLRenderTarget(w, h, mips);
     this.side = new THREE.WebGLRenderTarget(w >> 1, h >> 1, mips);
+    this.half = new THREE.WebGLRenderTarget(w >> 1, h >> 1, half);
     this.mTop = pass(TOP_FRAG, { tCol: this.raw.texture, tDepth: depth, uCam: new THREE.Vector3(EYE, cam.near, cam.far) });
     this.mSide = pass(SIDE_FRAG, { tCol: this.raw.texture });
+    this.mHigh = pass(HIGH_FRAG, { tFrom: this.top.texture, uLevel: 0 });
     SHARED.uReliefRect.value.set(rect.minX, rect.maxZ, 1 / sx, -1 / sz);
     SHARED.uReliefTop.value = this.top.texture;
     SHARED.uReliefSide.value = this.side.texture;
   }
 
-  get passes() { return [this.mTop, this.mSide]; }
+  get passes() { return [this.mTop, this.mSide, this.mHigh]; }
 
   /**
    * Take both pictures. `hide`: objects without a place in the relief (the sky, blades of grass, marks round a selection),
@@ -98,6 +113,12 @@ export class Relief {
     R.render(scene, this.cam);
     R.autoClear = false;
     drawPass(R, this.mTop, this.top);
+    for (let l = 1; l <= LEVELS; l++) { // a texture cannot be read while it is drawn into: every size is drawn elsewhere and copied over
+      this.mHigh.uniforms.uLevel.value = l - 1;
+      this.half.viewport.set(0, 0, this.top.width >> l, this.top.height >> l);
+      drawPass(R, this.mHigh, this.half);
+      R.copyFramebufferToTexture(this.top.texture, null, l);
+    }
     others.forEach(off);
     SHARED.uFold.value.set(FOLD, EYE);
     R.autoClear = true;

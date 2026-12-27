@@ -7,7 +7,7 @@
 // Every kind is instanced at up to four levels of detail, chosen by the distance from the camera.
 import * as THREE from 'three';
 import { LANDSCAPE } from '../data/landscape.js';
-import { KINDS, TUFTS } from '../build/tree.js';
+import { KINDS, TUFTS, dome } from '../build/tree.js';
 import { foliageMaterial, foliageDepthMaterial } from '../materials/foliage.js';
 import { LAYER } from '../build/mesher.js';
 import { CASCADES } from '../render/chunks.js';
@@ -156,6 +156,18 @@ class Stand {
     this.cast = Array(CASCADES).fill(''); // what each set was filled for
   }
 
+  /** All of them as smooth bodies, or back to leaves. */
+  smooth(on, make, mat, group) {
+    if (on && !this.body) {
+      this.body = new THREE.InstancedMesh(make(), mat, this.n);
+      this.body.instanceMatrix = new THREE.InstancedBufferAttribute(this.m, 16); this.body.instanceColor = new THREE.InstancedBufferAttribute(this.c, 3);
+      this.body.receiveShadow = true; this.body.frustumCulled = false; this.body.matrixAutoUpdate = false;
+      group.add(this.body);
+    }
+    if (this.body) this.body.visible = on;
+    for (const im of this.meshes) im.visible = !on && im.count > 0;
+  }
+
   /** Copy every plant inside the planes into the mesh for its distance from the eye. */
   fill(eye, planes, limits) {
     const { n, m, c, b, meshes } = this, count = meshes.map(() => 0), last = meshes.length - 1, [A, B, C, D] = planes;
@@ -202,7 +214,7 @@ function instance(C, list) {
   const o = { mat: foliageMaterial(), depth: foliageDepthMaterial(), bare: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), group: C.groups.trees }, trees = [], bushes = [];
   for (const [kind, K] of Object.entries(KINDS)) {
     const own = list.filter((t) => t.kind === kind).map((t) => plant(t.x, t.y, t.z, t.a, t.r / K.ref[1], t.h / K.ref[0], t.tint, t.h * 0.75));
-    if (own.length) trees.push(new Stand(`tree:${kind}`, own, Array.from({ length: LEVELS }, (_, l) => K.make(l)), o));
+    if (own.length) { const s = new Stand(`tree:${kind}`, own, Array.from({ length: LEVELS }, (_, l) => K.make(l)), o); s.kind = K; trees.push(s); }
   }
   const a = new THREE.Color(), b = new THREE.Color(), leaf = (c, tone) => (tone ? c.lerp(tone, 0.6) : c); // takes on the tone measured around it
   TUFTS.forEach((K, kind) => {
@@ -222,6 +234,9 @@ function instance(C, list) {
 
   let last = null;
   const f = new THREE.Vector3(), cam2 = new THREE.PerspectiveCamera(), planes = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+  /** For the reflections (relief.js): crowns as smooth bodies. Trees without leaves stay as they are. */
+  C.smoothTrees = (on) => { for (const t of trees) if (t.kind !== KINDS.bare) t.smooth(on, () => dome(t.kind), o.mat, C.groups.buildings); }; // they stay when the walls are drawn
+
   /** The plants that throw shadows into one of the sun's maps (sun.js). */
   C.shadeTrees = (s, inv, box, texel) => { for (const l of [trees, bushes]) for (const t of l) t.shadow(s, inv, box, texel); };
 

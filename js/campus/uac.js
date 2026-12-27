@@ -42,13 +42,13 @@ export function buildUAC(C) {
 
   // ---- lawn, its paths and the gutter walk inside the west rim
   const Y0 = -131.2, Y1 = -243.8;
-  M.use(LAYER.GRASS, '#5b6a34').grid(20, 96, (u, v) => { const y = lerp(Y0, Y1, v), x = lerp(xW(y), xS(y), u); return [x, y, lawnH(x, y)]; }, { flip: true });
+  M.use(LAYER.MEADOW, '#5b6a34').grid(20, 96, (u, v) => { const y = lerp(Y0, Y1, v), x = lerp(xW(y), xS(y), u); return [x, y, lawnH(x, y)]; }, { flip: true });
   const ribbon = (line, w, rise) => {
     const n = Math.max(1, Math.ceil(pathLength(line) / 0.9)), c = resample(line, n), L = shift(c, -w / 2), R = shift(c, w / 2), m = Math.min(L.length, R.length), h = (p) => lawnH(p[0], p[1]) + rise;
     M.at(0, 0, 1, 0, 0);
     for (let i = 1; i < m; i++) { const [a, b, q, r] = [R[i - 1], R[i], L[i], L[i - 1]]; M.quad([a[0], h(a), -a[1]], [b[0], h(b), -b[1]], [q[0], h(q), -q[1]], [r[0], h(r), -r[1]], [[0, i], [0, i + 1], [w, i + 1], [w, i]]); }
   };
-  for (const [w, tone, line] of U.paths) { M.use(w > 0.9 ? LAYER.PAVERS : LAYER.CONCRETE, tone); ribbon(spline(line, { step: 1 }), w, 0.05); }
+  for (const [w, tone, line] of U.paths) { M.use(w > 0.8 ? LAYER.PAVERS : LAYER.CONCRETE, tone); ribbon(spline(line, { step: 1 }), w, 0.05); }
   M.use(LAYER.SLABS, '#9b9d98'); ribbon(cut(shift(west.map((p) => [p[0], p[1]]), -0.85), 3, 118), 1.05, 0.045);
   for (const [x, y] of scatter(ccw([...west.map((p) => [p[0] + 1.6, p[1]]), ...split.slice().reverse()]), 20, () => M.rand(), { gap: 1.6 })) C.tufts.push([x, y, lawnH(x, y), 0.2 + 0.2 * M.rand(), 0]);
 
@@ -200,7 +200,7 @@ export function buildUAC(C) {
   const [lx, ly, lr] = U.light, z = lawnH(lx, ly) - 0.2, r0 = ellipse(lx, ly, lr + 0.3, lr + 0.3, 0, 48);
   M.use(LAYER.POWDER, '#e6e7e3').sweep(r0, [[0, z], [-0.5, z + 2.1], [-0.62, z + 2.2], [-0.75, z + 2.2]], { closed: true, smooth: true });
   for (const q of along(r0, 1.35, { closed: true })) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.POWDER, '#f3f5f4').quad([-0.05, z, 0.05], [0.05, z, 0.05], [0.05, z + 2.12, -0.44], [-0.05, z + 2.12, -0.44]);
-  M.use(LAYER.SKYLIGHT, '#b9cfc9').cap(ellipse(lx, ly, lr - 0.42, lr - 0.42, 0, 40), [], z + 2.1);
+  M.use(LAYER.SKYLIGHT, '#b0c0be').cap(ellipse(lx, ly, lr - 0.42, lr - 0.42, 0, 40), [], z + 2.1);
 
   // ---- garden between building and road
   for (const [tint, o] of UAC_PADS) { const r = spline(ccw(o), { closed: true, step: 0.7, straight: 9 }); M.use(LAYER.POUR, tint).cap(r, [], 0.125).use(LAYER.CONCRETE, '#d9d9d5').sweep(r, [[0.12, 0], [0.12, 0.14], [0, 0.14], [0, 0.11]], { closed: true, smooth: true }); C.paved.push({ ring: r, holes: [], park: true }); }
@@ -219,7 +219,7 @@ export function buildUAC(C) {
 /** Thin joint on the blade, in short pieces so that it follows the curved surface; dirt has filled it unevenly. */
 function joint(M, a, b) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.4) return;
-  const nx = ((b[1] - a[1]) / l) * 0.035, ny = (-(b[0] - a[0]) / l) * 0.035, n = Math.ceil(l / 2), p = (f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], h = (y) => bladeH(y) + 0.025;
+  const nx = ((b[1] - a[1]) / l) * 0.075, ny = (-(b[0] - a[0]) / l) * 0.075, n = Math.ceil(l / 2), p = (f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], h = (y) => bladeH(y) + 0.025;
   M.at(0, 0, 1, 0, 0);
-  for (let i = 0; i < n; i++) { const [q, r] = [p(i / n), p((i + 1) / n)], f = M.rand(); if (f < 0.12) continue; M.use(LAYER.MARK, f < 0.4 ? '#a9a7a4' : f < 0.8 ? '#94938f' : '#7d7c79').quad([q[0] - nx, h(q[1]), -(q[1] - ny)], [q[0] + nx, h(q[1]), -(q[1] + ny)], [r[0] + nx, h(r[1]), -(r[1] + ny)], [r[0] - nx, h(r[1]), -(r[1] - ny)]); }
+  for (let i = 0; i < n; i++) { const [q, r] = [p(i / n), p((i + 1) / n)], f = M.rand(); if (f < 0.12) continue; M.use(LAYER.MARK, f < 0.4 ? '#a49d96' : f < 0.8 ? '#8f877f' : '#7a726a').quad([q[0] - nx, h(q[1]), -(q[1] - ny)], [q[0] + nx, h(q[1]), -(q[1] + ny)], [r[0] + nx, h(r[1]), -(r[1] + ny)], [r[0] - nx, h(r[1]), -(r[1] - ny)]); }
 }

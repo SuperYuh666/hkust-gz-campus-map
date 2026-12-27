@@ -7,6 +7,7 @@ import { arc, cut, ellipse, pathLength, scatter, shift, spline, strip } from '..
 import { roomAttr } from '../materials/glass.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw } from './campus.js';
+import { planted } from './site.js';
 import { ADMIN_PLAN as A, KIOSK, PASSAGE_BEDS } from '../data/south-plan.js';
 import * as THREE from 'three';
 
@@ -147,8 +148,7 @@ function terrace(C, P, k, a0, a1, beds = null) {
     for (const [i, b] of beds.entries()) {
       const r = ccw(b);
       M.use(LAYER.GRC, PLANTER).sweep(r, [[0.1, z], [0.1, z + 0.5], [-0.1, z + 0.5], [-0.1, z + 0.3]], { closed: true });
-      M.use(LAYER.SHRUB, i ? '#475029' : '#545a30', 0.12).cap(r, [], z + 0.6).sweep(r, [[-0.08, z + 0.36], [-0.04, z + 0.5], [-0.12, z + 0.6]], { closed: true });
-      for (const [x, y] of scatter(r, 0.8, () => M.rand(), { gap: 0.6, margin: 0.25 })) C.tufts.push([x, y, z + 0.52, 0.45 + 0.45 * M.rand(), M.rand() < 0.3 ? 3 : 0]);
+      planted(C, M, r, z + 0.46, { red: [0.4, 0, 0.25][i % 3] });
     }
     return;
   }
@@ -157,8 +157,7 @@ function terrace(C, P, k, a0, a1, beds = null) {
   for (let i = 0; i < n; i++) for (const [q0, q1] of i % 2 ? [[0.16, 0.42], [0.62, 0.86]] : [[0.3, 0.72]]) {
     const c = Math.min(wall, end) + (span * (i + 0.6)) / (n + 0.25), da = 0.95, r0 = ri + (ro - ri) * q0, r1 = ri + (ro - ri) * q1, r = ccw([...ar(r1, c - da, c + da), ...ar(r0, c + da, c - da)]);
     M.use(LAYER.GRC, PLANTER).sweep(r, [[0.1, z], [0.1, z + 0.5], [-0.08, z + 0.5], [-0.08, z + 0.3]], { closed: true });
-    M.use(LAYER.SHRUB, i % 3 ? '#475029' : '#5c5f35', 0.12).cap(r, [], z + 0.62).sweep(r, [[-0.06, z + 0.36], [-0.02, z + 0.5], [-0.1, z + 0.62]], { closed: true });
-    for (const p of along([at(r0 + 0.5, c), at(r1 - 0.5, c)], 0.9)) { C.tufts.push([p[0] + (M.rand() - 0.5) * 0.9, p[1] + (M.rand() - 0.5) * 0.9, z + 0.55, 0.5 + 0.5 * M.rand(), M.rand() < 0.35 ? 3 : 0]); }
+    planted(C, M, r, z + 0.46, { red: [0, 0.35, 0.2][i % 3] });
   }
 }
 
