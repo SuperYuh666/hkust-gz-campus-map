@@ -22,18 +22,20 @@ vec3 rippleNormal(sampler2D noise, vec2 p, float dist, vec2 k) {
   return normalize(vec3(-g.x, 1.0, -g.y));
 }`;
 
-export function waterMaterial({ color = '#33493c', deep = '#1d2f29', ripple = 1, scale = 1 } = {}) {
+/** `flow`: direction in which the water runs (radians, map); its cloudiness is drawn out into long streaks that way. */
+export function waterMaterial({ color = '#33493c', deep = '#1d2f29', ripple = 1, scale = 1, flow = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.055, metalness: 0 });
-  const hl = glow(m, () => waterMaterial({ color, deep, ripple, scale })), dp = { value: new THREE.Color(deep) }, rp = { value: new THREE.Vector2(ripple, scale) };
+  const hl = glow(m, () => waterMaterial({ color, deep, ripple, scale, flow })), fl = { value: flow === null ? new THREE.Vector3(1, 0, 1) : new THREE.Vector3(Math.cos(flow), -Math.sin(flow), 0.14) }, dp = { value: new THREE.Color(deep) }, rp = { value: new THREE.Vector2(ripple, scale) };
   campusLit(m, {
     key: 'water', visOffset: 1.2, mirror: true,
     patch(shader) {
-      Object.assign(shader.uniforms, { uNoise: SHARED.uNoise, uHighlight: hl, uDeep: dp, uRipple: rp });
+      Object.assign(shader.uniforms, { uNoise: SHARED.uNoise, uHighlight: hl, uDeep: dp, uRipple: rp, uFlow: fl });
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\nuniform sampler2D uNoise; uniform vec3 uHighlight; uniform vec3 uDeep; uniform vec2 uRipple;\n${RIPPLE_GLSL}`)
+        .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\nuniform sampler2D uNoise; uniform vec3 uHighlight; uniform vec3 uDeep; uniform vec2 uRipple; uniform vec3 uFlow;\n${RIPPLE_GLSL}`)
         .replace('#include <color_fragment>', /* glsl */`
   vec3 wP = campusWorldPos(-vViewPosition);
-  vec4 wA = texture2D(uNoise, wP.xz * 0.011 * uRipple.y), wB = texture2D(uNoise, wP.xz * 0.043 * uRipple.y + 0.4);
+  vec2 wQ = vec2(dot(wP.xz, uFlow.xy) * uFlow.z, dot(wP.xz, vec2(-uFlow.y, uFlow.x))) * uRipple.y;
+  vec4 wA = texture2D(uNoise, wQ * 0.011), wB = texture2D(uNoise, wQ * 0.043 + 0.4);
   diffuseColor.rgb = mix(diffuseColor.rgb, uDeep, smoothstep(0.2, 0.85, wA.x * 0.7 + wB.y * 0.3));`)
         .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * rippleNormal(uNoise, wP.xz, vViewPosition.z, uRipple));')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.specularColor = vec3(0.022); material.specularColorBlended = vec3(0.022);')

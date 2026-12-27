@@ -439,7 +439,7 @@ const MAKE = {
   },
   /** Trailer with an empty wooden bed between low sides. */
   trailer(M, F, C, { x, y, z, deg, p: [a, b, tint] }) {
-    const D = '#4a3733'; F.use(LAYER.TIMBER, tint).box(-a / 2, a / 2, 0.95, 1.1, -b / 2, b / 2, BOTTOM).use(LAYER.PLAIN, D);
+    const D = '#4a3733'; F.use(LAYER.TIMBER, tint).box(-a / 2, a / 2, 0.95, 1.1, 0.04 - b / 2, b / 2 - 0.04, BOTTOM).use(LAYER.PLAIN, D);
     for (const t of [-1, 1]) { F.box(-a / 2, a / 2, 0.95, 1.55, t * (b / 2 - 0.06) - 0.06, t * (b / 2 - 0.06) + 0.06, BOTTOM); for (let s = -a / 2 + 0.6; s < a / 2; s += 1.5) F.box(s - 0.05, s + 0.05, 0.9, 1.7, t * b * 0.5 - 0.09, t * b * 0.5 + 0.09, BOTTOM); }
     F.use(LAYER.CONCRETE, '#8f8a88').box(-a / 2 - 0.12, -a / 2, 0.8, 1.75, -b / 2, b / 2, 0).use(LAYER.PLAIN, D).box(a / 2, a / 2 + 0.1, 0.9, 1.6, -b / 2, b / 2, 0);
     for (const s of [-a * 0.33, -a * 0.24, a * 0.3]) F.use(LAYER.PLAIN, '#26282a').box(s - 0.5, s + 0.5, 0, 0.95, -b / 2 + 0.1, b / 2 - 0.1, BOTTOM | TOP);

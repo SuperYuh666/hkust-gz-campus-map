@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { LAYER, BACK, TOP, BOTTOM, Face, hedge, along } from '../build/facade.js';
 import { spline, ellipse, edgeDistance, fbm, scatter } from '../build/shape.js';
-import { bbox, offsetRing, ringArea } from '../geo-utils.js';
+import { bbox, offsetRing, pointInRing, ringArea } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { boulder, shrubs } from './site.js';
 import * as E from '../data/east-plan.js';
@@ -24,7 +24,7 @@ export function buildEast(C) {
     const l = spline(pts, { step: 1.5, straight: 1e9 }), e = w / 2;
     if (l.length < 2) continue;
     M.use(LAYER.STONE, '#cfcdc6'); for (const s of [-1, 1]) M.sweep(l, [[s * e + 0.06, BASE], [s * e + 0.06, 0.12], [s * e - 0.06, 0.12], [s * e - 0.06, BASE]], { caps: true });
-    M.use(LAYER.SOIL, '#5b4a3c').sweep(l, [[e, 0.06], [-e, 0.06]]);
+    M.use(LAYER.SOIL, '#5b4a3c').sweep(l, [[e, 0.068], [-e, 0.068]]);
     if (e > 0.4) hedge(C, P, l, 0.05, 0.42, -e + 0.14, e - 0.14, { color: '#5d7031', tufts: 0.8, size: 0.4, skipKerb: true });
   }
   for (const [x, y, h, q] of E.TREES) C.deckTrees.push([x, y, h, q, q < 1.7 ? 'open' : r() < 0.4 ? 'round' : r() < 0.5 ? 'open' : 'umbrella', null, LEAF[Math.floor(r() * 3)]]);
@@ -53,13 +53,14 @@ function riverside(C, M, r) {
   for (const [x, y, size] of W.ROCKS) { const a = 6.28 * r(); boulder(M.use(LAYER.STUCCO, '#d3d2c9', 0.06).at(x, y, Math.cos(a), Math.sin(a), 0), size * 0.56, size * 0.44, size * (0.3 + 0.15 * r()) + 0.08); }
 }
 
-/** Rubber play areas beside the staff houses: coloured rings and discs flush with each other; a few springers and a see-saw. */
+/** Rubber play areas beside the staff houses: coloured rings and discs hardly higher than each other; a few springers and a see-saw. */
 function playgrounds(C, M) {
-  let i = 0; // layers above the ground of the playground they belong to
+  const laid = [], on = (a, b) => a.some((p) => pointInRing(p[0], p[1], b)); // what has been laid, and how many coats lie below it
   E.PLAY.forEach(([tint, o, ...hs]) => {
-    const ring = ccw(o), base = Math.abs(ringArea(ring)) > 30, h = 0.09 + 0.0016 * (i = base ? 0 : i + 1);
-    M.use(LAYER.RUBBER, tint).cap(ring, hs.map(cw), h);
-    if (!base) return;
+    const ring = ccw(o), n = laid.reduce((m, q) => (q.n >= m && (on(ring, q.ring) || on(q.ring, ring)) ? q.n + 1 : m), 0);
+    laid.push({ ring, n });
+    M.use(LAYER.RUBBER, tint).cap(ring, hs.map(cw), 0.09 + 0.004 * n);
+    if (n || Math.abs(ringArea(ring)) < 30) return;
     M.use(LAYER.STONE, '#cfcdc6').sweep(ring, [[0.1, BASE], [0.1, 0.095], [0, 0.095]], { closed: true });
     C.paved.push({ ring, holes: [] });
   });

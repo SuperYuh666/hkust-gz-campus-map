@@ -58,7 +58,7 @@ function corner(C, P, B, [s0, s1, t0, t1, h], bars) {
   const back = (s, t) => (inside(s, t) ? -0.1 : 1.35), r = ringOf(B, [s0, s1, t0, t1]), z = h - 0.42; // walls against a wing stay where they are
   const g = ringOf(B, [s0 + back(s0 - 0.6, tm), s1 - back(s1 + 0.6, tm), t0 + back(sm, t0 - 0.6), t1 - back(sm, t1 + 0.6)]), M = P.M;
   M.use(LAYER.SPRAY, '#b9b6b2').sweep(r, [[-0.05, z], [-0.05, h - 0.12]], { closed: true }).use(LAYER.POWDER, '#dcd9d4').sweep(r, [[-0.05, h - 0.12], [0.02, h - 0.12], [0.02, h], [-0.3, h], [-0.3, h - 0.06]], { closed: true }).sweep(r, [[-0.4, z], [0, z], [0, z + 0.08], [-0.05, z + 0.08]], { closed: true });
-  M.use(LAYER.SCREED, '#b7b3ae').cap(r, [], h - 0.06).use(LAYER.SPRAY, '#9d9b98').cap(r, [], z + 0.002, { up: false });
+  M.use(LAYER.SCREED, '#b7b3ae').cap(r, [], h - 0.06).use(LAYER.SPRAY, '#9d9b98').cap(r, [], z + 0.008, { up: false });
   for (let i = 0; i < 4; i++) {
     const F = Face.between(P, g[i], g[(i + 1) % 4]), n = Math.max(1, Math.round(F.len / 1.5)), d = F.len / n;
     F.glass(0, F.len, 0.12, z, 0, { room: ROOM.LOBBY, w: d * 2, sh: h, base: 0, tint: '#7d878c', seed: i });

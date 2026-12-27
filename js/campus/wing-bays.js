@@ -106,7 +106,7 @@ export function sideB(F, a, b, w, { flip = false, line = 0.3 } = {}) {
     }
     x = y;
   });
-  for (const z of w.blades) F.M.use(LAYER.POWDER, TONE.slab).box(a, b, z, z + 0.09, -0.4, 0.62, BACK);
+  for (const z of w.blades) F.M.use(LAYER.POWDER, TONE.slab).box(a, b, z - 0.012, z + 0.09, -0.4, 0.62, BACK); // a little below the head of the windows
 }
 
 /** Windows round an outer corner: white bands and dark glass along `path`, with a blade over each row. */
@@ -204,7 +204,7 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
     } else { // garage or passage: a deep opening
       const D = kind === 'passage' ? 5.2 : 4.6;
       M.use(LAYER.STUCCO, '#7d8385').box(s, e, 0, kind === 'passage' ? Z1 : OPEN, -D - 0.1, -D, BACK | LEFT | RIGHT | TOP | BOTTOM);
-      F.M.use(LAYER.STUCCO, '#b4b9ba').box(s - 0.02, s, 0, OPEN, -D, 0, LEFT | TOP | BOTTOM | BACK).box(e, e + 0.02, 0, OPEN, -D, 0, RIGHT | TOP | BOTTOM | BACK);
+      F.M.use(LAYER.STUCCO, '#b4b9ba').box(s - 0.03, s - 0.01, 0, OPEN, -D, 0, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, OPEN, -D, 0, RIGHT | TOP | BOTTOM | BACK);
       F.M.use(LAYER.POWDER, '#c6cbcc').box(s, e, OPEN - 0.02, OPEN, -D, -0.3, FRONT | BACK | TOP | LEFT | RIGHT);
       F.M.use(LAYER.LOUVER, '#7c868b').box(s + 0.6, e - 0.6, 0.1, 3, -D, -D + 0.08, BACK | BOTTOM);
       if (L > 9) for (let x = s + L / 3; x < e - 1; x += L / 3) F.M.use(LAYER.STUCCO, '#cfd3d4').box(x - 0.3, x + 0.3, 0, OPEN, -1.5, -0.9, TOP | BOTTOM);

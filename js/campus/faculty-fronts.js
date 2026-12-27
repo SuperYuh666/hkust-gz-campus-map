@@ -46,7 +46,7 @@ export function strip(F, kind, a, b, z0, z1, { sh, open = false, low = false, se
   if (open) return;
   if (kind === 'w') {
     const top = Math.max(z0, Math.min(plain ?? z1, z1)), tone = plain ? PALE : SPANDREL;
-    if (top < z1 - 0.1) M.use(LAYER.SPRAY, tone, 0.04).box(a, b, top, z1, -0.54, -0.36, BACK | LEFT | RIGHT | TOP); // the wall goes on above the last windows
+    if (top < z1 - 0.1) M.use(LAYER.SPRAY, tone, 0.04).box(a, b, top - 0.03, z1, -0.54, -0.36, BACK | LEFT | RIGHT | TOP); // the wall goes on above the last windows
     if (top > z0 + 0.5) windows(F, a, b, z0, top, Math.max(1, Math.round((top - z0) / sh)), sh, seed, low ? [0.55, 2.55] : [1.1, 2.65], tone);
   }
   else if (kind === 'o' && low) { // recess under the balconies
@@ -55,7 +55,7 @@ export function strip(F, kind, a, b, z0, z1, { sh, open = false, low = false, se
     for (let s = a + 1.4; s < b - 0.4; s += 1.4) M.box(s - 0.03, s + 0.03, z0, z1, -2.4, -2.32, BACK | TOP | BOTTOM);
   } else if (kind === 'o') loggia(F, a, b, z0, z1, sh, seed);
   else if (kind === 'O') for (let i = 0; i <= n; i++) { // edges and rails of the decks behind the frames
-    const z = z0 + i * sh; M.use(LAYER.SPRAY, i % 2 ? BEAM : SHELL).box(a, b, i ? z - 0.42 : z, i < n ? z + 0.06 : z1, -0.62, -0.36, LEFT | RIGHT);
+    const z = z0 + i * sh; M.use(LAYER.SPRAY, i % 2 ? BEAM : SHELL).box(a, b, i ? z - 0.42 : z, i < n ? z + 0.06 : z1 - 0.03, -0.62, -0.36, LEFT | RIGHT);
     if (i < n) balustrade(F, a, b, z, -0.44);
   }
 }
@@ -65,13 +65,13 @@ function windows(F, a, b, z0, z1, n, sh, seed, [sill, head], tone) {
   const M = F.M, k = Math.max(1, Math.round((b - a) / 1.7)), u = (b - a) / k;
   F.glass(a, b, z0, z1, -0.54, { room: ROOM.DORM, w: u, sh, base: z0, d: 4.6, tint: '#727c81', seed: Math.floor(seed * 50) });
   for (let i = 0; i <= n; i++) {
-    const h0 = i ? z0 + (i - 1) * sh + head : z0, h1 = i < n ? z0 + i * sh + sill : z1; if (h1 < h0 + 0.05) continue;
+    const h0 = i ? z0 + (i - 1) * sh + head : z0, h1 = i < n ? z0 + i * sh + sill : z1 - 0.03; if (h1 < h0 + 0.05) continue; // the top stays below the roof
     M.use(LAYER.SPRAY, tone, 0.04).box(a, b, h0, h1, -0.54, -0.36, BACK | LEFT | RIGHT);
     if (i < n) M.use(LAYER.SPRAY, '#a4a3a3').box(a, b, h1 - 0.3, h1 + 0.03, -0.54, -0.33, BACK | LEFT | RIGHT);
   }
-  if (k > 1) for (let i = 1; i < k; i++) M.use(LAYER.SPRAY, tone, 0.04).box(a + i * u - 0.18, a + i * u + 0.18, z0, z1, -0.54, -0.37, BACK | TOP | BOTTOM);
+  if (k > 1) for (let i = 1; i < k; i++) M.use(LAYER.SPRAY, tone, 0.04).box(a + i * u - 0.17, a + i * u + 0.17, z0, z1 - 0.03, -0.54, -0.37, BACK | TOP | BOTTOM);
   for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) {
-    const z = z0 + i * sh, s0 = a + j * u + (j ? 0.18 : 0.04), s1 = a + (j + 1) * u - (j < k - 1 ? 0.18 : 0.04), side = hash(seed, j) < 0.5, m = side ? s0 + (s1 - s0) * 0.28 : s1 - (s1 - s0) * 0.28;
+    const z = z0 + i * sh, s0 = a + j * u + (j ? 0.17 : 0.04), s1 = a + (j + 1) * u - (j < k - 1 ? 0.17 : 0.04), side = hash(seed, j) < 0.5, m = side ? s0 + (s1 - s0) * 0.28 : s1 - (s1 - s0) * 0.28;
     M.use(LAYER.POWDER, '#8f9294').box(side ? s0 : m, side ? m : s1, z + sill, z + head, -0.54, -0.46, BACK | TOP | BOTTOM).use(LAYER.POWDER, INK).box(m - 0.03, m + 0.03, z + sill, z + head, -0.54, -0.44, BACK | TOP | BOTTOM);
   }
 }
@@ -85,7 +85,7 @@ function loggia(F, a, b, z0, z1, sh, seed) {
   M.use(LAYER.POWDER, INK); for (let q = a + 1; q < b - 0.5; q += 1.05) M.box(q - 0.03, q + 0.03, z0, z1, deep, deep + 0.08, BACK | TOP | BOTTOM);
   for (let i = 0; i <= n; i++) {
     const z = z0 + i * sh, inner = i > 0 && i < n;
-    M.use(LAYER.SPRAY, inner && i % 2 ? BEAM : SHELL).box(a, b, i ? z - 0.45 : z0, i < n ? z + (inner ? 0.42 : 0.12) : z1, deep, -0.36, BACK | LEFT | RIGHT);
+    M.use(LAYER.SPRAY, inner && i % 2 ? BEAM : SHELL).box(a, b, i ? z - 0.45 : z0, i < n ? z + (inner ? 0.42 : 0.12) : z1 - 0.03, deep, -0.36, BACK | LEFT | RIGHT);
     if (i < n) balustrade(F, a, b, z, -0.4, BACK | LEFT | RIGHT);
   }
 }

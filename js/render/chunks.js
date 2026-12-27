@@ -73,16 +73,17 @@ float visLayer(float y) { return (sqrt(max(y - ${VIS_Q[0].toFixed(2)}, 0.0) * ${
 // inside the volume; fades towards its borders
 float visInside(vec2 uv) { vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - uv); return e.x * e.y; }
 // xyz: mean direction of the visible sky (length = share), w: visible share of the sky
-vec4 skyVisibility(vec3 p) {
+vec4 skyVisibility(vec3 p, float layer) {
   vec2 uv = (p.xz - uSkyVisRect.xy) * uSkyVisRect.zw;
   float inside = visInside(uv) * uSkyVisOn;
   vec4 open = vec4(0.0, 0.5, 0.0, 1.0);
   if (inside <= 0.0) return open;
-  vec4 v = textureLod(uSkyVis, vec3(uv, (visLayer(p.y) + 0.5) * 0.125), 0.0);
+  vec4 v = textureLod(uSkyVis, vec3(uv, (layer + 0.5) * 0.125), 0.0);
   v.xyz = v.xyz * 2.0 - 1.0;
   v = mix(v, open, smoothstep(50.0, 60.0, p.y));
   return mix(open, v, inside);
 }
+vec4 skyVisibility(vec3 p) { return skyVisibility(p, visLayer(p.y)); }
 `;
 
 // What distant things fade into, and the sky just above the horizon: the light of the hazy air along the ground. `turned`: cosine to the sun.
@@ -137,12 +138,19 @@ uniform sampler2D uReliefTop;
 uniform sampler2D uReliefSide;
 uniform vec4 uReliefRect;
 uniform float uReliefOn;
+uniform vec2 uGrain;
 uniform highp usampler2D uCrownMap;
 uniform highp sampler2D uCrownList;
 uniform sampler2D uReliefRag;
 float reliefY(vec3 p, float lod) { return textureLod(uReliefTop, (p.xz - uReliefRect.xy) * uReliefRect.zw, lod).a; }
 vec4 reliefTrace(vec3 P, vec3 R, float eye, vec3 dark) {
   vec3 D = R / max(length(R.xz), 0.02); // per metre of map
+  // No pane is quite even, and the map has steps of its texels: past buildings each ray is moved up to half a texel to one side,
+  // elsewhere from pixel to pixel (interleaved gradient noise) and from frame to frame (by the golden ratio, which fills the width
+  // evenly from the first few on). Their mean, which the pipeline takes anyway, is soft. Crowns have an outline of their own.
+  vec3 P0 = P, D0 = D;
+  vec2 aside = vec2(-D.z, D.x) * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + 0.61803399 * uGrain.x) - 0.5) / max(length(D.xz), 0.02);
+  P.xz += aside / (uReliefRect.z * float(textureSize(uReliefTop, 0).x)); D.xz += aside * 0.004;
   float t = 1.0, dt = 0.8;
   bool open = false, hit = false;
   for (int i = 0; i < 8 && !open; i++) { // out from under what the glass stands beneath
@@ -176,20 +184,20 @@ vec4 reliefTrace(vec3 P, vec3 R, float eye, vec3 dark) {
         ivec2 k = ivec2(id & 1023, (id >> 10) * 2);
         vec4 C = texelFetch(uCrownList, k, 0), E = texelFetch(uCrownList, k + ivec2(0, 1), 0); // middle, radius; half its height, ground, radius of the trunk
         if (texelFetch(uReliefTop, c, 0).a < C.y + 1.15 * E.x + 1.5) { // nothing stands above it
-          float mid = dot(C.xz - P.xz, D.xz) / dot(D.xz, D.xz), off = length(P.xz + D.xz * mid - C.xz), wide = C.w * 1.14, from = max(t - 2.0 * C.w, -1.5);
+          float mid = dot(C.xz - P0.xz, D0.xz) / dot(D0.xz, D0.xz), off = length(P0.xz + D0.xz * mid - C.xz), wide = C.w * 1.14, from = max(t - 2.0 * C.w, -1.5);
           if (id != last) {
             last = id;
-            vec3 k = vec3(1.0 / C.w, 1.0 / E.x, 1.0 / C.w), a = (P - C.xyz) * k, b = D * k;
+            vec3 k = vec3(1.0 / C.w, 1.0 / E.x, 1.0 / C.w), a = (P0 - C.xyz) * k, b = D0 * k;
             float A = dot(b, b), B = dot(a, b) / A, m = dot(a, a) - B * B * A; // m: how near to the middle the ray passes, squared
-            vec3 g = P - D * B - C.xyz;
-            vec4 rag = textureLod(uReliefRag, vec2(dot(g.xz, vec2(-D.z, D.x)) / length(D.xz), g.y) * 0.13 + C.xz * 0.37, log2(max((eye + mid) * 0.05, 1.0)));
+            vec3 g = P0 - D0 * B - C.xyz;
+            vec4 rag = textureLod(uReliefRag, vec2(dot(g.xz, vec2(-D0.z, D0.x)) / length(D0.xz), g.y) * 0.13 + C.xz * 0.37, log2(max((eye + mid) * 0.05, 1.0)));
             float edge = 0.42 + 0.85 * smoothstep(0.38, 0.74, rag.y); // at most 1.3, as in the map of heights
             float s = -B - sqrt(max(edge - m, 0.0) / A);
             if (B < 0.0 && m < edge && s > from) {
               t = max(s, 0.5);
-              vec3 n = normalize(normalize((P + D * t - C.xyz) * k * k) + 1.3 * (rag.xwz - 0.5)); // clumps of leaves
+              vec3 n = normalize(normalize((P0 + D0 * t - C.xyz) * k * k) + 1.3 * (rag.xwz - 0.5)); // clumps of leaves
               shade = (0.2 + 1.6 * rag.z) * (0.4 + 0.15 * n.y + 0.65 * max(dot(n, uSunDirW), 0.0) + 0.5 * smoothstep(0.3, 1.0, m / edge)); // light comes through where the crown is thin
-              at = mix((P + D * t).xz, C.xz, 0.45); hit = true; break;
+              at = mix((P0 + D0 * t).xz, C.xz, 0.45); hit = true; break;
             }
             float y = P.y + D.y * mid;
             if (off < E.z && mid > max(from, 0.5) && y > E.y && y < C.y) return vec4(dark * vec3(1.05, 0.95, 0.85), 1.0); // the trunk
@@ -274,7 +282,10 @@ const LIGHT_END = /* glsl */`
   #endif
   #else
   // a soffit is lit by the ground it hangs over: what counts is how open that ground is, so look half way down to it
-  vec4 cVis = skyVisibility(cwP + cwN * CAMPUS_VIS_OFFSET - vec3(0.0, max(-cwN.y - 0.3, 0.0) * clamp(cwP.y * 0.7, 0.0, 6.0), 0.0));
+  vec3 cQ = cwP + cwN * CAMPUS_VIS_OFFSET - vec3(0.0, max(-cwN.y - 0.3, 0.0) * clamp(cwP.y * 0.7, 0.0, 6.0), 0.0);
+  // the shade under a thin roof high up does not belong on top of it: there only the layers above it count
+  float cL = visLayer(cwP.y + 0.15);
+  vec4 cVis = skyVisibility(cQ, max(visLayer(cQ.y), (floor(cL) + smoothstep(0.0, 0.1, fract(cL))) * smoothstep(0.55, 0.8, cwN.y) * step(8.5, cwP.y)));
   // diffuse: share of the unoccluded sky irradiance that reaches this normal
   float cUp = 0.5 + 0.5 * cwN.y;
   float cE = max(0.5 * cVis.w + dot(cVis.xyz, cwN), 0.0) / max(cUp, 0.08);
@@ -340,13 +351,13 @@ uniform vec4 uSunMap[${CASCADES}];
 // Leaves: the light sinks into a crown and fades with the way it has to go through it, instead of ending at the first leaf. The map is
 // read once at each of three depths (metres), which together follow an exponential.
 float sunTent(sampler2DShadow map, vec2 q, vec4 M, float along) {
-  vec2 uv = vec2(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5); float z = M.z - along * M.w, d = M.w * CAMPUS_SINK;
+  vec2 uv = vec2(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5); float z = min(M.z - along * M.w, 1.0), d = M.w * CAMPUS_SINK;
   return (texture(map, vec3(uv, z - 0.18 * d)) + texture(map, vec3(uv, z - 0.69 * d)) + texture(map, vec3(uv, z - 1.79 * d))) / 3.0;
 }
 #else
 float sunTent(sampler2DShadow map, vec2 q, vec4 M, float along) {
   vec2 size = vec2(textureSize(map, 0)), px = 1.0 / size, uv = vec2(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5) * size + 0.5, base = (floor(uv) - 0.5) * px, st = fract(uv);
-  float z = M.z - along * M.w;
+  float z = min(M.z - along * M.w, 1.0); // land further out than anything that is drawn into the map lies in the sun
   vec2 uw = vec2(3.0 - 2.0 * st.x, 1.0 + 2.0 * st.x), vw = vec2(3.0 - 2.0 * st.y, 1.0 + 2.0 * st.y);
   vec2 u = vec2((2.0 - st.x) / uw.x - 1.0, st.x / uw.y + 1.0) * px.x, v = vec2((2.0 - st.y) / vw.x - 1.0, st.y / vw.y + 1.0) * px.y;
   return (vw.x * (uw.x * texture(map, vec3(base + vec2(u.x, v.x), z)) + uw.y * texture(map, vec3(base + vec2(u.y, v.x), z)))
@@ -442,7 +453,7 @@ function thinVaryings(C) {
 
 const SHARED_KEYS = ['uSplit', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uGroundE', 'uBounceVol', 'uBounceOn', 'uFold', 'uHazeAll', 'uHazeSun', 'uHazeGlow', 'uHazeDir'];
 const ROOM_KEYS = ['uRoom', 'uRoomSoft', 'uRoomSoftK', 'uRoomGlow', 'uRoomGlowK', 'uRoomOn', 'uRoomLamps'];
-const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn', 'uCrownMap', 'uCrownList'];
+const RELIEF_KEYS = ['uReliefTop', 'uReliefSide', 'uReliefRect', 'uReliefOn', 'uGrain', 'uCrownMap', 'uCrownList'];
 
 /**
  * Prepare a MeshStandardMaterial for the campus lighting. `patch(shader)` may edit the shader further;

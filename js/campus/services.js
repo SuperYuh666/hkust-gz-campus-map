@@ -98,7 +98,10 @@ function dataCentre(C) {
   for (const [p, q, h0, h1] of [[[S, D], [0, D], TER, ROOF], [[S, 0], [S, D], TER, 18.1], [[E1, 8.6], [E1, 0], 17.8, 18.1], [[Y, 8.6], [E1, 8.6], 17.8, 18.1], [[Y, D], [S, D], 18.1, ROOF], [[Y, 8.6], [Y, D], 18.1, ROOF], [[Y, 0], [Y, 8.6], 17.8, 23.3], [[Y, 8.6], [A, 8.6], ROOF, 23.3], [[Y, Y1], [Y, Y0], YARD, ROOF], [[Y, Y0], [A, Y0], YARD, ROOF], [[A, Y1], [Y, Y1], YARD, 23.8], [[Y, Y1], [Y, B], ROOF, 23.8]]) wall(q, p, h0, h1);
   M.use(LAYER.STUCCO, WALL); slab(0, S + 0.1, -0.02, 0.3, TER, 14.8, BOTTOM | 1); slab(0, 0.3, 0, D, TER, 15, BOTTOM | LEFT); slab(A - 0.3, A, Y0, Y1, YARD, 14.8, BOTTOM | RIGHT); // upstands round the terrace and the yard
   slab(0, 0.3, D, B, ROOF, 19.7, BOTTOM | LEFT); slab(0, Y, B - 0.3, B, ROOF, 19.7, BOTTOM | BACK); slab(A - 0.3, A, 9.2, Y0, ROOF, 19.7, BOTTOM | RIGHT); slab(E1 - 0.15, E1 + 0.15, Y0, B - 0.3, ROOF, 19.72, BOTTOM); slab(E1, Y, Y1 - 0.12, Y1 + 0.12, ROOF, 19.8, BOTTOM);
-  M.use(LAYER.POWDER, '#4a453a'); for (const [a0, a1, b0, b1] of [[Y, A, Y1, Y1 + 0.3], [Y, A, B - 0.3, B], [Y, Y + 0.3, Y1, B], [A - 0.3, A, Y1, B]]) slab(a0, a1, b0, b1, 23.6, 23.8, BOTTOM);
+  { // coping, a little proud of the walls
+    const y0 = Y - 0.012, a = A + 0.012, y1 = Y1 - 0.012, b = B + 0.012;
+    M.use(LAYER.POWDER, '#4a453a'); for (const [a0, a1, b0, b1] of [[y0, a, y1, Y1 + 0.3], [y0, a, B - 0.3, b], [y0, Y + 0.3, y1, b], [A - 0.3, a, y1, b]]) slab(a0, a1, b0, b1, 23.6, 23.805, 0);
+  }
   // open white frame over the terrace and the rooms beside it
   const rows = [0.24, 8.6, 19.1, 22.7], cols = [0.24, 4.9, 9.8, 14.7, 19.5, 23.5, 27.4, 31.3, A - 0.24];
   M.use(LAYER.STUCCO, FRAME); for (const b of rows) slab(0, A, b - 0.24, b + 0.24, 24.75, HIGH); for (const a of cols) slab(a - 0.22, a + 0.22, 0, 22.9, 24.77, HIGH - 0.02);

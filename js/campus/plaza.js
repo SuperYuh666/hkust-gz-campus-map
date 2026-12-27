@@ -24,7 +24,7 @@ export function buildPlaza(C) {
   const ringOf = (r0, r1, h, a0 = 0, a1 = 360) => {
     const whole = a1 - a0 >= 360, o = whole ? full(r1) : A(r1, a0, a1), i = whole ? full(r0) : arc(Q.x, Q.y, r0, a0, a1, (1.1 * r0) / r1), close = (p) => (whole ? p.concat([p[0]]) : p);
     M.use(LAYER.SETTS, GROUND.setts); strip(M, close(o), close(i), h);
-    M.use(LAYER.STONE, '#d2d3d0').sweep(whole ? o : [...o, ...i.slice().reverse()], [[0, 0], [0, h], [-0.28, h + 0.004]], { closed: true, smooth: whole });
+    M.use(LAYER.STONE, '#d2d3d0').sweep(whole ? o : [...o, ...i.slice().reverse()], [[0, 0], [0, h + 0.004], [-0.28, h + 0.0045]], { closed: true, smooth: whole });
   };
   ringOf(5.6, Q.disc, 0.08); ringOf(Q.basin, 5.8, BASE);
   for (const [r0, r1, h, a0, a1] of PLAZA_TERRACES) ringOf(r0, r1, h, a0, a1);

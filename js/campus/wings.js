@@ -132,7 +132,7 @@ export class Wing {
       f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, step.roof, END, 0).use(LAYER.POWDER, TONE.slab).box(0, f.len, END, END + 0.12, -0.35, 0.06, 0);
       railing(up, [f.pt(0.2, -0.2), f.pt(f.len - 0.2, -0.2)], END + 0.1, { fill: 'rails', height: 0.9, post: 2.2 });
       if (step.back) { // towards the courtyard the plant rooms stand on the edge: their ribbed metal goes down to the lower roof
-        const g = this.across(up, 1, b, m.t, t1);
+        const g = this.across(up, 1, b + 0.012, m.t, t1); // just in front of the white pier beside it
         for (const [q, z] of [[g, step.roof], [this.side(up, -1, b, step.from, t1), step.roof], [this.side(up, -1, this.linkOf(-1)[2], b, m.t), step.top]]) q.M.use(LAYER.RIB, TONE.plant, 0.08).rect(0, q.len, z, this.roof + 0.1, 0).use(LAYER.POWDER, TONE.plantDark).box(0, q.len, this.roof + 0.1, this.roof + 0.24, -0.3, 0.05, 0);
         for (const [s, w] of [[g.len - 11.8, 1], [g.len - 16.2, 1.7]]) g.M.use(LAYER.POWDER, '#e2e4e3').box(s, s + w, step.roof, step.roof + 2.2, 0, 0.06, BACK | BOTTOM);
       }
@@ -159,7 +159,7 @@ export class Wing {
     for (const q of [m, p]) {
       const sg = q.side, a = this.pods[sg], F = this.side(P, sg, a, e, q.edge), t = q.pre && a < q.pre[1] ? q.pre[2] : q.t;
       podium(C, F, 0, F.len, { seed: this.seed + 3 * sg + 4, glow: this.key[0] === 'E', depth: Math.abs(q.edge - t), plants: Math.min(0.95, Math.abs(q.edge - t) * 0.4), list: q.base?.map(([k, x, y]) => [k, Math.max(0, sg > 0 ? x - a : e - y), Math.min(F.len, sg > 0 ? y - a : e - x)]) });
-      const r = this.across(P, -1, a, Math.min(t - sg * 2.6, q.edge), Math.max(t - sg * 2.6, q.edge)); // short return towards the garden
+      const r = this.across(P, -1, a - 0.012, Math.min(t - sg * 2.6, q.edge), Math.max(t - sg * 2.6, q.edge)); // short return towards the garden
       r.M.use(LAYER.RIB, TONE.rib).rect(0, r.len, 0, LEVEL.podium - 0.08, 0).use(LAYER.POWDER, TONE.slab).box(0, r.len, LEVEL.podium - 0.08, LEVEL.podium, -0.35, 0.06, 0).use(LAYER.STUCCO, TONE.white).box(0, r.len, Z1, LEVEL.podium - 0.08, -0.35, -0.3, FRONT | LEFT | RIGHT | TOP | BOTTOM);
       C.solid(this.key, this.rect(a, e, Math.min(t - sg, q.edge), Math.max(t - sg, q.edge)), 0, LEVEL.podium, { walk: false });
       const b = this.rect(a, e, Math.min(0, q.edge), Math.max(0, q.edge)); C.noTrees.insertBox(...box4(b), { ring: b });

@@ -274,7 +274,7 @@ function openTower(w, P, e, top) {
   }
   G(LAYER.POWDER, TONE.slab).box(s1 - d, s1 + 0.14, top, top + 0.12, t0 - 0.14, t1 + 0.14, BOTTOM);
   for (const [a, b] of [[t0 - 0.14, t0 + d], [t1 - d, t1 + 0.14]]) G(LAYER.POWDER, TONE.slab).box(s0 - 0.05, s1 - d, top, top + 0.12, a, b, BOTTOM).box(s0 - 0.05, s0, h0, top, a + 0.1, b - 0.1, RIGHT);
-  shell(w, P, [s0, s1 - 0.05, t0, t0 + 3.3], top + 0.02, { ribs: 0, base: h0, tone: e.pit });
+  shell(w, P, [s0, s1 - 0.05, t0 + 0.012, t0 + 3.3], top + 0.02, { ribs: 0, base: h0, tone: e.pit });
   G(LAYER.STUCCO, TONE.white).box(s0 + 3.75, s0 + 4.15, top - PIT, top + 0.02, t0 + 0.3, t0 + 3, BOTTOM);
   // deck with a white balustrade over a dark glazed room
   const a = s0 - 1.4, t2 = t0 + 3.4;

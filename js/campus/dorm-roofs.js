@@ -6,9 +6,9 @@
 import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along } from '../build/facade.js';
 import { rectUnion, scatter } from '../build/shape.js';
 import { OPEN } from '../materials/glass.js';
-import { pieces, storeys, panels, shaft, GREY } from './dorm-fronts.js';
+import { pieces, storeys, panels, shaft, GREY, DROP } from './dorm-fronts.js';
 
-const DROP = 0.45, HIGH = 24.5; // roof surface below the parapet; the low roofs carry gravel and planting
+const HIGH = 24.5; // the low roofs carry gravel and planting
 
 class Flat {
   constructor(P, B) { this.P = P; this.B = B; this.F = Face.between(P, B.pt(0, 0), B.pt(1, 0)); }
@@ -40,7 +40,7 @@ export function outline(B, rects, slots) { let q = rects.map((r) => r.slice(0, 4
 function cover(P, ring, h, ang) {
   const M = P.M, z = h - DROP, high = h > HIGH;
   M.use(high ? LAYER.SCREED : LAYER.GRAVEL, high ? '#b2afac' : '#bdbdba', 0.05).cap(ring, [], z, { ang });
-  M.use(LAYER.POWDER, high ? '#e3e6e8' : '#d3d3cf').sweep(ring, [[0.03, h - 0.1], [0.03, h], [-0.26, h], [-0.26, z]], { closed: true });
+  M.use(LAYER.POWDER, high ? '#e3e6e8' : '#d3d3cf').sweep(ring, [[0.02, h - 0.1], [0.06, h - 0.1], [0.06, h], [-0.26, h], [-0.26, z]], { closed: true });
   if (!high) return;
   M.use(LAYER.POWDER, '#c9cdd0').sweep(ring, [[-0.86, z], [-0.86, z + 0.14], [-1.02, z + 0.14], [-1.02, z]], { closed: true }); // cable duct along the parapet
   // railing of dark upright rods on the parapet
@@ -89,7 +89,7 @@ function bed(C, P, ring, z) {
 
 /** Stair and lift tower: plain plaster; `sides` names the walls that have a brown panel (R), a glazed slot with the landings showing (s) or a dark shaft (f), and `sheet`: [wall, from, to, height from, to]. */
 export function core(C, P, key, B, [s0, s1, t0, t1, top, sides = {}, green], low, color = GREY) {
-  const M = P.M, r = [s0, s1, t0, t1], ring = ringOf(B, r), L = storeys(low), z = top - 1.4;
+  const M = P.M, r = [s0 - 0.006, s1 + 0.006, t0 - 0.006, t1 + 0.006], ring = ringOf(B, r), L = storeys(low), z = top - 1.4; // a little in front of the walls it is flush with
   M.use(LAYER.POWDER, '#bcc1c4').sweep(ring, [[0, top - 0.32], [0.06, top - 0.3], [0.06, top + 0.1], [-0.25, top + 0.1], [-0.25, top - 0.3]], { closed: true });
   M.use(green ? LAYER.GRASS : LAYER.SCREED, green ? '#75743a' : '#b3b0ad').cap(ring, [], top - 0.3);
   ring.forEach((p, i) => {

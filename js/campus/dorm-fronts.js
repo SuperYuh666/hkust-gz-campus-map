@@ -15,6 +15,8 @@ export const GREY = '#93979a';
 const RUST = '#785541';
 const BASE = 5, FLOOR = 3.3, DEEP = 1.25;
 const SIDES = BACK | TOP | BOTTOM;
+export const DROP = 0.45; // roof surface below the edge of the roof
+const TUCK = 0.01; // where two surfaces would lie in one plane, one of them stands back this far: in one plane they would flicker
 
 /** Storeys of a volume of height h: number, height, and the level of the first floor above the ground floor. */
 export const storeys = (h) => { const n = Math.max(1, Math.round((h - 0.4 - BASE) / FLOOR)); return { n, fh: (h - 0.4 - BASE) / n, base: BASE }; };
@@ -49,7 +51,7 @@ export function panels(M, p, q, L, h0, h1, t0, t1, tone = RUST) {
 
 /** Box of fine upright slats, a palm apart, on a smooth brown carcass; a thin pale lip at every storey. */
 function slatted(M, p, q, L, y0, y1, t0, t1) {
-  M.use(LAYER.POWDER, RUST).box(p, q, y0, y1, t0, t1 - 0.03, BACK | FRONT);
+  M.use(LAYER.POWDER, RUST).box(p, q, y0, y1, t0, t1 - 0.03, BACK | FRONT | TOP | BOTTOM);
   M.use(LAYER.LOUVER, SLAT, 0.05).quad([p, y0, t1], [q, y0, t1], [q, y1, t1], [p, y1, t1], [[y0 * 1.5, p * 1.5], [y0 * 1.5, q * 1.5], [y1 * 1.5, q * 1.5], [y1 * 1.5, p * 1.5]]);
   M.use(LAYER.POWDER, '#a58d78').box(p - 0.02, q + 0.02, y0, y0 + 0.05, t0, t1 + 0.03, BACK).box(p - 0.02, q + 0.02, y1 - 0.05, y1, t0, t1 + 0.03, BACK);
   for (let k = 0; k <= L.n; k++) { const y = level(L, k); if (y > y0 + 0.6 && y < y1 - 0.6) M.box(p - 0.01, q + 0.01, y - 0.02, y + 0.02, t0, t1 + 0.03, BACK); }
@@ -57,7 +59,7 @@ function slatted(M, p, q, L, y0, y1, t0, t1) {
 
 /** Slab edge as it shows on the open balconies and ledges: a grey face between two light lips. */
 function edge(M, a, b, y0, y1, t0, t1, skip = BACK, tone = '#8e949a') {
-  M.use(LAYER.POWDER, tone).box(a, b, y0 + 0.02, y1 - 0.02, t0, t1 - 0.05, skip);
+  M.use(LAYER.POWDER, tone).box(skip & LEFT ? a : a + 1.6 * TUCK, skip & RIGHT ? b : b - 1.6 * TUCK, y0 + 0.02, y1 - 0.02, t0, t1 - 0.05, skip);
   M.use(LAYER.POWDER, LIP).box(a, b, y0, y0 + 0.09, t0, t1, skip).box(a, b, y1 - 0.1, y1, t0, t1, skip);
 }
 
@@ -109,7 +111,7 @@ function balconies(F, a, b, L, top, { line = 'b', rail = '#d3d8da', lip = ['#a4a
 
 /** Boxes of brown slats standing out from the wall, and between them bays with ledges for air-conditioning units. `parts`: [kind, from, to]. The white bands run on behind a gap in the boxes. */
 function louvres(F, parts, L, h, bands, [e0, e1], out = 0.6) {
-  const M = F.M, top = h - 0.62, a = parts[0][1], b = parts[parts.length - 1][2], lip = '#cbbdb1', cuts = [L.base - 0.05, ...bands.flatMap((k) => [level(L, k) - 0.24, level(L, k) + 0.12]), top];
+  const M = F.M, top = h - 0.62, a = parts[0][1], b = parts[parts.length - 1][2], lip = '#cbbdb1', cuts = [L.base, ...bands.flatMap((k) => [level(L, k) - 0.24, level(L, k) + 0.12]), top];
   for (const [kind, p, q] of parts) {
     if (kind === 'r') { for (let i = 0; i < cuts.length; i += 2) slatted(M, p, q, L, cuts[i], cuts[i + 1], -DEEP, out); continue; }
     const w = q - p;
@@ -153,11 +155,11 @@ function open(F, a, b, L, h, [ea, eb]) {
   rooms(F, ea ? a + d : a, eb ? b - d : b, L.base, z, -d, L, { tint: '#6f7a82', seed: 7, deep: 160 });
   for (let k = 0; k <= L.n; k++) {
     const y = k < L.n ? level(L, k) : h - 0.12;
-    if (k === L.n) { M.use(LAYER.SPRAY, '#dde0e2').box(a, b, z, y + 0.1, -d, 0.05, skip); continue; }
+    if (k === L.n) { crown(M.use(LAYER.SPRAY, '#dde0e2'), a, b, z, h, -d, 0.05, skip); continue; }
     edge(M, a, b, y - 0.42, y + 0.16, -d, 0.05, skip);
     M.use(LAYER.POWDER, '#8b9296').box(a, b, y + 1.13, y + 1.17, -0.08, -0.03, BACK | LEFT | RIGHT); F.T.use(0, '#8f9ca2').rect(a, b, y + 0.16, y + 1.13, -0.06);
   }
-  for (const [e, s] of [[ea, a], [eb, b - 0.3]]) if (e) M.use(LAYER.SPRAY, WHITE).box(s, s + 0.3, 0, z, -0.3, 0, TOP | BOTTOM);
+  for (const [e, s] of [[ea, a + TUCK], [eb, b - 0.3 - TUCK]]) if (e) M.use(LAYER.SPRAY, WHITE).box(s, s + 0.3, 0, z, -0.3, 0, TOP | BOTTOM);
 }
 
 /**
@@ -167,8 +169,8 @@ function open(F, a, b, L, h, [ea, eb]) {
 function portal(F, a, b, L, h, { out = 1.5, back = 1.9, top = h, color = '#c99a62', jamb = 'b', lid = 1.9 } = {}) {
   const M = F.M, w = 0.75, d = 1.9, foot = L.base - 0.55, over = top > h + 0.5, left = jamb === 'a', p = left ? a + w : a, q = left ? b : b - w, j = left ? a : b - w, e = left ? b - 0.12 : a;
   rooms(F, p, q, L.base, Math.min(top, h) - (over ? 0 : 1.1), -d, L, { w: 3.6, tint: '#6f7a82', seed: 9, deep: 175 });
-  M.use(LAYER.POWDER, color).box(j, j + w, foot, top, -d, out, BACK | BOTTOM).box(a, b, top - 0.8, top, -Math.min(back, lid), out, BACK | LEFT | RIGHT);
-  M.use(LAYER.POWDER, '#565a5e').box(e, e + 0.12, foot, top - 0.8, out - 0.55, out - 0.4, TOP | BOTTOM).use(LAYER.SPRAY, '#7b7f82').box(e, e + 0.12, 0, top - 0.8, -d, -0.4, SIDES);
+  M.use(LAYER.POWDER, color).box(j, j + w, foot, top, -d, out, BACK | BOTTOM).box(a, b, top - 0.8, top - 0.004, -Math.min(back, lid), out, BACK | LEFT | RIGHT);
+  M.use(LAYER.POWDER, '#565a5e').box(e, e + 0.12, foot, top - 0.8, out - 0.55, out - 0.4, TOP | BOTTOM).use(LAYER.SPRAY, '#7b7f82').box(left ? e : e + 2 * TUCK, left ? e + 0.12 - 2 * TUCK : e + 0.12, 0, top - 0.8, -d, -0.4, SIDES);
   M.use(LAYER.SPRAY, '#b9b3ac').box(p, q, foot, L.base + 0.05, -d, out - 0.3, BACK);
   for (let k = 1; k <= L.n; k++) {
     const y = level(L, k); if (y > top - 1.4) break;
@@ -189,16 +191,16 @@ export function shaft(F, a, b, L, h0, h1, { deep = 0.85, face = 0 } = {}) {
   M.use(LAYER.SPRAY, '#3b3d41').rect(a, b, h0, h1, z).use(LAYER.SPRAY, '#5a5d61').box(a - 0.05, a + 0.02, h0, h1, z, face - 0.02, SIDES | LEFT).box(b - 0.02, b + 0.05, h0, h1, z, face - 0.02, SIDES | RIGHT);
   for (let i = 1; i < n; i++) { const s = a + (w * i) / n; M.use(LAYER.POWDER, i % 2 ? '#5b5552' : '#4b4e53').box(s - 0.03, s + 0.03, h0, h1, z, face - 0.22, SIDES); }
   M.use(LAYER.POWDER, '#5f6165'); for (let k = -1; k <= L.n + 2; k++) { const y = level(L, k); if (y > h0 + 0.5 && y < h1 - 0.5) M.box(a, b, y - 0.06, y + 0.06, z, z + 0.3, BACK | LEFT | RIGHT); }
-  if (w > 1.2) { M.use(LAYER.POWDER, '#71594a'); for (const f of w > 2 ? [0.3, 0.42, 0.72] : [0.35, 0.65]) M.box(a + w * f - 0.055, a + w * f + 0.055, h0, h1, face - 0.34, face - 0.2, SIDES); }
+  if (w > 1.2) { M.use(LAYER.POWDER, '#71594a'); for (const f of w > 2 ? [0.3, 0.42, 0.72] : [0.35, 0.65]) M.box(a + w * f - 0.062, a + w * f + 0.062, h0, h1, face - 0.34, face - 0.2, SIDES); }
 }
 
 /** Stair slot: a recess over the full height, open to the sky, with the landings showing at its end. */
 export const SLOT = 5;
 function slot(F, a, b, L, h) {
   const M = F.M.use(LAYER.SPRAY, '#7d8285'), z = -SLOT;
-  M.box(a - 0.25, a, 0, h, z, 0, BACK | BOTTOM | LEFT | FRONT).box(b, b + 0.25, 0, h, z, 0, BACK | BOTTOM | RIGHT | FRONT);
+  M.box(a - 0.25, a - TUCK, 0, h, z, 0, SIDES | LEFT | FRONT).box(b + TUCK, b + 0.25, 0, h, z, 0, SIDES | RIGHT | FRONT);
   const m = (a + b) / 2, w = Math.min(1.5, (b - a) * 0.4);
-  M.box(a, m - w / 2, 0, h, z, z + 0.05, BACK | BOTTOM | LEFT | RIGHT).box(m + w / 2, b, 0, h, z, z + 0.05, BACK | BOTTOM | LEFT | RIGHT);
+  M.box(a - TUCK, m - w / 2, 0, h, z, z + 0.05, SIDES | LEFT | RIGHT).box(m + w / 2, b + TUCK, 0, h, z, z + 0.05, SIDES | LEFT | RIGHT);
   F.glass(m - w / 2, m + w / 2, 0, h, z + 0.02, { room: ROOM.STAIR, w, sh: L.fh, base: L.base, tint: '#6b757d' });
   for (let k = 0; k <= L.n; k++) M.use(LAYER.POWDER, '#7e8487').box(a, b, level(L, k) - 0.14, level(L, k) + 0.08, z, z + 0.2, BACK | LEFT | RIGHT);
   M.use(LAYER.POWDER, '#6f777c').box(a + 0.12, a + 0.24, 0, h - 0.3, z + 0.1, z + 0.2, SIDES);
@@ -207,21 +209,24 @@ function slot(F, a, b, L, h) {
   M.use(LAYER.SPRAY, '#d2c9bb').box(a, b, 4, 4.4, -1.6, 0.5, BACK);
 }
 
+/** Upper end of a front, y … h: above the roof it is only as thick as the parapet, whose coping covers it (dorm-roofs.js). */
+function crown(M, a, b, y, h, t0, t1, skip = 0) { return M.box(a, b, y, h - DROP, t0, t1, BACK | TOP | skip).box(a, b, h - DROP, h, -0.25, t1, SIDES | (skip & (LEFT | RIGHT))); }
+
 /** Closed pieces of the end walls. */
 function closed(F, p, L, h) {
   const M = F.M, { k, a, b } = p, plain = h < 25 ? [LAYER.SPRAY, LOW] : [LAYER.SPRAY, WHITE];
-  if (k === 'P') { const z = h > 25 ? L.base : 0; if (z) M.use(LAYER.SPRAY, FOOT).box(a, b, 0, z, -0.4, 0, BACK | BOTTOM | TOP); M.use(...plain).box(a, b, z, h, -0.4, 0, BACK | BOTTOM); if (h > 25 && b - a > 1.5) { M.use(LAYER.POWDER, '#ccd1d5'); for (let i = 0; i < L.n; i++) M.rect(a, b, level(L, i) - 0.012, level(L, i) + 0.012, 0.005); } }
-  else if (k === 'R') { panels(M, a, b, L, 0, h - 0.35, -0.4, -0.12); M.use(...plain).box(a, b, h - 0.4, h, -0.4, -0.02, BACK | LEFT | RIGHT); }
-  else if (k === 'f') { shaft(F, a, b, L, 0, h - 0.35); M.use(...plain).box(a, b, h - 0.4, h, -0.85, -0.02, BACK | LEFT | RIGHT); }
+  if (k === 'P') { const z = h > 25 ? L.base : 0; if (z) M.use(LAYER.SPRAY, FOOT).box(a, b, 0, z, -0.4, 0, BACK | BOTTOM | TOP); crown(M.use(...plain), a, b, z, h, -0.4, 0, BOTTOM); if (h > 25 && b - a > 1.5) { M.use(LAYER.POWDER, '#ccd1d5'); for (let i = 0; i < L.n; i++) M.rect(a, b, level(L, i) - 0.012, level(L, i) + 0.012, 0.005); } }
+  else if (k === 'R') { panels(M, a, b, L, 0, h - 0.35, -0.4, -0.12); M.use(...plain).box(a, b, h - 0.4, h, -0.25, -0.02, BACK | TOP | LEFT | RIGHT); }
+  else if (k === 'f') { shaft(F, a, b, L, 0, h - 0.35); M.use(...plain).box(a, b, h - 0.4, h, -0.85, -0.02, BACK | TOP | LEFT | RIGHT); }
   else if (k === 'z') { // strip of dark blue glass
-    M.use(LAYER.GLOSS, '#262d3d').rect(a, b, 0.2, h - 0.6, -0.2).use(...plain).box(a, b, h - 0.62, h, -0.4, 0, BACK | LEFT | RIGHT).use(LAYER.POWDER, '#3a4250');
+    M.use(LAYER.GLOSS, '#262d3d').rect(a, b, 0.2, h - 0.6, -0.2).use(...plain).box(a, b, h - 0.62, h, -0.4, 0, BACK | TOP | LEFT | RIGHT).use(LAYER.POWDER, '#3a4250');
     for (let i = 0; i < L.n; i++) M.box(a, b, level(L, i) - 0.03, level(L, i) + 0.03, -0.2, -0.17, BACK | LEFT | RIGHT);
   } else if (k === 's') {
     F.glass(a, b, 0.2, h - 0.6, -0.22, { room: ROOM.STAIR, w: 3, sh: L.fh, base: L.base, tint: '#5d666c', deep: 150 });
-    M.use(...plain).box(a, b, h - 0.62, h, -0.4, 0, BACK | LEFT | RIGHT).use(LAYER.POWDER, b - a > 1.2 ? '#7f868a' : PANEL);
+    M.use(...plain).box(a, b, h - 0.62, h, -0.4, 0, BACK | TOP | LEFT | RIGHT).use(LAYER.POWDER, b - a > 1.2 ? '#7f868a' : PANEL);
     for (let i = 0; i < L.n; i++) { const y = level(L, i); if (b - a > 1.2) M.box(a, b, y - 0.1, y + 0.1, -0.22, -0.1, BACK | LEFT | RIGHT); else M.box(a, b, y - 0.3, y + 1.3, -0.22, -0.08, BACK | LEFT | RIGHT); } // the narrow ones: a window and a dark panel by turns
   } else {
-    M.use(LAYER.SPRAY, GREY).box(a, b, 0, h, -0.4, 0, BACK | BOTTOM).use(LAYER.POWDER, '#73787a');
+    crown(M.use(LAYER.SPRAY, GREY), a, b, 0, h, -0.4, 0, BOTTOM).use(LAYER.POWDER, '#73787a');
     for (let i = 0; i < L.n; i += 3) M.rect(a, b, level(L, i) - 0.02, level(L, i) + 0.02, 0.006); // joints of the plaster
   }
 }
@@ -235,9 +240,9 @@ function pier(M, a, b, h0, h1, t0, t1, groove) {
 
 /** Ground floor: piers standing under the piers above, shop fronts in the shade between them. `posts`: [from, to] of every pier. */
 function foot(F, a, b, posts, { pier: tone = CREAM, beam = '#dad6d3', top = BASE } = {}) {
-  const M = F.M, d = 1.5, y = top - 1.1;
+  const M = F.M, d = 1.51, y = top - (beam === '#dad6d3' ? 1.1 : 1.106);
   F.glass(a, b, 0.1, y, -d, { room: ROOM.SHOP, w: 4.2, sh: 4.6, base: 0, d: 8, tint: '#7f888c', seed: 3 });
-  M.use(LAYER.SPRAY, beam).box(a, b, y, top, -d, -0.01, BACK);
+  M.use(LAYER.SPRAY, beam).box(a, b, y, top - TUCK, -d, -0.01, BACK);
   for (const [p, q] of posts) { M.use(LAYER.SPRAY, tone); pier(M, p, q, 0, y, -d, -0.04, tone === CREAM && q - p > 1.6); }
   M.use(LAYER.STONE, '#7f807f'); for (const [p, q] of posts) M.box(p - 0.02, q + 0.02, 0, 0.16, -d, -0.02, BACK | BOTTOM);
   const s = [[a, a], ...posts, [b, b]];
@@ -255,7 +260,7 @@ function ledges(F, run, L, h) {
   const M = F.M, a = run[0].a, b = run[run.length - 1].b, top = h - 0.9, posts = [];
   for (const { k, a: p, b: q } of run) {
     if (k === 'c') { M.use(LAYER.SPRAY, '#c9c8c6').box(p, q, L.base, top, -0.64, -0.12, SIDES); posts.push(q - p > 1.4 ? [(p + q) / 2 - 0.6, (p + q) / 2 + 0.6] : [p, q]); continue; }
-    if (k === 'e') { panels(M, p, q, L, L.base, top, -0.64, -0.2, '#6c594e'); continue; }
+    if (k === 'e') { panels(M, p === a ? p + TUCK : p, q === b ? q - TUCK : q, L, L.base, top, -0.64, -0.2, '#6c594e'); continue; }
     const z = k === 'v' ? -1.8 : -0.62, n = Math.max(1, Math.round((q - p) / 2.5));
     rooms(F, p, q, L.base, top, z, L, { w: (q - p) / n, seed: 6, tint: k === 'v' ? '#6f7a82' : '#8d99a2', deep: k === 'v' ? 150 : 90 });
     M.use(LAYER.POWDER, '#8e959b'); for (let i = n > 1 ? 1 : 0.5; i < n; i++) { const s = p + ((q - p) * i) / n; M.box(s - 0.035, s + 0.035, L.base, top, z, z + 0.08, SIDES); }
@@ -265,13 +270,13 @@ function ledges(F, run, L, h) {
   }
   for (let k = 0; k < L.n; k++) edge(M, a, b, level(L, k) - 0.3, level(L, k) + 0.34, -0.62, 0.3, BACK, '#a7acb1');
   M.use(LAYER.SPRAY, '#d6d9db').box(a, b, top - 0.1, top + 0.2, -0.62, 0.3, BACK);
-  M.use(LAYER.SPRAY, '#c0c3c3').box(a, b, top, h, -0.62, -0.28, BACK);
+  M.use(LAYER.SPRAY, '#c0c3c3').box(a, b, top, h, -0.62, -0.28, BACK | TOP);
   foot(F, a, b, posts, { pier: '#bdbcb8', beam: '#c9c6c0' });
 }
 
 /** End wall with deep balconies whose pale parapets swing out in shallow waves; brown strips between them. */
 function waves(F, a, b, L, h) {
-  const M = F.M, n = Math.max(1, Math.round((b - a) / 4.9)), w = (b - a) / n, top = h - 1.05, z = -1.8, line = [];
+  const M = F.M, n = Math.max(1, Math.round((b - a) / 4.9)), w = (b - a) / n, top = h - 1.05, z = -1.81, line = [];
   rooms(F, a, b, L.base, top, z, L, { w, seed: 8, tint: '#75808a', deep: 150 });
   for (let i = 1; i < n; i++) panels(M, a + i * w - 0.4, a + i * w + 0.4, L, L.base, top, z, z + 0.3);
   for (let i = 0; i <= n * 7; i++) line.push(F.pt(a + (i * w) / 7, 0.3 + 0.75 * Math.sin(((i % 7) / 7) * Math.PI) ** 0.7));
@@ -281,7 +286,7 @@ function waves(F, a, b, L, h) {
     M.use(LAYER.SPRAY, '#e2e5e6').sweep(line, [[0, y - 0.25], [0, y + up], [-0.12, y + up], [-0.12, y + 0.04]], { smooth: true, caps: true });
     M.use(LAYER.SCREED, '#b9bcbd').cap(ring, [], y + 0.05).use(LAYER.POWDER, '#d9dcdc').cap(ring, [], y - 0.25, { up: false });
   }
-  F.M.use(LAYER.SPRAY, WHITE).box(a, b, top, h, z, -0.1, BACK); // F.M: sweep() and cap() leave the frame of the wall
+  crown(F.M.use(LAYER.SPRAY, WHITE), a, b, top, h, z, -0.1); // F.M: sweep() and cap() leave the frame of the wall
   foot(F, a, b, [[a, a + 0.9], [b - 0.9, b]]);
 }
 
@@ -306,10 +311,10 @@ function grid(F, run, L, h, { bands, flush }) {
     else if (flush) balconies(F, p.a, p.b, L, top, { line: p.k });
     else { windows(F, p.a, p.b, L, top, bands, e, p.k); band(p.a, p.b, 0.02); }
   }
-  if (low) { M.use(LAYER.SPRAY, '#cac8c7').box(a, b, top, h, -DEEP, 0.04, BACK); foot(F, a, b, posts, { pier: LOW, beam: '#b1b1ae' }); return; }
+  if (low) { crown(M.use(LAYER.SPRAY, '#cac8c7'), a, b, top, h, -DEEP, 0.04); foot(F, a, b, posts, { pier: LOW, beam: '#b1b1ae' }); return; }
   if (flush) band(a, b, -0.02);
   else { M.use(LAYER.POWDER, '#c9cbcc'); for (const k of bands) for (const y of [level(L, k) - e[0], level(L, k) + e[1]]) M.rect(a, b, y - 0.012, y + 0.012, 0.026); M.rect(a, b, h - 0.52, h - 0.496, flush ? 0.056 : 0.026); } // joints of the render along the bands
-  M.use(LAYER.SPRAY, WHITE).box(a, b, top, h, -DEEP, flush ? 0.05 : 0.02, BACK);
+  crown(M.use(LAYER.SPRAY, WHITE), a, b, top, h, -DEEP, flush ? 0.05 : 0.02);
   foot(F, a, b, posts);
 }
 
@@ -324,7 +329,8 @@ function expand({ k, a, b }, step) {
  * low wings; portal: measures of the gold frames; ends: which of its two ends continue as open balconies round the corner.
  */
 export function front(F, spec, h, { bands = [], flush = false, step = 4.55, portal: frame = null, ends = [false, false] } = {}) {
-  const L = storeys(h), list = pieces(spec, F.len).flatMap((p) => (p.k === 'L' || p.k === 'S' ? expand(p, step) : p));
+  const L = storeys(h), list = pieces(spec, F.len).flatMap((p) => (p.k === 'L' || p.k === 'S' ? expand(p, step) : p)), found = list.map((p) => ({ ...p }));
+  found.forEach(({ k }, i) => { if (k === '-') return; if (!i || found[i - 1].k === '-') list[i].a += TUCK / 2; if (i === found.length - 1 || found[i + 1].k === '-') list[i].b -= TUCK / 2; }); // the sides of a pier stand back behind the wall round the corner
   for (let i = 0; i < list.length; i++) {
     const p = list[i];
     const set = [FRAME, LEDGE].find((q) => q.includes(p.k));
@@ -337,5 +343,5 @@ export function front(F, spec, h, { bands = [], flush = false, step = 4.55, port
     else if (p.k === 'V') waves(F, a, b, L, h);
     else if (p.k !== '-') closed(F, p, L, h);
   }
-  return list;
+  return found;
 }

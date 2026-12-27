@@ -31,6 +31,7 @@ const kinds = () => ({
 // the courts between the residences lie above the classified road that runs through them
 const RAISED = { slab: 0.036, lane: 0.04, tarmac: 0.04, road: 0.04, pale: 0.041, patch: 0.045, deck: 0.045, walk: 0.047, rubber: 0.047, apron: 0.0445 };
 const SOFT = new Set(['lawn', 'sward', 'bed', 'rough', 'scant', 'verge', 'earth', 'plot']), LAID = new Set(['fleck', 'slab', 'flag', 'deck', 'worn']); // planted; paved with slabs that follow the longest side
+const COAT = 0.0038; // the least height between two of them that overlap
 const LANE_TINT = { 65: '#a3a29f', 66: '#bdbbb6', 67: '#bdbbb6' };
 
 const hard = [], soft = []; // everything paved, everything planted
@@ -63,15 +64,19 @@ const meets = (a, b) => {
   const side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), cross = (p, q, r, s) => side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0, next = (r, i) => r[(i + 1) % r.length];
   return a.ring.some((p) => pointInRing(p[0], p[1], b.ring)) || b.ring.some((p) => pointInRing(p[0], p[1], a.ring)) || a.ring.some((p, i) => b.ring.some((r, j) => cross(p, next(a.ring, i), r, next(b.ring, j))));
 };
+/** Does the outline reach over a place that `on` knows? */
+const covers = ({ ring }, on) => ring.some((p, i) => { const q = ring[(i + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], n = Math.ceil(l / 3); for (let k = 0; k < n; k++) { const s = (l * (k + 0.5)) / n; if (on(p[0] + u[0] * s - u[1] * 0.5, p[1] + u[1] * s + u[0] * 0.5)) return true; } return false; });
 /** Is the place planted by one of these areas? */
 export const onBed = (x, y) => softAt(x, y).some((q) => x > q.b.minX && x < q.b.maxX && y > q.b.minY && y < q.b.maxY && pointInRing(x, y, q.ring));
 
 export function yards(C, M) {
   const KIND = kinds();
   for (const [i, q] of hard.entries()) {
-    const [layer, z1, edge, kerb] = KIND[q.kind], z0 = q.court ? RAISED[q.kind] : z1; // where two of them overlap the later one lies on top
-    q.z = z0; q.rise = 0; if (!q.court) for (let j = 0; j < i; j++) { const o = hard[j]; if (!o.court && Math.abs(o.z - z0) < 0.004 && o.rise >= q.rise && meets(o, q)) q.rise = o.rise + 1; }
-    const z = z0 + (q.court ? 0.0003 * (i % 12) : 0.0038 * Math.min(3, q.rise));
+    const [layer, z1, edge, kerb] = KIND[q.kind], z0 = q.court ? RAISED[q.kind] : z1, near = (h) => Math.abs(h - q.z) < COAT * 0.95;
+    // where two of them overlap the later one lies on top, by enough not to flicker when seen from afar; so does one that covers a road
+    q.z = z0; if (near(H.road) && covers(q, C.onRoad)) q.z = H.road + COAT;
+    for (const o of hard.slice(0, i).filter((o) => o.z > q.z - COAT && o.z < z0 + 4 * COAT && meets(o, q)).sort((a, b) => a.z - b.z)) if (near(o.z)) q.z = o.z + COAT;
+    const { z } = q;
     M.use(q.kind === 'patch' && new THREE.Color(q.tint).r < 0.12 ? LAYER.ASPHALT : layer, q.tint).cap(q.ring, q.holes, z, { ang: q.ang ?? -0.52 });
     if (q.kind !== 'patch') C.paved.push({ ring: q.ring, holes: q.holes, b: q.b, park: q.park, open: q.park }); // no crown covers these paths
     if (!edge) continue;

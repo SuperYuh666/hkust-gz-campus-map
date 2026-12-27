@@ -65,7 +65,7 @@ export function openRamp(C, key, R) {
   }
   // opening: a beam, darkness behind
   const E = Face.between(P, N[N.length - 1], S[S.length - 1]), L = E.len, [low, top] = R.beam;
-  E.M.use(LAYER.CONCRETE, '#c9c7c1').box(-0.34, L + 0.34, low, top, -0.4, 0, BOTTOM).use(LAYER.GRC, '#e4e2dc').box(-0.4, L + 0.4, top - 0.1, top, -0.45, 0.05).use(LAYER.POWDER, '#0f1113').rect(0, L, DEEP, low, -0.3).use(LAYER.POWDER, '#1a1c1e').rect(0, L, low - 0.01, low, -0.2);
+  E.M.use(LAYER.CONCRETE, '#c9c7c1').box(-0.34, L + 0.34, low, top - 0.05, -0.4, 0, BOTTOM | TOP).use(LAYER.GRC, '#e4e2dc').box(-0.4, L + 0.4, top - 0.1, top, -0.45, 0.05).use(LAYER.POWDER, '#0f1113').rect(0, L, DEEP, low, -0.3).use(LAYER.POWDER, '#1a1c1e').rect(0, L, low - 0.01, low, -0.2);
   if (R.stripe === 'line') E.M.use(LAYER.POWDER, '#d9ae4c').box(0, L, low + 0.05, low + 0.14, 0, 0.02, BACK);
   else if (R.stripe) for (let u = 0, i = 0; u < L; u += 0.5, i++) E.M.use(LAYER.POWDER, i % 2 ? '#26282a' : '#dcae42').box(u, Math.min(L, u + 0.5), low, low + 0.22, 0, 0.03, BACK);
   C.addBlocker(ccw([E.pt(0, 0.3), E.pt(L, 0.3), E.pt(L, -0.4), E.pt(0, -0.4)]), 0, C.walkBlockers, [], { top });

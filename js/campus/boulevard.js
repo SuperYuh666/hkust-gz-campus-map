@@ -129,7 +129,7 @@ export function buildBoulevard(C) {
 
 /** Soil between two kerbs, a clipped hedge on it. */
 export function verge(C, P, l, w, h, tint) {
-  const M = P.M, base = -0.06, kerb = 0.13, e = w / 2 + 0.06;
+  const M = P.M, base = -0.06, kerb = 0.123, e = w / 2 + 0.06; // a little lower than the kerb of the road
   M.use(LAYER.STONE, '#c9c7c0'); for (const s of [-1, 1]) M.sweep(l, [[s * e + 0.06, base], [s * e + 0.06, kerb], [s * e - 0.06, kerb], [s * e - 0.06, base]], { caps: true });
   M.use(LAYER.SOIL, '#5b4a3c').sweep(l, [[e, 0.07], [-e, 0.07]]);
   hedge(C, P, l, 0.06, h, -w / 2 + 0.06, w / 2 - 0.06, { color: tint, tufts: 0.75, size: 0.42, skipKerb: true });

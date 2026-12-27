@@ -9,7 +9,7 @@ import { RINGS } from '../data/street-plan.js';
 import { GROUND } from './tones.js';
 import { ccw } from './campus.js';
 
-const STEP = 1.5, LANE = '#a9bfb7', TRACK = '#a5473f', SLOT = '#56534f', WHITE = '#e6e6e0', YELLOW = '#d9b47c', KERB = 0.16, LIME = new THREE.Color('#75913a');
+const STEP = 1.5, LANE = '#a9bfb7', TRACK = '#a5473f', SLOT = '#56534f', WHITE = '#e6e6e0', YELLOW = '#d9b47c', KERB = 0.16, RIM = 0.123, LIME = new THREE.Color('#75913a');
 const smooth = (v, r) => v.map((_, i) => { let s = 0, n = 0; for (let k = Math.max(0, i - r); k <= Math.min(v.length - 1, i + r); k++) { s += v[k]; n++; } return s / n; });
 const ramp = (s, a, b, l) => Math.max(0, Math.min(1, (s - a) / l, (b - s) / l)); // 0 outside a…b, 1 in its middle
 const lerp = (tab, s) => { let i = 1; while (i < tab.length - 1 && tab[i][0] < s) i++; const [a, p] = tab[i - 1], [b, q] = tab[i]; return p + (q - p) * Math.max(0, Math.min(1, (s - a) / (b - a))); };
@@ -101,7 +101,7 @@ export function avenue(C, M, L, H, z) {
     for (const [a, q] of on) {
       const line = [];
       const flush = () => { const l = line.splice(0); if (l.length < 4) return; const w = P.verge - 0.12, m = P.verge > 2.2 ? 0.55 : 0; // wide verges: hedge at the road, grass behind it
-        M.use(LAYER.STONE, '#c9c7c0').sweep(l, [[w / 2, -0.03], [w / 2, H.kerb], [w / 2 - 0.1, H.kerb], [w / 2 - 0.1, 0.05]], { caps: true }).sweep(l, [[-w / 2 + 0.1, 0.05], [-w / 2 + 0.1, H.kerb], [-w / 2, H.kerb], [-w / 2, -0.03]], { caps: true });
+        M.use(LAYER.STONE, '#c9c7c0').sweep(l, [[w / 2, -0.03], [w / 2, RIM], [w / 2 - 0.1, RIM], [w / 2 - 0.1, 0.05]], { caps: true }).sweep(l, [[-w / 2 + 0.1, 0.05], [-w / 2 + 0.1, RIM], [-w / 2, RIM], [-w / 2, -0.03]], { caps: true });
         ribbon(l, w - 0.16, 0.07, m ? LAYER.GRASS : LAYER.SOIL, m ? GROUND.lawn : '#5b4a3c');
         const h = w / 2 - 0.2 - m / 2, inner = l.map((p, k) => { const j = Math.min(k, l.length - 2), x = l[j + 1][0] - l[j][0], y = l[j + 1][1] - l[j][1], f = Math.hypot(x, y) || 1, s = (-m / 2) * side; return [p[0] + (y / f) * s, p[1] - (x / f) * s]; });
         if (inner.length > 3) M.use(LAYER.SHRUB, ['#4c6a31', '#54703a', '#47632f'][Math.floor(M.rand() * 3)], 0.1).sweep(inner, [[h, 0.05], [h + 0.05, 0.4], [h - 0.12, 0.58], [-h + 0.12, 0.58], [-h - 0.05, 0.4], [-h, 0.05]], { smooth: true, caps: true }); };

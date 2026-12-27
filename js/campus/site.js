@@ -2,7 +2,7 @@
 // Traced plan: data/site-plan.js.
 import { LAYER, BOTTOM, TOP, along } from '../build/facade.js';
 import { spline, ellipse, shift, edgeDistance, fbm, scatter } from '../build/shape.js';
-import { bbox, obb } from '../geo-utils.js';
+import { bbox, obb, pointInRing, distToSegment, SpatialGrid } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { decodeRing } from '../data/landscape.js';
 import { PARK } from '../data/park-plan.js';
@@ -29,8 +29,12 @@ export function buildSite(C) {
   const LOW = H.path + 0.005, ways = PATHS.map(([kind, w, pts]) => [kind, w, spline(pts, { step: 0.8, straight: 1e9 })]), pads = PADS.map(([kind, ring]) => [kind, kind === 'walk' ? ccw(ring) : spline(ccw(ring), { closed: true, step: 0.9, straight: 1e9 })]);
   for (const [kind, w, line] of ways) if (kind !== 'steps') M.use(LAYER.CONCRETE, PATH[kind][2]).sweep(line, [[w / 2 + 0.13, H.base - 0.02], [w / 2 + 0.13, LOW], [-w / 2 - 0.13, LOW], [-w / 2 - 0.13, H.base - 0.02]], { smooth: true, caps: true });
   for (const [kind, r] of pads) M.use(LAYER.CONCRETE, PATH[kind][2]).sweep(r, [[0.14, H.base], [0.14, LOW], [-0.3, LOW]], { closed: true });
+  const laid = new SpatialGrid(6);
   ways.forEach(([kind, w, line], i) => {
-    const z = H.path + 0.012 + (i % 11) * 0.0011;
+    const met = new Set(); // where paths cross, each lies in a layer of its own
+    for (const [x, y] of line) for (const q of laid.query(x, y)) if (q.i !== i && distToSegment(x, y, q.a[0], q.a[1], q.b[0], q.b[1]) < (w + q.w) / 2) met.add(q.n);
+    const n = [0, 1, 2].find((k) => !met.has(k)) ?? 2, z = H.path + 0.012 + 0.0038 * n;
+    for (let k = 1; k < line.length; k++) { const a = line[k - 1], b = line[k]; laid.insertBox(Math.min(a[0], b[0]) - 3, Math.min(a[1], b[1]) - 3, Math.max(a[0], b[0]) + 3, Math.max(a[1], b[1]) + 3, { i, n, w, a, b }); }
     C.strip(line, w + 0.4);
     if (kind === 'steps') { // sleepers of pale concrete close together in the lawn
       for (const p of along(line, 0.41)) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.STONE, '#dedad4', 0.12).box(-0.14, 0.14, -0.05, 0.07, -w / 2, w / 2, BOTTOM);
@@ -40,7 +44,10 @@ export function buildSite(C) {
     if (kind === 'timber') for (const p of along(line, 2.2)) for (const s of [-1, 1]) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#5a4a40').box(-0.05, 0.05, 0, 0.95, s * (w / 2 - 0.05) - 0.05, s * (w / 2 - 0.05) + 0.05, BOTTOM);
     if (kind === 'red') { M.use(LAYER.MARK, '#e6e0da'); for (const s of [-1, 1]) ribbon(M, shift(line, s * (w / 2 - 0.12)), 0.07, z + 0.006); }
   });
-  for (const [kind, r] of pads) { M.use(PATH[kind][0], tone(kind, r)).cap(r, [], H.path + 0.0245, { ang: -0.5 }); C.paved.push({ ring: r, holes: [] }); }
+  pads.forEach(([kind, r], i) => { // a later one lies on the earlier ones it meets
+    const n = pads.slice(0, i).filter(([, q]) => r.some((p) => pointInRing(p[0], p[1], q)) || q.some((p) => pointInRing(p[0], p[1], r))).length;
+    M.use(PATH[kind][0], tone(kind, r)).cap(r, [], H.path + 0.0245 + 0.0036 * Math.min(3, n), { ang: -0.5 }); C.paved.push({ ring: r, holes: [] });
+  });
   for (const [x, y, r, tint] of DOTS) M.use(LAYER.RUBBER, tint).cyl(x, y, 0.02, 0.075, r, r * 0.97, 30).use(LAYER.POWDER, '#eceae4').sweep(ellipse(x, y, r * 0.62, r * 0.62, 0, 26), [[0.09, 0.08], [-0.09, 0.08]], { closed: true, smooth: true });
   park(C, M); sheds(C); shells(C);
   for (const r of RAMPS) openRamp(C, `ramp-${r.key}`, r);

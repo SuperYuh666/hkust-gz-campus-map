@@ -66,20 +66,20 @@ function carriageway(C, M) {
 function lanes(M) {
   for (const [w, line] of STREET.lanes) {
     const l = spline(line, { step: 1.2 });
-    M.use(LAYER.RUBBER, LANE); ribbon(M, l, w, Z + 0.004);
-    M.use(LAYER.PLAIN, '#7f8a86'); for (const d of [-1, 1]) ribbon(M, shift(l, (d * w) / 2), 0.05, Z + 0.008);
+    M.use(LAYER.RUBBER, LANE); ribbon(M, l, w, Z + 0.0125);
+    M.use(LAYER.PLAIN, '#7f8a86'); for (const d of [-1, 1]) ribbon(M, shift(l, (d * w) / 2), 0.05, Z + 0.0163);
   }
   for (const p of along(spline(STREET.lanes[3][1], { step: 1 }), 0.95)) { const d = p[4] < 10.5 ? 0.95 : p[4] > 13 ? -0.95 : 0; if (d) M.use(LAYER.PLAIN, '#33312f').cyl(p[0] + p[3] * d, p[1] - p[2] * d, Z, Z + 0.045, 0.08, 0.06, 9); } // studs, first on the side of the circle, then on the other
   for (const [w, line, kerb] of STREET.drains) {
     const l = spline(line, { step: 1.2 }), n = l.length - 1;
-    M.use(LAYER.PLAIN, SLOT); ribbon(M, l, w, Z + 0.012);
+    M.use(LAYER.PLAIN, SLOT); ribbon(M, l, w, Z + 0.0201);
     if (kerb) { M.use(LAYER.STONE, WHITE).sweep(shift(l, kerb * 0.45), [[0.15, H.base], [0.15, 0.1], [-0.15, 0.1], [-0.15, H.base]], { caps: true, smooth: true }); continue; }
-    for (const [a, b] of [[l[0], l[1]], [l[n], l[n - 1]]]) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); plate(M, a[0], a[1], (b[1] - a[1]) / d, -(b[0] - a[0]) / d, 0.72, 0.2, Z + 0.012); }
+    for (const [a, b] of [[l[0], l[1]], [l[n], l[n - 1]]]) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); plate(M, a[0], a[1], (b[1] - a[1]) / d, -(b[0] - a[0]) / d, 0.72, 0.2, Z + 0.0201); }
   }
   for (const [x, y, deg] of STREET.signs) { // blue plates: bicycle and pedestrian
     const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R);
-    M.use(LAYER.MARK, '#6db4e4'); plate(M, x, y, c, s, 1.7, 0.6, Z + 0.011);
-    M.use(LAYER.MARK, '#1f58a4'); for (const u of [-0.42, 0.42]) plate(M, x + u * c, y + u * s, c, s, 0.46, 0.36, Z + 0.015);
+    M.use(LAYER.MARK, '#6db4e4'); plate(M, x, y, c, s, 1.7, 0.6, Z + 0.0163);
+    M.use(LAYER.MARK, '#1f58a4'); for (const u of [-0.42, 0.42]) plate(M, x + u * c, y + u * s, c, s, 0.46, 0.36, Z + 0.0201);
   }
   for (const [x, y] of STREET.balls) M.use(LAYER.STUCCO, '#2f2d2b').grid(14, 8, (u, v) => { const a = u * 6.28319, e = -0.9 + v * 2.47; return [x + Math.cos(a) * Math.cos(e) * 0.26, y + Math.sin(a) * Math.cos(e) * 0.26, 0.26 * (0.95 + Math.sin(e))]; });
 }

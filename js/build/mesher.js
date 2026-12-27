@@ -405,11 +405,11 @@ export class Mesher {
    * h(x, y) gives the height, tint(x, y) a position 0..1 between the colours `tones`, or paint(x, y) the encoded colour
    * and the layer of every point.
    */
-  terrain(ring, step, h, { tones = null, tint = null, paint = null, holes = [] } = {}) {
+  terrain(ring, step, h, { tones = null, tint = null, paint = null, holes = [], ang = 0 } = {}) {
     this.at(0, 0, 1, 0, 0);
     const X = ring.map((p) => p[0]), Y = ring.map((p) => p[1]), x0 = Math.min(...X) - step * 0.51, y0 = Math.min(...Y) - step * 0.51;
     const nx = Math.ceil((Math.max(...X) - x0) / step) + 1, ny = Math.ceil((Math.max(...Y) - y0) / step) + 1, id = new Int32Array(nx * ny).fill(-1), inside = new Uint8Array(nx * ny);
-    const pal = tones?.map(encodeColor), rings = [ring, ...holes], base = [this.cr, this.cg, this.cb, this.cl];
+    const pal = tones?.map(encodeColor), rings = [ring, ...holes], base = [this.cr, this.cg, this.cb, this.cl], tc = Math.cos(-ang), ts = Math.sin(-ang);
     const edges = new SpatialGrid(step * 3), R = step * 1.45; // a point of the net asks only the edges beside it
     for (const q of rings) for (let i = 0, n = q.length; i < n; i++) { const [ax, ay] = q[i], [bx, by] = q[(i + 1) % n]; edges.insertBox(Math.min(ax, bx) - R, Math.min(ay, by) - R, Math.max(ax, bx) + R, Math.max(ay, by) + R, [ax, ay, bx - ax, by - ay]); }
     const near = (x, y) => {
@@ -435,7 +435,7 @@ export class Mesher {
       const e = step * 0.4, z = h(x, y), gx = (h(x + e, y) - h(x - e, y)) / (2 * e), gy = (h(x, y + e) - h(x, y - e)) / (2 * e), l = 1 / Math.hypot(gx, gy, 1);
       if (paint) [this.cr, this.cg, this.cb, this.cl] = paint(x, y);
       if (pal) { const f = Math.min(0.9999, Math.max(0, tint(x, y))) * (pal.length - 1), a = pal[Math.floor(f)], b = pal[Math.floor(f) + 1] || a, w = f % 1; this.cr = a[0] + (b[0] - a[0]) * w; this.cg = a[1] + (b[1] - a[1]) * w; this.cb = a[2] + (b[2] - a[2]) * w; }
-      return (id[k] = this.vert(x, z, -y, -gx * l, l, gy * l, x, y)); // at(): t axis is -y
+      return (id[k] = this.vert(x, z, -y, -gx * l, l, gy * l, x * tc - y * ts, x * ts + y * tc)); // at(): t axis is -y
     };
     const area = (a, b, c) => { const p = this.pos, A = a * 3, B = b * 3, C = c * 3; return (p[B] - p[A]) * (p[C + 2] - p[A + 2]) - (p[B + 2] - p[A + 2]) * (p[C] - p[A]); };
     for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {

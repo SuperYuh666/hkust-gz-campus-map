@@ -41,6 +41,9 @@ function terrace(C, P, b, { base, beams = [], rows = [] }, rooms, white) {
 /** Does the outline have a corner between two edges that follow each other? */
 const corner = (p, q) => Math.abs(p.ux * q.uy - p.uy * q.ux) > 0.3 || p.ux * q.ux + p.uy * q.uy < 0;
 
+/** Does the outline turn outwards from one edge to the next? There the ends of the strips stand back this far behind the frames of the next wall. */
+const outward = (p, q) => p.ux * q.uy - p.uy * q.ux > 0.3, TUCK = 0.012;
+
 /** Walls that go on without a corner: index of their first edge, length, and the edges with the distance of their start. */
 function walls(edges) {
   const n = edges.length, out = [];
@@ -98,11 +101,12 @@ function apartment(C, B) {
       const front = FRONTS[`${B.key}.${b.id}`]?.[wall.first], q0 = wall.parts[0].F.pt(1, 0), seed = hash(q0[0], q0[1]);
       const list = strips(front?.[0] ?? (b.tower || wall.len < 2.6 ? 'C' : B.olive ? 'W' : null), wall.len, seed), sites = uprights(B, wall.len, front?.[1]), ends = front?.[2] || [];
       const framed = !b.tower && !B.olive ? list.reduce((o, [k, a, e]) => { if ('GCD'.includes(k)) return o; const l = o[o.length - 1]; if (l && Math.abs(l[1] - a) < 0.01) l[1] = e; else o.push([a, e]); return o; }, []) : [];
+      const m = edges.length, end = wall.parts[wall.parts.length - 1], tuck = [outward(edges[(wall.first + m - 1) % m], edges[wall.first]) ? TUCK : 0, outward(end.F, edges[(end.i + 1) % m]) ? TUCK : 0];
       for (const { F, s, i } of wall.parts) {
-        const last = i === wall.parts[wall.parts.length - 1].i, view = rows.map((r) => ({ low: open(F, r.z0, Math.min(r.z1, zt), b.id), high: b.sky && r.z1 > zt + 0.3 ? open(F, Math.max(r.z0, zt), r.z1, b.id, true) : [] })), meets = (v, a, e) => v.some(([p, q]) => Math.min(q, e) - Math.max(p, a) > 0.15);
+        const last = i === end.i, view = rows.map((r) => ({ low: open(F, r.z0, Math.min(r.z1, zt), b.id), high: b.sky && r.z1 > zt + 0.3 ? open(F, Math.max(r.z0, zt), r.z1, b.id, true) : [] })), meets = (v, a, e) => v.some(([p, q]) => Math.min(q, e) - Math.max(p, a) > 0.15);
         if (B.olive && b.crown) for (const [p, q] of open(F, b.terr, b.crown, b.id, true)) crown(F, p, q, b.terr, b.crown, seed);
         list.forEach(([kind, a0, e0], n) => {
-          const a = Math.max(0, a0 - s), e = Math.min(F.len, e0 - s), h = hash(seed, n); if (e - a < 0.05) return;
+          const flat = B.olive || (b.tower && kind === 'C'), a = Math.max(s || flat ? 0 : tuck[0], a0 - s), e = Math.min(last && !flat ? F.len - tuck[1] : F.len, e0 - s), h = hash(seed, n); if (e - a < 0.05) return;
           let run = null; const flush = () => { if (run) wallPart(F, kind, a, e, run[0], run[1], h); run = null; };
           rows.forEach((r, j) => {
             const z1 = Math.min(r.z1, j === rows.length - 1 - tall && b.open === 1 ? zt : r.z1, zt);
@@ -221,7 +225,7 @@ function apartment(C, B) {
   }
   for (const { h, r, c, b } of rooms) {
     const z = b?.terr ?? 0;
-    M.use(LAYER.SPRAY, '#5f5f62').walls(r, z, h).use(LAYER.SCREED, '#c3c5c4').cap(r, [], h - 0.05);
+    M.use(LAYER.SPRAY, '#5f5f62').walls(r, z, h - 0.05).use(LAYER.SCREED, '#c3c5c4').cap(r, [], h - 0.05);
     parapet(M, r, h - 0.05, h + 0.28, { w: 0.2, color: B.olive ? LEDGE : '#d9dbdb' });
     const F = new Face(P, c.cx, c.cy, c.ux, c.uy, 0), traced = (ROOFS[`${B.key}.${b?.id}`]?.rows || []).some(([, , o]) => pointInRing(...(Array.isArray(o[0]) ? o[0] : o), r));
     for (let k = 0; k < 4 && !traced; k++) { const p = c.hl * (1.4 * hash(k, c.cx) - 0.7), q = c.hw * (1.2 * hash(c.cy, k) - 0.6); if (pointInRing(...F.pt(p, q), r)) ventPipe(F, p, q, h, 0.55); }

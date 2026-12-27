@@ -29,7 +29,7 @@ export function buildAdmin(C) {
   // ---- slab edges: two lips, planted parapet where the slab is a terrace
   for (let k = 1; k <= 7; k++) for (const r of rings(k, west[k], south[k])) {
     const z = Z[k], roof = k === 7;
-    M.use(LAYER.GRC, WHITE).sweep(r, [[-0.4, z - 0.8], [0.26, z - 0.76], [0.26, z - 0.36], [0.62, z - 0.3], [0.68, z - 0.02], [0.68, z + (roof ? 1.2 : 0.2)], [roof ? 0.3 : -0.2, z + (roof ? 1.2 : 0.2)], ...(roof ? [[0.3, z]] : [])], { closed: true });
+    M.use(LAYER.GRC, WHITE).sweep(r, [[-0.14, z - 0.8], [0.26, z - 0.768], [0.26, z - 0.36], [0.62, z - 0.3], [0.68, z - 0.02], [0.68, z + (roof ? 1.2 : 0.2)], [roof ? 0.3 : -0.2, z + (roof ? 1.2 : 0.2)], ...(roof ? [[0.3, z]] : [])], { closed: true });
     M.use(LAYER.PLAIN, BRONZE, 0.02).cap(r, [], z - 0.78, { up: false });
     M.use(LAYER.POWDER, '#3d3029').sweep(r, [[-0.12, z - 0.79], [-0.46, z - 0.79]].reverse(), { closed: true }); // dark groove behind the lip
     M.use(LAYER.SLABS, roof ? TONE.roof : '#a8a59d').cap(r, [], z);
@@ -181,8 +181,8 @@ function canopies(C, P) {
   // garden side: a canopy that continues the roofs of the walkways, a lower one over the doors beside the passage
   for (const [a0, a1, d, z] of [[73.8, 91.5, 3.5, 10.55], [28.5, 42.6, 3.5, 10.55], [72.4, 79.4, 3.3, 6.15], [37, 44, 3.3, 6.15]]) {
     const p = ar(ro, a0, a1);
-    M.use(LAYER.GRC, WHITE).sweep(p, [[0.3, z - 0.12], [d - 0.1, z - 0.1], [d, z - 0.02], [d, z + 0.34], [d - 0.22, z + 0.34], [d - 0.22, z + 0.2]], { caps: true });
-    M.use(LAYER.PANEL, BRONZE).sweep(p, [[0.2, z - 0.1], [d, z - 0.1]], {});
+    M.use(LAYER.GRC, WHITE).sweep(p, [[0.3, z - 0.122], [d - 0.1, z - 0.112], [d, z - 0.02], [d, z + 0.34], [d - 0.22, z + 0.34], [d - 0.22, z + 0.2]], { caps: true });
+    M.use(LAYER.PANEL, BRONZE).sweep(p, [[0.2, z - 0.1], [d - 0.05, z - 0.1]], {});
     M.use(LAYER.SKYLIGHT, '#8fa0a4').sweep(p, [[d - 0.2, z + 0.2], [0.55, z + 0.24]], {});
     for (const q of along(p, 1.7, { inset: 1 })) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.POWDER, '#bfc7c7').box(-0.03, 0.03, z + 0.2, z + 0.27, 0.6, d - 0.2, BOTTOM);
     for (const q of [along(p, 60, { inset: 0.4 })[0], along(p.slice().reverse(), 60, { inset: 0.4 })[0]]) for (const s of [-1, 1]) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.PANEL, WHITE).box(-0.12, 0.12, z - 0.1, z + 0.34, s > 0 ? 0.4 : -d, s > 0 ? d : -0.4, 0);

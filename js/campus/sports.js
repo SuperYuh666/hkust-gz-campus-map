@@ -3,7 +3,7 @@
 import { Color } from 'three';
 import { LAYER, TOP, BOTTOM, Face, along, railing } from '../build/facade.js';
 import { spline, ellipse, shift, fbm, arc, fray, edgeDistance } from '../build/shape.js';
-import { offsetRing, pointInRing } from '../geo-utils.js';
+import { clipHalfPlane, offsetRing, pointInRing } from '../geo-utils.js';
 import { TRACK, FIELD, FLAGS, STAND, MASTS, TENNIS_E, COURTS, BASKET_N } from '../data/sports-plan.js';
 import { GYM_RING, buildGym } from './gym.js';
 
@@ -30,7 +30,7 @@ function stand(C) {
   railing(P, [F.pt(B, f0), F.pt(A, f0)], H0 + 0.38, { height: 0.7, post: 2, fill: 'rails', color: '#c5cbcd' });
   const tier = (i) => H0 + rise * i;
   for (let i = 0; i < rows; i++) F.M.use(LAYER.CONCRETE, GREY).box(A + 0.3, B - 0.3, H0 - 0.05, tier(i + 1), f0 + 1.4 + i * run, f0 + 1.4 + (i + 1) * run, BOTTOM);
-  F.M.box(A + 0.3, B - 0.3, H0 - 0.05, tier(rows), f0 + 1.4 + rows * run, back, BOTTOM);
+  F.M.box(A + 0.3, B - 0.3, H0 - 0.05, tier(rows), f0 + 1.4 + rows * run, back - 0.1, BOTTOM);
   const blocks = [[26.4, 34.8], [17.5, 25.8], [8.4, 16.3], [1.4, 6.9], [-9.8, -4.4], [-18.7, -11.3], [-27.5, -19.6], [-35.5, -28.2]];
   for (const [b0, b1] of blocks) {
     for (let i = 0; i < rows; i++) for (let q = b0 + 0.25; q < b1 - 0.2; q += 0.52) { const t0 = f0 + 1.4 + i * run + 0.3, h = tier(i + 1); F.M.use(LAYER.POWDER, '#e6e8e6').box(q - 0.21, q + 0.21, h + 0.3, h + 0.38, t0, t0 + 0.42, 0).box(q - 0.21, q + 0.21, h + 0.38, h + 0.72, t0 + 0.36, t0 + 0.42, BOTTOM); }
@@ -60,8 +60,10 @@ function stand(C) {
     M.use(LAYER.POWDER, '#dfe2e2').cyl(p[0], p[1], 0, u, 0.3, 0.28, 16, { top: false }); M.tube([[k[0], k[1], 7.9], [g[0], g[1], z(-55.6) - 0.7]], 0.13, 8); M.tube([[k[0], k[1], 7.9], [p[0], p[1], u - 0.3]], 0.12, 8);
     C.addBlocker([[p[0] - 0.4, p[1] - 0.4], [p[0] + 0.4, p[1] - 0.4], [p[0] + 0.4, p[1] + 0.4], [p[0] - 0.4, p[1] + 0.4]], 0, C.walkBlockers, [], { top: 8 });
   }
-  const body = [[A, f0], [B, f0], [B, back], [A, back]].map((p) => F.pt(...p)), leaf = [...STAND.front.map(([a, b]) => field(a, b)), ...STAND.back.slice(1, -1).reverse().map(([a, b]) => field(a, b))];
-  C.solid(key, body, 0, 5.5); C.solid(key, leaf, 9.6, 10.5, { walk: false }); // (its underside keeps clear of the layer of the visibility volume at 9 m)
+  const body = [[A, f0], [B, f0], [B, back], [A, back]].map((p) => F.pt(...p)), flat = [...STAND.front, ...STAND.back.slice(1, -1).reverse()], leaf = flat.map(([a, b]) => field(a, b));
+  C.solid(key, body, 0, 5.5);
+  // the leaf falls away from the field in four steps; over the seats it keeps clear of the layer of the visibility volume at 9 m
+  for (const [t0, t1, h0, h1] of [[-76, -70, 5.6, 6.5], [-70, -66.5, 6.8, 7.8], [-66.5, -63, 7.9, 8.8], [-63, -47, 9.25, 10.6]]) C.solid(key, clipHalfPlane(clipHalfPlane(flat, 0, t0, 0, 1), 0, t1, 0, -1).map(([a, b]) => field(a, b)), h0, h1, { walk: false });
   C.addFootprint(key, leaf); C.anchors.set(key, { x: field(0, -61)[0], y: field(0, -61)[1], h: 14 });
   C.noTrees.insertBox(368, -212, 412, -118, { ring: leaf });
   for (let q = -32; q <= 32; q += 16) { const p = F.pt(q, 58); C.lampSpots.push({ x: p[0], y: p[1], h: 9, r: 12, color: '#f2f6ff', power: 0.8 }); }

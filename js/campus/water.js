@@ -3,7 +3,7 @@
 // profile are typical values for the tidal creeks here, read off two reference views. Road bridges carry the streets across.
 import { LAYER, BOTTOM, TOP } from '../build/facade.js';
 import { spline, fbm, shift, pathLength } from '../build/shape.js';
-import { bbox, tidyRing, offsetRing, pointInRing, distToSegment, distToRing, finder, SpatialGrid } from '../geo-utils.js';
+import { bbox, obb, tidyRing, offsetRing, pointInRing, distToSegment, distToRing, finder, SpatialGrid } from '../geo-utils.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw, cw } from './campus.js';
 import { GROUND } from './tones.js';
@@ -104,8 +104,8 @@ export function buildWater(C) {
     M.use(LAYER.CONCRETE, '#a89f96').sweep(line, [[0.4, -0.75], [0.4, -0.3], [-0.4, -0.3], [-0.4, -0.75]], { caps: true });
     for (const [x, y] of line) M.cyl(x, y, LEVEL - 1, -0.22, 0.55, 0.55, 14);
   }
-  // wide rivers: open to the edges of the extract, carried on in their own direction
-  for (const w of GEO_WIDE(C.GEO)) surface(KEYS[w.id] || '', w.outer, w.holes, -0.1, { color: '#78918d', deep: '#5f7d7e', ripple: 1, scale: 0.35 });
+  // wide rivers, grey-green with silt as all water of the delta: open to the edges of the extract, carried on in their own direction
+  for (const w of GEO_WIDE(C.GEO)) surface(KEYS[w.id] || '', w.outer, w.holes, -0.1, { color: '#7a7f6c', deep: '#676e5e', ripple: 1, scale: 0.35, flow: obb(w.outer).angle });
   M.use(LAYER.POWDER, '#76836f');
   for (const w of C.GEO.waterways) if (!w.name || w.name === '官坦涌') {
     if (w.line.every(([x, y]) => x > -500 && x < 680 && y > -650 && y < 560)) continue; // the ditch inside the campus is gone
