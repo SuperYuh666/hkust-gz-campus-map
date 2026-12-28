@@ -1,12 +1,13 @@
 // Courts between the academic wings: a terrace on the podium along both façades, raised gardens with pale kerbs, winding
-// walks and timber strips, a planted terrace one storey up beside the glazed blocks, slopes down to the street where a
-// court is open, and the white open bridges that cross them. Plan: data/wing-plan.js (COURTS, COURT_BRIDGES).
+// walks and timber strips, a planted terrace one storey up beside the glazed blocks, and the white open bridges that cross
+// them. The two courts that are open to the yard have their own module (stair-court.js). Plan: data/wing-plan.js (COURTS, COURT_BRIDGES).
 import * as THREE from 'three';
 import { Face, LAYER, TONE, ROOM, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, railing } from '../build/facade.js';
 import { spline, scatter } from '../build/shape.js';
 import { LEVEL, COURTS, COURT_BRIDGES } from '../data/wing-plan.js';
 import { lawn } from './hub.js';
 import { podium } from './wing-bays.js';
+import { stairCourt } from './stair-court.js';
 import { ccw } from './campus.js';
 
 const Z = LEVEL.first, UP = 11.4, PALE = '#ded8cd', PAVE = '#c6c5c0', KERB = '#e4e4e0', BANK = '#c2c1bd';
@@ -33,7 +34,7 @@ function court(C, c) {
   } };
   for (const [s, t, h, r, on] of c.trees || []) C.deckTrees.push([...w.pt(s, t), h, r, r / h > 0.46 ? 'round' : 'dense', on ?? null, null, c.hall]);
 
-  if (c.slope) return slope();
+  if (c.stairs) { stairCourt(C, c, w, v, P, edgeB); for (const l of c.lawns || []) { const q = smooth(l); lawn(M, q, 0.03, { tone: '#6d8546', kerb: 0.14, rise: 0.12, edge: KERB }); plants(q, 0.1, 8); } return; }
 
   const [, e1] = c.end, d0 = c.hall ? c.upper[1] - 0.1 : s0, ring = map([[d0, A - 2.5], [e1 - 0.3, A - 2.5], [e1 - 0.3, far(e1) + 2.5], [c.hall ? d0 : s0v, far(c.hall ? d0 : s0v) + 2.5]]);
   M.use(LAYER.SLABS, TONE.deck).cap(ring, [], Z - 0.006, { ang });
@@ -87,25 +88,6 @@ function court(C, c) {
   const F = w.across(P, 1, e1, edgeA, edgeB(e1));
   const un = c.under, d = (t) => edgeB(e1) - t;
   podium(C, F, 0, F.len, { seed: w.seed + 21, depth: 0, glow: c.of[0] === 'E', flat: un?.flat, list: un ? [['under', d(un.t[1]), d(un.t[0]), un.posts.map(d)]] : c.gates?.map(([p, q]) => ['garage', p * F.len, q * F.len]) });
-
-  /** Garden falling from the podium to the street between planted banks. */
-  function slope() {
-    const [a, b, e] = c.slope, H = Z + 0.1, z = (s) => (s < b ? H : Math.max(0.02, H * (1 - (s - b) / (e - b)))), [r0, r1] = c.ramp, n = 14;
-    const S = [a, b, ...Array.from({ length: n }, (_, i) => b + ((e - b) * (i + 1)) / n)];
-    const band = (layer, tone, ta, tb, up = 0) => {
-      const m = G.M.use(layer, tone);
-      for (let i = 1; i < S.length; i++) { const p = i === 1 && ta !== r0 ? Math.max(s0, s0v) - 1 : S[i - 1], q = S[i], T = (f, s) => (typeof f === 'function' ? f(s) : f); m.quad([p, z(p) + up, T(tb, p)], [q, z(q) + up, T(tb, q)], [q, z(q) + up, T(ta, q)], [p, z(p) + up, T(ta, p)]); }
-    };
-    band(LAYER.GRASS, '#6d8546', edgeA, r0); band(LAYER.GRASS, '#6d8546', r1, edgeB); band(LAYER.SLABS, '#d2cfc7', r0, r1);
-    for (const t of [r0, r1]) band(LAYER.CONCRETE, KERB, t - 0.18, t + 0.18, 0.09);
-    for (let s = b + 1.2; s < e - 1; s += 4.4) G.M.use(LAYER.TIMBER, '#74605a').quad([s, z(s) + 0.012, r1 - 0.2], [s + 0.8, z(s + 0.8) + 0.012, r1 - 0.2], [s + 0.8, z(s + 0.8) + 0.012, r0 + 0.2], [s, z(s) + 0.012, r0 + 0.2]);
-    const bank = (ta, tb) => map([[a + 2, ta(a + 2) + 0.7], [e - 1, ta(e - 1) + 0.7], [e - 1, tb(e - 1) - 0.7], [a + 2, tb(a + 2) - 0.7]]);
-    for (const r of [bank(() => edgeA, () => r0), bank(() => r1, edgeB)]) for (const [x, y] of scatter(r, 2.6, () => M.rand(), { gap: 1 })) C.tufts.push([x, y, z(w.st([x, y])[0]) + 0.1, 0.5 + 0.6 * M.rand(), M.rand() < 0.4 ? 3 : 0]);
-    for (const l of c.lawns || []) { const q = smooth(l); lawn(M, q, 0.03, { tone: '#6d8546', kerb: 0.14, rise: 0.12, edge: KERB }); plants(q, 0.1, 8); }
-    const full = map([[s0, A - 1], [b, A - 1], [b, far(b) + 1], [s0v, far(s0v) + 1]]);
-    C.solid(c.key, full, 0, H, { pick: false });
-    for (let i = 0; i < 4; i++) { const p = b + ((e - b) * i) / 4, q = b + ((e - b) * (i + 1)) / 4; C.solid(c.key, map([[p, edgeA], [q, edgeA], [q, edgeB(q)], [p, edgeB(p)]]), 0, z((p + q) / 2), { pick: false, walk: i < 3 }); }
-  }
 }
 
 /** Planted terrace on the garden side of a glazed block, open underneath: white edge with a glass rail, paving, shrubs towards the block. */

@@ -21,6 +21,11 @@
 // The outer end of W1's north front, the open space under the court beside it and the doors between them come from photographs and
 // videos of December 2026, placed by the capture.
 //
+// The two courts that are open to the yard, W2-W3 and E2-E3, were read from horizontal cuts, elevations and top views of the capture at
+// full detail, to about 0.4 m: deck, stairs, parapets, beds, paving. One of the dark bands and the near edge of the lawn between W2 and W3
+// come from a photograph of December 2026, the other bands go on with the rhythm of the yard. The piers, the walled-up feet of the stairs
+// and what lies behind the glass under the decks are estimates.
+//
 // Wing frame: `at` is the origin, `dir` the direction of s, from the garden end outwards; t points to the right of s
 // (W wings: north, E wings: south). Metres. In lists the storeys run from the lowest to the top one.
 
@@ -166,7 +171,11 @@ export const COURT_BRIDGES = [
  *   under    open space below the raised garden, seen from the yard: [t0, t1], posts between; flat: wall beside it, as for the wings
  *   upper    terrace beside the glazed block, level with the first upper floor: [s0, s1]; hall: the High Bay lies under it, behind a plain wall
  *   decks    raised gardens on the podium: s-range, level, and how far their kerbs keep from the two façades
- *   strip    dark timber strip across the garden [s0, s1]          slope   garden falling from the podium to the ground: [s0, s1, s2] level from s0, falling from s1 to s2
+ *   strip    dark timber strip across the garden [s0, s1]
+ *   stairs   instead of all that, where the court is open to the yard: a deck before the glazed block (link) at the level of the podiums, open underneath, and two stairs
+ *            coming down from it beside the two wings. edge: s of the deck's edge at the first and the second stair; side: how far the deck goes on between the second
+ *            stair and its wing; beside: distance of either stair from the podium and its width; heads: s where the three flights begin, the lowest last; posts under the
+ *            deck; doors into the wing `of` at the foot of its podium; beds, lawns; pave: granite, up to the outline of the yard; bands: tint, width, slant, s at t = 20
  *   lawns, paths, patches   outlines and centre lines in the frame wing (top: lawns on the upper terrace); end: wall at the outer edge [s0, s1], gates: its garage openings as shares of its length
  *   trees    small trees [s, t, height, crown radius, level they stand on]
  */
@@ -202,8 +211,14 @@ export const COURTS = [
     paths: [{ w: 0.9, line: [[41, 27.4], [45, 27.6], [48, 29.4], [51, 32.6], [55, 35], [61.4, 33]] }, { w: 0.9, line: [[60.2, 23.4], [61.6, 29], [61.4, 33], [66, 30.6], [70, 30.4], [74, 35.4], [80, 39], [86, 40.6], [92, 43]] }, { w: 0.9, line: [[80, 23.4], [84, 28], [89.6, 30], [93.4, 30.6], [92, 34.4], [88.6, 37.4]] }],
     patches: [[[41, 25.6], [45.6, 26.6], [44.4, 29], [41, 28.6]], [[67, 27.6], [70.6, 26.8], [71.2, 30.6], [68, 30.8]], [[91.6, 29.2], [95.2, 29.6], [94.4, 32.4], [91.8, 31.8]]] },
   { key: 'E2', of: 'E2', to: 'E1', upper: [13.2, 39], top: [[[20, 22], [33, 21.6], [33, 32], [20.6, 30.4]]], trees: [[45.4, 28.2, 4, 2.3, 6.6]], decks: [{ s: [39, 53], h: 6.6, in: [2.4, 2.4] }], end: [53, 53.6], lawns: [[[42, 25], [49, 23.4], [51, 28], [49, 33.4], [43, 33]]] },
-  { key: 'W2', of: 'W2', to: 'W3', slope: [28.5, 40, 67], ramp: [24, 33.4], trees: [[74.8, 30.4, 3.4, 1.6], [79.4, 31.4, 3.8, 1.9], [77.8, 35.2, 3.2, 1.5], [76, 43, 3.6, 1.8], [79, 43.4, 3.2, 1.6]], lawns: [[[69, 28], [75, 27.2], [80, 29], [80.4, 34], [76, 36.4], [70, 35.4]], [[72, 41.4], [77, 40.2], [80.4, 42], [80, 45.4], [74, 44.4]]] },
-  { key: 'E3', of: 'E3', to: 'E2', slope: [13.8, 32, 53], ramp: [22, 34], trees: [[58.4, 22.6, 3.4, 1.7], [62.4, 22.4, 3.8, 1.9], [60.2, 34.4, 3.6, 1.8], [62.6, 31.6, 3, 1.5]], lawns: [[[55.6, 20.4], [64, 20.4], [64.4, 25], [55.8, 25]], [[56, 29], [64, 29.4], [64.4, 36.6], [57, 35.4]]] },
+  { key: 'W2', of: 'W2', to: 'W3', stairs: { link: 'LW2', edge: [32.3, 31], side: 41.5, beside: [[0.1, 2.35], [3.2, 2.8]], heads: [44.6, 52.2, 59.2], posts: [[31.6, 26.5], [31.4, 22.6], [40.9, 37.6], [36, 36.6]], doors: [[49.35, 50.65]],
+      beds: [['bed', [[33.3, 23.8], [35.4, 23.8], [35.2, 29.8], [32.4, 29.8]]], ['lawn', [[52.5, 24.8], [57.4, 26], [61.7, 25.6], [64, 27.4], [66.8, 27.6], [68.8, 28.6], [68.8, 30.6], [66.4, 32], [62.8, 33.2], [58.9, 32.6], [56, 30.9], [53.6, 30.2], [52.4, 27.8]]], ['bed', [[57.4, 27.7], [59, 26.7], [61, 26.9], [61.9, 28], [61.2, 29.4], [58.8, 31], [57.2, 29.7]]]],
+      pave: ['#dbd9d7', [[88.4, 22.7], [81.9, 25.4], [80.4, 42.7]]], bands: ['#6b6a6d', 1.45, -0.075, [50.8, 57.5, 64.3, 71.1, 77.9, 84.6]] },
+    trees: [[74.8, 30.4, 3.4, 1.6], [79.4, 31.4, 3.8, 1.9], [77.8, 35.2, 3.2, 1.5], [76, 43, 3.6, 1.8], [79, 43.4, 3.2, 1.6], [55.6, 28.4, 3.6, 1.5]], lawns: [[[69, 28], [75, 27.2], [80, 29], [80.4, 34], [76, 36.4], [70, 35.4]], [[72, 41.4], [77, 40.2], [80.4, 42], [80, 45.4], [74, 44.4]]] },
+  { key: 'E3', of: 'E3', to: 'E2', stairs: { link: 'LE2', edge: [22.7, 22.2], side: 32.7, beside: [[1.15, 2.9], [3.2, 2.8]], heads: [33.6, 41.2, 48.2], posts: [[21.9, 29.6], [22, 25], [32, 41.4], [27, 40.4]],
+      beds: [['bed', [[24, 25.4], [26, 25.4], [25.6, 33.2], [23.8, 33.2]]], ['bed', [[36, 20.05], [55, 20.05], [55, 20.9], [36, 20.9]]], ['lawn', [[40.8, 29.5], [42.1, 28.9], [44.1, 29.6], [46.1, 31.5], [47.7, 31.9], [47.6, 33], [43.5, 35.6], [41.8, 35.3], [40.3, 34.1], [40, 33.2], [40.8, 31.1]]], ['lawn', [[54.8, 33.7], [53.7, 32.3], [54.6, 29.7], [56.6, 28.3], [57.8, 28.4], [61, 30.5], [61, 32.1], [59.9, 34.3], [56.8, 33.6]]]],
+      pave: ['#d7d3cf', [[84.6, 25.7], [80.1, 40.6], [79.4, 46]]], bands: ['#858384', 1.4, -0.12, [38.6, 50.9, 63.6, 74.8]] },
+    trees: [[58.4, 22.6, 3.4, 1.7], [62.4, 22.4, 3.8, 1.9], [58.6, 31.8, 3.6, 1.7], [44.6, 32.2, 3.2, 1.4]], lawns: [[[55.6, 20.4], [64, 20.4], [64.4, 25], [55.8, 25]]] },
 ];
 
 /**

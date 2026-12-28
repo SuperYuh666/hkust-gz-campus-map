@@ -91,7 +91,8 @@ function bands(rings, h = 3) {
 function frame(key) { const { at, dir } = WINGS[key], l = Math.hypot(...dir), u = dir[0] / l, v = dir[1] / l; return (s, t) => [at[0] + u * s + v * t, at[1] + v * s - u * t]; }
 const quad4 = (pt, [s0, s1, t0, t1]) => ccw([pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1)]);
 const ENDS = Object.keys(FORECOURTS).map((k) => { const e = WINGS[k].sides.map((q) => q.edge); return quad4(frame(k), [WINGS[k].end.edge - 1, WINGS[k].end.edge + 9, Math.min(...e) - 4, Math.max(...e) + 4]); });
-const TRACED = [...[GARDEN, PLAZA_ZONE, MEADOW, YARD.zone, BEND, ...SITES, ...SPORT_ZONES].map((r) => ({ ...zone(r), share: 0.5 })), ...ENDS.map((r) => ({ ...zone(r), share: 0.4 }))]; // areas with their own traced plan
+const STAIRS = TERRACES.filter((c) => c.stairs).map(({ of, stairs: { pave: [, rim] } }) => { const a = frame(of), t = WINGS[of].sides.find((q) => q.side === 1).edge, [e, f] = rim[rim.length - 1]; return ccw([a(10, t), a(rim[0][0], t), ...rim.map((p) => a(...p)), a(e, f + 3.5), a(10, f + 3.5 - 0.187 * (e - 10))]); }); // the open courts between the wings
+const TRACED = [...[GARDEN, PLAZA_ZONE, MEADOW, YARD.zone, BEND, ...STAIRS, ...SITES, ...SPORT_ZONES].map((r) => ({ ...zone(r), share: 0.5 })), ...ENDS.map((r) => ({ ...zone(r), share: 0.4 }))]; // areas with their own traced plan
 const NET_ZONES = NETS.map(([o]) => zone(o));
 // raised courts, from façade to façade: what the top view shows green there grows on their decks (courts.js), not on the ground below
 const wall = (key, side) => WINGS[key].sides.find((q) => q.side === side).t;
