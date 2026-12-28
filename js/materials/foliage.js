@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { SHARED, campusLit } from '../render/chunks.js';
 
 // BROAD, SMALL: a clump seen from outside the crown · TWIG, SPRAY: a twig growing up from the middle of the lower edge, with broad and with fine leaves
-// TRAIL: single shoots hanging from the upper edge · BRACT: papery bracts of bougainvillea in threes · CLIP: the close surface of a clipped hedge
-export const LEAF = { BROAD: 0, SMALL: 1, SPRAY: 2, TWIG: 3, FROND: 4, STRAP: 5, BUSH: 6, HANG: 7, TRAIL: 8, BRACT: 9, CLIP: 10 };
+// TRAIL: single shoots hanging from the upper edge · BRACT: papery bracts of bougainvillea in threes · CLIP: the close surface of a clipped hedge · STRIPED: arching blades of ginger
+export const LEAF = { BROAD: 0, SMALL: 1, SPRAY: 2, TWIG: 3, FROND: 4, STRAP: 5, BUSH: 6, HANG: 7, TRAIL: 8, BRACT: 9, CLIP: 10, STRIPED: 11 };
 const COLS = 4, ROWS = 3;
 /** Texture coordinates of a cell: [u0, v0, u1, v1]. */
 export const leafCell = (i) => { const c = i % COLS, r = Math.floor(i / COLS), e = 0.004; return [c / COLS + e, 1 - (r + 1) / ROWS + e, (c + 1) / COLS - e, 1 - r / ROWS - e]; };
@@ -126,6 +126,15 @@ function paint(S) {
     for (let i = 0; i < 330; i++) {
       const a = rnd(0, 6.283), r = Math.sqrt(R()) * 118, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, s = rnd(0, 6.283), l = 48 + 128 * (i / 330), n = 4 + Math.floor(R() * 3);
       for (let q = 0; q < n; q++) leaf(x, y, rnd(8.5, 13), rnd(3.8, 5.4), s + (q / n) * 6.283 + rnd(-0.3, 0.3), l + rnd(-20, 20), 128 + rnd(-30, 30), 0.68);
+    }
+  });
+  cell(LEAF.STRIPED, () => { // broad pointed blades that arch away from the bottom centre, green with yellow stripes
+    for (let i = 0; i < 30; i++) {
+      const s = rnd(-1, 1), a = s * 1.2, L = rnd(120, 236) * (1 - 0.2 * Math.abs(s)), W = rnd(9, 14), lum = 74 + 92 * (i / 30) + rnd(-14, 14), x0 = 128 + s * 14, x1 = x0 + Math.sin(a) * L * 0.42, y1 = 254 - Math.cos(a) * L * 0.8, x2 = x0 + Math.sin(a) * L, y2 = 254 - Math.cos(a) * L + 34 * Math.abs(s);
+      const on = (t, q) => { const u = 1 - t, w = W * q * Math.sin(Math.PI * Math.max(0, (t - 0.18) / 0.82) ** 0.8) + (t < 0.3 ? 1.6 * q : 0), dx = 2 * u * (x1 - x0) + 2 * t * (x2 - x1), dy = 2 * u * (y1 - 254) + 2 * t * (y2 - y1), l = Math.hypot(dx, dy) || 1; return [u * u * x0 + 2 * u * t * x1 + t * t * x2 - (dy / l) * w, u * u * 254 + 2 * u * t * y1 + t * t * y2 + (dx / l) * w]; };
+      const line = (q) => { for (let t = 0; t <= 1.001; t += 0.1) g.lineTo(...on(t, q)); };
+      for (const q of [1, -1]) { g.fillStyle = col(lum * (q > 0 ? 0.86 : 0.7), 96); g.beginPath(); line(q); g.lineTo(...on(0, 0)); line(0); g.fill(); }
+      for (const q of [-0.86, -0.56, -0.24, 0.1, 0.42, 0.74]) { g.strokeStyle = col(lum * rnd(1.2, 1.5), 236); g.lineWidth = rnd(1.5, 3); g.beginPath(); for (let t = 0.24; t <= 0.96; t += 0.08) g.lineTo(...on(t, q)); g.stroke(); }
     }
   });
   return { data: g.getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height };

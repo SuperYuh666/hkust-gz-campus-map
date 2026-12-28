@@ -236,12 +236,12 @@ function bare(seed, { h = 10, r = 2.2, trunk = 1.9, rt = 0.1 } = {}, lod = 0) {
 
 const LOW = 0.3; // how deep the sunlight goes into a bush, against a crown
 /** Bushes and planters: a few crossed cards standing on the ground. */
-function bush(seed, cell, { cards = 3, aspect = 0.8, tilt = 0.25, hang = false, dome = false } = {}) {
+function bush(seed, cell, { cards = 3, aspect = 0.8, tilt = 0.25, hang = false, dome = false, kind = LEAFY } = {}) {
   const T = new Leafer(seed, LOW), heart = V(0, -0.7, 0);
   for (let k = 0; k < cards; k++) {
     const a = (k / cards) * Math.PI + T.r(-0.2, 0.2), d = V(Math.sin(a), tilt, Math.cos(a));
     if (hang) T.card(V(T.r(-0.2, 0.2), -0.42, 0), V(0, 0.12, 1), 1, cell, { heart: V(0, 0, -1.2), roll: T.r(-0.1, 0.1), ao: 0.9 });
-    else T.card(V(0, -0.04, 0), d, 1, cell, { heart, roll: 0, aspect, foot: true, ao: 0.8 });
+    else T.card(V(0, -0.04, 0), d, 1, cell, { heart, roll: 0, aspect, foot: true, ao: 0.8, kind });
   }
   if (dome) for (let k = 0; k < 9; k++) { const d = T.dir(0.05); T.card(V(d.x * 0.36, d.y * 0.42 + 0.12, d.z * 0.36), d, 0.72, k % 2 ? LEAF.SMALL : LEAF.BROAD, { heart: V(0, 0, 0), ao: 0.55 + 0.45 * d.y }); }
   return T.geometry();
@@ -287,9 +287,9 @@ function trail(seed, flip = 1) {
 }
 
 /** Surface of a clipped hedge: twigs of small leaves that lean every way, so that it is closed seen from above and has a rough edge against what lies behind. */
-function clipped(seed, lod = 0) {
+function clipped(seed, lod = 0, cell = LEAF.CLIP, size = 1) {
   const T = new Leafer(seed, LOW), heart = V(0, -0.7, 0), n = [6, 4, 2][lod];
-  for (let k = 0; k < n; k++) { const a = k * 2.4 + T.r(-0.3, 0.3), r = 0.1 + 0.13 * (k % 2); T.card(V(Math.cos(a) * r, T.r(-0.02, 0.04), Math.sin(a) * r), V(Math.cos(a), lod > 1 ? 1.1 : 0.62, Math.sin(a)), T.r(0.4, 0.54) * [1, 1.15, 1.6][lod], LEAF.CLIP, { heart, ao: k % 3 ? T.r(0.6, 1) : lod > 1 ? 0.35 : T.r(0, 0.2), bend: 0.25, kind: FRESH }); }
+  for (let k = 0; k < n; k++) { const a = k * 2.4 + T.r(-0.3, 0.3), r = 0.1 + 0.13 * (k % 2); T.card(V(Math.cos(a) * r, T.r(-0.02, 0.04), Math.sin(a) * r), V(Math.cos(a), lod > 1 ? 1.1 : 0.62, Math.sin(a)), T.r(0.4, 0.54) * [1, 1.15, 1.6][lod] * size, cell, { heart, ao: k % 3 ? T.r(0.6, 1) : lod > 1 ? 0.35 : T.r(0, 0.2), bend: 0.25, kind: FRESH }); }
   return T.geometry();
 }
 
@@ -340,4 +340,7 @@ export const TUFTS = [
   { make: () => trail(73), tint: ['#75904c', '#8ca45c'], size: 1 }, { make: () => trail(79, -1), tint: ['#75904c', '#8ca45c'], size: 1 },
   { make: () => clipped(83, 1), close: () => clipped(83), far: () => clipped(83, 2), tint: ['#66704a', '#7f8c55'], size: 1 }, // clipped hedges
   { make: () => vine(71, 1, true), close: () => vine(71, 0, true), far: () => vine(71, 2, true), tint: ['#75904c', '#8ca45c'], size: 1.15 }, // bougainvillea in full flower
+  { make: () => clipped(97, 1, LEAF.BROAD, 1.3), close: () => clipped(97, 0, LEAF.BROAD, 1.3), far: () => clipped(97, 2, LEAF.BROAD, 1.2), tint: ['#7d9d38', '#9dbb48'], size: 1 }, // clipped shrubs with broad leaves
+  { make: () => bush(101, LEAF.STRIPED, { cards: 4, aspect: 0.85, tilt: 0.4 }), tint: ['#8f9a48', '#b0b254'], size: 1.7 }, // striped ginger
+  { make: () => bush(103, LEAF.STRAP, { cards: 3, aspect: 0.95, kind: FRESH }), tint: ['#729848', '#9bbb5e'], size: 1.7 }, // water plants with leaves like swords
 ];

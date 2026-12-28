@@ -22,7 +22,7 @@ import { rampHole } from './ramps.js';
 import { DRIVE } from '../data/yard-plan.js';
 import { BASE as COURTS, STREET } from '../data/court-plan.js';
 import { ROADS, OPEN, PALE_LANE } from '../data/boulevard-plan.js';
-import { GARDEN, channelRing } from './garden.js';
+import { GARDEN, STAIR_HOLE, channelRing } from './garden.js';
 import { PLAZA_ZONE } from './plaza.js';
 import { SPORT_ZONES } from './sports.js';
 import { PLAZA } from '../data/south-plan.js';
@@ -483,7 +483,7 @@ export function* buildGround(C) {
     M.use(k[0], k[1]).cap(ccw(a.outer), (a.holes || []).map(cw), H.area);
   }
   const channel = cw(channelRing());
-  M.use(LAYER.STREWN, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE)], H.plaza, { ang: -0.47 });
+  M.use(LAYER.STREWN, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE), cw(STAIR_HOLE)], H.plaza, { ang: -0.47 });
   M.use(LAYER.PAVERS, GROUND.paving).cap(COURTS, [cw(DESCENT_HOLE)], H.plaza, { ang: -0.52 });
   for (const part of [lawns, yard, meadow, worksGround, paving, roads, streets, forecourts, concreteRoads, yards, boulevard, publicMarkings]) { yield; part(C, M, H); }
   C.bays = []; // where cars may stand

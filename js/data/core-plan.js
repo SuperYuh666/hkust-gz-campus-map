@@ -207,22 +207,52 @@ export const CHANNEL = [
 ];
 /** Clipped hedge behind the straight southern end of the channel: line, width, height. */
 export const CHANNEL_HEDGE = [[[-66.4, -89.6], [-61.4, -92.4]], 0.85, 0.62];
-/** Shelves just under the water beside the deep channel: their edge on the land side, from the point where it leaves the channel's edge to where it comes back. */
+/**
+ * Lower ground between the water and the paving, without a coping: the edge of the paving, from the point where it leaves the channel's edge to where it
+ * comes back, and the edge of the shelf just under the water towards the land.
+ */
 export const SHELVES = [
-  [[-54.4, -45.3], [-55.9, -43.9], [-57.6, -45.9], [-59.6, -48.2], [-61.3, -50.6], [-62.5, -52.8], [-62.8, -55.2], [-62.4, -57.5], [-62.2, -60], [-62, -63], [-62, -66.9], [-60.2, -67.3]],
-  [[-49.4, -72.9], [-47.9, -72.5], [-47.5, -70], [-47.2, -66], [-46.8, -62], [-46.3, -59.4], [-47.5, -58.7]],
+  [[-54.4, -45.3], [-55.9, -43.9], [-58.6, -44.6], [-61, -44.2], [-63.6, -44.2], [-63.9, -47], [-65, -50.1], [-66.7, -49.35], [-67.5, -48.95], [-67.42, -50.6], [-67.05, -52.25], [-66.7, -53.9], [-66, -55.7], [-64.8, -58.1], [-63.8, -60.4], [-63, -62.9], [-62.73, -65.2], [-62.75, -67.4],
+    [-63, -69], [-63.3, -70.2], [-63.85, -72.6], [-64.55, -75.45], [-62.05, -76.3]],
+  [[-42.6, -48.5], [-41.4, -48.6], [-41.6, -52.6], [-43.35, -55.75], [-44.78, -58.75], [-45.8, -62.3], [-46.4, -66.05], [-46.8, -70.05], [-47.1, -74.05], [-47.5, -78.05], [-48, -80.7], [-48.7, -83.4], [-52.2, -83.1]],
 ];
-/** Terraces of pale slabs down to the water, reeds on the western bank, low walls to sit on [line, width, height], red seats, a raft [x, y, length, width, degrees]. */
-export const TERRACES = [
-  [[-63.4, -67.3], [-60.2, -67.3], [-60.6, -70.6], [-61.6, -74.6], [-62.9, -79], [-64.3, -83], [-64.9, -82.8], [-63.7, -79], [-62.9, -75.8], [-65.5, -75.5], [-64.6, -71.4]], [[-47.9, -73.1], [-49.8, -73.3], [-50.6, -77.2], [-52.3, -82.8], [-51, -83.8], [-49, -83.4], [-48.4, -78]],
-  [[-42.8, -48.9], [-41.4, -48.6], [-42.2, -52.6], [-44, -55.4], [-45.8, -58.5], [-47, -58.5], [-46.5, -56.8], [-45.4, -53.9]],
-];
-export const REEDS = [[-70.6, -49.4], [-66.6, -50.2], [-62.8, -49.6], [-59.4, -47.2], [-57.8, -46], [-59.7, -48.6], [-61.5, -51], [-62.8, -53], [-63.1, -55.2], [-62.7, -57.6], [-62.5, -60], [-62.3, -63], [-62.3, -66.4], [-62.6, -64], [-63.2, -61.6], [-64.3, -58.9], [-65.5, -56.6], [-66.5, -54.3], [-67.8, -52]];
-export const SEAT_WALLS = [
-  [[[-66.9, -53.8], [-66.2, -55.6], [-65, -58], [-64, -60.3], [-63.2, -62.8], [-62.9, -65.2], [-62.8, -67.4]], 0.5, 0.42], [[[-62.9, -68.6], [-63.2, -71], [-63.9, -74.4], [-65, -78.4]], 0.7, 0.13],
-];
+/**
+ * The pond west of the hub and the garden path along it. Method: the film of FORECOURT begins here (stills 8 to 80). The outlines are those of this plan, which the
+ * film confirms to 0.3 m; widths, heights and all small things come from the film: the ground was measured cell by cell (0.4 m) by comparing level patches of it
+ * between stills (plane sweep, repeats to 0.02 m), the canopy fitted to its outline in seven stills (3 pixels), the fence and the stair below it by sight lines on
+ * known planes (0.1 m). The far bank was seen from 25 to 30 m (0.1 m). The ground over there lies 0.3 to 0.4 m higher than the path, the model keeps it level, so its steps are
+ * lower than the real ones (0.33 m). What the film does not show is an estimate: the depth of the stair, the bed north of the hut, the far quays below the plants.
+ */
+export const LAKE = {
+  /** Lawn between path and kerb; the lids with slots run along its western side (the first two lines are its edge) and on to the water. */
+  lawn: [[-72.4, -47.6], [-70.9, -49.9], [-69.5, -52.4], [-68, -55], [-66.6, -57.6], [-65.5, -60], [-64.6, -62.4], [-64.1, -65], [-64, -68], [-63.95, -68.7], [-63.3, -67.5], [-63.17, -65.2], [-63.42, -62.75], [-64.2, -60.2], [-65.2, -57.9], [-66.4, -55.5], [-67.1, -53.72], [-67.48, -52.15], [-67.86, -50.6], [-67.95, -49.1], [-71.2, -46.95], [-71.95, -46.75]],
+  lids: [[[-69.35, -42.7], [-70.4, -43.4], [-72.24, -47.26]], [[-72.4, -47.6], [-70.9, -49.9], [-69.5, -52.4], [-68, -55], [-66.6, -57.6], [-65.5, -60], [-64.6, -62.4], [-64.1, -65], [-64, -68], [-64.15, -70.2], [-64.6, -72.6], [-65.17, -75.75]], [[-65.02, -75.62], [-62.62, -76.44]], [[-62.86, -76.88], [-63.35, -78.4], [-64.3, -80.8], [-65.1, -82.9]]],
+  /** Kerb of granite beside the bed, 0.45 m wide, that broadens into a band of rough concrete along the quay: western and eastern edge; index of the point where the concrete begins, heights. */
+  kerb: { west: [[-67.95, -49], [-67.86, -50.6], [-67.48, -52.15], [-67.1, -53.72], [-66.4, -55.5], [-65.2, -57.9], [-64.2, -60.2], [-63.42, -62.75], [-63.17, -65.2], [-63.3, -67.5], [-63.95, -68.9], [-64.15, -70.2], [-64.6, -72.6], [-65.2, -75.4]], concrete: 9, top: [0.075, 0.04],
+    east: [[-67.5, -48.95], [-67.42, -50.6], [-67.05, -52.25], [-66.7, -53.9], [-66, -55.7], [-64.8, -58.1], [-63.8, -60.4], [-63, -62.9], [-62.73, -65.2], [-62.75, -67.4], [-63, -69], [-63.3, -70.2], [-63.85, -72.6], [-64.55, -75.45]] },
+  /** Quays that slope into the water, from the tip under water to the dry end: edge towards the land, edge at the water. `step`: a lower ledge of concrete beside the band [from, to] in metres from the dry end, width, height above the slabs. */
+  quays: [
+    { land: [[-62.75, -67.4], [-63, -69], [-63.3, -70.2], [-63.85, -72.6], [-64.55, -75.45]], edge: [[-60.2, -67.3], [-60.65, -69.6], [-61.2, -72.6], [-62.05, -76.3]], step: [4.2, 7.6, 0.55, 0.15] },
+    { land: [[-47.05, -73], [-47.5, -78.05], [-48.7, -83.4]], edge: [[-49.8, -73.2], [-50.6, -77.2], [-52.2, -83.1]] },
+    { land: [[-44.75, -58.7], [-43.35, -55.75], [-41.6, -52.6], [-41.4, -48.6]], edge: [[-47.05, -58.6], [-46.5, -56.8], [-45.4, -53.9], [-42.6, -48.5]] },
+  ],
+  /** Timber steps down to the water on the far bank: their edge at the top, then [reach from it, height, from y, to y]; in the middle a flight of half steps. */
+  steps: { edge: [[-41.6, -52.6], [-43.35, -55.75], [-44.78, -58.75], [-45.8, -62.3], [-46.4, -66.05], [-46.8, -70.05], [-47.1, -74.05], [-47.5, -78.05], [-48, -80.7], [-48.7, -83.4]], tiers: [[0, 0.06, -52.6, -83.4], [0.75, -0.17, -54.2, -81.6], [1.36, -0.4, -57, -78.2]], flight: [-64.7, -68.2] },
+  /** Bed of water plants: depth of its ground at the kerb and at the water, height of the leaves; line where the shallow water begins. */
+  plants: { ground: [-0.24, -0.56], tall: 1.05, shore: [[-55.9, -43.9], [-57.1, -46.3], [-58.9, -48.7], [-60.5, -51], [-61.3, -53], [-61.5, -55.2], [-61.25, -57.5], [-61.05, -60], [-60.9, -63], [-61, -65.6], [-62.75, -67.4]] },
+  hut: [-61.55, -54.75, 1.9, 2.1, 84, 1.05, 0.5], // timber hut of the ducks on the shore: x, y, width of the gable, length, direction of the ridge, height of the eaves above the water and of the ridge above them
+  planters: [[-61.75, -68.75, '#8fb59c', 'grass'], [-61.1, -69.35, '#c9d6e4', 'shrub'], [-49, -74.3, '#8fb59c', 'shrub'], [-48.4, -74.6, '#d5deea', 'shrub'], [-46, -57, '#8fc3a8', 'grass'], [-45.3, -56.6, '#dfe2e6', 'shrub']], // folded planters 0.6 m high
+  /** Stair down to the garage under the canopy: corner of its fence, direction of its long side; sizes along it and across it (to the left): opening, fences south and north, posts of the roof. */
+  stair: { at: [-71, -46.5], ang: -30, well: [0.16, 5, 0.16, 2.8], fence: [5.1, 4.1, 2.95], kerb: [6.1, 6.1], top: 0.24, rail: 1.17, posts: [[1.21, -0.26], [4.78, -0.26], [1.36, 3.14], [4.75, 3.2], [6.26, 1.42]] },
+  shrubs: [[[-69.15, -40.35], [-68.95, -38.6], [-68.45, -36.7], [-67.75, -34.9], [-66.7, -35.4], [-64.9, -37.4], [-63.2, -38.9], [-61.4, -39.7], [-60.6, -40.7], [-63.6, -40.75]], 0.78], // clipped shrubs north of the canopy
+  /** Lawn west of the path: screen of upright fins round the vent, clipped broad-leaved shrubs before it, clumps of striped ginger, small lamps. */
+  fins: [-76.4, -61.4, 2.82], leafy: [[-73.35, -58.9], [-72.35, -59.9], [-71.85, -61.4], [-72.1, -63.2], [-73, -64.6], [-73.75, -63.6], [-73.25, -62.2], [-73.2, -60.8], [-73.9, -59.7]],
+  ginger: [[-76.7, -57.3], [-75.9, -57], [-75.1, -57.3], [-74.4, -57.9], [-75.5, -57.9], [-73.8, -58.5]], lamps: [[-69.1, -60.2, 0.36]], spots: [[-69.8, -61.9], [-68.4, -52.5], [-73.4, -54], [-66.1, -58.1]],
+  /** Trees one can tell apart in the film: x, y, height, radius of the crown, kind, ring of bark round the foot, green props, trunk wrapped in cloth. The automatic ones keep out of `clear`. */
+  trees: [[-68.1, -51.7, 8.3, 2.5, 'tiered', 0, 0, 0], [-74.2, -55.6, 6.6, 2.5, 'round', 1, 0, 0], [-72, -59.1, 8, 2.6, 'bare', 1, 1, 1], [-69.4, -63.7, 8.2, 2.3, 'tiered', 1, 0, 0]],
+  clear: [[[-72.6, -47.4], [-71.2, -46.9], [-68, -49], [-63.9, -47], [-63.6, -44.2], [-55.9, -43.7], [-60, -49.6], [-61, -58], [-60.6, -67.3], [-64.2, -69], [-67, -70.6], [-70.4, -69.4], [-73.4, -66], [-73.8, -60.4], [-76.3, -57.2], [-76.4, -53.2], [-74.9, -52]]],
+};
 export const RED_SEATS = [[[-41.9, -46.6], [-40.8, -46.2], [-39.6, -45.3]], [[-58.5, -44.9], [-58.4, -43.7]]];
-export const RAFT = [-61.9, -54, 2, 2.2, -6];
 export const FOOTBRIDGES = [ // [ax, ay, bx, by, width, left, right]: paved decks across the channel, and the planted stretch [from, to] of each edge
   [9.9, 42.1, 18.8, 36.9, 3.9, [0, 10.3], [0.3, 9]], [19.2, 71.2, 29.2, 65.8, 5.15, [2.1, 10.9], [0, 11.3]], [-46.2, -39.8, -40.7, -46, 4, [1.3, 8.3], [0, 8.2]],
 ];
@@ -230,8 +260,6 @@ export const WATER_BEDS = [ // flat frames level with the water in the pool sout
   [[27.1, 75], [31.9, 83.9], [34.6, 82.5], [29.9, 73.4]], [[31.1, 73.7], [37, 81.9], [39.3, 80.2], [33.5, 71.9]], [[36, 87.4], [39, 92.1], [42.5, 90], [39.5, 85.3]],
 ];
 export const BENCHES = [ // timber strips along the water: [line, width, height, without a second step]
-  [[[-41.1, -52.4], [-42.9, -55.5], [-44.3, -58.6], [-45.3, -62.2], [-45.9, -66], [-46.3, -70], [-46.6, -74], [-47, -78], [-47.5, -80.6], [-48.2, -83.2]], 1, 0.45, true], // three boards beside one another, the outer ones shorter
-  [[[-43.8, -55.7], [-45.3, -58.9], [-46.2, -62.4], [-46.8, -66], [-47.2, -70], [-47.4, -74], [-47.6, -78.4]], 0.8, 0.4, true], [[[-46, -58.8], [-46.9, -62.5], [-47.4, -66], [-47.7, -70], [-47.9, -74.4]], 0.5, 0.34, true],
   [[[-76.2, -71.8], [-74, -73.1], [-71.8, -74.9]], 0.45, 0.42, true], [[[29.7, 85.3], [34.25, 93.6]], 1.6, 0.4], [[[41.15, 78.5], [45.7, 87.15]], 1.6, 0.4],
   [[[13.5, 55.6], [14.55, 60.2], [16.4, 64.1]], 1.75, 0.42], [[[21, 43.1], [20.95, 46.7], [21.15, 51.2]], 2.8, 0.42], [[[-3.7, 19], [-2.4, 21.9], [-0.7, 24.4]], 1.5, 0.42], [[[3.1, 28.7], [5.9, 31], [8.8, 32.8]], 1.5, 0.42],
 ];
@@ -255,7 +283,6 @@ export const LAWNS = [
   [[-29, -46.5], [-24, -47.5], [-21, -51], [-19.5, -55], [-18.8, -59], [-19.2, -64], [-20.5, -69], [-23, -74], [-26, -78], [-30, -80.5], [-33.5, -81], [-37, -80], [-39.5, -77.5], [-41.5, -74], [-42.5, -69], [-42.7, -64], [-42.2, -59], [-40.8, -55], [-38, -52], [-34.5, -49], [-32, -47.2]],
   // west of the pond
   [[-68.7, -33.1], [-68, -32.4], [-67.3, -33.1], [-65.4, -35.3], [-63.6, -37.4], [-61.6, -38.6], [-59.1, -40], [-59.1, -41.2], [-63.6, -41.2], [-68.3, -41], [-70, -40.2], [-70, -38.8], [-69.5, -36.5]],
-  [[-72.4, -47.6], [-70.9, -49.9], [-69.5, -52.4], [-68, -55], [-66.6, -57.6], [-65.5, -60], [-64.6, -62.4], [-64.1, -65], [-64, -68], [-63.3, -68.2], [-62.5, -67.2], [-62.5, -63], [-62.7, -60], [-62.9, -57.5], [-63.3, -55.2], [-63, -52.9], [-61.8, -50.8], [-60, -48.5], [-58.1, -46.3], [-58.6, -45], [-61, -44.3], [-65, -44.4], [-70.4, -43.4]],
   [[-18, -46.6], [-18.6, -48], [-18.4, -49.6], [-17.4, -51.2], [-16.6, -52.8], [-16, -54.8], [-15.7, -57.2], [-15.5, -60], [-15.6, -62.4], [-16, -64.4], [-16.6, -66.4], [-16.9, -68], [-16.2, -69.2], [-14.8, -69.7], [-13.2, -69], [-12.2, -67.6], [-11.4, -66], [-10.8, -65],
     [-7.2, -59.2], [-4, -58.8], [-3.2, -56], [-2.4, -54], [-2.2, -52.4], [-3, -51], [-6, -50.2], [-10, -49.4], [-13.2, -48], [-14.8, -46.4]],
   // north garden, both sides of the timber path
@@ -316,7 +343,7 @@ export const TIMBER_PATHS = [[[-37.3, -51.5], [-35.2, -50], [-19.4, -68], [-20.4
 /** Ways of stone bars laid across them in the grass between the canopies: from, to, length of the bars. */
 export const BARS = [[-7.7, 66.75, -4.55, 64.95, 1.25], [-7.11, 63.28, 0, 59.03, 1.25], [-54.9, -42.9, -53.8, -44.9, 1.5], [-21.1, 41.7, -24.3, 36.5, 1.2]];
 export const MUSHROOMS = [ // white canopies on posts: [x, y, a, b, rot, height]
-  [-68.8, -46.7, 3.9, 2.9, -22, 3.4], [-10.5, -61.3, 3.9, 3, 62, 3.4], [-35.7, -87.5, 5.1, 3.4, 63, 3.7], [-19.9, 37.4, 3.8, 3, 60, 3.4], [-2.3, 70, 3.9, 2.9, -30, 3.4], [-1.6, 63.2, 4, 3.1, -26, 3.4], [5.2, 85.3, 3.6, 3.2, 40, 3.4],
+  [-67.55, -46.75, 4.3, 3, -30, 3.2], [-10.5, -61.3, 3.9, 3, 62, 3.4], [-35.7, -87.5, 5.1, 3.4, 63, 3.7], [-19.9, 37.4, 3.8, 3, 60, 3.4], [-2.3, 70, 3.9, 2.9, -30, 3.4], [-1.6, 63.2, 4, 3.1, -26, 3.4], [5.2, 85.3, 3.6, 3.2, 40, 3.4],
 ];
 export const RING_BENCH = [-17.4, 32.6, 3.1, 1.75]; // white ring attached to the northern canopy: x, y, outer, inner radius
 export const SKYLIGHTS = [[-76.4, -61.4, 2.5], [-14.9, -67, 1.8]];

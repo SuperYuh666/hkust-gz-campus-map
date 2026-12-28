@@ -9,13 +9,13 @@ import { bicycle } from './vehicles.js';
 import { GROUND } from './tones.js';
 import { FORECOURT as F } from '../data/core-plan.js';
 
-const COURT = 0.012, LEAF = ['#66704a', '#92a24e'].map((c) => new THREE.Color(c)), BODY = ['#5b6440', '#7f8f45'].map((c) => new THREE.Color(c)), D2R = Math.PI / 180;
+const COURT = 0.012, LEAF = ['#66704a', '#92a24e'].map((c) => new THREE.Color(c)), BODY = ['#5b6440', '#7f8f45'].map((c) => new THREE.Color(c)), DRY = new THREE.Color('#84604a'), D2R = Math.PI / 180;
 
-/** Clipped mass of shrubs like a loaf: level on top, round shoulders, flanks that turn under. Small twigs roughen its surface. `sunny`: 0 dark green to 1 lime. */
-export function clippedMass(C, P, ring, h, sunny = 0.3) {
-  const M = P.M, r = ccw(spline(ring, { closed: true, step: 0.5, straight: 2.5 })), tone = LEAF[0].clone().lerp(LEAF[1], sunny), young = tone.clone().lerp(new THREE.Color('#8a6648'), 0.4), old = tone.clone().lerp(new THREE.Color('#4a3f2a'), 0.5); // new leaves come out brownish; the flanks are half bare
-  const skin = [[-0.2, 0], [-0.08, 0.22], [-0.02, 0.45], [-0.03, 0.62], [-0.1, 0.8], [-0.21, 0.92], [-0.36, 0.97]].map(([t, z]) => [t, z * h]), put = (x, y, z, c) => C.tufts.push([x, y, z, 0.4 + 0.22 * M.rand(), 9, false, 0, c]);
-  M.use(LAYER.SHRUB, `#${BODY[0].clone().lerp(BODY[1], sunny).getHexString()}`).sweep(r, skin, { closed: true, smooth: true, su: 2.2, sv: 2.2 }).cap(shift(r, -0.36, { closed: true }), [], h * 0.97, { zoom: 2.2 });
+/** Clipped mass of shrubs like a loaf: level on top, round shoulders, flanks that turn under. Small twigs roughen its surface. `sunny`: 0 dark green to 1 lime; `dry`: share of reddish brown. */
+export function clippedMass(C, P, ring, h, sunny = 0.3, dry = 0, broad = false) {
+  const M = P.M, r = ccw(spline(ring, { closed: true, step: 0.5, straight: 2.5 })), tone = LEAF[0].clone().lerp(LEAF[1], sunny).lerp(DRY, dry), young = tone.clone().lerp(new THREE.Color('#8a6648'), 0.4), old = tone.clone().lerp(new THREE.Color('#4a3f2a'), 0.5); // new leaves come out brownish; the flanks are half bare
+  const skin = [[-0.2, 0], [-0.08, 0.22], [-0.02, 0.45], [-0.03, 0.62], [-0.1, 0.8], [-0.21, 0.92], [-0.36, 0.97]].map(([t, z]) => [t, z * h]), put = (x, y, z, c) => C.tufts.push([x, y, z, 0.4 + 0.22 * M.rand(), broad ? 11 : 9, false, 0, broad ? null : c]);
+  M.use(LAYER.SHRUB, `#${BODY[0].clone().lerp(BODY[1], sunny).lerp(DRY, dry * 0.8).getHexString()}`).sweep(r, skin, { closed: true, smooth: true, su: 2.2, sv: 2.2 }).cap(shift(r, -0.36, { closed: true }), [], h * 0.97, { zoom: 2.2 });
   for (const [x, y] of scatter(r, 0.055, () => M.rand(), { gap: 0.15, margin: 0.3 })) put(x, y, h * 0.96 + 0.02 * (M.rand() - 0.5), M.rand() < 0.3 ? young : tone);
   for (const [k, d, z] of [[0.3, 0.1, 0.34], [0.22, 0.09, 0.62], [0.2, 0.19, 0.86]]) for (const p of along(r, k, { closed: true })) { const q = d + 0.05 * (M.rand() - 0.5), a = 0.1 * (M.rand() - 0.5); put(p[0] - p[3] * q + p[2] * a, p[1] + p[2] * q + p[3] * a, h * (z + 0.12 * (M.rand() - 0.5)), z < 0.5 ? old : M.rand() < 0.4 ? young : tone); }
   C.addBlocker(r, 0.05, C.walkBlockers, [], { top: h });
@@ -30,12 +30,15 @@ function guide(M, path) {
     for (const t of [-0.108, -0.036, 0.036, 0.108]) M.quad([-0.128, h + 0.005, t + 0.022], [0.128, h + 0.005, t + 0.022], [0.128, h + 0.005, t - 0.022], [-0.128, h + 0.005, t - 0.022]);
   }
 }
-/** Lids of a drain, 0.4 m wide, with short slots across; `slot`: their colour. */
-export function drain(M, path, { lid = '#a9a5a0', slot = '#d6d1c7', rim = '#cdc8bd', h = COURT + 0.008 } = {}) {
+/** Lids of a drain, 0.4 m wide and 0.6 m long, with short slots across: colours of lid, slots, edge and of the joint between two lids; places of the slots in a lid, half their length. */
+export function drain(M, path, { lid = '#a9a5a0', slot = '#d6d1c7', rim = '#cdc8bd', joint = null, h = COURT + 0.008, slots = [-0.21, -0.09, 0.03, 0.15], half = 0.086 } = {}) {
   strip(M.use(LAYER.SPRAY, lid), shift(path, -0.195), shift(path, 0.195), h);
   if (rim) for (const t of [-0.195, 0.195]) strip(M.use(LAYER.STUCCO, rim), shift(path, t - 0.007), shift(path, t + 0.007), h + 0.004);
-  M.use(LAYER.STUCCO, slot);
-  for (const p of along(path, 0.6)) { M.at(p[0], p[1], p[2], p[3], 0); for (const s of [-0.21, -0.09, 0.03, 0.15]) M.quad([s - 0.009, h + 0.004, 0.086], [s + 0.009, h + 0.004, 0.086], [s + 0.009, h + 0.004, -0.086], [s - 0.009, h + 0.004, -0.086]); }
+  for (const p of along(path, 0.6)) {
+    const bar = (s, w, k) => M.quad([s - w, h + 0.004, k], [s + w, h + 0.004, k], [s + w, h + 0.004, -k], [s - w, h + 0.004, -k]);
+    M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.STUCCO, slot); for (const s of slots) bar(s, 0.009, half);
+    if (joint) { M.use(LAYER.STUCCO, joint); bar(0.3, 0.004, 0.19); }
+  }
 }
 
 /** Low lamp: a post, a cone that throws the light down, a cap. */
