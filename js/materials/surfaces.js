@@ -63,6 +63,7 @@ const DEFS = [
   ['VENEER', { tile: [2.4, 1.2], rough: 1, bump: 0.5, macro: 0.05 }], // oiled wood without joints, the grain along u: doors, table tops, treads
   ['SIEVE', { tile: [0.512, 0.512], rough: 1, bump: 0.6, macro: 0.02 }], // powder-coated sheet, finely perforated
   ['MARK', { tile: [4, 4], rough: 1, bump: 1, macro: 0.1, fine: [FINE.CEMENT, 0.8] }], // painted road markings: rough with glass beads, cracked and worn down to the asphalt here and there
+  ['GLAZED', { tile: [1.2, 1.144], rough: 1, bump: 1, macro: 0.015 }], // glazed wall tiles of 0.6 x 0.143 m laid like bricks, finely ribbed upright
 ];
 export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
 export const TILE = DEFS.map(([, d]) => d.tile);
@@ -334,6 +335,10 @@ Surf surf(int id, vec2 uv) {
     float worn = smoothstep(0.10, 0.34, n1 * 0.7 + n2 * 0.8 + n3 * 0.5);
     float crack = smoothstep(0.016, 0.004, abs(fbm(uv * 11.0 + 0.15 * vec2(n1, n2), ivec2(11), 4, 151))) * smoothstep(-0.10, 0.20, n1 + 0.4 * n2);
     s.a *= (1.0 + 0.05 * n2 + 0.05 * n3) * mix(1.0, 0.66, 0.7 * worn) * (1.0 - 0.3 * crack); s.h = 0.0016 * (1.0 - worn) - 0.002 * crack; s.r = 0.80 + 0.12 * worn;
+  } else if (id == ${LAYER.GLAZED}) {
+    float row = floor(p.y / 0.143), x = p.x + 0.3 * mod(row, 2.0), j = max(groove(edgeDist(x, 0.6), 0.003, 0.003), groove(edgeDist(p.y, 0.143), 0.004, 0.003));
+    float rib = smoothstep(0.98, 0.60, abs(fract(x / 0.0230769) - 0.5) * 2.0), tone = hash1(wrap(ivec2(int(floor(x / 0.6)), int(row)), ivec2(2, 8)), 21) - 0.5; // 26 ribs to a tile
+    s.a *= (1.0 + 0.03 * tone + 0.015 * n1) * mix(0.90, 1.0, rib) * (1.0 - 0.05 * j); s.h = 0.0010 * rib * (1.0 - j) - 0.0002 * j; s.r = 0.27 + 0.04 * n2 + 0.4 * j; s.o = 1.0 - 0.22 * (1.0 - rib) - 0.10 * j;
   } else if (id == ${LAYER.SKYLIGHT}) {
     float j = max(groove(edgeDist(p.x, 1.0), 0.07, 0.01), groove(edgeDist(p.y, 1.5), 0.06, 0.01));
     float tone = hash1(wrap(ivec2(floor(p / vec2(1.0, 1.5))), ivec2(3, 2)), 8) - 0.5;

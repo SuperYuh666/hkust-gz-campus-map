@@ -13,52 +13,55 @@ import { ccw } from './campus.js';
 
 const KEY = 'HIGHBAY';
 // Paint as the photographs show it: turquoise on everything that belongs to the gallery, a pale poured floor, brushed steel, grey panels.
-const TURQ = '#169fc5', STEPS = '#1290cb', SEA = '#3bc1d6', DEEP = '#175a7e', PALE = '#cec5be', WHITE = TINT.white, PANEL = '#b9bdbd', SLATE = '#3b4042', GREY = '#8b9291', INK = '#1c1f22';
+const TURQ = '#1791b2', STEPS = '#1287bd', TREAD = '#86cbe4', RAIL = '#127a9b', SEA = '#3bc1d6', DEEP = '#175a7e', PALE = '#b5aba2', WHITE = TINT.white, PANEL = '#b3aca0', SLATE = '#3b4042', GREY = '#a9afac', INK = '#1c1f22', MATT = '#17191b', SEAWATER = '#1597c6';
 
 export function buildHighBay(C) {
   const w = C.wings?.W1; if (!w || !C.featureByKey.get(KEY)) return;
   const R = new Interior(C, KEY, 'highbay', w), { I, top, T, plan } = R;
   const P = (s, t) => w.pt(s, t), on = (pts) => pts.map((p) => P(p[0], p[1])), at = (M) => M.at(w.x0, w.y0, w.ux, w.uy, 0);
   const box = (...q) => R.box(I, ...q), hung = (...q) => R.box(top, ...q); // s0, s1, t0, t1, z0, z1
-  const { floor: F0, upper: Z2, membrane: UNDER, ceiling: CEIL, beams: BEAMS } = H, [LOW, CURB] = H.fascia, { mouth: MOUTH } = H;
+  const { floor: F0, upper: Z2, membrane: UNDER, ceiling: CEIL, beams: BEAMS } = H, [LOW, CURB] = H.fascia, { mouth: MOUTH, lowered: SOFFIT } = H, Y0 = H.ring[0][1];
   const mix = (a, b, f) => a + (b - a) * f;
 
   // ---------------------------------------------------------------- outlines
   const ring = on(H.ring), edge = spline(on(H.edge), { step: 0.35, straight: 5 }), east = P(...H.cross), north = edge[edge.length - 1], rail = [...edge, east], head = P(MOUTH.s, H.edge[0][1]);
-  const gallery = [...on(H.gallery), east, ...[...edge].reverse(), head], roof = on([...H.gallery, ...H.ring.slice(10, 17), [MOUTH.s, MOUTH.t]]);
+  const gallery = [...on(H.gallery), east, ...[...edge].reverse(), head], over = [...H.gallery, ...H.ring.slice(10, 17), [MOUTH.s, H.wall.t]], roof = on(over);
   const westLine = H.ring.slice(1, 9), west = (t) => { for (let i = 1; i < westLine.length; i++) if (t <= westLine[i][1] || i === westLine.length - 1) { const [a, b] = [westLine[i - 1], westLine[i]]; return mix(a[0], b[0], (t - a[1]) / (b[1] - a[1])); } };
   const along1 = (t0, t1) => on([[west(t0), t0], ...westLine.filter((p) => p[1] > t0 + 0.05 && p[1] < t1 - 0.05), [west(t1), t1]]); // stretch of the west wall
-  const porch = on([[H.bay.s[0], H.bay.glass], [H.bay.s[1], H.bay.glass], [H.bay.s[1], -0.9], [H.bay.s[0], -0.9]]);
+  const porch = on([[H.bay.s[0], H.bay.glass], [H.bay.s[1], H.bay.glass], [H.bay.s[1], Y0], [H.bay.s[0], Y0]]);
 
   // ---------------------------------------------------------------- ground floor: poured in two colours, the course of the vehicles on it
   const sea = on(H.turquoise), loop = spline(on(H.track), { closed: true, step: 0.4 });
-  I.use(LAYER.EPOXY, PALE).cap(ring, [], F0).cap(porch, [], F0 - 0.01).use(LAYER.EPOXY, SEA).cap(sea, [], F0 + 0.005);
+  I.use(LAYER.EPOXY, PALE).cap(ring, [], F0).cap(porch, [], F0 - 0.01).use(LAYER.EPOXY, SEA).cap(sea, [], F0 + 0.005).use(LAYER.EPOXY, '#a8a49d').cap(on(H.grey), [], F0 + 0.005);
   { // a band a little darker than what it crosses, a white line in it
-    const wide = shift([...loop, loop[0]], 0.12); let run = [], was = null;
-    const lay = () => { if (run.length > 1) I.use(LAYER.EPOXY, was ? '#37a2b6' : '#b7b3ad').sweep(run, [[0.36, F0 + 0.0095], [-0.36, F0 + 0.0095]]); };
+    const [bi, bo] = H.band, turn = Math.sign(loop.reduce((a, p, i) => { const q = loop[(i + 1) % loop.length]; return a + p[0] * q[1] - p[1] * q[0]; }, 0)), wide = shift([...loop, loop[0]], (turn * (bo - bi)) / 2), half = (bi + bo) / 2; let run = [], was = null;
+    const lay = () => { if (run.length > 1) I.use(LAYER.EPOXY, was ? '#37a9bd' : '#a3988d').sweep(run, [[half, F0 + 0.0095], [-half, F0 + 0.0095]]); };
     for (const p of wide) { const k = pointInRing(p[0], p[1], sea); if (was !== null && k !== was) { run.push(p); lay(); run = [p]; } else run.push(p); was = k; } lay();
-    I.use(LAYER.GLOW, '#f4f8f8').sweep(loop, [[0.03, F0 + 0.014], [-0.03, F0 + 0.014]], { closed: true });
+    I.use(LAYER.EPOXY, '#f1ece1').sweep(loop, [[0.028, F0 + 0.014], [-0.028, F0 + 0.014]], { closed: true });
   }
 
   // ---------------------------------------------------------------- the gallery: turquoise edge, a strip of metal under it, a luminous ceiling
   I.use(LAYER.EPOXY, SEA).cap(gallery, [], Z2);
-  I.use(LAYER.PLASTER, TURQ).sweep(edge, [[0, LOW], [0, CURB], [-0.1, CURB], [-0.1, Z2]], { smooth: true }).use(LAYER.PLASTER, DEEP).sweep([north, east], [[0, UNDER - 0.2], [0, CURB], [-0.1, CURB], [-0.1, Z2]]);
-  const strip = (() => { const a = edge[edge.length - 2], l = Math.hypot(north[0] - a[0], north[1] - a[1]); return [...edge, [0, 1].map((k) => north[k] + ((north[k] - a[k]) / l) * 0.2)]; })(); // it reaches as far as the beam of the cross gallery is broad
-  { const e = strip[strip.length - 1], b = shift(strip, -0.56).pop(); I.use(LAYER.PLASTER, TURQ).sweep([north, e], [[0, LOW], [0, UNDER]]); face(I, e, b).quad([0, LOW, 0], [0.56, LOW + 0.1, 0], [0.56, UNDER, 0], [0, UNDER, 0]); }
-  I.use(LAYER.BRUSHED, '#a4a8a8').sweep(strip, [[-0.56, UNDER], [-0.56, LOW + 0.1], [0, LOW]]).use(LAYER.PLASTER, TURQ).sweep([north, east], [[-0.2, UNDER], [-0.2, UNDER - 0.2], [0, UNDER - 0.2]]);
-  for (const [x, y, ux, uy, s] of along(shift(edge, -0.3), 2.3)) { const h = LOW + 0.06; I.use(LAYER.POWDER, WHITE).cyl(x, y, h - 0.03, h + 0.05, 0.05, 0.06, 14, { top: false, bottom: true }); if (Math.round(s / 2.3) % 3 === 1) { const q = [x + ux * 1.1, y + uy * 1.1]; I.use(LAYER.POWDER, '#e8eaea').cyl(...q, h - 0.12, h + 0.05, 0.07, 0.07, 16, { top: false }).use(LAYER.GLOSS, '#15191c').cyl(...q, h - 0.17, h - 0.12, 0.035, 0.066, 16, { top: false, bottom: true }); } } // sprinklers, cameras
+  I.use(LAYER.PLASTER, TURQ).sweep(edge, [[0, LOW], [0, CURB], [-0.1, CURB], [-0.1, Z2]], { smooth: true }).use(LAYER.PLASTER, DEEP).sweep([north, east], [[0, LOW], [0, CURB], [-0.1, CURB], [-0.1, Z2]]);
+  const WIDE = 0.42, strip = (() => { const a = edge[edge.length - 2], l = Math.hypot(north[0] - a[0], north[1] - a[1]); return [...edge, [0, 1].map((k) => north[k] + ((north[k] - a[k]) / l) * 0.12)]; })();
+  I.use(LAYER.POWDER, '#3b3f41').sweep(strip, [[-WIDE, UNDER], [-WIDE, LOW + 0.02]]).use(LAYER.POWDER, '#a39c96').sweep(strip, [[-WIDE, LOW + 0.02], [0, LOW]]);
+  { // under the edge of the cross gallery a channel of metal with a dark groove; it goes on through the ceiling to the west wall
+    const [dx, dy] = [north[0] - east[0], north[1] - east[1]], l = Math.hypot(dx, dy), far = [north[0] + (dx / l) * 4.6, north[1] + (dy / l) * 4.6], line = [far, east]; I.use(LAYER.BRUSHED, '#a4a8a8').sweep(line, [[-0.24, UNDER], [-0.24, LOW - 0.012], [-0.16, LOW - 0.012]]).sweep(line, [[-0.09, LOW - 0.012], [0.004, LOW - 0.012], [0.004, LOW + 0.03]]).use(LAYER.POWDER, '#33383a').sweep(line, [[-0.16, LOW - 0.012], [-0.16, LOW + 0.025], [-0.09, LOW + 0.025], [-0.09, LOW - 0.012]]);
+  }
+  for (const [x, y, ux, uy, s] of along(shift(edge, -WIDE / 2), 2.3)) { const h = LOW + 0.01; I.use(LAYER.POWDER, WHITE).cyl(x, y, h - 0.03, h + 0.05, 0.05, 0.06, 14, { top: false, bottom: true }); if (Math.round(s / 2.3) % 3 === 1) { const q = [x + ux * 1.1, y + uy * 1.1]; I.use(LAYER.POWDER, '#e8eaea').cyl(...q, h - 0.12, h + 0.05, 0.07, 0.07, 16, { top: false }).use(LAYER.GLOSS, '#15191c').cyl(...q, h - 0.17, h - 0.12, 0.035, 0.066, 16, { top: false, bottom: true }); } } // sprinklers, cameras
   {
-    const under = on([[MOUTH.s - 0.1, -0.88], ...westLine.map(([s, t], i) => [s, i ? t : -0.88]), H.ring[9]]), back = [...shift([north, east], -0.2).reverse(), ...shift(strip, -0.56).reverse()];
+    const under = on([[MOUTH.s - 0.1, Y0 + 0.02], ...westLine.map(([s, t], i) => [s, i ? t : Y0 + 0.02]), H.ring[9]]), back = [...shift([north, east], -0.24).reverse(), ...shift(strip, -WIDE).reverse()];
     const lit = [...under, ...back, P(MOUTH.s - 0.1, H.edge[0][1])];
     I.use(LAYER.BRUSHED, '#8f9595').cap(lit, [], UNDER, { up: false });
     // panels of stretched membrane, lit from behind; dark joints between them, turquoise strips under the north block
     const inset = offsetRing(lit, -0.06), panels = [];
     const axis = P(0, 1), n = [axis[0] - P(0, 0)[0], axis[1] - P(0, 0)[1]], e = [P(1, 0)[0] - P(0, 0)[0], P(1, 0)[1] - P(0, 0)[1]];
     const cutT = (r, t0, t1) => clipHalfPlane(clipHalfPlane(r, ...P(0, t0), n[0], n[1]), ...P(0, t1), -n[0], -n[1]), cutS = (r, s0, s1) => clipHalfPlane(clipHalfPlane(r, ...P(s0, 0), e[0], e[1]), ...P(s1, 0), -e[0], -e[1]);
-    const J = [-1, 8, 15, 22, 29.4, 37, 44, 49.9]; for (let i = 1; i < J.length; i++) panels.push(cutT(inset, J[i - 1] + 0.02, J[i] - 0.02));
-    for (const [s0, s1] of [[30, 37.8], [38.2, 42.2], [42.6, 48]]) panels.push(cutS(cutT(inset, 49.94, 62), s0, s1));
+    const J = [-1, 8, 15, 22, 29.4, 37, 45, 52.3]; for (let i = 1; i < J.length; i++) panels.push(cutT(inset, J[i - 1] + 0.02, J[i] - 0.02));
+    const S = H.bands, bar = (s) => [P(s, 53), P(s - 0.14 * 7, 60)], beyond = (r, s, m) => { const [a, b] = bar(s), l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], k = m * Math.sign(e[0] * d[1] - e[1] * d[0]), q = [d[1] * k, -d[0] * k]; return clipHalfPlane(r, a[0] + q[0] * 0.17, a[1] + q[1] * 0.17, ...q); }; // what lies on one side of a band
+    for (let i = 0; i <= S.length; i++) { let r = cutT(inset, 52.34, 62); if (i) r = beyond(r, S[i - 1], 1); if (i < S.length) r = beyond(r, S[i], -1); panels.push(r); }
     I.use(LAYER.GLOW, '#fbfaf6'); for (const q of panels) if (q.length > 2) I.cap(q, [], UNDER - 0.014, { up: false });
-    I.use(LAYER.POWDER, TURQ); for (const s of [38, 42.4]) box(s - 0.2, s + 0.2, 51.1, 59.6, UNDER - 0.05, UNDER + 0.02, TOP);
+    S.forEach((s, i) => { const [a, b] = bar(s), k = (t) => [a[0] + ((b[0] - a[0]) * (t - 53)) / 7, a[1] + ((b[1] - a[1]) * (t - 53)) / 7]; band(I.use(i < 2 ? LAYER.POWDER : LAYER.BRUSHED, i < 2 ? '#1a8bab' : '#a4a8a8'), [k(i < 2 ? 53.1 + (s - 33.9) * 0.09 : 53.8), k(59.6 + (s - 37) * 0.15)], i < 2 ? -0.14 : -0.2, i < 2 ? 0.14 : 0.2, UNDER - 0.045, UNDER + 0.02); });
   }
 
   // ---------------------------------------------------------------- walls of the ground floor
@@ -66,32 +69,41 @@ export function buildHighBay(C) {
   I.use(LAYER.PLASTER, WHITE);
   const S0 = H.ring[0], sd = H.south;
   wl(S0, H.ring[1], F0, UNDER, [[sd.s[0] - S0[0], sd.s[1] - S0[0], F0, F0 + sd.h]], 0); wl([MOUTH.s, H.edge[0][1]], S0, F0, UNDER);
-  { // west wall: panels of brushed metal in two rows, a niche with a counter, the long screen over a second one, a door into the corridor of W1
-    const dr = H.west.t, line = along1(-0.9, 60.8), len = (t) => pathLength(along1(-0.9, t)), zr = F0 + H.west.h;
+  { // west wall: panels of brushed metal in two rows, a niche with a counter, two long screens over niches with shelves, a door into the corridor of W1
+    const dr = H.west.t, L = H.strip, K = H.blank, zr = F0 + H.west.h;
     const [e0, e1, eh] = H.west.glass, ez = F0 + eh;
-    for (const [t0, t1, z0, z1, tone, layer] of [[-0.9, 1.4, F0, UNDER, WHITE, LAYER.PLASTER], [1.4, dr[0], F0, UNDER, PANEL, LAYER.BRUSHED], [dr[0], dr[1], zr, UNDER, PANEL, LAYER.BRUSHED], [dr[1], e0, F0, UNDER, PANEL, LAYER.BRUSHED], [e0, e1, ez, UNDER, PANEL, LAYER.BRUSHED], [e1, 47.3, F0, UNDER, PANEL, LAYER.BRUSHED], [47.3, 60.8, F0, UNDER, WHITE, LAYER.PLASTER]]) I.use(layer, tone).walls(along1(t0, t1), z0, z1, { closed: false });
-    for (const [t0, t1] of [[-0.9, dr[0]], [dr[1], 60.8]]) plan.block([along1(t0, t1), 0.02], 0, UNDER);
-    I.use(LAYER.STUCCO, '#7f8585'); for (let t = 1.4; t < 47; t += 1.22) if ((t < dr[0] - 0.1 || t > dr[1] + 0.1) && (t < e0 - 0.1 || t > e1 + 0.1)) { const [a, b] = along1(t - 0.004, t + 0.004); face(I, a, b).rect(0, 0.009, F0, UNDER, 0.003); } I.sweep(line.slice(0, -1), [[0.003, 3.18], [0.003, 3.19]]);
+    for (const [t0, t1, z0, z1, tone, layer] of [[Y0, dr[0], F0, UNDER, PANEL, LAYER.POWDER], [dr[0], dr[1], zr, UNDER, PANEL, LAYER.POWDER], [dr[1], e0, F0, UNDER, PANEL, LAYER.POWDER], [e0, e1, ez, UNDER, PANEL, LAYER.POWDER], [e1, K.t[1] + 0.05, F0, UNDER, PANEL, LAYER.POWDER], [K.t[1] + 0.05, 60.8, F0, UNDER, WHITE, LAYER.PLASTER]]) I.use(layer, tone).walls(along1(t0, t1), z0, z1, { closed: false });
+    for (const [t0, t1] of [[Y0, dr[0]], [dr[1], 60.8]]) plan.block([along1(t0, t1), 0.02], 0, UNDER);
     const put = (t0, t1, n0, n1, z0, z1) => band(I, along1(t0, t1), n0, n1, z0, z1);
-    const shelf = (t0, t1, z1, back, deep = 0.55) => { // counter, sheet with holes above it, a line of light under the header
-      I.use(LAYER.BRUSHED, '#c9cccb'); put(t0, t1, 0, deep, 0.84, 0.9); I.use(LAYER.BRUSHED, '#b2b6b6'); put(t0 + 0.05, t1 - 0.05, 0, deep - 0.08, F0, 0.84);
-      I.use(back, '#eceeed').sweep(along1(t0 + 0.02, t1 - 0.02), [[0.02, 0.9], [0.02, z1]]).use(LAYER.GLOW, '#fffaf0'); put(t0 + 0.1, t1 - 0.1, deep - 0.16, deep - 0.12, z1 - 0.02, z1 - 0.005);
+    const shelf = (t0, t1, z1, back, lit = '#eceeed', deep = 0.55) => { // counter, sheet with holes above it, a line of light under the header
+      I.use(LAYER.BRUSHED, '#c9cccb'); put(t0, t1, 0, deep, 0.84, 0.9); I.use(LAYER.POWDER, '#aaa69e'); put(t0 + 0.05, t1 - 0.05, 0, deep - 0.08, F0, 0.84);
+      I.use(back, lit || '#c3c7c6').sweep(along1(t0 + 0.02, t1 - 0.02), [[0.02, 0.9], [0.02, z1]]); if (lit) { I.use(LAYER.GLOW, '#fffaf0'); put(t0 + 0.1, t1 - 0.1, deep - 0.16, deep - 0.12, z1 - 0.02, z1 - 0.005); }
       I.use(LAYER.BRUSHED, '#c3c7c7'); for (const t of [t0, t1 - 0.04]) put(t, t + 0.04, 0, deep, 0.9, z1); plan.block([along1(t0, t1), deep], 0, 2.4);
     };
-    shelf(3.2, 15.2, 2.5, LAYER.PERF); I.use(LAYER.POWDER, INK); put(3.1, 15.3, 0, 0.6, 2.5, 3.12);
-    I.use(LAYER.GLOSS, '#e6ecea'); for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) put(11.7 + i * 0.52, 12.14 + i * 0.52, 0.05, 0.42, 0.93 + k * 0.5, 1.34 + k * 0.5); // boxes of frosted acrylic
-    const L = H.strip; shelf(dr[1] + 0.35, L.t[1], L.z[0] - 0.06, LAYER.PERF); I.use(LAYER.POWDER, INK); put(L.t[0] - 0.04, L.t[1] + 0.04, 0, L.out, L.z[0] - 0.06, L.z[1] + 0.05);
-    R.screen(curtain([{ pts: shift(along1(...L.t), L.out + 0.006), z0: L.z[0], z1: L.z[1] }]), collage(3584, 336, 300, 5));
-    const K = [e1 + 0.5, 46.9]; shelf(...K, 2.34, LAYER.POWDER); I.use(LAYER.POWDER, INK); put(K[0] - 0.1, 47, 0, 0.56, 2.34, 3.74); // the same, switched off
-    I.use(LAYER.GLOSS, '#101214').sweep(shift(along1(K[0] - 0.05, 46.95), 0.566), [[0, 2.4], [0, 3.68]]);
-    I.use(LAYER.POWDER, WHITE); for (const t of [41, 42.9, 44.8]) put(t, t + 0.03, 0, 0.5, 0.9, 2.3); for (const z of [1.35, 1.82]) put(K[0] + 0.1, 46.8, 0, 0.45, z, z + 0.025);
+    { // south stretch: a front of tall panels half a metre before the wall, in it a niche under a dark header: counter, sheet with holes, shelves
+      const { t: [n0, n1], z: [h0, h1], sheet } = H.niche, d = L.out, e = dr[0] - 0.12; shelf(n0 + 0.03, n1 - 0.03, h0, LAYER.PERF); I.use(LAYER.PLASTER, MATT); put(n0, n1, 0, d + 0.004, h0, h1); I.use(LAYER.BRUSHED, '#d3d6d5'); put(n0, n1, 0, d + 0.012, h0 - 0.035, h0);
+      I.use(LAYER.POWDER, PANEL); put(Y0, n0, 0, d, F0, UNDER); put(n0, n1, 0, d, h1, UNDER); put(n1, e, 0, d, F0, UNDER); plan.block([along1(Y0, e), d], 0, UNDER); I.use(LAYER.POWDER, '#b4b9b9'); put(sheet, n1 - 0.05, 0.03, 0.05, 0.9, h0 - 0.04); put(sheet - 0.02, sheet + 0.02, 0, d - 0.03, 0.9, h0 - 0.035);
+      I.use(LAYER.STUCCO, '#5a5b58'); for (let t = 0.98; t < e; t += 1.085) { const q = shift(along1(t - 0.007, t + 0.007), d + 0.003); I.sweep(q, t > n0 - 0.1 && t < n1 + 0.1 ? [[0, h1], [0, UNDER]] : [[0, F0], [0, UNDER]]); } for (const [p, q] of [[Y0, n0], [n1, e]]) I.sweep(shift(along1(p, q), d + 0.003), [[0, h0 - 0.014], [0, h0]]);
+    }
+    I.use(LAYER.GLOSS, '#e6ecea'); for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) put(12 + i * 0.54, 12.44 + i * 0.54, 0.06, 0.46, 0.93 + k * 0.45, 1.34 + k * 0.45); // boxes of frosted acrylic
+    { // the screens lie flush in a front of grey panels half a metre before the wall, small projectors hang along its head
+      const [a, b] = [L.t[0] - 0.04, K.t[1] + 0.04], [c, d] = [L.t[1] + 0.04, K.t[0] - 0.04], z1 = L.z[1] + 0.05, n = L.out - 0.012; I.use(LAYER.POWDER, PANEL); put(a, b, 0, n, z1, UNDER); put(c, d, 0, n, F0, z1); plan.block([along1(c, d), n], 0, UNDER);
+      I.use(LAYER.STUCCO, '#6f7575').sweep(shift(along1(c, d), n + 0.003), [[0, 2.24], [0, 2.25]]); for (let i = 1; i < 3; i++) { const t = mix(c, d, i / 3); I.sweep(shift(along1(t - 0.004, t + 0.004), n + 0.003), [[0, F0], [0, z1]]); }
+      I.use(LAYER.POWDER, INK); for (let t = a + 1.6; t < b; t += 3.3) { put(t - 0.18, t + 0.18, n + 0.06, n + 0.28, UNDER - 0.2, UNDER - 0.08); put(t - 0.03, t + 0.03, n + 0.12, n + 0.18, UNDER - 0.08, UNDER); }
+    }
+    shelf(dr[1] + 0.35, e0 - 0.1, L.z[0] - 0.06, LAYER.PERF); I.use(LAYER.PLASTER, MATT); put(L.t[0] - 0.04, L.t[1] + 0.04, 0, L.out, L.z[0] - 0.06, L.z[1] + 0.05);
+    R.screen(curtain([{ pts: shift(along1(...L.t), L.out + 0.006), z0: L.z[0], z1: L.z[1] }]), collage(4096, 256, 230, 5));
+    { // the second one is switched off: open shelves under its ends, a sheet with holes behind the counter in the middle
+      const [k0, k1] = K.t, [b0, b1] = K.board, zh = K.z[0] - 0.06; shelf(k0, k1, zh, LAYER.POWDER, null); I.use(LAYER.PLASTER, '#222427'); put(k0 - 0.04, k1 + 0.04, 0, K.out, zh, K.z[1] + 0.05); I.use(LAYER.BRUSHED, '#d3d6d5'); put(k0 - 0.04, k1 + 0.04, 0, K.out + 0.03, zh - 0.04, zh);
+      I.use(LAYER.PERF, '#d4d7d6').sweep(along1(b0, b1), [[0.03, 0.9], [0.03, zh - 0.04]]).use(LAYER.POWDER, '#cbcfce'); for (const [p, q] of [[k0 + 0.04, b0], [b1, k1 - 0.04]]) { const n = Math.max(1, Math.round((q - p) / 1.9)); for (let i = 1; i <= n; i++) { const t = p + ((q - p) * i) / n; put(t - 0.015, t + 0.015, 0, 0.5, 0.9, zh - 0.04); } for (const z of [1.35, 1.82]) put(p, q, 0, 0.47, z, z + 0.025); }
+    }
     { // glass door into a lit passage, white leaves
       const g = along1(e0, e1), a = g[0], b = g[g.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), D = 2.4, q = (s, t) => beside(a, b, s, t); R.glazing(a, b, 0, l, F0, ez, { cols: 2, w: 0.07, t: -0.1 }); plan.block([[a, b], 0.1], 0, ez);
       face(I.use(LAYER.BRUSHED, '#c5c9ca'), a, b); for (const k of [-0.12, 0.12]) I.box(l / 2 + k - 0.012, l / 2 + k + 0.012, F0 + 0.8, F0 + 1.5, -0.05, -0.02);
       face(I.use(LAYER.PLASTER, '#e6e6e2'), a, b).rect(0, l, F0, ez + 0.2, -D).quad([0, F0, 0], [0, F0, -D], [0, ez + 0.2, -D], [0, ez + 0.2, 0]).quad([l, F0, -D], [l, F0, 0], [l, ez + 0.2, 0], [l, ez + 0.2, -D]).cap([q(0, 0), q(l, 0), q(l, -D), q(0, -D)], [], ez + 0.2, { up: false }).use(LAYER.GLOSS, '#c9c2b6').cap([q(0, 0), q(l, 0), q(l, -D), q(0, -D)], [], F0 - 0.004);
       face(I.use(LAYER.GLOW, '#fffaf0'), a, b).box(0.2, l - 0.2, ez + 0.16, ez + 0.19, -1.5, -1.3, TOP);
     }
-    const r = rnd(41); for (const [t0, t1, zs] of [[21.8, 36.2, [0.9]], [3.6, 11.2, [0.9]], [K[0] + 0.2, 46.6, [0.9, 1.375, 1.845]]]) for (const z of zs) for (let t = t0; t < t1; t += 0.35 + 1.3 * r()) { // tools and cases
+    const r = rnd(41); for (const [t0, t1, zs] of [[21.8, 37.8, [0.9]], [4.8, 11.3, [0.9]], [K.t[0] + 0.2, K.board[0] - 0.3, [0.9, 1.375, 1.845]], [K.board[0] + 0.3, K.board[1] - 0.4, [0.9]], [K.board[1] + 0.2, K.t[1] - 0.4, [0.9, 1.375, 1.845]]]) for (const z of zs) for (let t = t0; t < t1; t += 0.35 + 1.3 * r()) { // tools and cases
       const d = 0.12 + 0.25 * r(), h = 0.1 + 0.28 * r() * (zs.length > 1 ? 1 : 1.3); I.use(r() < 0.5 ? LAYER.POWDER : LAYER.PLASTER, ['#3b4348', '#d9dcdb', '#2d6fb7', '#d8623a', '#e9b93a', '#8f979b', '#23282c'][Math.floor(r() * 7)]); put(t, t + d, 0.12 + 0.1 * r(), 0.36, z, z + h);
     }
     { // double door into the corridor of W1 (corridor.js): its white leaves stand open into the hall
@@ -100,18 +112,17 @@ export function buildHighBay(C) {
       R.beyond(W(t0 - 0.05, 0.12), W(t1 + 0.05, 0.12), F0, zr, '#dcdad6', 0.9);
     }
   }
-  { // north wall: glass towards the corridor of W2, a door
-    const a = P(...H.ring[8]), b = P(...H.ring[9]), N = H.north, l = Math.hypot(b[0] - a[0], b[1] - a[1]), D = 2.5, dd = [N.door[0], N.door[1]];
-    R.wall(I.use(LAYER.PLASTER, WHITE), a, b, F0, UNDER, [[N.glass[0], N.glass[1], F0, F0 + N.h], [dd[0], dd[1], F0, F0 + 2.3]], 0.2); door(I, a, b, dd[0], dd[1], F0, 2.3, { tone: '#c79a62', layer: LAYER.VENEER }); plan.block([[beside(a, b, dd[0]), beside(a, b, dd[1])], 0.1], 0, 2.3);
-    R.glazing(a, b, N.glass[0], N.glass[1], F0, F0 + N.h, { cols: 4, rows: [1.15, 2.3], t: -0.1 });
-    const c = (s, t) => beside(a, b, s, t), room = [c(0, 0), c(l, 0), c(l, -D), c(0, -D)]; // the corridor behind it
-    I.use(LAYER.SLABS, '#cfcdc8').cap(room, [], F0 - 0.004).use(LAYER.PLASTER, WHITE).cap(room, [], F0 + 3.3, { up: false }); face(I.use(LAYER.PLASTER, '#dfe0dd'), a, b).rect(0, l, F0, F0 + 3.4, -D).quad([0, F0, 0], [0, F0, -D], [0, F0 + 3.4, -D], [0, F0 + 3.4, 0]).quad([l, F0, -D], [l, F0, 0], [l, F0 + 3.4, 0], [l, F0 + 3.4, -D]);
-    face(I.use(LAYER.GLOW, '#fffaf0'), a, b); for (let s = 0.8; s < l; s += 2.4) I.box(s - 0.6, s + 0.6, F0 + 3.27, F0 + 3.296, -1.35, -1.2, TOP);
-    for (const s of [2.2, 5.4, 9.4]) door(I, c(0, -D + 0.004), c(l, -D + 0.004), s, s + 1, F0, 2.15, { tone: '#d8d9d6' });
+  { // north wall: a glass wall over a low sill towards the corridor and the lounge of W2, and a double door, whose leaves open into that corridor (foyer.js)
+    const a = P(...H.ring[8]), b = P(...H.ring[9]), { glass: [g0, g1], sill, h, door: [d0, d1], head } = H.north, z0 = F0 + sill, z1 = F0 + h, F = () => face(I, a, b);
+    R.wall(I.use(LAYER.PLASTER, WHITE), a, b, F0, UNDER, [[g0, g1, z0, z1], [d0, d1, F0, F0 + head]], 0.1); R.glazing(a, b, g0, g1, z0, z1, { cols: 6, w: 0.07, d: 0.08, t: -0.05, tone: '#e9eae7' });
+    I.use(LAYER.POWDER, '#e3e4e1'); F().box(d0 - 0.07, d0, F0, F0 + head + 0.07, 0, 0.022, BACK | BOTTOM).box(d1, d1 + 0.07, F0, F0 + head + 0.07, 0, 0.022, BACK | BOTTOM).box(d0, d1, F0 + head, F0 + head + 0.07, 0, 0.022, BACK | LEFT | RIGHT).box(g0, g1, z0 - 0.03, z0, -0.01, 0.03, BACK | LEFT | RIGHT);
+    const m = (d0 + d1) / 2; I.use(LAYER.POWDER, '#4a2a22'); F().box(m - 0.2, m + 0.2, F0 + 2.62, F0 + 2.8, 0, 0.05, BACK); I.use(LAYER.GLOW, '#e8573a'); F().rect(m - 0.17, m + 0.17, F0 + 2.65, F0 + 2.77, 0.054); I.use(LAYER.POWDER, '#e8e8e4'); F().box(d0 - 0.36, d0 - 0.27, F0 + 1.26, F0 + 1.35, 0, 0.012, BACK); // lamp over it, switch
+    I.use(LAYER.EPOXY, PALE).cap([beside(a, b, d0), beside(a, b, d1), beside(a, b, d1, -0.1), beside(a, b, d0, -0.1)], [], F0);
+    R.beyond(beside(a, b, g0, -0.12), beside(a, b, g1, -0.12), z0, z1, '#d3dad8', 0.9).beyond(beside(a, b, d0, -0.09), beside(a, b, d1, -0.09), F0, F0 + head, '#d2cdc3', 0.8);
   }
   { // east wall by the pool: a dark panel under a line of light, grey above it, where the hall rises
-    const a = P(...H.ring[9]), b = P(...H.ring[10]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), K = H.dark, q = K.line.map(([d, z]) => [l - d, z]).reverse(); q[0][0] = 0;
-    for (let i = 1; i < q.length; i++) { const [p, u] = [q[i - 1], q[i]], z1 = u[0] < l - 9.2 ? UNDER : CEIL; face(I.use(LAYER.PLASTER, SLATE), a, b).quad([p[0], F0, 0], [u[0], F0, 0], [u[0], u[1], 0], [p[0], p[1], 0]); I.use(LAYER.PLASTER, GREY).quad([p[0], p[1], 0], [u[0], u[1], 0], [u[0], z1, 0], [p[0], z1, 0]); I.use(LAYER.GLOW, '#fdfcf6').quad([p[0], p[1] - 0.035, 0.03], [u[0], u[1] - 0.035, 0.03], [u[0], u[1] + 0.035, 0.03], [p[0], p[1] + 0.035, 0.03]).quad([u[0], u[1] - 0.035, 0.03], [p[0], p[1] - 0.035, 0.03], [p[0], p[1] - 0.035, 0], [u[0], u[1] - 0.035, 0]); }
+    const a = P(...H.ring[9]), b = P(...H.ring[10]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), K = H.dark, q = K.line.map(([d, z]) => [l - d, z]).reverse(); face(I.use(LAYER.PLASTER, SLATE), a, b).rect(0, q[0][0], F0, UNDER);
+    for (let i = 1; i < q.length; i++) { const [p, u] = [q[i - 1], q[i]]; face(I.use(LAYER.PLASTER, SLATE), a, b).quad([p[0], F0, 0], [u[0], F0, 0], [u[0], u[1], 0], [p[0], p[1], 0]); I.use(LAYER.PLASTER, GREY).quad([p[0], p[1], 0], [u[0], u[1], 0], [u[0], CEIL, 0], [p[0], CEIL, 0]); I.use(LAYER.GLOW, '#fdfcf6').quad([p[0], p[1] - 0.035, 0.03], [u[0], u[1] - 0.035, 0.03], [u[0], u[1] + 0.035, 0.03], [p[0], p[1] + 0.035, 0.03]).quad([u[0], u[1] - 0.035, 0.03], [p[0], p[1] - 0.035, 0.03], [p[0], p[1] - 0.035, 0], [u[0], u[1] - 0.035, 0]); }
     const size = K.z[1] - K.z[0], wide = lettersWide(K.text, size), s0 = l - (K.at[0] + K.at[1]) / 2 - wide / 2; letters(I, K.text, (s) => [...beside(a, b, s), (b[0] - a[0]) / l, (b[1] - a[1]) / l], s0, K.z[0], size, { depth: 0.05, off: 0.03 });
     plan.block([[a, b], 0.02], 0, CEIL); band(I.use(LAYER.BRUSHED, '#8e9494'), [beside(a, b, 1), beside(a, b, l - 5.2)], 0, 0.45, F0, 1.15);
   }
@@ -134,7 +145,7 @@ export function buildHighBay(C) {
   }
 
   // ---------------------------------------------------------------- stair, steps to sit on, the turquoise mouth over them
-  const pav = (pts, z, layer = LAYER.PLASTER) => I.use(layer, STEPS).cap(on(pts), [], z);
+  const pav = (pts, z, tone = STEPS) => I.use(LAYER.PLASTER, tone).cap(on(pts), [], z);
   {
     for (const { t: [f, h], z: [z0, z1], n, w: we, e: ea } of H.flights) {
       const S = (i) => { const k = i / n; return [mix(f, h, k), mix(we[0], we[1], k), mix(ea[0], ea[1], k)]; };
@@ -145,32 +156,39 @@ export function buildHighBay(C) {
       }
       plan.floor(on([[ea[0], f], [we[0], f], [we[1], h], [ea[1], h]]), (x, y) => { const t = w.st([x, y])[1]; return mix(z0, z1, Math.min(1, Math.max(0, (t - f) / (h - f)))); }, { only: true });
     }
-    const [A, B, D] = H.flights, L1 = H.landings[0], L2 = H.landings[1]; pav(L1.ring, L1.z); pav(L2.ring, L2.z);
+    const [A, B, D] = H.flights, L1 = H.landings[0], L2 = H.landings[1]; pav(L1.ring, L1.z, TREAD); pav(L2.ring, L2.z, TREAD);
     for (const [p, q, z] of [[[A.w[1], A.t[1]], [B.w[0], B.t[0]], L1.z], [[B.w[1], B.t[1]], [D.w[0], D.t[0]], L2.z]]) at(I.use(LAYER.PLASTER, STEPS)).quad([p[0], F0, p[1]], [q[0], F0, q[1]], [q[0], z, q[1]], [p[0], z, p[1]]);
     { const t = D.t[1]; at(I.use(LAYER.PLASTER, WHITE)).quad([D.w[1], F0, t], [MOUTH.s, F0, t], [MOUTH.s, UNDER, t], [D.w[1], UNDER, t]).quad([MOUTH.s, F0, t], [D.w[1], F0, t], [D.w[1], UNDER, t], [MOUTH.s, UNDER, t]); }
     for (const l of [L1, L2]) plan.floor(on(l.ring), l.z, { only: true });
     // steps to sit on: their west end follows the stair
     const Q = H.bleachers, n = Q.t.length, rise = (Q.z - F0) / n, eAt = (t) => mix(A.e[0], A.e[1], (t - A.t[0]) / (A.t[1] - A.t[0]));
-    for (let i = 0; i < n; i++) { const ta = Q.t[i], tb = i < n - 1 ? Q.t[i + 1] : Q.back, y0 = F0 + i * rise, y1 = y0 + rise, q = i < n - 1 ? [[Q.s[0], ta], [eAt(ta), ta], [eAt(tb), tb], [Q.s[0], tb]] : [[Q.s[0], ta], [MOUTH.s, ta], [MOUTH.s, tb], [Q.s[0], tb]]; pav(q, y1); at(I).quad([Q.s[0], y0, ta], [eAt(ta), y0, ta], [eAt(ta), y1, ta], [Q.s[0], y1, ta]); if (!i) I.quad([Q.s[0], F0, tb], [Q.s[0], F0, ta], [Q.s[0], y1, ta], [Q.s[0], y1, tb]); plan.floor(on(q), y1, { only: true }); }
+    for (let i = 0; i < n; i++) { const ta = Q.t[i], tb = i < n - 1 ? Q.t[i + 1] : Q.back, y0 = F0 + i * rise, y1 = y0 + rise, q = i < n - 1 ? [[Q.s[0], ta], [eAt(ta), ta], [eAt(tb), tb], [Q.s[0], tb]] : [[Q.s[0], ta], [MOUTH.s, ta], [MOUTH.s, tb], [Q.s[0], tb]]; pav(q, y1, TREAD); at(I.use(LAYER.PLASTER, STEPS)).quad([Q.s[0], y0, ta], [eAt(ta), y0, ta], [eAt(ta), y1, ta], [Q.s[0], y1, ta]); if (i < 2) I.quad([Q.s[0], F0, tb], [Q.s[0], F0, ta], [Q.s[0], y1, ta], [Q.s[0], y1, tb]); plan.floor(on(q), y1, { only: true }); }
     // nobody walks through the body of the stair
     plan.block(on([[MOUTH.s, B.t[0]], [B.w[0], B.t[0]], [B.w[1], B.t[1]], [D.w[0], D.t[0]], [D.w[1], D.t[1]], [MOUTH.s, D.t[1]]]), -9, 1.9);
-    const side = [[A.w[0], A.t[0], 0], [A.w[1], A.t[1], A.z[1] - F0], [B.w[0], B.t[0], A.z[1] - F0], [B.w[1], B.t[1], B.z[1] - F0], [D.w[0], D.t[0], B.z[1] - F0], [D.w[1], D.t[1], D.z[1] - F0]].map(([s, t, z]) => [...P(s - 0.07, t), z]);
-    R.railing(side, F0, { tone: TURQ, step: 0.95, post: 0.035, cap: 0.034 }); plan.block([side.map((p) => [p[0], p[1]]), 0.06], -9, 0.9);
+    // a cheek along its open side; the rail stands on it and runs on into the rail of the gallery
+    const side = [[A.w[0], A.t[0], F0 + 0.25], [A.w[1], A.t[1], L1.z + 0.03], [B.w[0], B.t[0], L1.z + 0.03], [B.w[1], B.t[1], L2.z + 0.03], [D.w[0], D.t[0], L2.z + 0.03], [D.w[1], D.t[1], Z2 + 0.03]].map(([s, t, z]) => [...P(s, t), z]);
+    I.use(LAYER.PLASTER, '#2b9fba').sweep(side, [[-0.07, -0.24], [0.07, -0.24], [0.07, 0], [-0.07, 0], [-0.07, -0.24]], { caps: true }); box(A.w[0] - 0.07, A.w[0] + 0.07, A.t[0] - 0.25, A.t[0], F0, F0 + 0.262, BOTTOM); plan.block([side.map((p) => [p[0], p[1]]), 0.06], -9, 0.9);
+    const up = shift(edge, -0.05).map((p) => [...p, CURB]), [p, q] = [side[4], side[5]].map((v) => v), a = [0, 1, 2].map((k) => mix(p[k], q[k], 0.84)), c = up[2], turn = []; for (let i = 0; i <= 6; i++) { const k = i / 6; turn.push([0, 1, 2].map((j) => (1 - k) ** 2 * a[j] + 2 * k * (1 - k) * (j < 2 ? q[j] : CURB) + k * k * c[j])); }
+    R.railing([...side.slice(0, 5), ...turn, ...up.slice(3)], 0, { tone: RAIL, h: 1.06, foot: 0.06, step: 1, post: 0.036, cap: 0.032 });
   }
-  R.railing(shift(edge, -0.05), CURB, { tone: TURQ, h: 1.08, foot: 0.05, step: 1.1, post: 0.04, cap: 0.034 }).railing([north, beside(north, east, Math.hypot(east[0] - north[0], east[1] - north[1]) - 0.05)], CURB, { tone: TURQ, h: 1.08, foot: 0.05, step: 1.1, post: 0.04, cap: 0.034 }); plan.block([rail, 0.12], Z2 - 0.5, CURB + 1);
+  R.railing([north, beside(north, east, Math.hypot(east[0] - north[0], east[1] - north[1]) - 0.05)], CURB, { tone: RAIL, h: 1.06, foot: 0.06, step: 1.1, post: 0.036, cap: 0.032 }); plan.block([rail, 0.12], Z2 - 0.5, CURB + 1);
   {
-    const { s, t, top: z1, r } = MOUTH, far = 54.2, t0 = 7, foot = H.edge[0][1], arc = []; for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI / 2; arc.push([s + r * (1 - Math.cos(a)), z1 - r + r * Math.sin(a)]); }
-    I.use(LAYER.PLASTER, TURQ); at(I).quad([s, F0, t], [s, F0, foot], [s, z1 - r, foot], [s, z1 - r, t]).quad([s, UNDER, foot], [s, UNDER, t0], [s, z1 - r, t0], [s, z1 - r, foot]).quad([arc[14][0], z1, t], [arc[14][0], z1, t0], [far, z1, t0], [far, z1, t]); I.grid(14, 1, (i, j) => { const q = arc[Math.round(i * 14)]; return [...P(q[0], j ? t0 : t), q[1]]; }, { flip: true });
+    const { s, t, top: z1, r } = MOUTH, far = 54.2, t0 = MOUTH.back, foot = H.edge[0][1], arc = []; for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI / 2; arc.push([s + r * (1 - Math.cos(a)), z1 - r + r * Math.sin(a)]); }
+    I.use(LAYER.PLASTER, TURQ); at(I).quad([s, F0, t], [s, F0, foot], [s, z1 - r, foot], [s, z1 - r, t]).quad([s, UNDER, foot], [s, UNDER, t0], [s, z1 - r, t0], [s, z1 - r, foot]).quad([arc[14][0], z1, t], [arc[14][0], z1, t0], [49.95, z1, t0], [49.95, z1, t]).quad([49.95, z1, 17.6], [49.95, z1, t0], [far, z1, t0], [far, z1, 17.6]); I.grid(14, 1, (i, j) => { const q = arc[Math.round(i * 14)]; return [...P(q[0], j ? t0 : t), q[1]]; }, { flip: true });
     // the white wall over it
-    I.use(LAYER.PLASTER, WHITE); at(I); for (let i = 1; i < arc.length; i++) { const [p, q] = [arc[i - 1], arc[i]]; I.quad([p[0], p[1], t], [q[0], q[1], t], [q[0], CEIL, t], [p[0], CEIL, t]); } I.rect(arc[14][0], far, z1, CEIL, t).quad([50, z1, t], [far, z1, t], [far, z1, 17.6], [50, z1, 17.6]).quad([50, z1, t], [50, z1, 17.6], [50, CEIL, 17.6], [50, CEIL, t]);
-    const V = H.wall, W0 = [H.bleachers.s[0], t], wall1 = [s, t]; R.wall(I, P(...W0), P(...wall1), H.bleachers.z, CEIL, [[V.door[0] - W0[0], V.door[1] - W0[0], V.door[2], V.door[3]]], 0); door(I, P(...W0), P(...wall1), V.door[0] - W0[0], V.door[1] - W0[0], V.door[2], V.door[3] - V.door[2], { tone: '#e4e6e4', back: 0.02 }); plan.block([[P(V.door[0], t), P(V.door[1], t)], 0.1], 0, 5);
-    const q = V.screen, a = P(q[0], t), b = P(q[1], t); face(I.use(LAYER.POWDER, INK), a, b).box(-0.04, q[1] - q[0] + 0.04, q[2] - 0.04, q[3] + 0.04, 0, 0.06, BACK); R.screen(curtain([{ pts: [beside(a, b, 0, 0.066), beside(a, b, q[1] - q[0], 0.066)], z0: q[2], z1: q[3] }]), collage(576, 1320, 320, 23));
+    I.use(LAYER.PLASTER, WHITE); at(I); for (let i = 1; i < arc.length; i++) { const [p, q] = [arc[i - 1], arc[i]]; I.quad([p[0], p[1], t], [q[0], q[1], t], [q[0], CEIL, t], [p[0], CEIL, t]); } I.rect(arc[14][0], MOUTH.west, z1, CEIL, t); I.use(LAYER.PLASTER, '#33393b'); at(I).rect(MOUTH.west, 49.95, z1, CEIL, t);
+    // the wall beside the stair is thin: its end and its outer face, up to the wall behind the topmost step, which lies further back
+    const V = H.wall, tb = V.t, e = s - 0.15, zb = H.bleachers.z, W0 = [H.bleachers.s[0], tb], W1 = [e, tb], q = V.screen; at(I.use(LAYER.PLASTER, WHITE)).rect(e, s, F0, CEIL, t).quad([e, zb, tb], [e, zb, t], [e, CEIL, t], [e, CEIL, tb]); plan.block([[P(e + 0.07, t - 0.02), P(e + 0.07, t0)], 0.07], 0, CEIL);
+    R.wall(I, P(...W0), P(...W1), zb, V.panel, [[V.door[0] - W0[0], V.door[1] - W0[0], V.door[2], V.door[3]]], 0).wall(I.use(LAYER.PLASTER, '#a9b8bd'), P(q[1], tb), P(...W1), V.panel, SOFFIT.z).wall(I.use(LAYER.PLASTER, WHITE), P(...W0), P(q[1], tb), V.panel, SOFFIT.z);
+    door(I, P(...W0), P(...W1), V.door[0] - W0[0], V.door[1] - W0[0], V.door[2], V.door[3] - V.door[2], { tone: '#e4e6e4', back: 0.02 }); plan.block([[P(...W0), P(...W1)], 0.1], 0, 5);
+    at(I.use(LAYER.STUCCO, '#7d8a8e')).rect(q[1], e, V.panel - 0.005, V.panel + 0.005, tb + 0.003).rect(q[1], e, 6.52, 6.53, tb + 0.003); I.use(LAYER.POWDER, '#3a4144'); box(34.62, 34.9, tb, tb + 0.02, 3.62, 3.78); I.use(LAYER.GLOSS, '#b8322b'); box(34.36, 34.48, tb, tb + 0.05, 4.32, 4.46); // sign, alarm
+    const a = P(q[0], tb), b = P(q[1], tb); face(I.use(LAYER.POWDER, INK), a, b).box(-0.03, q[1] - q[0] + 0.03, q[2] - 0.03, q[3] + 0.03, 0, 0.06, BACK); R.screen(curtain([{ pts: [beside(a, b, 0, 0.066), beside(a, b, q[1] - q[0], 0.066)], z0: q[2], z1: q[3] }]), collage(640, 1340, 320, 23));
     I.use(LAYER.GLOW, '#fbfcff'); for (const [m, u, v] of MOUTH.bars) box(m - 0.13, m + 0.13, u, v, z1 - 0.012, z1 + 0.05, TOP);
     // the room behind the head of the stair: glass in dark frames, shelves before a wall painted yellow-green
     const [g0, g1, y0, y1] = MOUTH.window, A = P(s, t0), B = P(45.7, t0); R.wall(I.use(LAYER.PLASTER, TURQ), A, B, Z2, z1, [[g0 - s, g1 - s, y0, y1]], 0.12); R.glazing(A, B, g0 - s, g1 - s, y0, y1, { cols: 4, t: -0.06, tone: '#2c3437', w: 0.05 });
     const u0 = g0 - 0.6, u1 = g1 + 0.6, v = 3.4; I.use(LAYER.PLASTER, '#c3cb62'); at(I).quad([u0, Z2, v], [u1, Z2, v], [u1, z1, v], [u0, z1, v]).quad([u0, Z2, t0], [u0, Z2, v], [u0, z1, v], [u0, z1, t0]).quad([u1, Z2, v], [u1, Z2, t0], [u1, z1, t0], [u1, z1, v]); I.use(LAYER.EPOXY, '#bdb9ae').cap(on([[u0, v], [u1, v], [u1, t0], [u0, t0]]), [], Z2 + 0.002).use(LAYER.PLASTER, WHITE).cap(on([[u0, v], [u1, v], [u1, t0], [u0, t0]]), [], z1 - 0.02, { up: false });
     I.use(LAYER.GLOW, '#fff8e6'); for (const m of [39.7, 41.8, 43.9]) { box(m - 0.6, m + 0.6, 5.1, 5.3, z1 - 0.06, z1 - 0.02, TOP); R.spot(m, 5.2, z1 - 0.2, 0, -0.3, -1, 24, 1); }
-    const rr = rnd(77); for (let m = g0; m < g1 - 0.5; m += 1.4) { I.use(LAYER.TIMBER, '#b98a55'); for (const z of [6.85, 7.4, 7.95]) box(m, m + 1.34, v + 0.05, v + 0.45, z, z + 0.035); I.use(LAYER.POWDER, INK); for (const x of [m, m + 1.31]) box(x, x + 0.03, v + 0.06, v + 0.44, Z2, 8.3); for (const z of [6.2, 6.89, 7.44, 7.985]) for (let x = m + 0.08; x < m + 1.1; x += 0.2 + 0.2 * rr()) { I.use(LAYER.PLASTER, ['#4a5459', '#e2e4e2', '#b8553a', '#2f63a8', '#6d5a3f', '#d9a83e'][Math.floor(rr() * 6)]); box(x, x + 0.1 + 0.1 * rr(), v + 0.12, v + 0.36, z, z + 0.12 + 0.22 * rr(), BOTTOM); } }
+    const rr = rnd(77); for (let m = g0; m < g1 - 0.5; m += 1.4) { I.use(LAYER.TIMBER, '#b98a55'); for (const z of [6.85, 7.4, 7.95]) box(m + 0.03, m + 1.31, v + 0.05, v + 0.45, z, z + 0.035); I.use(LAYER.POWDER, INK); for (const x of [m, m + 1.31]) box(x, x + 0.03, v + 0.06, v + 0.44, Z2, 8.3); for (const z of [6.2, 6.89, 7.44, 7.985]) for (let x = m + 0.08; x < m + 1.1; x += 0.2 + 0.2 * rr()) { I.use(LAYER.PLASTER, ['#4a5459', '#e2e4e2', '#b8553a', '#2f63a8', '#6d5a3f', '#d9a83e'][Math.floor(rr() * 6)]); box(x, x + 0.1 + 0.1 * rr(), v + 0.12, v + 0.36, z, z + 0.12 + 0.22 * rr(), BOTTOM); } }
   }
 
   // ---------------------------------------------------------------- upper walls
@@ -201,29 +219,51 @@ export function buildHighBay(C) {
     const red = '#b8322b'; top.use(LAYER.GLOSS, red).tube([...on([[47, 18]]), ...on([[45.6, 44]])].map((p) => [...p, 9.28]), 0.055, 10);
   }
 
+  { // the lower ceiling over the seats, the column and the opening to the lobby; its white edge shines under the spotlights beside it
+    const { z, s } = SOFFIT, [n, m] = [H.ring[10], H.ring[11]], e = MOUTH.s - 0.15; top.use(LAYER.PLASTER, '#e2f2f7').cap(on([[30.3, H.wall.t], [e, H.wall.t], [e, MOUTH.t], [s, MOUTH.t], [s, n[1]], m, ...H.ring.slice(12, 16)]), [], z, { up: false });
+    at(top.use(LAYER.PLASTER, WHITE)).quad([s, z, n[1]], [s, z, MOUTH.t], [s, CEIL, MOUTH.t], [s, CEIL, n[1]]).rect(n[0], s, z, CEIL, n[1]);
+    for (const [u, v] of [[33.64, 22.3], [33.55, 19.8], [33.4, 26.4], [33.4, 36.8]]) R.downlight(top, u, v, z, { r: 0.12 }); top.use(LAYER.POWDER, WHITE); for (const [u, v] of [[33.55, 21], [35.2, 19.2], [35.1, 25], [34.6, 34.2]]) top.cyl(...P(u, v), z - 0.05, z, 0.05, 0.035, 12, { top: false, bottom: true });
+  }
+
   // ---------------------------------------------------------------- column with its screen
   { const [s, t] = H.column.at, p = P(s, t), K = H.column, o = []; for (let i = 0; i <= 64; i++) { const a = -(i / 64) * Math.PI * 2 + 0.7; o.push([p[0] + Math.cos(a) * K.led, p[1] + Math.sin(a) * K.led]); }
-    R.screen(curtain([{ pts: [...o].reverse(), z0: K.foot, z1: K.top }], 0, p), collage(1024, 920, 300, 11, true), 1.75); I.use(LAYER.PLASTER, '#c9cdcb').cyl(...p, K.top + 0.04, CEIL, K.r, K.r, 48, { top: false }).use(LAYER.BRUSHED, '#cfcfcc').cyl(...p, F0, K.foot, K.led + 0.03, K.led + 0.03, 56).use(LAYER.POWDER, TINT.alu).cyl(...p, K.top, K.top + 0.05, K.led + 0.015, K.led + 0.015, 56, { bottom: true }); plan.block([p, K.led + 0.02]); }
+    R.screen(curtain([{ pts: [...o].reverse(), z0: K.foot, z1: K.top }], 0, p), collage(1024, 920, 300, 11, true), 1.75); I.use(LAYER.PLASTER, '#c3d2d6').cyl(...p, K.top + 0.04, SOFFIT.z, K.r, K.r, 48, { top: false }).use(LAYER.BRUSHED, '#cfcfcc').cyl(...p, F0, K.foot, K.led + 0.03, K.led + 0.03, 56).use(LAYER.POWDER, TINT.alu).cyl(...p, K.top, K.top + 0.05, K.led + 0.015, K.led + 0.015, 56, { bottom: true }); plan.block([p, K.led + 0.02]); }
 
   // ---------------------------------------------------------------- HIGHBAY on the edge of the gallery: read from inside the void, north to the right
-  { const L = H.letters, size = L.z[1] - L.z[0], wide = lettersWide(L.text, size, 0.2), t0 = (L.t[0] + L.t[1]) / 2 - wide / 2, D = []; let d = 0; edge.forEach((p, i) => { if (i) d += Math.hypot(p[0] - edge[i - 1][0], p[1] - edge[i - 1][1]); D.push([w.st(p)[1], d]); });
+  { const L = H.letters, size = L.z[1] - L.z[0], gap = (L.t[1] - L.t[0] - lettersWide(L.text, size, 0)) / (size * (L.text.length - 1)), t0 = L.t[0], D = []; let d = 0; edge.forEach((p, i) => { if (i) d += Math.hypot(p[0] - edge[i - 1][0], p[1] - edge[i - 1][1]); D.push([w.st(p)[1], d]); });
     const at0 = (t) => { for (let i = 1; i < D.length; i++) if (D[i][0] >= t && D[i][0] > 14) return mix(D[i - 1][1], D[i][1], (t - D[i - 1][0]) / (D[i][0] - D[i - 1][0])); return d; }, s0 = at0(t0);
-    letters(I, L.text, (s) => { const c = cut(edge, s, s + 0.02), [ux, uy] = [(c[1][0] - c[0][0]), (c[1][1] - c[0][1])], l = Math.hypot(ux, uy); return [...c[0], ux / l, uy / l]; }, s0, L.z[0], size, { depth: 0.16, off: 0.05, gap: 0.2 }); }
+    letters(I, L.text, (s) => { const c = cut(edge, s, s + 0.02), [ux, uy] = [(c[1][0] - c[0][0]), (c[1][1] - c[0][1])], l = Math.hypot(ux, uy); return [...c[0], ux / l, uy / l]; }, s0, L.z[0], size, { depth: 0.16, off: 0.05, gap }); }
 
   // ---------------------------------------------------------------- glass pool for underwater robots
   {
-    const Q = H.pool, rim = ccw(spline(on(Q.rim), { closed: true, step: 0.4 })), z = Q.z, water = z - 0.36, deep = (p) => w.st(p)[1] > 51.6;
-    I.use(LAYER.EPOXY, '#1b86ae').cap(offsetRing(rim, -0.05), [], F0 + 0.03).use(LAYER.BRUSHED, '#aab0b1').sweep(rim, [[0.05, F0], [0.05, 0.42], [-0.05, 0.42], [-0.05, F0]], { closed: true, smooth: true });
-    T.use(26, '#d2eef2').walls(rim, 0.42, z - 0.1, { smooth: true }); I.use(LAYER.GLOSS, '#0c7096').cap(offsetRing(rim, -0.02), [], water);
-    I.use(LAYER.BRUSHED, '#c9cac8').sweep(rim, [[0.16, z - 0.12], [0.17, z - 0.02], [0.15, z], [-0.19, z], [-0.2, z - 0.02], [-0.2, z - 0.12], [0.16, z - 0.12]], { closed: true, smooth: false });
-    for (const [x, y, ux, uy] of along(rim, 1.3, { closed: true })) I.use(LAYER.BRUSHED, '#8f9697').at(x, y, ux, uy, 0).box(-0.045, 0.045, F0 + 0.3, z - 0.1, -0.06, 0.08, TOP | BOTTOM);
-    let run = []; const close = () => { if (run.length > 1) I.use(LAYER.GLOSS, '#15181a').sweep(run, [[0.05, 0.42], [0.05, z - 0.12]], { smooth: true }); run = []; }; for (const p of [...rim, rim[0]]) if (deep(p)) run.push(p); else close(); close(); // panels round its far half
+    const Q = H.pool, z = Q.z, water = Q.water, line = ccw(spline(on(Q.rim), { closed: true, step: 0.4 })), post = P(...Q.posts[0]), k0 = line.reduce((b, p, i) => (Math.hypot(p[0] - post[0], p[1] - post[1]) < Math.hypot(line[b][0] - post[0], line[b][1] - post[1]) ? i : b), 0);
+    const rim = [...line.slice(k0), ...line.slice(0, k0)], glass = offsetRing(rim, -0.1), north = (p) => w.st(p)[1] > Q.film[0], stops = along(glass, 1.42, { closed: true }), r = rnd(29); // the ring starts at a post of its north front
+    I.use(LAYER.BRUSHED, '#aab0b1').sweep(rim, [[0, F0], [0, F0 + 0.09], [-0.01, F0 + 0.1], [-0.07, F0 + 0.1], [-0.07, F0 + 0.27], [-0.13, F0 + 0.27]], { closed: true, smooth: false });
+    T.use(26, '#d2eef2').walls(glass, F0 + 0.27, z - 0.1, { smooth: true }); I.use(LAYER.GLOSS, SEAWATER).cap(offsetRing(glass, -0.02), [], water);
+    const body = (keep, tone, h0, h1) => { let run = []; const lay = () => { if (run.length > 1) I.use(LAYER.POWDER, tone).sweep(run, [[-0.03, h0], [-0.03, h1]], { smooth: true }); run = []; }; for (const p of [...glass, glass[0]]) { const k = keep(p); if (k || run.length) run.push(p); if (!k) lay(); } lay(); }; // the water behind the glass
+    body(north, '#4fb0dc', F0 + 0.28, water); body((p) => !north(p), '#125f8f', F0 + 0.28, water);
+    { // along the dark wall its side is closed: sheet steel inside, black outside
+      const [lo, hi] = Q.shut, all = [...glass, glass[0]].filter((p) => { const [s, t] = w.st(p); return t > lo && t < hi && s < 38; }); I.use(LAYER.POWDER, '#77706a').sweep(all, [[-0.056, z - 0.1], [-0.056, water]], { smooth: true }).use(LAYER.POWDER, '#1b1c1e').sweep(all, [[0.03, F0 + 0.27], [0.03, z - 0.1]], { smooth: true });
+    }
+    { // joints of the tiles on its floor, as they show through the water
+      const r1 = offsetRing(glass, -0.1).map((p) => w.st(p)), lines = (k) => { const o = [], v = r1.map((p) => p[k]); for (let u = Math.ceil(Math.min(...v) / 1.2) * 1.2; u < Math.max(...v); u += 1.2) { const c = []; r1.forEach((a, i) => { const b = r1[(i + 1) % r1.length]; if (a[k] > u !== b[k] > u) c.push(mix(a[1 - k], b[1 - k], (u - a[k]) / (b[k] - a[k]))); }); c.sort((a, b) => a - b); for (let i = 1; i < c.length; i += 2) o.push([u, c[i - 1], c[i]]); } return o; };
+      const h = water + 0.004, e = 0.011; at(I.use(LAYER.GLOSS, '#0b79a4')); for (const [u, a, b] of lines(0)) I.quad([u - e, h, b], [u + e, h, b], [u + e, h, a], [u - e, h, a]); for (const [u, a, b] of lines(1)) I.quad([a, h, u + e], [b, h, u + e], [b, h, u - e], [a, h, u - e]);
+    }
+    I.use(LAYER.BRUSHED, '#c9cac8').sweep(rim, [[0, z - 0.12], [0, z - 0.01], [-0.01, z], [-0.35, z], [-0.36, z - 0.01], [-0.36, z - 0.12], [0, z - 0.12]], { closed: true, smooth: false });
+    stops.forEach(([x, y, ux, uy, d], i) => { // posts, broad ones round the north half; there black film on the glass between them, torn
+      const n = north([x, y]), next = stops[(i + 1) % stops.length], h1 = F0 + 0.3, e = n ? 0.08 : 0.04, end = d + Math.hypot(next[0] - x, next[1] - y) + 0.02; I.use(LAYER.BRUSHED, n ? '#a9adac' : '#8f9697').at(x, y, ux, uy, 0).box(-e, e, F0 + 0.1, z - 0.11, -0.05, n ? 0.085 : 0.05, TOP | BOTTOM);
+      if (!n || !north(next)) return; const bit = cut([...glass, glass[0]], d + e, end - e), h = r() < 0.25 ? z - 0.12 : Q.film[1] + 0.1 * (r() - 0.5), l = pathLength(bit); I.use(LAYER.POWDER, '#1b1c1e').sweep(bit, [[0.02, F0 + 0.28], [0.02, h]], { smooth: true }).sweep(bit, [[-0.012, h], [-0.012, water]], { smooth: true });
+      I.use(LAYER.POWDER, '#4fb0dc'); for (let k = 0; k < 7; k++) { // tears: wedges of water that start at a post
+        const right = k < 4, m = Math.min(l, right ? 0.16 + 0.3 * r() : 0.35 + 0.5 * r()), y0 = h - 0.08 - (right ? 0.6 : 0.45) * r(), th = right ? 0.03 + 0.06 * r() : 0.03 + 0.07 * r(), q = right ? cut(bit, l - m, l) : cut(bit, 0, m), rise = (right ? -0.07 : 0.05) * r(); let o = 0;
+        q.forEach((p, j) => { if (!j) return; const c = q[j - 1], g = Math.hypot(p[0] - c[0], p[1] - c[1]), f = (d) => { const u = Math.min(1, d / m), v = right ? u : 1 - u; return [y0 + rise * (1 - v), y0 + rise * (1 - v) + th * v]; }, [a0, a1] = f(o), [b0, b1] = f((o += g)); I.at(...c, (p[0] - c[0]) / g, (p[1] - c[1]) / g, 0).quad([0, a0, 0.026], [g, b0, 0.026], [g, b1, 0.026], [0, a1, 0.026]); });
+      }
+    });
     plan.block(rim, -9, z);
     const tube = (a, b, r, tone, layer = LAYER.GLOSS) => I.use(layer, tone).tube([[...P(a[0], a[1]), a[2]], [...P(b[0], b[1]), b[2]]], r, 14);
-    for (const [s, t] of [[36.1, 47.4], [38.6, 46.2], [40.6, 47.6], [36.4, 53.4], [39.9, 52.6]]) { tube([s, t, F0], [s, t, 2.35], 0.035, '#c9cccc', LAYER.BRUSHED); } tube([36.1, 47.4, 1.9], [38.6, 46.2, 1.9], 0.02, '#c9cccc', LAYER.BRUSHED); // gates to dive through
-    for (const [s, t, r, tone] of [[37.8, 50.2, 0.17, '#e4543c'], [40.4, 49.4, 0.14, '#f0eee6'], [36.6, 55.2, 0.15, '#f2b632']]) { const p = P(s, t); I.use(LAYER.GLOSS, tone).grid(12, 8, (i, j) => { const a = i * Math.PI * 2, b = (j - 0.5) * Math.PI; return [p[0] + Math.cos(a) * Math.cos(b) * r, p[1] + Math.sin(a) * Math.cos(b) * r, water + 0.05 + Math.sin(b) * r]; }); }
-    { const s = 35.8, t = 50.6, h = water - 0.25; box((I.use(LAYER.GLOSS, '#2446b8'), s - 0.45), s + 0.45, t - 0.35, t + 0.35, h, h + 0.32); I.use(LAYER.POWDER, INK); for (const k of [-0.36, 0.36]) box(s - 0.5, s + 0.5, t + k - 0.03, t + k + 0.03, h - 0.12, h + 0.42); tube([s, t, h + 0.3], [s, t, h + 0.85], 0.16, '#2446b8'); }
-    { const s = 39.2, t = 44.9, h = 0.55; I.use(LAYER.GLOSS, '#f2c230'); tube([s - 0.45, t, h], [s + 0.45, t + 0.25, h], 0.12, '#f2c230'); for (const k of [-0.18, 0.18]) tube([s - 0.2, t + k, h - 0.12], [s + 0.25, t + k + 0.15, h - 0.12], 0.05, '#2b3035', LAYER.POWDER); }
+    for (const [s, t] of [[37.7, 47.4], [39.7, 46.2], [41.7, 47.6], [37.3, 53.4], [40.9, 52.6]]) { tube([s, t, water - 0.1], [s, t, 1.92], 0.028, '#a3a9aa', LAYER.POWDER); } for (const [p, q] of [[[37.7, 47.4, 1.35], [39.7, 46.2, 1.35]], [[41.7, 47.6, 1.7], [40.4, 48.9, water - 0.1]], [[37.3, 53.4, 1.7], [38.8, 52.9, water - 0.1]]]) tube(p, q, 0.02, '#a3a9aa', LAYER.POWDER); // gates to dive through
+    for (const [s, t, r, tone] of [[39.2, 50.2, 0.17, '#e4543c'], [40.4, 49.4, 0.14, '#f0eee6'], [36.6, 55.2, 0.15, '#f2b632']]) { const p = P(s, t); I.use(LAYER.GLOSS, tone).grid(12, 8, (i, j) => { const a = i * Math.PI * 2, b = (j - 0.5) * Math.PI; return [p[0] + Math.cos(a) * Math.cos(b) * r, p[1] + Math.sin(a) * Math.cos(b) * r, water + 0.05 + Math.sin(b) * r]; }); }
+    { const s = 37.7, t = 50.9, h = water - 0.25; box((I.use(LAYER.GLOSS, '#2446b8'), s - 0.45), s + 0.45, t - 0.35, t + 0.35, h, h + 0.32); I.use(LAYER.POWDER, INK); for (const k of [-0.36, 0.36]) box(s - 0.5, s + 0.5, t + k - 0.03, t + k + 0.03, h - 0.12, h + 0.42); tube([s, t, h + 0.3], [s, t, h + 0.85], 0.16, '#2446b8'); }
+    { const s = 39.2, t = 44.9, h = water; I.use(LAYER.GLOSS, '#f2c230'); tube([s - 0.45, t, h], [s + 0.45, t + 0.25, h], 0.12, '#f2c230'); for (const k of [-0.18, 0.18]) tube([s - 0.2, t + k, h - 0.12], [s + 0.25, t + k + 0.15, h - 0.12], 0.05, '#2b3035', LAYER.POWDER); }
   }
 
   // ---------------------------------------------------------------- the net over the void: two white frames, lamps between them
@@ -233,73 +273,78 @@ export function buildHighBay(C) {
     R.nets = [{ pts: [...r, r[0]], z0: N.low[1], z1: N.high[0] }];
     const steel = '#c5c9ca', black = '#1b1e20'; for (const [s, t] of [[s0 + b / 2, t0 + b / 2], [s1 - b / 2, t0 + b / 2], [s1 - b / 2, t1 - b / 2], [s0 + b / 2, t1 - b / 2]]) { top.use(LAYER.POWDER, '#dfe1de'); hung(s - 0.05, s + 0.05, t - 0.05, t + 0.05, N.low[1], N.high[0]); top.use(LAYER.BRUSHED, steel).tube([[...P(s, t), N.high[1]], [...P(s, t), CEIL]], 0.02, 8); }
     for (const s of [s0 + 0.6, (s0 + s1) / 2, s1 - 0.6]) { const z = N.high[0] + 0.1; for (const [u, h] of [[-0.12, 0], [0.12, 0], [0, 0.22]]) top.use(LAYER.BRUSHED, steel).tube([[...P(s + u, t0 + b), z + h], [...P(s + u, t1 - b), z + h]], 0.022, 7); for (let t = t0 + 0.5, k = 0; t < t1 - 0.7; t += 0.45, k++) top.tube([[...P(s + (k % 2 ? 0.12 : -0.12), t), z], [...P(s, t + 0.22), z + 0.22], [...P(s + (k % 2 ? -0.12 : 0.12), t + 0.45), z]], 0.012, 5, { caps: false }); } // lattice girders
-    for (const [s, t] of [[37.4, 34], [41.8, 33.6], [39.7, 37.2], [37.3, 40.2], [42.2, 40.6]]) { const p = P(s, t); top.use(LAYER.POWDER, black).cyl(...p, N.high[0] - 0.14, N.high[0] + 0.08, 0.09, 0.09, 12, { bottom: true }).cyl(...p, N.high[0] - 0.55, N.high[0] - 0.14, 0.12, 0.15, 16, { bottom: true }).use(LAYER.GLOW, '#fff2dc').cyl(...p, N.high[0] - 0.556, N.high[0] - 0.55, 0.09, 0.09, 14, { top: false, bottom: true }); R.spot(s, t, N.high[0] - 0.62, 0, 0, -1, 40, 5); }
+    for (const [s, t] of [[38.2, 36.1], [42.9, 35.8], [40.6, 39.3], [38.2, 42.3], [43.1, 42.7]]) { const p = P(s, t); top.use(LAYER.POWDER, black).cyl(...p, N.high[0] - 0.14, N.high[0] + 0.08, 0.09, 0.09, 12, { bottom: true }).cyl(...p, N.high[0] - 0.55, N.high[0] - 0.14, 0.12, 0.15, 16, { bottom: true }).use(LAYER.GLOW, '#fff2dc').cyl(...p, N.high[0] - 0.556, N.high[0] - 0.55, 0.09, 0.09, 14, { top: false, bottom: true }); R.spot(s, t, N.high[0] - 0.62, 0, 0, -1, 40, 5); }
   }
 
   // ---------------------------------------------------------------- ceiling: white beams, hung panels, red pipes, spotlights on tracks (all taken away in the cutaway view)
   {
     top.use(LAYER.PLASTER, '#e4e4e1').cap(roof, [], CEIL, { up: false });
-    const span = (t) => { const c = []; const q = [...H.gallery, ...H.ring.slice(10, 17), [MOUTH.s, MOUTH.t]]; q.forEach((a, i) => { const b = q[(i + 1) % q.length]; if (a[1] > t !== b[1] > t) c.push(mix(a[0], b[0], (t - a[1]) / (b[1] - a[1]))); }); return [Math.min(...c), Math.max(...c)]; };
-    top.use(LAYER.PLASTER, WHITE); for (let t = 23.4; t < 50; t += 2.3) { const [a, b] = span(t); hung(a, b, t - 0.18, t + 0.18, BEAMS, CEIL, TOP); }
+    const span = (t) => { const c = []; const q = over; q.forEach((a, i) => { const b = q[(i + 1) % q.length]; if (a[1] > t !== b[1] > t) c.push(mix(a[0], b[0], (t - a[1]) / (b[1] - a[1]))); }); return [Math.max(Math.min(...c), t < H.ring[10][1] ? SOFFIT.s : 0), Math.max(...c)]; }; // from the edge of the lower ceiling
+    top.use(LAYER.PLASTER, WHITE); for (let t = 23.4; t < 54; t += 2.3) { const [a, b] = span(t); hung(a, b, t - 0.18, t + 0.18, BEAMS, CEIL, TOP); }
     { const [a, b] = span(20.5); hung(a, b, 18.9, 22.2, BEAMS - 0.06, CEIL, TOP); } // under the north front of W1, and under the south front of W2
     if (C.wings.W2) { const v = C.wings.W2, l = [v.pt(29.6, -12.25), v.pt(53.4, -12.25)]; band(top, l, -1.35, 1.35, BEAMS - 0.06, CEIL); }
-    top.use(LAYER.PLASTER, '#f2f2ef'); for (let t = 24.55; t < 48; t += 2.3) { hung(37.4, 41.4, t - 0.8, t + 0.8, 9.0, 9.045); top.use(LAYER.BRUSHED, '#c5c9ca'); for (const s of [37.7, 41.1]) for (const k of [-0.65, 0.65]) top.tube([[...P(s, t + k), 9.04], [...P(s, t + k), CEIL]], 0.006, 5, { caps: false }); top.use(LAYER.PLASTER, '#f2f2ef'); }
-    top.use(LAYER.GLOSS, '#b8322b'); for (let t = 25.7; t < 49; t += 4.6) { const [a, b] = span(t); top.tube([[...P(Math.max(a, 30) + 0.3, t), 9.34], [...P(b - 2, t), 9.34]], 0.028, 8); for (let s = 32; s < b - 2.4; s += 3) top.tube([[...P(s, t), 9.34], [...P(s, t), 9.2]], 0.014, 6); } top.tube([[...P(35.2, 24), 9.34], [...P(33.9, 47), 9.34]], 0.04, 9);
+    top.use(LAYER.PLASTER, '#f2f2ef'); for (let t = 24.55; t < 51; t += 2.3) { hung(38.4, 42.5, t - 0.8, t + 0.8, 9.2, 9.245); top.use(LAYER.BRUSHED, '#c5c9ca'); for (const s of [38.7, 42.2]) for (const k of [-0.65, 0.65]) top.tube([[...P(s, t + k), 9.24], [...P(s, t + k), CEIL]], 0.006, 5, { caps: false }); top.use(LAYER.PLASTER, '#f2f2ef'); }
+    top.use(LAYER.GLOSS, '#b8322b'); for (let t = 25.7; t < 54; t += 4.6) { const [a, b] = span(t); top.tube([[...P(a + 0.3, t), 9.34], [...P(b - 2, t), 9.34]], 0.028, 8); for (let s = a + 2; s < b - 2.4; s += 3) top.tube([[...P(s, t), 9.34], [...P(s, t), 9.2]], 0.014, 6); }
     const lamp = (s, t, z, ds, dt, power) => { const l = Math.hypot(ds, dt, 1), d = [ds / l, dt / l, -1 / l], q = (k) => [...P(s + d[0] * k, t + d[1] * k), z + d[2] * k]; top.use(LAYER.POWDER, INK).tube([q(0), q(0.26)], 0.055, 12).use(LAYER.GLOW, '#fff0d8').tube([q(0.255), q(0.263)], 0.044, 12); R.spot(s, t, z - 0.35, ds, dt, -1, power, 4); };
-    for (const [s, ds, t0, t1] of [[43.9, -0.25, 18, 48], [36, 0.3, 18, 47], [31.2, 0.5, 23, 39.5]]) { top.use(LAYER.POWDER, INK); hung(s - 0.02, s + 0.02, t0, t1, 9.12, 9.16); for (let t = t0 + 1.4; t < t1; t += 2.6) for (const k of [-0.14, 0.14]) lamp(s, t + k, 9.12, ds, 0.12 * Math.sign(k), 24); }
-    for (const [s, t] of [[33, 18.6], [39, 18.6], [46.5, 18.6]]) for (const k of [-0.3, 0, 0.3]) lamp(s + k, t, 9.3, 0, -0.35, 14);
-    for (const [m, u, v] of MOUTH.bars) for (let t = u + 1.2; t < v; t += 2.2) R.spot(m, t, MOUTH.top - 0.1, 0, 0, -1, 26, 1); // what the bars in the mouth add under them
+    for (const [s, ds, t0, t1, z] of [[43.7, -0.25, 20.3, 34, 9.12], [44.3, -0.2, 45, 53, 9.12], [37.3, 0.3, 20.3, 40, 9.12], [32.7, -0.4, 20.6, 38, SOFFIT.z - 0.05]]) { top.use(LAYER.POWDER, INK); hung(s - 0.02, s + 0.02, t0, t1, z, z + 0.04); for (let t = t0 + 1.4; t < t1; t += 2.6) for (const k of [-0.14, 0.14]) lamp(s, t + k, z, ds, 0.12 * Math.sign(k), 24); }
+    for (const [m, u, v] of MOUTH.bars) for (let t = u + 1.2; t < v; t += 2.2) R.spot(m, t, MOUTH.top - 0.4, 0, 0, -1, 26, 1); // what the bars in the mouth add under them
   }
 
   // ---------------------------------------------------------------- south door, the porch behind it and its glass front
   {
     const a = P(...S0), b = P(...H.ring[1]), k = (s) => s - S0[0], [d0, d1] = sd.s, [m0, m1] = sd.slide, z1 = F0 + sd.h, zt = F0 + sd.transom, F = () => face(I, a, b);
-    F(); I.use(LAYER.POWDER, '#b4babc').box(k(d0) - 0.07, k(d0), F0, z1 + 0.07, -0.32, 0.03).box(k(d1), k(d1) + 0.07, F0, z1 + 0.07, -0.32, 0.03).box(k(d0), k(d1), z1, z1 + 0.07, -0.32, 0.03).box(k(d0), k(d1), zt, zt + 0.16, -0.24, -0.02); I.use(LAYER.GLOSS, '#15191b').box(k(44.05) - 0.16, k(44.05) + 0.16, zt + 0.03, zt + 0.11, -0.02, 0.02);
-    for (const [p, q] of [[d0, m0], [m1, d1]]) { R.glazing(a, b, k(p), k(q), F0, zt, { cols: 1, t: -0.1, tone: '#aeb5b7', w: 0.05 }); glazing(I, T, a, b, k(p) + 0.04, k(q) - 0.02, F0, zt, { cols: 1, t: -0.19, tone: '#9fa7a9', w: 0.05 }); } glazing(I, T, a, b, k(d0), k(d1), zt + 0.16, z1, { cols: 5, t: -0.13, tone: '#aeb5b7', w: 0.04 });
-    const [s0, s1] = H.bay.s, tg = H.bay.glass, h = F0 + 3.5; I.use(LAYER.PLASTER, WHITE).cap(porch, [], h, { up: false }); wl([s0, tg], [s0 + 0.001, -0.9], F0, h); R.wall(I, P(s0, -1.2), P(s0, tg), F0, h).wall(I, P(s1, tg), P(s1, -1.2), F0, h).wall(I, P(s1, -1.2), P(s0, -1.2), F0, h, [[s1 - d1 - 0.07, s1 - d0 + 0.07, F0, z1 + 0.07]], 0);
-    I.use(LAYER.GLOW, '#fffaf0'); for (const s of [38.5, 42, 45.5]) box(s - 0.6, s + 0.6, -3.7, -3.5, h - 0.03, h - 0.004, TOP);
+    F(); I.use(LAYER.POWDER, '#b4babc').box(k(d0) - 0.07, k(d0), F0, z1 + 0.07, -0.32, 0.03).box(k(d1), k(d1) + 0.07, F0, z1 + 0.07, -0.32, 0.03).box(k(d0), k(d1), z1, z1 + 0.07, -0.32, 0.03).box(k(d0), k(d1), zt, Math.min(z1, zt + 0.16), -0.24, -0.02); I.use(LAYER.GLOSS, '#15191b').box(k((m0 + m1) / 2) - 0.16, k((m0 + m1) / 2) + 0.16, zt + 0.03, zt + 0.11, -0.02, 0.02);
+    for (const [p, q] of [[d0, m0], [m1, d1]]) { R.glazing(a, b, k(p), k(q), F0, zt, { cols: 1, t: -0.1, tone: '#aeb5b7', w: 0.05 }); glazing(I, T, a, b, k(p) + 0.04, k(q) - 0.02, F0, zt, { cols: 1, t: -0.19, tone: '#9fa7a9', w: 0.05 }); } if (z1 - zt > 0.3) glazing(I, T, a, b, k(d0), k(d1), zt + 0.16, z1, { cols: 5, t: -0.13, tone: '#aeb5b7', w: 0.04 });
+    const [s0, s1] = H.bay.s, tg = H.bay.glass, h = F0 + 3.5; I.use(LAYER.PLASTER, WHITE).cap(porch, [], h, { up: false }); R.wall(I, P(s0, Y0 - 0.3), P(s0, tg), F0, h).wall(I, P(s1, tg), P(s1, Y0 - 0.3), F0, h).wall(I, P(s1, Y0 - 0.3), P(s0, Y0 - 0.3), F0, h, [[s1 - d1 - 0.07, s1 - d0 + 0.07, F0, z1 + 0.07]], 0);
+    I.use(LAYER.GLOW, '#fffaf0'); for (const s of [38.5, 42, 45.5]) box(s - 0.6, s + 0.6, -2.3, -2.1, h - 0.03, h - 0.004, TOP);
     // front of the porch: outside on the right of the line
-    const p = P(s1, tg), q = P(s0, tg), l = s1 - s0, o0 = s1 - 45, o1 = s1 - 42.6; R.glazing(p, q, 0, o0, F0, h, { cols: 2, rows: [2.5], out: true, tone: '#5a6468' }).glazing(p, q, o1, l, F0, h, { cols: 3, rows: [2.5], out: true, tone: '#5a6468' }).glazing(p, q, o0, o1, 2.5, h, { cols: 1, out: true, tone: '#5a6468' }).gap(beside(p, q, o0), beside(p, q, o1), F0 - 0.2, 2.6);
+    const p = P(s1, tg), q = P(s0, tg), l = s1 - s0, o0 = s1 - 45, o1 = s1 - 42.6; R.glazing(p, q, 0, o0, F0, h, { cols: 2, rows: [2.7], out: true, tone: '#5a6468' }).glazing(p, q, o1, l, F0, h, { cols: 3, rows: [2.7], out: true, tone: '#5a6468' }).glazing(p, q, o0, o1, 2.7, h, { cols: 1, out: true, tone: '#5a6468' }).gap(beside(p, q, o0), beside(p, q, o1), F0 - 0.2, 2.75);
     const apron = on([[s0, -11.2], [s1, -11.2], [s1, tg + 0.3], [s0, tg + 0.3]]); (C.doorways ||= []).push(apron);
-    plan.floor(porch, F0 - 0.01).floor(on([[42.4, -1.3], [45.7, -1.3], [45.7, -0.6], [42.4, -0.6]]), F0).floor(apron, 0);
-    band(I.use(LAYER.FABRIC, '#4a4f52'), on([[42.3, -2.4], [45.8, -2.4]]), 0, 1.3, F0 - 0.01, F0 + 0.004); R.seen(43.5, tg, 0, -1, 70);
+    plan.floor(porch, F0 - 0.01).floor(on([[m0 + 0.1, Y0 - 0.4], [m1 - 0.1, Y0 - 0.4], [m1 - 0.1, Y0 + 0.3], [m0 + 0.1, Y0 + 0.3]]), F0).floor(apron, 0);
+    band(I.use(LAYER.FABRIC, '#4a4f52'), on([[m0, Y0 - 1.5], [m1, Y0 - 1.5]]), 0, 1.3, F0 - 0.01, F0 + 0.004); R.seen(43.5, tg, 0, -1, 70);
     // what stands for it while nobody is near: the same frames before a painted room
     const frames = new Mesher({ cap: 512 }), panes = new Mesher({ rooms: true, cap: 64 }), G = Face.between({ M: frames, G: panes }, p, q);
-    for (const [u, v, h0, h1, cols, rows] of [[0, o0, F0, h, 2, [2.5]], [o1, l, F0, h, 3, [2.5]], [o0, o1, 2.5, h, 1, []], [o0, o1, F0, 2.5, 2, []]]) glazing(frames, null, p, q, u, v, h0, h1, { cols, rows, tone: '#5a6468' });
+    for (const [u, v, h0, h1, cols, rows] of [[0, o0, F0, h, 2, [2.7]], [o1, l, F0, h, 3, [2.7]], [o0, o1, 2.7, h, 1, []], [o0, o1, F0, 2.7, 2, []]]) glazing(frames, null, p, q, u, v, h0, h1, { cols, rows, tone: '#5a6468' });
     G.glass(0, l, F0, h, 0, { room: ROOM.LOBBY, w: 4.7, sh: 3.6, d: 11, base: F0, tint: '#94a6a8', seed: 3, over: 4.6 });
     for (const m of [frames.mesh(C.mats.surface, { cast: false, name: 'hall:stand' }), panes.mesh(C.mats.glass, { cast: false, name: 'hall:stand' })]) { C.groups.buildings.add(m); C.register('W1', m); R.stand.push(m); }
   }
 
   // ---------------------------------------------------------------- furniture and exhibits
   const kit = furniture(R, P), J = rnd(17);
-  for (const [s, t, a] of [[43.9, 32.6, 0.1], [40.2, 30.2, -0.05], [43.3, 28.1, 0.06], [39.9, 27.3, 0.02], [37.9, 28.4, 1.5]]) {
+  for (const [s, t, a] of [[44.5, 33.6, 0.1], [40.9, 31.2, -0.05], [43.9, 29.2, 0.06], [40.6, 28.4, 0.02], [38.5, 29.7, 1.5]]) {
     kit.table(s, t, a, F0); const c = Math.cos(a), n = Math.sin(a);
     for (const [u, v, f] of [[-0.45, 0.82, Math.PI], [0.5, 0.86, Math.PI], [-0.5, -0.85, 0], [0.42, -0.9, 0]]) kit.chair(s + u * c - v * n, t + u * n + v * c, a + f + (J() - 0.5) * 0.5, F0, { far: true });
     kit.boxes(s, t, a, F0 + 0.76, [[-0.4, 0.1, 0.3, 0.22, 0.02, '#e9e7df'], [0.35, -0.12, 0.34, 0.24, 0.018, '#33393d'], [0.1, 0.2, 0.12, 0.12, 0.09, ['#d8463c', '#e9b93a', '#2f6fb4'][Math.floor(J() * 3)]], [-0.1, -0.22, 0.2, 0.14, 0.012, '#d9e4ec']]);
   }
-  for (let i = 0; i < 6; i++) kit.chair(36.9 + i * 0.02, 27.35 - i * 0.045, 2.6, F0 + i * 0.09, { shell: TINT.orange, far: true }); plan.block([P(36.9, 27.3), 0.35], 0, 1.3); // a stack of them beside the column
-  for (const [s, t, a] of [[41.7, 28.9, 0.5], [41.9, 32.2, -0.7], [38.2, 30.6, 0.2], [45.3, 33.4, 1.2], [46.9, 35.5, 1.5]]) kit.board(s, t, a, F0);
-  kit.screen(47.3, 27.4, -1.55, F0); kit.screen(38.5, 26, 0.35, F0, { w: 1.1, h: 0.65, low: 1.05, on: '#8fb4d8' });
-  kit.partition(46.08, 30.4, 1.44, F0, 3.4, 2.75, poster(1024, 828, 3)); for (const [s, t, a, k] of [[45.8, 37.6, 1.5, 13], [36.4, 32.4, -0.9, 21]]) { kit.partition(s, t, a, F0, 0.85, 1.95, poster(340, 780, k, true), '#2f8ea6'); }
-  kit.table(46.6, 8.8, 1.6, F0); kit.table(47.2, 13.2, 1.55, F0); for (const [s, t, a] of [[45.6, 8.6, -1.5], [45.8, 9.4, -1.8], [46.2, 13, -1.4], [46.3, 5.6, 0.4], [44.9, 12.2, 2.2]]) kit.chair(s, t, a, F0);
-  for (const [s, t] of [[47.6, 38.3], [47.2, 40.6]]) kit.table(s - 0.6, t, 1.45, F0, { l: 1.5, w: 0.75, top: '#e6e7e4' }); for (const [s, t] of [[41.6, 23.3], [37.2, 0], [49, 0.2]]) kit.bin(s, t, F0);
-  kit.red(49.2, 17.4, -1.57, F0); kit.red(30.6, 23, 1.57, F0); kit.red(47.9, 34.4, -1.5, F0);
+  for (let i = 0; i < 6; i++) kit.chair(37.6 + i * 0.02, 28.5 - i * 0.045, 2.6, F0 + i * 0.09, { shell: TINT.orange, far: true }); plan.block([P(37.6, 28.45), 0.35], 0, 1.3); // a stack of them beside the column
+  for (const [s, t, a] of [[42.4, 30, 0.5], [42.6, 33.2, -0.7], [38.9, 31.9, 0.2], [45.3, 35.3, 1.5], [47.4, 36.6, 1.5]]) kit.board(s, t, a, F0);
+  { // rows of whiteboards along the glass of the north wall
+    const a = P(...H.ring[8]), b = P(...H.ring[9]); for (const [d, n] of [[1.95, 3], [3.3, 3], [4.65, 2], [5.95, 3]]) for (let i = 0; i < n; i++) { const q = w.st(beside(a, b, d + 0.13 * i - 0.1 * (i % 2), 0.42 + 0.3 * i)); kit.board(q[0], q[1], 0.148 + 0.05 * ((i + n) % 3) - 0.05, F0, { ink: (i + n) % 2 }); }
+  }
+  { // two steps of steel to look over the rim of the pool
+    const q = () => kit.turn(36.95, 58.12, -0.07, I, F0); for (const [h, v0, v1] of [[0.26, 0, 0.25], [0.5, -0.25, 0]]) { I.use(LAYER.BRUSHED, '#a7abab'); for (const u of [-0.24, 0.21]) for (const v of [v0, v1 - 0.03]) q().box(u, u + 0.03, 0, h - 0.045, v, v + 0.03, TOP | BOTTOM); q().box(-0.25, 0.25, h - 0.045, h - 0.012, v0, v1); I.use(LAYER.RUBBER, '#26292b'); q().box(-0.235, 0.235, h - 0.012, h, v0 + 0.012, v1 - 0.012, BOTTOM); } plan.block([P(36.95, 58.1), 0.26], 0, 1);
+  }
+  kit.screen(47.9, 28.4, -1.55, F0); kit.screen(38.1, 32.3, 0.25, F0, { w: 1.1, h: 0.65, low: 1.05, on: '#8fb4d8' });
+  kit.partition(46.7, 31.5, 1.44, F0, 3.4, 2.75, poster(1024, 828, 3)); for (const [s, t, a, k] of [[46.4, 38.7, 1.5, 13], [36.9, 33.6, -0.9, 21]]) { kit.partition(s, t, a, F0, 0.85, 1.95, poster(340, 780, k, true), '#2f8ea6'); }
+  kit.table(48.5, 12.1, 1.56, F0); kit.table(48.5, 7.5, 1.58, F0); for (const [s, t, a] of [[47.72, 12.6, -1.4], [47.76, 11.5, -1.75], [48.45, 10.55, 0.2], [48.4, 9.7, -1.2], [47.75, 7.2, -1.5], [46.1, 8.6, 2.2]]) kit.chair(s, t, a, F0);
+  for (const [s, t] of [[48.1, 38.9], [47.6, 45.6]]) kit.table(s - 0.9, t, 1.45, F0, { l: 1.5, w: 0.75, top: '#e6e7e4' }); for (const [s, t] of [[42.5, 22.7], [37.6, 0.5], [48.6, 0.6]]) kit.bin(s, t, F0);
+  kit.red(48.85, 17.2, -1.57, F0); kit.red(48.8, 37.6, -1.5, F0);
   // robots: rovers, quadcopters, a field of foam blocks for contests
   const rbox = (s, t, a, z) => kit.turn(s, t, a, I, z);
   const rover = (s, t, a, k, tone) => { const z = F0 + 0.012, wheel = (u, v) => { const p = kit.at(s, t, a, u * k, (v - 0.05) * k), q = kit.at(s, t, a, u * k, (v + 0.05) * k); I.use(LAYER.RUBBER, '#24272a').tube([[...p, z + 0.11 * k], [...q, z + 0.11 * k]], 0.11 * k, 14); }; I.use(LAYER.POWDER, INK); rbox(s, t, a, z).box(-0.32 * k, 0.32 * k, 0.1 * k, 0.2 * k, -0.19 * k, 0.19 * k); I.use(LAYER.POWDER, tone); rbox(s, t, a, z).box(-0.27 * k, 0.22 * k, 0.2 * k, 0.31 * k, -0.16 * k, 0.16 * k); for (const u of [-0.21, 0.21]) for (const v of [-0.24, 0.24]) wheel(u, v); const p = P(s, t); I.use(LAYER.BRUSHED, '#c9cccd').cyl(...p, z + 0.31 * k, z + 0.44 * k, 0.05 * k, 0.05 * k, 12).use(LAYER.POWDER, INK).cyl(...p, z + 0.44 * k, z + 0.52 * k, 0.085 * k, 0.085 * k, 14); plan.block([p, 0.32 * k], 0, 0.6); };
-  for (const [s, t, a, tone] of [[42.9, 13.4, 1.6, '#e2e5e5'], [38.4, 37.3, 0.4, '#e07a2c'], [44.6, 3.6, 2.2, '#3f6fd8'], [40.4, 24.6, 2.9, '#e9b93a']]) rover(s, t, a, 0.95, tone);
+  for (const [s, t, a, tone] of [[42.9, 13.4, 1.6, '#e2e5e5'], [39.2, 38.4, 0.4, '#e07a2c'], [44.6, 3.6, 2.2, '#3f6fd8'], [41.55, 26.6, 3.25, '#e9b93a']]) rover(s, t, a, 0.95, tone);
   const drone = (s, t, z, k, a) => { const q = (u, v, h) => [...kit.at(s, t, a, u * k, v * k), z + h * k]; for (const m of [-1, 1]) top.use(LAYER.POWDER, INK).tube([q(-0.3, -0.3 * m, 0.1), q(0.3, 0.3 * m, 0.1)], 0.016 * k, 6); const c = q(0, 0, 0); top.use(LAYER.POWDER, '#e2e5e5').cyl(c[0], c[1], c[2] + 0.05 * k, c[2] + 0.16 * k, 0.13 * k, 0.1 * k, 16, { bottom: true }); for (const [u, v] of [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) { const p = q(u, v, 0.15); top.use(LAYER.POWDER, '#4b5257').cyl(p[0], p[1], p[2], p[2] + 0.008, 0.15 * k, 0.15 * k, 18, { bottom: true }); } };
-  drone(38.6, 36.4, 7.2, 1.1, 0.4); drone(41.2, 38.8, 7.5, 0.9, 1.1);
+  drone(39.4, 38.6, 7, 1.1, 0.4); drone(42, 41, 7.3, 0.9, 1.1);
   { // foam blocks of a contest field under the gallery
-    const f = (u0, u1, v0, v1, tone) => { I.use(LAYER.RUBBER, tone); box(u0, u1, v0, v1, F0, F0 + 0.3, BOTTOM); }, [s0, s1, t0, t1] = [37.6, 41.6, 1.2, 6.4]; I.use(LAYER.RUBBER, '#4a4f54'); box(s0, s1, t0, t1, F0, F0 + 0.012, BOTTOM);
+    const f = (u0, u1, v0, v1, tone) => { I.use(LAYER.RUBBER, tone); box(u0, u1, v0, v1, F0, F0 + 0.3, BOTTOM); }, [s0, s1, t0, t1] = [37.5, 39.1, 4.4, 8.9]; I.use(LAYER.RUBBER, '#4a4f54'); box(s0, s1, t0, t1, F0, F0 + 0.012, BOTTOM);
     for (let t = t0, i = 0; t < t1 - 0.1; t += 0.65, i++) for (const [x, c] of [[s0 - 0.1, i % 2 ? INK : '#c9372f'], [s1 - 0.1, i % 2 ? '#2c55b0' : INK]]) f(x, x + 0.2, t, Math.min(t1, t + 0.65), c); for (let s = s0, i = 0; s < s1 - 0.1; s += 0.66, i++) for (const [y, c] of [[t0 - 0.1, i % 2 ? '#c9372f' : INK], [t1 - 0.1, i % 2 ? INK : '#2c55b0']]) f(s, Math.min(s1, s + 0.66), y, y + 0.2, c);
-    f(38.6, 38.8, 1.3, 3.4, '#c9372f'); f(40.4, 40.6, 4.2, 6.3, '#2c55b0'); rover(39.6, 2.6, 0.7, 0.8, '#d8463c'); rover(39.4, 5.2, -0.6, 0.8, '#3f6fd8'); plan.block(on([[s0, t0], [s1, t0], [s1, t1], [s0, t1]]), 0, 0.45);
+    f(38.2, 38.4, 4.5, 5.6, '#c9372f'); f(38.2, 38.4, 7.7, 8.8, '#2c55b0'); rover(38.6, 6.1, 1.2, 0.7, '#d8463c'); rover(38, 7.2, -1.3, 0.7, '#3f6fd8'); plan.block(on([[s0, t0], [s1, t0], [s1, t1], [s0, t1]]), 0, 0.45);
   }
   // upstairs: upholstered blocks and round tables
   const pill = (s, t, l, d, a, r = 0.12) => { const o = []; for (const [x, y, q] of [[l / 2 - r, d / 2 - r, 0], [r - l / 2, d / 2 - r, 90], [r - l / 2, r - d / 2, 180], [l / 2 - r, r - d / 2, 270]]) for (let i = 0; i <= 4; i++) { const k = ((q + i * 22.5) * Math.PI) / 180; o.push(kit.at(s, t, a, x + Math.cos(k) * r, y + Math.sin(k) * r)); } return ccw(o); };
   const cushion = (tone, o, h = 0.42, e = 0.05) => { I.use(LAYER.FABRIC, tone).sweep(o, [[-0.03, Z2], [0, Z2 + 0.03], [0, Z2 + h - e], [-0.35 * e, Z2 + h - 0.25 * e], [-e, Z2 + h]], { closed: true, smooth: true }).cap(offsetRing(o, -e), [], Z2 + h); plan.block(o, Z2 - 0.2, Z2 + h); };
   const round = (s, t, r) => { const p = P(s, t), o = pill(s, t, r * 2.3, r * 2, t, r * 0.98); I.use(LAYER.POWDER, '#efeeea').sweep(o, [[-0.03, Z2 + 0.68], [0, Z2 + 0.7], [0, Z2 + 0.715], [-0.01, Z2 + 0.725]], { closed: true, smooth: true }).cap(offsetRing(o, -0.01), [], Z2 + 0.725).cap(offsetRing(o, -0.03), [], Z2 + 0.68, { up: false }).use(LAYER.POWDER, '#4aa9bd').cyl(...p, Z2, Z2 + 0.68, 0.15, 0.15, 24, { top: false }).cyl(...p, Z2, Z2 + 0.015, 0.28, 0.28, 24); plan.block([p, r], Z2, Z2 + 0.8); };
-  for (const [s, t, a] of [[47.2, 14.4, 0.2], [51.2, 11.9, 1.4], [51.4, 15.6, 0.3], [43.2, 8.2, 0], [48.8, 46.6, 1.2], [49, 50.2, 0.2], [45.9, 50.9, 0.4]]) { round(s, t, 0.5); const c = Math.cos(a), n = Math.sin(a), q = (u, v) => [s + u * c - v * n, t + u * n + v * c]; if (t > 9) cushion('#3fa0b8', pill(...q(0.35, -1.0), 1.8, 0.7, a, 0.14)); cushion('#a9b4b6', pill(...q(-0.98, 0.05), 0.52, 0.52, a + 0.3)); cushion('#4d9fb2', pill(...(t > 9 ? q(0.1, 0.98) : q(0.98, -0.05)), 0.52, 0.52, a - 0.2)); } // beside the head of the stair both stand along the wall: the way stays free
+  for (const [s, t, a] of [[47.2, 14.4, 0.2], [51.2, 11.9, 1.4], [51.4, 15.6, 0.3], [43.3, 9.35, 0], [48.8, 46.6, 1.2], [49, 50.2, 0.2], [45.9, 50.9, 0.4]]) { round(s, t, 0.5); const c = Math.cos(a), n = Math.sin(a), q = (u, v) => [s + u * c - v * n, t + u * n + v * c]; if (t > 10) cushion('#3fa0b8', pill(...q(0.35, -1.0), 1.8, 0.7, a, 0.14)); cushion('#a9b4b6', pill(...q(-0.98, 0.05), 0.52, 0.52, a + 0.3)); cushion('#4d9fb2', pill(...(t > 10 ? q(0.1, 0.98) : q(0.98, -0.05)), 0.52, 0.52, a - 0.2)); } // beside the head of the stair both stand along the wall: the way stays free
 
   // ---------------------------------------------------------------- walking, light, views
   plan.floor(ring, F0).floor(gallery, Z2);

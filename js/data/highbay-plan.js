@@ -1,13 +1,16 @@
-// Measured plan of the rooms inside W1: 嗨呗天地 · High Bay, the lobby in front of it and the corridor behind it.
+// Measured plan of the rooms inside W1: 嗨呗天地 · High Bay, the lobby in front of it and the corridors behind and beside it.
 //
 // Sources, looked at and measured only (nothing of them ships with this app): photographs and videos taken in the building for this map
 // (December 2026); the floor plan on a wall of W2 with the outline of the High Bay on it; the axonometric of the hall that reMIX
 // studio published on gooood (red-bird-maker-space-by-remixstudio.htm); horizontal cuts of the 3D Gaussian Splatting tour
 // (https://hkustgz-tour.dreamscrf.com/) for the walls that also show outside.
-// Method: the axonometric and the wall plan were turned into the frame of W1 by the columns and wings they share with the capture;
-// paths and walls of the videos came from structure from motion (COLMAP) and were laid on them; the cameras of three photographs of
-// the hall were fitted to the column, the edge of the gallery, the stair and the pool (a few pixels of 1600), which gave the heights, the
-// net, the letters, the screens and the line on the floor. The sources agree to 0.3–0.5 m; heights are good to about 0.2 m.
+// Method: paths and walls of the videos came from structure from motion (COLMAP) and were laid on the wall plan, the axonometric and the
+// columns and wings that they share with the capture. The hall was then solved in one least-squares fit: the cameras of four photographs (from
+// its stair, from the first landing towards the south door, two from the pool southwards) and of a walk past its north door, together with some
+// fifty points and edges read by hand in two or more of them and about 800 automatic matches; most of them come out within 3 pixels of 4000.
+// Colours, the lines on the floor and what stands on it were read with the same cameras. Errors: walls, gallery, column and net about 0.15 m
+// across the hall and 0.3 m along it, heights 0.05 m; the stair and the turquoise mouth over it up to 0.7 m along the hall, because the photograph
+// taken on the stair disagrees by that much with those from the pool.
 // The front of the lobby was read from horizontal cuts and thin elevations of the capture between 1.4 and 10 m, laid on the edges of the hub
 // and of W2 first (there the capture lies 2.0 m east and 2.4 m south of this map). The corridor with the lifts was measured in the frame of
 // W2, whose north front its far end meets.
@@ -20,46 +23,56 @@
 
 export const HALL = {
   // ground floor. The hall runs from W1 under the terrace of the court into W2, whose walls are turned by 8.5°
-  ring: [[36.2, -0.9], [49.8, -0.9], [49.8, 9.6], [49.6, 16.4], [49.5, 21.5], [49.05, 30.5], [48.3, 39.6], [47.3, 47.3], [45.4, 60.8], [31.7, 58.8], [34.2, 40.3], [29, 40.3], [29.65, 36.4], [29.7, 35.4], [29.7, 22.2], [30.3, 22.2], [30.3, 17.2], [36.2, 17.2]],
-  floor: 0.1, upper: 6.12, membrane: 4.3, ceiling: 9.95, beams: 9.45, // finished floors; the luminous ceiling under the gallery; slab and beams above the hall
-  fascia: [3.74, 6.14], // the turquoise edge of the gallery
+  ring: [[37.15, 0], [49.55, 0], [49.55, 9.6], [49.55, 16.4], [49.55, 21.5], [49.5, 30.5], [49.33, 35.5], [48.98, 39.8], [45.84, 60.88], [32.94, 58.97], [35.7, 40.3], [29, 40.3], [29.65, 36.4], [29.7, 35.4], [29.7, 22.2], [30.3, 22.2], [30.3, 18.4], [37.15, 18.4]],
+  floor: 0.1, upper: 6.02, membrane: 3.72, ceiling: 10.2, beams: 9.75, // finished floors; the luminous ceiling under the gallery; slab and beams above the hall
+  lowered: { z: 8.7, s: 37.07 }, // a white ceiling hung lower over the seats, the column and the opening to the lobby: height, its edge towards the void
+  fascia: [3.66, 6.12], // the turquoise edge of the gallery
   // edge of the gallery towards the void, from the head of the stair round the balcony and north to the cross gallery
-  edge: [[38.45, 10.35], [38.62, 10.02], [39.1, 9.86], [40.2, 9.82], [41.4, 9.82], [42.4, 9.86], [43.3, 10.05], [44.2, 10.5], [44.85, 11.2], [45.25, 12.1], [45.42, 13.2], [45.4, 14.6], [45.2, 17.2], [44.85, 20.4], [44.6, 23.7], [44.35, 27.8], [44, 35.9], [43.55, 42], [43.1, 47.4], [42.75, 50.8]],
-  cross: [33, 49.5], // where its edge meets the east wall
+  edge: [[39.05, 12.95], [39.35, 12.72], [39.85, 12.48], [40.45, 12.27], [41.1, 12.09], [41.7, 11.99], [42.35, 11.95], [43, 12], [43.75, 12.25], [44.4, 12.75], [44.95, 13.4], [45.3, 14.2], [45.47, 15.2], [45.54, 16.5], [45.57, 20.9], [45.52, 25], [45.42, 30], [45.08, 36], [44.3, 45], [43.18, 53.48]],
+  cross: [33.87, 52.65], // where its edge meets the east wall
+  bands: [37.4, 40.3, 43.1], // between the panels of the luminous ceiling north of it (s at t 53, they run parallel to the west wall): two turquoise ones, one of metal
   // upper floor: walls round the galleries, from the south-east corner outwards. The rooms behind the south, the south-west and the north wall are closed
-  gallery: [[36.35, 7], [45.7, 7], [45.7, 9], [54.2, 9], [54.2, 17.6], [50, 17.6], [48.3, 42.2], [52, 42.8], [51, 52.9], [46.4, 53], [32.7, 51]],
+  gallery: [[37.15, 8.6], [45.7, 8.6], [45.7, 9], [54.2, 9], [54.2, 17.6], [50, 17.6], [48.3, 42.2], [52, 42.8], [50.8, 55.7], [46.2, 55.7], [33.62, 54.3]],
   cupboards: [[49.95, 17.8], [48.25, 42.2]], // turquoise cupboards and shelves along the west wall, 0.75 m deep
   // stair along the east wall, 36 steps to the gallery, rising southwards and narrowing on its way: [t of its foot, t of its head, z0, z1, west edge, east edge]
   flights: [
-    { t: [23.9, 20.6], z: [0.1, 2.04], n: 12, w: [41.5, 40.35], e: [39.5, 38.4] },
-    { t: [18.65, 15.2], z: [2.04, 4.08], n: 12, w: [39.95, 39.05], e: [36.35, 36.35] },
-    { t: [13.8, 10.35], z: [4.08, 6.12], n: 12, w: [38.85, 38.45], e: [36.35, 36.35] },
+    { t: [24.05, 21.2], z: [0.1, 2.07], n: 12, w: [41.9, 41], e: [40, 39.5] },
+    { t: [20.1, 17.1], z: [2.07, 4.05], n: 12, w: [40.7, 39.7], e: [37.15, 37.15] },
+    { t: [15.95, 12.95], z: [4.05, 6.02], n: 12, w: [39.45, 39.05], e: [37.15, 37.15] },
   ],
-  landings: [{ z: 2.04, ring: [[36.35, 20.6], [40.35, 20.6], [39.95, 18.65], [36.35, 18.65]] }, { z: 4.08, ring: [[36.35, 15.2], [39.05, 15.2], [38.85, 13.8], [36.35, 13.8]] }],
+  landings: [{ z: 2.07, ring: [[37.15, 21.2], [41, 21.2], [40.7, 20.1], [37.15, 20.1]] }, { z: 4.05, ring: [[37.15, 17.1], [39.7, 17.1], [39.45, 15.95], [37.15, 15.95]] }],
   // turquoise steps to sit on beside the stair: risers at these t, all of the same height up to the first landing
-  bleachers: { s: [30.3, 38.4], t: [23, 22.2, 21.4, 20.6], back: 17.2, z: 2.04 },
-  // the turquoise mouth over the stair and the gallery beside it: a wall hangs down from the ceiling in front of a lower, turquoise one, which
-  // rounds into the wall beside the stair; four bars of light in it, [s, t0, t1]; behind the head of the stair a room with a glass front
-  mouth: { t: 17.2, s: 36.35, top: 8.55, r: 1.65, bars: [[38.2, 7.8, 16.5], [40.65, 7.7, 16.5], [43.3, 7.4, 16.2], [45.95, 9.4, 16]], window: [38.3, 45.25, 6.3, 8.45] },
-  wall: { door: [33.3, 34.7, 2.04, 4.15], screen: [30.45, 33.2, 2.3, 8.6] }, // white wall at t 17.2 behind the topmost step
-  column: { at: [35.5, 29.05], r: 0.71, led: 0.77, foot: 0.5, top: 5.05 }, // LED screen round a column, on a foot of brushed steel
-  strip: { t: [18.6, 36.7], z: [2.4, 3.62], out: 0.5 }, // LED screen above the shelves of the west wall, on their header
-  letters: { text: 'HIGHBAY', t: [19.5, 27.8], z: [4.28, 5.58] }, // on the edge of the gallery, read from the lobby side
-  net: { s: [36.05, 43.5], t: [32.35, 42], low: [6.33, 6.78], high: [7.85, 8.3] }, // white frame of two rings with a net between them, hung over the void
-  // rim of the glass pool for underwater robots
-  pool: { rim: [[37.8, 42.2], [38.7, 42.25], [40.2, 43.3], [41.5, 44.5], [42.1, 45.6], [42.2, 47.1], [41.95, 49.1], [41.6, 51.2], [41.35, 52.8], [40.6, 54.1], [39.4, 55.5], [37.7, 57.1], [36.9, 57.3], [35.5, 57], [34.4, 56.2], [34.2, 55], [34.6, 51.6], [35.7, 49.5], [36.2, 46.8], [36.8, 43.9], [37.1, 42.8]], z: 1.35 },
-  turquoise: [[41.55, 23.9], [42.2, 26.4], [43.1, 31.6], [32.4, 31.6], [31, 31], [30, 30], [29.72, 29.2], [29.72, 22.2]], // the floor in front of the stair and round the column
-  // white line in a grey band, the course of the driverless vehicles
-  track: [[43.6, 4.4], [42.9, 12], [42.75, 20], [42.5, 24.2], [41.2, 25.7], [38, 26.4], [35, 27], [33.5, 29.2], [33.6, 32.6], [35.4, 35.8], [38.6, 37.6], [42, 37.4], [44.8, 35.9], [46.2, 32.4], [46.75, 27], [47, 20], [47.2, 12], [47.1, 4.4], [45.4, 2.6]],
-  // doors: automatic glass door of the south wall [s0, s1, height, sliding part], double door into the corridor of W1 (west wall) and glass
-  // wall and door of the north wall, measured along it from its west end
-  south: { s: [41.4, 46.7], h: 3.1, slide: [42.3, 45.8], transom: 2.53 }, west: { t: [19.25, 21.05], h: 2.18, glass: [37, 39.2, 2.35] }, north: { glass: [0.5, 6.9], h: 3.4, door: [8.4, 9.9] },
+  bleachers: { s: [30.3, 39.5], t: [23.6, 22.8, 22, 21.2], back: 18.4, z: 2.07 },
+  // the turquoise mouth over the stair and the gallery beside it: a wall hangs down from the ceiling (its plane, how far west it goes) in front of a
+  // lower, turquoise ceiling, which rounds into the wall beside the stair; four bars of light in it, [s, t0, t1]; behind the head of the stair a
+  // room with a glass front at `back`
+  mouth: { t: 19.7, s: 37.15, west: 46.2, top: 8.47, r: 1.35, back: 8.6, bars: [[38.88, 10.4, 18.9], [41.1, 10.1, 18.6], [43.6, 10, 18.4], [46.15, 12.3, 18.2]], window: [38.5, 44.8, 6.2, 8.38] },
+  // wall behind the topmost step, further back than the mouth: a high screen, a white door, grey panels above
+  wall: { t: 18.4, door: [33.75, 34.5, 2.07, 4.17], screen: [30.6, 33.65, 2.25, 8.64], panel: 4.63 },
+  column: { at: [36.3, 30.9], r: 0.71, led: 0.77, foot: 0.5, top: 4.93 }, // LED screen round a column, on a foot of brushed steel
+  niche: { t: [4.35, 15.7], z: [2.28, 2.8], sheet: 11.76 }, // in the south stretch of the west wall: a dark header over a counter before a sheet with holes, shelves beyond it
+  strip: { t: [21.4, 41.2], z: [2.22, 3.48], out: 0.5 }, // LED screen above the shelves of the west wall, on their header
+  blank: { t: [44.3, 57], z: [2.22, 3.48], out: 0.5, board: [48.1, 53.7] }, // a second one beyond a stretch of grey panels, switched off: shelves under it, a counter before a sheet with holes in the middle
+  letters: { text: 'HIGHBAY', t: [21.15, 29.2], z: [4.3, 5.48] }, // on the edge of the gallery, read from the lobby side
+  net: { s: [36.92, 44.7], t: [34.6, 44.2], low: [6.1, 6.54], high: [7.6, 8.04] }, // white frame of two rings with a net between them, hung over the void
+  // glass pool for underwater robots: its broad steel rim, the head of the rim, the surface of the water, the head of the glass' black film round the
+  // north half (torn), from where to where its side along the dark wall is closed, posts on its north front (ends of the curved front that is seen
+  // from the north door)
+  pool: { rim: [[38, 43.05], [38.9, 43], [39.95, 43.25], [40.7, 43.75], [41.65, 44.55], [42.35, 45.35], [42.85, 46.25], [43.08, 47.25], [43.13, 48.2], [43.08, 49.1], [42.95, 50.3], [42.8, 51.5], [42.55, 52.8], [42.25, 53.75], [41.8, 54.6], [41.15, 55.6], [40.3, 56.55], [39.45, 57.35], [38.85, 57.75], [38, 57.85], [36.6, 57.75], [35.6, 57.45], [35.05, 56.85], [34.85, 56], [34.95, 54.6], [35.3, 53.5], [36.05, 52.5], [36.4, 50.7], [36.63, 48.95], [36.9, 46.1], [37.08, 44.45], [37.35, 43.55]], z: 1.45, water: 0.77, film: [50.4, 1.02], shut: [44, 57], posts: [[38.85, 57.75], [37.45, 57.85]] },
+  turquoise: [[41.9, 23.6], [42.9, 27.2], [43.8, 33.3], [33.5, 33.3], [31.6, 32], [30.4, 30.6], [29.72, 29.4], [29.72, 22.2], [41, 22.2]], // the floor in front of the stair and round the column
+  // white line in a darker band [how far the band reaches inwards and outwards], the course of the driverless vehicles; not seen where it runs
+  // past the stair; a field of grey inside it
+  track: [[47.2, 24.9], [47.12, 29], [47, 32.5], [46.6, 35.3], [45.4, 37.6], [43.9, 38.7], [42.4, 39.1], [40.6, 38.9], [38.4, 37.9], [36.2, 36.2], [34.9, 33.6], [34.4, 31.2], [34.43, 29.8], [34.73, 28.77], [35.54, 27.82], [36.56, 27.38], [37.6, 27.17], [39.65, 26.9], [41.6, 26.6], [42.89, 25.9], [43.4, 25.05], [43.45, 23.9], [42.8, 21.3], [41.6, 17.4], [40.5, 13.4], [39.8, 9], [39.75, 5.2], [40.4, 3.4], [41.63, 2.74], [43.46, 2.98], [45.26, 4.12], [46.47, 5.66], [47.2, 7.2], [47.53, 9], [47.62, 11.6], [47.5, 16]],
+  band: [0.5, 0.55], grey: [[46.1, 7.2], [46.1, 14], [46.2, 17], [46.15, 21.1], [44.5, 18.9], [42.98, 16.76], [41.78, 15.02], [40.85, 12.4], [40.6, 8.6], [40.65, 5.6], [41.7, 4], [43.3, 4.2], [44.8, 5.2]],
+  // doors: automatic glass door of the south wall [s0, s1, height, sliding part], double door into the corridor of W1 (west wall); glass over a
+  // low sill and double door of the north wall towards the corridor and the lounge of W2 (FOYER), measured along it from its west end
+  south: { s: [41.9, 47.3], h: 3.1, slide: [42.85, 46.35], transom: 2.96 }, west: { t: [19.25, 21.05], h: 2.06, glass: [38.5, 41, 2.02] }, north: { glass: [0.6, 7.38], sill: 0.28, h: 3.2, door: [8.65, 10.47], head: 2.13 },
   // opening to the lobby; dark glass above it, through which the first floor of the lobby looks into the hall
-  gate: { s: 29.7, t: [23.3, 35.4], h: 3.3, glass: [23.6, 33, 6.45, 8.75] },
+  gate: { s: 29.7, t: [23.3, 35.4], h: 3.3, glass: [23.6, 33, 6.42, 8.62] },
   recess: { step: [[29.65, 36.4], [30.6, 36.45], [31.8, 36.85], [32.8, 37.7], [33.5, 38.9], [33.9, 40.3]], h: 4.2 }, // workshop niche beside the lobby: curved edge of its low platform
   // dark wall by the pool: a line of light on it, [metres from its south corner (34.2, 40.3), height], and lettering below
-  dark: { line: [[0, 4.22], [5.8, 4.19], [6.7, 4.17], [7.24, 4.12], [7.73, 4.05], [8.11, 3.96], [8.45, 3.87], [9, 3.75], [9.28, 3.71], [9.7, 3.67], [10.6, 3.64], [18.6, 3.64]], text: 'SUBMARINES', at: [0.55, 4.85], z: [3.28, 3.76] },
-  bay: { s: [35.4, 49.5], t: [-10.6, -0.9], glass: -6, h: 4 }, // covered bay in front of the south door, glazed towards the podium
+  dark: { line: [[0, 4.56], [6, 4.62], [6.9, 4.6], [7.4, 4.55], [7.9, 4.46], [8.3, 4.35], [8.7, 4.24], [9.2, 4.13], [9.6, 4.07], [10.1, 4.02], [10.9, 4], [12.5, 4]], text: 'SUBMARINES', at: [0.55, 4.6], z: [3.6, 4.08] },
+  bay: { s: [35.4, 49.5], t: [-10.6, 0], glass: -4.2, h: 4 }, // covered bay in front of the south door, glazed towards the podium
 };
 
 // Lobby of W1 and W2 in front of the hall, and the corridor past the lifts, which runs north from it through W2. [s, t] in the frame of W1;
@@ -86,10 +99,10 @@ export const LOBBY = {
   mat: [10.5, 12.7],
   // corridor: s of its west wall, from the opening of the hall to the glass of W2's north front; east side from there back to the corner with the plants
   corridor: {
-    west: 27.1, t: [-14.95, 16.1], east: [[24.3, 16.1], [24.3, 8.4], [25, 8.4], [25, -2.2], [24, -2.2], [24, -8.5], [24.15, -8.5], [24.15, -10.07], [23.3, -10.07], [23.3, -9.85], [21.1, -9.85], [21.1, -16.5], [20.8, -16.5]],
-    // west wall northwards: perforated sheet, lifts (their numbers), plain, dark panels, the way into W2, white door
-    wall: [['perf', -14.95, -9.5], [3, -9.5, -8.4], ['perf', -8.4, -6.95], [2, -6.95, -5.9], ['perf', -5.9, -4.55], [1, -4.55, -3.5], ['perf', -3.5, -0.7], ['plain', -0.7, 0.2], ['dark', 0.2, 2.5], ['perf', 2.5, 5.2], ['way', 5.2, 7.5], ['perf', 7.5, 9.5], ['dark', 9.5, 11], ['plain', 11, 16.1]],
-    way: 4.6, door: [11.1, 12.2], // how deep the way into W2 is shown; white door
+    west: 27.1, t: [-14.95, 19.6], east: [[23.9, 19.6], [23.9, 10], [24.4, 10], [24.4, -1.6], [23.8, -1.6], [23.8, -8.5], [24.15, -8.5], [24.15, -10.07], [23.3, -10.07], [23.3, -9.85], [21.1, -9.85], [21.1, -16.5], [20.8, -16.5]],
+    // west wall northwards: perforated sheet, lifts (their numbers), plain, dark panels, the way into the corridor north of the hall (FOYER), white door
+    wall: [['perf', -14.95, -8.56], [3, -8.56, -7.59], ['perf', -7.59, -6.07], [2, -6.07, -5.05], ['perf', -5.05, -3.49], [1, -3.49, -2.47], ['perf', -2.47, 0.15], ['plain', 0.15, 0.94], ['dark', 0.94, 3.53], ['perf', 3.53, 7.55], ['way', 7.55, 9.9], ['perf', 9.9, 11.3], ['dark', 11.3, 13.4], ['plain', 13.4, 19.6]],
+    door: [13.7, 14.9], // white door
     pier: [22.3, 23.65, -15.24, -14.1], // free-standing, with the cabinet of a fire hose
     doors: { white: [21.76, 22.88], timber: [-16.07, -15.14, -14.5] }, // beside the opening of the hall: in the wall across the corridor, in the one along it with a dark pane beside it
     beyond: 3.6, // depth of what shows behind the glass at the far end
@@ -127,4 +140,29 @@ export const CORRIDOR = {
   // unfinished hall under the raised court, open towards the yard between posts: s, t, underside of the deck, rows of columns [s, t…];
   // closed room between it and the yard: s of its face, t of its corner; recess in the wall of W2 [s0, s1, t], its roller door [s0, s1, head]; main water pipe
   under: { s: [97, 113.35], t: [21.9, 45], h: 3.97, columns: [[104.8, 28.4, 36.9, 44.6], [98.2, 28.4, 36.9, 44.6]], room: [111.4, 28.2], recess: [104.3, 110.4, 48.8], shutter: [105.8, 109.1, 2.9], pipe: 109.8 },
+};
+
+// Corridor of W2 from the lifts past the north door of the hall to a lounge, which has the glass wall of the hall on one side and on the other a
+// glass front under the podium, towards the court between W2 and W3. [s, t] in the frame of W2; heights above the ground like everywhere here.
+// Method: the path of a walk through it came from structure from motion, which also holds the steps of the hall's corner; both walls, the floor, the
+// ceiling and the wall at its end were unrolled from its stills and read, to about 0.1 m near the door of the hall and 0.3 m at the far end. The glass
+// front and what lies outside it were measured in the photograph from the gallery whose camera was fitted to the hall: at t = 13.0 the foot of the panes
+// and the blue strip on them both come out at their known heights, and the shade of the podium ends 6.5 m further out.
+// Not seen, so estimated: the depth of the recess with the lavatories, the wall between the corner of the corridor and the glass front.
+export const FOYER = {
+  floor: 0.1, ceiling: 3.42,
+  ring: [[27.1, 7.55], [29.1, 7.55], [29.1, 6.1], [31.23, 6.1], [31.23, 7.55], [49.2, 7.55], [49.2, 13], [38.7, 13], [38.7, 9.9], [27.1, 9.9]], // with the room on its right
+  strip: 38.65, // strip of metal in the floor: poured before it, polished stone beyond
+  // south wall: door of the lavatories in the side of the recess [t0, t1, head], sign beside it; double door of the hall [s0, s1, head] and how far its leaves
+  // stand open (degrees); post of steel, sheet of aluminium with a raised board on it [s0, s1, z0, z1]; glass between white fins on a sill [s0, s1, panes, sill, head]; pier
+  wc: { door: [6.2, 7.05, 2.1], sign: 7.29 }, door: [36.58, 38.4, 2.13], leaves: [172, 2], post: [38.4, 38.5], sheet: [38.5, 39.6], board: [38.62, 39.46, 0.28, 2.4], glass: [39.65, 46.45, 6, 0.28, 3.2], pier: [46.5, 47.4],
+  screen: [8, 12.7, 0.45, 3.08], // on the end wall [t0, t1, z0, z1 above the floor]
+  // glass front: fins every 0.926 m from s0 to s1, broad post, door that stands open, pane beside it; sill; blue strip; on the outside it goes on behind other rooms to `on`
+  front: { glass: [38.96, 47.25], panes: 9, post: [47.25, 47.49], door: [47.5, 48.46], side: [48.54, 49.2], sill: 0.2, head: 3.2, strip: [1.28, 1.42], on: 64.5 },
+  // north wall: recess of a door [s0, s1, head, depth], cream board beside it, hydrant behind a door of aluminium, bell over a button, plate
+  north: { door: [37.6, 38.4, 2.35, 0.35], board: [36.95, 37.32, 0.85, 2.15], hydrant: [32.35, 33.15, 0.25, 1.87], bell: 31.05, plate: 30.7 },
+  // ceiling: round lamps [s, t], grilles of loudspeakers, a figure of light: rounded loops on both sides of a luminous disc [s, t, r]; three warm arcs before the screen
+  lamps: [[30.85, 9.1], [33.2, 9.1], [35.57, 9.1], [37.9, 9.1], [39.8, 8.16], [42.2, 8.16], [43.9, 8.16], [46.3, 8.16]], speakers: [[40.65, 8.16], [44.7, 8.16]], loops: { s: [39.4, 46.65], t: [9.04, 11.9] }, disc: [43.15, 10.46, 1],
+  arcs: [[[49.12, 7.75], [48.25, 8.3], [47.55, 9.15], [47.2, 10.2], [47.1, 11.5], [47.15, 12.8]], [[49.12, 8.8], [48.5, 9.46], [47.95, 10.25], [47.65, 11], [47.52, 12], [47.55, 12.8]], [[49.12, 10.15], [48.75, 10.96], [48.35, 11.9], [48.15, 12.8]]],
+  sign: [37.45, 9.08], // sign of the way out hanging across the corridor
 };

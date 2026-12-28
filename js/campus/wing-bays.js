@@ -143,8 +143,9 @@ export function recess(F, a, b, { depth = 2.6, z0 = Z1, seed = 2 } = {}) {
 
 /**
  * Podium front: ribbed band with planting on top, garage openings, fin screens and doors below. F lies in its outer face.
- * `gap`: a range without band (the stair and the passage at the outer end); `list`: measured openings [kind, from, to]; `glow`: a line of
- * lamps under the coping lights the band after dark; `flat`: [layer, colour] of a smooth front instead of a ribbed one.
+ * `gap`: a range without band (the stair and the passage at the outer end); `list`: measured openings [kind, from, to], of which `rest` is
+ * filled at random like a whole front without a list; `glow`: a line of lamps under the coping lights the band after dark; `flat`: [layer,
+ * colour] of a smooth front instead of a ribbed one.
  */
 export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap = null, list = null, depth = 3.4, plants = 0.95, glow = false, flat = null } = {}) {
   const P = F.P, OPEN = 4.0, H = LEVEL.podium;
@@ -162,19 +163,21 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
     railing(P, line, Z1 + 0.55, { t: -0.43 - plants, height: 1.3, post: 2.4, fill: 'bars' });
   }
   if (depth > 0) F.M.use(LAYER.SLABS, TONE.deck).box(a, b, Z1 - 0.1, Z1, -depth - inner, -0.35, FRONT | BACK | LEFT | RIGHT | BOTTOM);
-  const parts = [];
+  const parts = [], fill = (a, b) => {
+    for (let s = a; s < b - 0.05;) {
+      const q = R();
+      let L = q < 0.3 ? 8 + 5 * R() : q < 0.55 ? 5 + 3 * R() : q < 0.8 ? 6.5 + 2.5 * R() : 5 + 2 * R(), kind = closed ? 'canopy' : q < 0.3 ? 'wall' : q < 0.55 ? 'fins' : q < 0.8 ? 'door' : 'garage';
+      if (gap && s < gap[0] - 0.05 && s + L > gap[0] - 3.4) L = gap[0] - s;
+      if (gap && Math.abs(s - gap[0]) < 0.05) { L = gap[1] - gap[0]; kind = 'passage'; }
+      if (b - s - L < 4.5) L = b - s;
+      parts.push([kind, s, s + L]); s += L;
+    }
+  };
   if (list) { // what lies between the measured openings is wall
     let x = a;
-    for (const [kind, p, q, ...more] of [...list].sort((m, n) => m[1] - n[1])) { if (p - x > 0.05) parts.push(['wall', x, p]); parts.push([kind, p, q, ...more]); x = q; }
+    for (const [kind, p, q, ...more] of [...list].sort((m, n) => m[1] - n[1])) { if (p - x > 0.05) parts.push(['wall', x, p]); if (kind === 'rest') fill(p, q); else parts.push([kind, p, q, ...more]); x = q; }
     if (b - x > 0.05) parts.push(['wall', x, b]);
-  } else for (let s = a; s < b - 0.05;) {
-    const q = R();
-    let L = q < 0.3 ? 8 + 5 * R() : q < 0.55 ? 5 + 3 * R() : q < 0.8 ? 6.5 + 2.5 * R() : 5 + 2 * R(), kind = closed ? 'canopy' : q < 0.3 ? 'wall' : q < 0.55 ? 'fins' : q < 0.8 ? 'door' : 'garage';
-    if (gap && s < gap[0] - 0.05 && s + L > gap[0] - 3.4) L = gap[0] - s;
-    if (gap && Math.abs(s - gap[0]) < 0.05) { L = gap[1] - gap[0]; kind = 'passage'; }
-    if (b - s - L < 4.5) L = b - s;
-    parts.push([kind, s, s + L]); s += L;
-  }
+  } else fill(a, b);
   for (const [kind, s, e, more] of parts) {
     const L = e - s, M = F.M;
     if (flat && kind === 'wall') M.use(LAYER[flat[0]], flat[1]).rect(s, e, 0, OPEN, 0);
@@ -185,7 +188,7 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
     } else if (kind === 'yard') { // under the edge of the deck the wall stands further back; doors in it [from, to, open]: their leaves stand open or closed. What shows behind their panes belongs to the room (corridor.js)
       const [back, head, doors] = more, W = -back; F.M.use(LAYER.PANEL, TONE.white);
       let x = s; for (const [p, q] of [...doors, [e, e]]) { if (p > x) F.M.rect(x, p, 0, OPEN, W); if (q > p) F.M.rect(p, q, head, OPEN, W); x = q; }
-      F.M.use(LAYER.STUCCO, '#d3d5d3').box(s - 0.03, s, 0, OPEN, W, 0, LEFT | TOP | BOTTOM | BACK | FRONT).box(e, e + 0.03, 0, OPEN, W, 0, RIGHT | TOP | BOTTOM | BACK | FRONT); F.M.use(LAYER.POWDER, '#dfe2e1').box(s, e, OPEN - 0.02, OPEN, W, -0.3, FRONT | BACK | TOP | LEFT | RIGHT);
+      F.M.use(LAYER.STUCCO, '#d3d5d3').box(s - 0.03, s, 0, OPEN, W, 0, LEFT | TOP | BOTTOM | BACK | FRONT).box(e, e + 0.03, 0, OPEN, W, 0, RIGHT | TOP | BOTTOM | BACK | FRONT); F.M.use(LAYER.POWDER, '#dfe2e1').box(s, e, OPEN - 0.02, OPEN, W, -0.3, BACK | TOP | LEFT | RIGHT);
       for (const [p, q, open] of doors) {
         const m = (p + q) / 2, leaf = (G, l, hinge) => { // frame of alloy, a pane, a long pull on either side
           G.M.use(LAYER.POWDER, '#e3e5e3').box(0, 0.09, 0.02, head - 0.07, -0.03, 0.03, TOP | BOTTOM).box(l - 0.09, l, 0.02, head - 0.07, -0.03, 0.03, TOP | BOTTOM).box(0.09, l - 0.09, 0.02, 0.14, -0.03, 0.03, LEFT | RIGHT | BOTTOM).box(0.09, l - 0.09, head - 0.17, head - 0.07, -0.03, 0.03, LEFT | RIGHT);
@@ -196,7 +199,7 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
       }
       const l = F.pt((s + e) / 2, W + 1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.7, r: 7, color: '#ffe9c8', power: 0.8 });
     } else if (kind === 'under') { // the deck stands on posts; the space below is open (corridor.js)
-      F.M.use(LAYER.POWDER, '#dfe1de').box(s, e, OPEN - 0.02, OPEN, -0.6, -0.3, FRONT | BACK | TOP | LEFT | RIGHT); for (const x of [s, e]) F.M.use(LAYER.GRC, flat?.[1] || TONE.white).box(x - 0.03, x + 0.03, 0, OPEN, -0.6, 0, TOP | BOTTOM | BACK | FRONT);
+      F.M.use(LAYER.POWDER, '#dfe1de').box(s, e, OPEN - 0.02, OPEN, -0.6, -0.3, BACK | TOP | LEFT | RIGHT); for (const x of [s, e]) F.M.use(LAYER.GRC, flat?.[1] || TONE.white).box(x - 0.03, x + 0.03, 0, OPEN, -0.6, 0, TOP | BOTTOM | BACK | FRONT);
       for (const x of more) F.M.use(LAYER.STUCCO, '#e4e3de').box(x - 0.32, x + 0.32, 0, OPEN, -0.95, -0.31, TOP | BOTTOM);
       F.M.use(LAYER.CONCRETE, '#c9c5b4').box(s, e, 0, 0.1, -0.12, 0, BACK | LEFT | RIGHT | BOTTOM);
     } else if (kind === 'wall' || kind === 'canopy' || kind === 'small') {
@@ -223,15 +226,20 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
       fins(m, s + c, e - c, 0, OPEN - 0.3, -1.0, -0.86, { step: 1.15, w: 0.07 });
       m.box(s + c, e - c, 2.45, 2.53, -1.0, -0.86, BACK | LEFT | RIGHT);
       const l = F.pt((s + e) / 2, 1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.5, r: 7, color: '#ffe2b8', power: 0.8 });
-    } else if (kind === 'bay') { // open bay in front of glass that stands further back (highbay.js)
-      M.use(LAYER.STUCCO, '#c9cccb').box(s - 0.03, s - 0.01, 0, OPEN, -4.7, 0, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, OPEN, -4.7, 0, RIGHT | TOP | BOTTOM | BACK);
-      M.use(LAYER.POWDER, '#dfe2e1').box(s, e, OPEN - 0.02, OPEN, -4.7, -0.3, FRONT | BACK | TOP | LEFT | RIGHT).use(LAYER.PANEL, '#e6e7e5').rect(s, e, 3.6, OPEN, -4.62).use(LAYER.SLABS, '#c9c6bf').box(s, e, 0, 0.06, -4.7, -0.1, BOTTOM | BACK);
-      const l = F.pt((s + e) / 2, -2.4); C.lampSpots.push({ x: l[0], y: l[1], h: 3.5, r: 8, color: '#ffe9c8', power: 0.9 });
+    } else if (kind === 'bay') { // open bay, in front of glass that stands further back (highbay.js, foyer.js) or of a wall. `floor`: false where the ground of the court goes on into it; `wall`: ribbed sides; `back`: [from, to] of windows in a wall at its back
+      const { depth: D = 4.7, floor = true, wall = false, back = null } = more || {}, side = () => (wall ? M.use(LAYER.RIB, TONE.rib) : M.use(LAYER.STUCCO, '#c9cccb'));
+      side(); F.M.box(s - 0.03, s - 0.01, 0, OPEN, -D, 0, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, OPEN, -D, 0, RIGHT | TOP | BOTTOM | BACK);
+      M.use(LAYER.POWDER, '#dfe2e1').box(s, e, OPEN - 0.02, OPEN, -D, -0.3, BACK | TOP | LEFT | RIGHT); if (!back) M.use(LAYER.PANEL, '#e6e7e5').rect(s, e, 3.6, OPEN, 0.08 - D); if (floor) M.use(LAYER.SLABS, '#c9c6bf').box(s, e, 0, 0.06, -D, -0.1, BOTTOM | BACK);
+      if (back) { // windows from the height of a sill to a head in a ribbed wall
+        const [p, q] = back, z0 = 0.9, z1 = 3.1, t = -D; M.use(LAYER.RIB, TONE.rib).rect(s, p, 0, OPEN, t).rect(q, e, 0, OPEN, t).rect(p, q, 0, z0, t).rect(p, q, z1, OPEN, t);
+        F.glass(p, q, z0, z1, t - 0.12, { room: ROOM.OFFICE, w: 3.6, sh: 4.4, d: 7, base: 0, tint: '#7f8f92', seed: 6 }); F.M.use(LAYER.POWDER, TONE.white).box(p, q, z0 - 0.04, z0, t - 0.12, t + 0.05, BACK).box(p, q, z1, z1 + 0.05, t - 0.12, t + 0.02, BACK); fins(F.M, p, q, z0, z1, t - 0.12, t + 0.02, { step: 1.3, w: 0.07, ends: true });
+      }
+      for (let i = 0, n = Math.max(1, Math.round(L / 9)); i < n; i++) { const l = F.pt(s + (L * (i + 0.5)) / n, -D / 2 - 0.05); C.lampSpots.push({ x: l[0], y: l[1], h: 3.5, r: 8, color: '#ffe9c8', power: 0.9 }); }
     } else { // garage or passage: a deep opening
       const D = kind === 'passage' ? 5.2 : 4.6;
       M.use(LAYER.STUCCO, '#7d8385').box(s, e, 0, kind === 'passage' ? Z1 : OPEN, -D - 0.1, -D, BACK | LEFT | RIGHT | TOP | BOTTOM);
       F.M.use(LAYER.STUCCO, '#b4b9ba').box(s - 0.03, s - 0.01, 0, OPEN, -D, 0, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, OPEN, -D, 0, RIGHT | TOP | BOTTOM | BACK);
-      F.M.use(LAYER.POWDER, '#c6cbcc').box(s, e, OPEN - 0.02, OPEN, -D, -0.3, FRONT | BACK | TOP | LEFT | RIGHT);
+      F.M.use(LAYER.POWDER, '#c6cbcc').box(s, e, OPEN - 0.02, OPEN, -D, -0.3, BACK | TOP | LEFT | RIGHT);
       F.M.use(LAYER.LOUVER, '#7c868b').box(s + 0.6, e - 0.6, 0.1, 3, -D, -D + 0.08, BACK | BOTTOM);
       if (L > 9) for (let x = s + L / 3; x < e - 1; x += L / 3) F.M.use(LAYER.STUCCO, '#cfd3d4').box(x - 0.3, x + 0.3, 0, OPEN, -1.5, -0.9, TOP | BOTTOM);
       const l = F.pt((s + e) / 2, -1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.6, r: 6, color: '#ffe9c8', power: 0.7 });

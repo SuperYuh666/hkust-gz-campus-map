@@ -9,17 +9,17 @@ const KEY = 'HIGHBAY', ROUND = ['W1', 'court', 'W2', 'LW1'], CUT = 3.1;
 
 export function buildInside(C) {
   const { rooms, storeys, highbay } = C; if (!rooms?.length) return;
-  const rings = rooms.flatMap((r) => r.rings), solids = [...ROUND, 'front'].map((k) => C.walkItems.get(k)).filter(Boolean);
+  const rings = rooms.flatMap((r) => r.rings), solids = [...ROUND, 'front'].map((k) => C.walkItems.get(k)).filter(Boolean), clear = [...rings, ...(C.recesses || [])]; // `recesses`: under the podium, but outside
   C.interiors.push({ key: KEY, contains: (x, y) => rooms.some((r) => r.contains(x, y)), floorAt: (x, y, z) => storeys.at(x, y, z) });
-  for (const it of [...solids, C.walkItems.get('HUB')]) it?.holes.push(...[...rings, ...(C.doorways || [])].map((r) => offsetRing(ccw(r), 0.5))); // whoever walks is kept off these outlines by half a metre
+  for (const it of [...solids, C.walkItems.get('HUB'), C.walkItems.get('LW2')]) it?.holes.push(...[...rings, ...(C.doorways || [])].map((r) => offsetRing(ccw(r), 0.5))); // whoever walks is kept off these outlines by half a metre
 
   // ---- the cutaway view: storeys that have been taken away cannot be picked either
   const M = new Mesher(), outlines = solids.map((s) => s.ring), low = new Mesher({ cap: 1024 }).use(0, '#ffffff').at(0, 0, 1, 0, 0), only = (m) => { m.visible = false; C.cutOnly.push(m); return m; };
-  for (const q of difference(outlines, rings)) low.quad(...q.map(([x, y]) => [x, CUT, -y]));
+  for (const q of difference(outlines, clear)) low.quad(...q.map(([x, y]) => [x, CUT, -y]));
   for (const r of outlines) for (let i = 0; i < r.length; i++) {
     const a = r[i], b = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5)), at = (k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
     let from = -1;
-    for (let k = 0; k <= n; k++) { const m = at(k + 0.5), free = k < n && !outlines.some((o) => o !== r && pointInRing(m[0], m[1], o)) && !rings.some((o) => pointInRing(m[0], m[1], o)); if (free && from < 0) from = k; else if (!free && from >= 0) { M.use(LAYER.STUCCO, '#b9bec1').walls([at(from), at(k)], 0, CUT, { closed: false }); from = -1; } }
+    for (let k = 0; k <= n; k++) { const m = at(k + 0.5), free = k < n && !outlines.some((o) => o !== r && pointInRing(m[0], m[1], o)) && !clear.some((o) => pointInRing(m[0], m[1], o)); if (free && from < 0) from = k; else if (!free && from >= 0) { M.use(LAYER.STUCCO, '#b9bec1').walls([at(from), at(k)], 0, CUT, { closed: false }); from = -1; } }
   }
   C.groups.buildings.add(only(M.mesh(C.mats.surface, { cast: false, name: 'cut:walls' })), only(low.mesh(C.cutMaterial, { cast: false, name: 'cut' })));
   for (const m of C.pickables) if (ROUND.includes(m.userData.key)) C.cutaway.push(m);

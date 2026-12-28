@@ -1,11 +1,11 @@
 // Lobby of W1 and W2 in front of the High Bay, with its glass front under the arm of the hub, the stair of three flights that climbs through the
-// glazed block over it, and the corridor past the lifts into W2. Walls, stair, levels, lifts and doors stand where they were measured
+// glazed block over it, and the corridor past the lifts through W2 to its north side. Walls, stair, levels, lifts and doors stand where they were measured
 // (data/highbay-plan.js); the first floor is only known where the stair shows it. Pictures on the walls are drawn for this map.
 import { Mesher } from '../build/mesher.js';
 import { Face, ROOM } from '../build/facade.js';
 import { Interior, LAYER, TINT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, band, beside, curtain, door, face, furniture, letters, lettersWide, rnd } from '../build/indoor.js';
 import { poster } from '../build/pictures.js';
-import { LOBBY as L, HALL } from '../data/highbay-plan.js';
+import { LOBBY as L, HALL, FOYER } from '../data/highbay-plan.js';
 import { ccw, cw } from './campus.js';
 
 const KEY = 'LW1';
@@ -25,12 +25,12 @@ export function buildLobby(C) {
   // ---------------------------------------------------------------- outlines
   const { front: G, ends: E, corridor: K } = L, gate = HALL.gate, [g0, g1] = gate.t, [c0, c1] = K.t, [n1, n0] = E.north, north = (s) => n0[1] + ((s - n0[0]) * (n1[1] - n0[1])) / (n1[0] - n0[0]);
   const jamb = [[gate.s, g1], [gate.s - 1, g1], [gate.s - 1, g1 + 0.38]], lifts = [Q(K.west, c0), Q(K.west, c1)], east = on2(K.east);
-  const way = K.wall.find((q) => q[0] === 'way'), stub = on2([[K.west, way[1]], [K.west + K.way, way[1]], [K.west + K.way, way[2]], [K.west, way[2]]]);
+  const way = K.wall.find((q) => q[0] === 'way');
   const ring = [...on([[G.s, E.south], [E.west, E.south], [E.west, g0], [gate.s, g0], ...jamb]), ...lifts, ...east, ...on([n1, n0, [G.s, n0[1]]])];
   const upper = [[G.s + 0.01, E.south], [E.west, E.south], [E.west, north(E.west)], [G.s + 0.01, north(G.s)]], well = L.well, shaft = [20.62, 24.9, 23.4, 30.8];
 
   // ---------------------------------------------------------------- floor: polished slabs of 1.2 x 0.6 m, laid like bricks
-  I.use(LAYER.GLOSS, STONE).cap(ring, [], F0).cap(stub, [], F0 - 0.004);
+  I.use(LAYER.GLOSS, STONE).cap(ring, [], F0);
   const slabs = (M, poly, set, pt, a, b, z) => { // joints of a floor given as an outline in the frame `pt`
     M.use(LAYER.STUCCO, JOINT); const h = 0.0025, t0 = Math.min(...poly.map((p) => p[1])), t1 = Math.max(...poly.map((p) => p[1]));
     for (let t = t0 + b / 2, r = 0; t < t1; t += b, r++) for (const [p, q] of spans(poly, t)) { set(M).quad([p, z, t + h], [q, z, t + h], [q, z, t - h], [p, z, t - h]); for (let s = Math.ceil((p - (r % 2) * a * 0.5) / a) * a + (r % 2) * a * 0.5; s < q; s += a) { const u = Math.min(b, spans(poly, t + b - 0.05).some(([m, n]) => s > m && s < n) ? b : 0); if (u && s > p) set(M).quad([s - h, z, t + u], [s + h, z, t + u], [s + h, z, t], [s - h, z, t]); } }
@@ -77,17 +77,16 @@ export function buildLobby(C) {
     plate(LA, LB, b + 0.13, b + 0.25, F0 + 0.95, F0 + 1.5, '#2b2f33', LAYER.GLOSS); face(I.use(LAYER.GLOW, '#bfe3ff'), LA, LB).rect(b + 0.165, b + 0.215, F0 + 1.38, F0 + 1.45, 0.022); disc(LA, LB, b + 0.19, F0 + 2.1, 0.06, '#f3f3f0', 0.012, 16); plate(LA, LB, b + 0.15, b + 0.23, F0 + 1.78, F0 + 1.88, '#9ba0a0');
   }
   { // sign with the names of the wings, a box with the plan, a double bin, the white door
-    const s = d(-2.35), y = F0 + 1.5; for (const [x, W, tone, text, ink] of [[-0.42, 0.26, NAVY, 'W1', '#f2f4f4'], [-0.12, 0.26, '#e3bd3a', 'W2', INK], [0.18, 0.44, NAVY, 'W3 W4', '#f2f4f4']]) { plate(LA, LB, s + x, s + x + W, y, y + 0.15, tone, LAYER.POWDER, 0.012); say(LA, LB, text, s + x + W / 2, y + 0.045, 0.06, ink, 0.0155); }
-    plate(LA, LB, d(4.05), d(4.6), F0 + 0.95, F0 + 1.75, '#dfe2df', LAYER.POWDER, 0.09); face(I.use(LAYER.GLOSS, '#cdd6d2'), LA, LB).rect(d(4.09), d(4.56), F0 + 0.99, F0 + 1.71, 0.092); say(LA, LB, '2', d(4.33), F0 + 1.28, 0.32, '#4d5a5f', 0.095);
-    plate(LA, LB, d(7.95), d(8.2), F0 + 1.75, F0 + 2.25, NAVY); face(I.use(LAYER.PLASTER, '#f2f4f4'), LA, LB); for (const x of [8.02, 8.12]) I.rect(d(x) - 0.018, d(x) + 0.018, F0 + 1.98, F0 + 2.12, 0.024);
-    for (const [t, tone] of [[-5.62, '#2f63b0'], [-5.24, '#33383b']]) { I.use(LAYER.POWDER, '#e9eae8'); box2(I, K.west - 0.4, K.west - 0.02, t, t + 0.36, F0, F0 + 0.92, BOTTOM); I.use(LAYER.POWDER, tone); box2(I, K.west - 0.38, K.west - 0.04, t + 0.02, t + 0.34, F0 + 0.92, F0 + 0.95, BOTTOM); I.use(LAYER.STUCCO, '#101214'); box2(I, K.west - 0.32, K.west - 0.1, t + 0.08, t + 0.28, F0 + 0.95, F0 + 0.953, BOTTOM); } plan.block([[Q(K.west - 0.21, -5.45), Q(K.west - 0.21, -5.05)], 0.22], 0, 1);
-    door(I, LA, LB, d(K.door[0]), d(K.door[1]), F0, 2.15, { back: -0.012, tone: '#e4e5e3', frame: '#cfd1d0' }); exit(LA, LB, d(13.2));
+    const s = d(-1.2), y = F0 + 1.5; for (const [x, W, tone, text, ink] of [[-0.42, 0.26, NAVY, 'W1', '#f2f4f4'], [-0.12, 0.26, '#e3bd3a', 'W2', INK], [0.18, 0.44, NAVY, 'W3 W4', '#f2f4f4']]) { plate(LA, LB, s + x, s + x + W, y, y + 0.15, tone, LAYER.POWDER, 0.012); say(LA, LB, text, s + x + W / 2, y + 0.045, 0.06, ink, 0.0155); }
+    plate(LA, LB, d(6.3), d(6.9), F0 + 0.95, F0 + 1.75, '#dfe2df', LAYER.POWDER, 0.09); face(I.use(LAYER.GLOSS, '#cdd6d2'), LA, LB).rect(d(6.34), d(6.86), F0 + 0.99, F0 + 1.71, 0.092); say(LA, LB, '2', d(6.6), F0 + 1.28, 0.32, '#4d5a5f', 0.095);
+    plate(LA, LB, d(10), d(10.25), F0 + 2.2, F0 + 2.5, NAVY); face(I.use(LAYER.PLASTER, '#f2f4f4'), LA, LB); for (const x of [10.07, 10.18]) I.rect(d(x) - 0.018, d(x) + 0.018, F0 + 2.26, F0 + 2.4, 0.024).rect(d(x) - 0.014, d(x) + 0.014, F0 + 2.41, F0 + 2.44, 0.024);
+    for (const [t, tone] of [[-4.62, '#2f63b0'], [-4.24, '#33383b']]) { I.use(LAYER.POWDER, '#e9eae8'); box2(I, K.west - 0.4, K.west - 0.02, t, t + 0.36, F0, F0 + 0.92, BOTTOM); I.use(LAYER.POWDER, tone); box2(I, K.west - 0.38, K.west - 0.04, t + 0.02, t + 0.34, F0 + 0.92, F0 + 0.95, BOTTOM); I.use(LAYER.STUCCO, '#101214'); box2(I, K.west - 0.32, K.west - 0.1, t + 0.08, t + 0.28, F0 + 0.95, F0 + 0.953, BOTTOM); } plan.block([[Q(K.west - 0.21, -4.45), Q(K.west - 0.21, -4.05)], 0.22], 0, 1);
+    door(I, LA, LB, d(K.door[0]), d(K.door[1]), F0, 2.15, { back: -0.012, tone: '#e4e5e3', frame: '#cfd1d0' }); exit(LA, LB, d(17.3));
   }
-  { // the way into W2: tiles of pale yellow, a grey floor, a ceiling of metal mesh
-    const z1 = F0 + 2.95, [a, b, c, e] = stub, tile = '#e5dfc6', side = (p, q, o) => { R.wall(I.use(LAYER.PANEL, tile), p, q, F0, z1, o, 0.1); I.use(LAYER.STUCCO, '#c6bfa4'); face(I, p, q); const l = dist(p, q); for (let z = F0 + 0.6; z < z1; z += 0.6) I.rect(0, l, z - 0.002, z + 0.002, 0.0036); for (let x = 0.3; x < l; x += 0.3) I.rect(x - 0.002, x + 0.002, F0, z1, 0.0036); };
-    I.use(LAYER.EPOXY, '#92938f').cap(stub, [], F0 + 0.002); side(a, b); side(b, c, [[0.5, 1.8, F0, F0 + 2.2]]); door(I, b, c, 0.5, 1.8, F0, 2.2, { lite: true, tone: '#dfe0dd' }); side(c, e); plan.block([[b, c], 0.05], 0, z1);
-    I.use(LAYER.PERF, '#b9bcb9').cap(stub, [], z1, { up: false }); face(I.use(LAYER.GLOW, '#fff9ec'), a, b); for (const x of [1.2, 3.4]) { I.box(x - 0.3, x + 0.3, z1 - 0.012, z1 - 0.004, 0.85, 1.45, TOP); const p = w.st(beside(a, b, x, 1.15)); R.spot(p[0], p[1], z1 - 0.1, 0, 0, -1, 27, 1); }
-    face(I.use(LAYER.PLASTER, WHITE), LA, LB).rect(d(way[1]), d(way[2]), z1, HEAD).quad([d(way[1]), z1, -0.02], [d(way[2]), z1, -0.02], [d(way[2]), z1, 0], [d(way[1]), z1, 0]); I.use(LAYER.POWDER, '#d6d3c4'); for (const t of [way[1], way[2]]) box2(I, K.west - 0.01, K.west + 0.05, t - 0.03, t + 0.03, F0, z1, BOTTOM);
+  { // the way into the corridor north of the hall (foyer.js): a white lintel over it with a line of light, white corners
+    const z1 = FOYER.ceiling, [a, b] = [d(way[1]), d(way[2])]; face(I.use(LAYER.PLASTER, WHITE), LA, LB).rect(a, b, z1, HEAD).quad([a, z1, -0.1], [b, z1, -0.1], [b, z1, 0], [a, z1, 0]); face(I.use(LAYER.GLOW, '#fff6e4'), LA, LB).box(a + 0.03, b - 0.03, z1 - 0.012, z1, -0.05, -0.02, TOP);
+    I.use(LAYER.POWDER, '#dcdbd6'); for (const t of [way[1], way[2]]) box2(I, K.west - 0.012, K.west + 0.05, t - 0.02, t + 0.02, F0, z1, BOTTOM); I.use(LAYER.BRUSHED, '#a9aca9'); box2(I, K.west - 0.02, K.west + 0.02, way[1], way[2], F0, F0 + 0.004, BOTTOM);
+    R.beyond(wallAt(way[1], -0.04), wallAt(way[2], -0.04), F0, z1, '#d9d4c9', 0.8);
   }
   { // glass at the far end, and what shows behind it at any time: paving, bicycles, a wall of blue-green glass with bright panes
     const a = LB, b = east[0], l = dist(a, b), D = K.beyond, z = F0 - 0.08, s0 = K.east[0][0] - 1.2, s1 = K.west + 1.4; R.glazing(a, b, 0, l, F0, HEAD, { cols: 3, rows: [F0 + 2.35], w: 0.07, d: 0.16, t: -0.08 });
@@ -103,7 +102,7 @@ export function buildLobby(C) {
     for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 11]) seg(i);
     seg(9, [[e[9][0] - w1, e[9][0] - w0, F0, F0 + 2.15]], 0.1); door(I, east[9], east[10], e[9][0] - w1, e[9][0] - w0, F0, 2.15, { lite: true, back: 0.04 }); plan.block([[east[9], east[10]], 0.05], 0, 3);
     const k = (t) => e[10][1] - t; seg(10, [[k(t2), k(t0), F0, F0 + 2.4]], 0.1); door(I, east[10], east[11], k(t1), k(t0), F0, 2.4, { lite: true, tone: '#cfa678', layer: LAYER.VENEER, back: 0.04, frame: '#cfcfcb' }); face(I.use(LAYER.GLOSS, '#33464c'), east[10], east[11]).rect(k(t2), k(t1), F0, F0 + 2.4, -0.05); face(I.use(LAYER.POWDER, WHITE), east[10], east[11]).box(k(t2), k(t2) + 0.05, F0, F0 + 2.4, -0.05, 0.01, BACK); plan.block([[east[10], east[11]], 0.05], 0, 3);
-    exit(east[4], east[5], 5.7); plate(east[4], east[5], 2.55, 3.05, F0 + 0.75, F0 + 1.65, '#b3b8b9', LAYER.BRUSHED, 0.03); plate(east[4], east[5], 4.1, 4.2, F0 + 2.05, F0 + 2.17, '#c2342b', LAYER.POWDER, 0.05); plate(east[0], east[1], 5.1, 5.75, F0 + 0.95, F0 + 1.75, '#dfe2df', LAYER.POWDER, 0.05); plate(east[9], east[10], 0.12, 0.25, F0 + 1.35, F0 + 1.6, '#d7d9d6');
+    exit(east[4], east[5], 5.4); plate(east[4], east[5], 2.25, 2.75, F0 + 0.75, F0 + 1.65, '#b3b8b9', LAYER.BRUSHED, 0.03); plate(east[4], east[5], 3.8, 3.9, F0 + 2.05, F0 + 2.17, '#c2342b', LAYER.POWDER, 0.05); plate(east[0], east[1], 8.7, 9.35, F0 + 0.95, F0 + 1.75, '#dfe2df', LAYER.POWDER, 0.05); plate(east[9], east[10], 0.12, 0.25, F0 + 1.35, F0 + 1.6, '#d7d9d6');
     green(east[12], P(...n1), F0, HEAD, 9); plan.block([[east[12], P(...n1)], 0.2], 0, 4); // the wall of plants beside the opening
     const [p0, p1, q0, q1] = K.pier, c = on2([[p0, q1], [p0, q0], [p1, q0], [p1, q1]]); // free-standing pier; its south side holds the cabinet
     I.use(LAYER.PLASTER, WHITE); box2(I, p0, p1, q0, q1, F0, HEAD, TOP | BOTTOM); I.use(LAYER.POWDER, SKIRT); box2(I, p0 - 0.014, p1 + 0.014, q0 - 0.014, q1 + 0.014, F0, F0 + 0.1, BOTTOM); plan.block(c, 0, 4);
@@ -158,8 +157,8 @@ export function buildLobby(C) {
     top.use(LAYER.PLASTER, VOID).cap(area, [], DARK, { up: false }).walls(area, HEAD, DARK, { closed: true });
     for (let t = t0 + 0.12; t < c1 - 0.05; t += 0.285) for (const [p, q] of spans(poly, t)) { const f = (t - t0) / (c1 - t0), k = Math.min(2, Math.max(0, Math.floor(f * 3 + 1.1 * (r() - 0.5)))); top.use(LAYER.PLASTER, BLADES[k][Math.floor(r() * 6)]); box2(top, p + 0.015, q - 0.015, t - 0.026, t + 0.026, B0, B1); }
     const spot = (s, t, power = 22) => { const q = w.st(Q(s, t)); R.downlight(top, q[0], q[1], B1 - 0.02, { r: 0.045, power, rim: '#dfe0dd' }); };
-    for (let t = -11.6; t < 15.6; t += 2.1) spot(25.95, t, 25); for (const [s, t] of [[27.9, 24.6], [27.9, 27.2], [27.9, 29.8], [27.9, 32.4], [27.2, 34.4]]) R.downlight(top, s, t, B1 - 0.02, { r: 0.045, power: 25, rim: '#dfe0dd' }); spot(22.2, -11.8, 20); spot(22.1, -14.9, 20); spot(25.4, -13.4, 20);
-    for (const [s, t] of [[26.3, -10.2], [26.2, 1.2], [26.2, 9.2]]) { const q = Q(s, t); dome(...q, B0); } { const q = Q(25.7, 7.6); top.use(LAYER.POWDER, '#dfe0dd').tube([[...q, B0], [...q, 2.75]], 0.012, 6); face(top.use(LAYER.POWDER, '#1b4a33'), Q(25.95, 7.6), Q(25.45, 7.6)).box(0.05, 0.45, 2.6, 2.76, -0.012, 0.012); face(top.use(LAYER.GLOW, '#39e08a'), Q(25.95, 7.6), Q(25.45, 7.6)).rect(0.12, 0.38, 2.64, 2.72, 0.014); }
+    for (let t = -11.6; t < 19.2; t += 2.1) spot(25.95, t, 25); for (const [s, t] of [[27.9, 24.6], [27.9, 27.2], [27.9, 29.8], [27.9, 32.4], [27.2, 34.4]]) R.downlight(top, s, t, B1 - 0.02, { r: 0.045, power: 25, rim: '#dfe0dd' }); spot(22.2, -11.8, 20); spot(22.1, -14.9, 20); spot(25.4, -13.4, 20);
+    for (const [s, t] of [[26.3, -9.4], [26.2, 2.4], [26.2, 12.4]]) { const q = Q(s, t); dome(...q, B0); } { const [x, y] = [25.7, 10.1], q = Q(x, y); top.use(LAYER.POWDER, '#dfe0dd').tube([[...q, B0], [...q, 2.75]], 0.012, 6); face(top.use(LAYER.POWDER, '#1b4a33'), Q(x + 0.25, y), Q(x - 0.25, y)).box(0.05, 0.45, 2.6, 2.76, -0.012, 0.012); face(top.use(LAYER.GLOW, '#39e08a'), Q(x + 0.25, y), Q(x - 0.25, y)).rect(0.12, 0.38, 2.64, 2.72, 0.014); }
   }
 
   // ---------------------------------------------------------------- the stair: timber treads on white flights, white round bars. It goes on in the same way over the first floor
@@ -229,12 +228,12 @@ export function buildLobby(C) {
 
   // ---------------------------------------------------------------- walking, light
   const apron = [[G.s - 1.7, G.open[0] - 0.4], [G.s + 0.4, G.open[0] - 0.4], [G.s + 0.4, G.open[1] + 0.4], [G.s - 1.7, G.open[1] + 0.4]];
-  plan.floor(ring, F0).floor(stub, F0).floor(on(apron), 0);
+  plan.floor(ring, F0).floor(on(apron), 0);
   (C.doorways ||= []).push(on(apron));
   R.beyond(P(gate.s - 0.01, g0), P(gate.s - 0.01, g1), F0, gate.h, '#c3d2d6', 0.9).beyond(P(E.west + 0.12, gate.glass[0]), P(E.west + 0.12, gate.glass[1]), gate.glass[2], gate.glass[3], '#b9c6c8', 0.6);
-  R.near = ['highbay'];
+  R.near = ['highbay', 'foyer'];
   R.seen(G.s, 28, -1, 0, 70);
-  R.finish({ box: [G.s - 0.65, 29.95, 21.2, 70.6], floor: -0.3, top: L.top + 0.3, slab: (LOW + F1) / 2, seed: [15, 26, 1.5], rings: [ring, stub], glow: 2.5, high: 9 });
+  R.finish({ box: [G.s - 0.65, 29.95, 21.2, 74.2], floor: -0.3, top: L.top + 0.3, slab: (LOW + F1) / 2, seed: [15, 26, 1.5], rings: [ring], glow: 2.5, high: 9 });
   outside(C, R, w);
   { const a = P(13.4, 28.3), b = P(29, 27.4); C.walkSpawns.set(KEY, { x: a[0], y: a[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), pitch: 0.05 }); }
 }

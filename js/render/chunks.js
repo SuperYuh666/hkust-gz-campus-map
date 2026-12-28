@@ -292,7 +292,7 @@ const LIGHT_END = /* glsl */`
   vec3 cR = campusWorldDir(reflect(-geometryViewDir, geometryNormal));
   if (uRoomOn > 0.0) irradiance = mix(irradiance, roomSoft(cwP + cwN * 0.35, cwN), uRoomOn);
   #if defined( RE_IndirectSpecular )
-    if (uRoomOn > 0.0) radiance = roomGlow(cwP + campusWorldDir(normalize(vNormal)) * 0.2, cR, clamp(material.roughness * 0.55, 0.09, 0.7), radiance * 0.75);
+    if (uRoomOn > 0.0) radiance = roomGlow(cwP + campusWorldDir(normalize(vNormal)) * 0.2, cR, clamp(material.roughness * 0.55, 0.045, 0.7), radiance * 0.75);
     else radiance = vec3(0.7) * uRoomLamps * (0.6 + 0.6 * smoothstep(-0.2, 0.9, cR.y));
     polish = uSplit * step(0.97, campusWorldDir(normalize(vNormal)).y) * step(material.roughness, 0.34) * step(metalnessFactor, 0.5);
   #endif
