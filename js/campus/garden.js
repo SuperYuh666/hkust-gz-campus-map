@@ -12,7 +12,7 @@ import { buildLakeside, canopyRoof, flushLawn, post } from './lakeside.js';
 import * as PLAN from '../data/core-plan.js';
 import { GROUND } from './tones.js';
 
-const WL = PLAN.LEVEL.water, GREEN = '#6b7f43', WHITE = '#f1f2f1', TIMBER = '#6a5650';
+const WL = PLAN.LEVEL.water, GREEN = '#6b7f43', WHITE = '#f1f2f1', TIMBER = '#6a5650', FRESH = new THREE.Color('#7c9444');
 let traced = null;
 /** Edge of the paving along the water, the shelves before it (deep edge, land edge), and the stretches of the edge that carry a coping: all but those of the shelves. */
 function channel() {
@@ -89,7 +89,6 @@ export function buildGarden(C) {
   lawn(M, [...rim, ...PLAN.BASIN_BED], -0.02, { tone: '#696d47', kerb: 0 });
   { const [l, w, h] = PLAN.CHANNEL_HEDGE; hedge(C, P, l, 0, h, -w / 2, w / 2, { tufts: 0.5, size: 0.34, color: '#4c6128' }); }
   M.use(LAYER.SLABS, '#dcd9d3').cap(ccw(PLAN.PALE_WALK), [], 0.012, { ang: 0.8 });
-  for (const l of PLAN.RED_SEATS) M.use(LAYER.GLOSS, '#c5414b').sweep(spline(l, { step: 0.4 }), [[0.2, 0.36], [0.2, 0.46], [-0.2, 0.46], [-0.2, 0.36], [0.2, 0.36]], { caps: true }).use(LAYER.GLOSS, '#a8353f').sweep(spline(l, { step: 0.4 }), [[0.1, 0], [0.1, 0.36], [-0.1, 0.36], [-0.1, 0]], { caps: true });
   for (const s of PLAN.SETTS) M.use(LAYER.SETTS, '#6a6a6b').cap(ccw(spline(s, { closed: true, step: 1, straight: 14 })), [], 0.0);
   for (const t of PLAN.TIMBER_PATHS) {
     const r = ccw(t), a = Math.atan2(t[t[0][1] > t[3][1] ? 2 : 3][1] - t[0][1], t[2][0] - t[0][0]);
@@ -103,11 +102,19 @@ export function buildGarden(C) {
   seating(C, P, { front: arc(0.62, 0.55, 20), back: arc(1, 1, 20), top: 1.15 }, 0, { rows: 3, reach: 0.62, tone: '#6d5a55', n: 24, guard: false });
 
   // ---- footbridges with planted edges
-  for (const [ax, ay, bx, by, w, left, right] of PLAN.FOOTBRIDGES) {
+  for (const [ax, ay, bx, by, w, left, right, boxes = 0] of PLAN.FOOTBRIDGES) {
     const F = Face.between(P, [ax, ay], [bx, by]), L = F.len, h = w / 2;
-    F.M.use(LAYER.STREWN, GROUND.court).box(-0.4, L + 0.4, -0.42, 0.09, -h, h, BOTTOM);
-    F.M.use(LAYER.POWDER, WHITE).box(...right, -0.45, 0.08, h, h + 0.08, BACK).box(...left, -0.45, 0.08, -h - 0.08, -h, 0);
-    for (const t of [-h + 0.22, h - 0.22]) {
+    F.M.use(LAYER.STREWN, GROUND.court).box(-0.4, L + 0.4, boxes ? -0.05 : -0.42, 0.09, -h, h, BOTTOM);
+    if (boxes) { // thin deck on dark girders, on its edge towards the pond a row of white boxes, two more round the corner
+      F.M.use(LAYER.POWDER, '#383b3d').box(-0.4, L + 0.4, -0.5, -0.05, -h + 0.3, h - 0.3, BOTTOM);
+      for (let i = 0; i < boxes + 2; i++) {
+        const [s, t] = i < boxes ? [0.12 + ((L - 0.2) * i) / (boxes - 1), h - 0.24] : [L + 0.1, h - 0.24 - 0.46 * (i - boxes + 1)], q = F.pt(s, t), a = 0.05 * (M.rand() - 0.5), u = [F.ux + F.uy * a, F.uy - F.ux * a];
+        M.at(q[0], q[1], u[0], u[1], 0.09).use(LAYER.POWDER, '#eef0ef').box(-0.2, 0.2, 0, 0.45, -0.21, 0.21, BOTTOM).use(LAYER.SOIL, '#4b3f36').quad([-0.18, 0.453, 0.19], [0.18, 0.453, 0.19], [0.18, 0.453, -0.19], [-0.18, 0.453, -0.19]);
+        for (const d of [-0.1, 0.1]) C.tufts.push([q[0] + u[0] * d, q[1] + u[1] * d, 0.6 + 0.05 * M.rand(), 0.34 + 0.08 * M.rand(), 2, false, 0.42 + 0.08 * M.rand(), FRESH]);
+      }
+    }
+    F.M.use(LAYER.POWDER, WHITE).box(...left, boxes ? -0.05 : -0.45, 0.08, -h - 0.08, -h, 0); if (!boxes) F.M.box(...right, -0.45, 0.08, h, h + 0.08, BACK);
+    for (const t of boxes ? [-h + 0.22] : [-h + 0.22, h - 0.22]) {
       const [a, b] = t < 0 ? left : right;
       F.M.use(LAYER.POWDER, '#8f948e').box(a, b, 0.08, 0.27, t - 0.14, t + 0.14, BOTTOM);
       F.M.use(LAYER.SHRUB, '#5d6b2f').box(a + 0.06, b - 0.06, 0.27, 0.36, t - 0.1, t + 0.1, BOTTOM);
