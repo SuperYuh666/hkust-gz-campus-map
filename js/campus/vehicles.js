@@ -160,10 +160,10 @@ const COATS = [ // dark, middle and light cars
   ['#16181a', '#101214', '#24282c', '#1c2d52', '#5a1218'], ['#7d8388', '#9da3a7', '#5c6367', '#2c4d86', '#7b705c', '#8d2024'], ['#eceeee', '#e8eaea', '#dfe2e2', '#c9cdcf'],
 ];
 /** A car at (x, y) heading along `a`. `tone`: 0 dark, 1 middle, 2 light; `tint`: its measured colour. */
-export function car(M, x, y, a, seed, { type = null, tone = 1, tint = null } = {}) {
+export function car(M, x, y, a, seed, { type = null, tone = 1, tint = null, z = 0 } = {}) {
   const u = hash(seed, 1), k = type || (u < 0.4 ? 'suv' : u < 0.56 ? 'hatch' : 'sedan'), electric = k !== 'van' && hash(seed, 9) < 0.45, dark = electric && hash(seed, 11) < 0.5, rim = hash(seed, 13) < 0.4 ? 1 : 0;
   const T = once(`${k}${electric}${dark}${rim}`, () => model(k, { grille: !electric, dark, rails: k === 'suv' && !electric, rim: rim ? [LAYER.POWDER, '#4b5054'] : RIM }));
-  stamp(M.at(x, y, Math.cos(a), Math.sin(a), 0), T, tint || COATS[tone][Math.floor(hash(seed, 2) * COATS[tone].length)]);
+  stamp(M.at(x, y, Math.cos(a), Math.sin(a), z), T, tint || COATS[tone][Math.floor(hash(seed, 2) * COATS[tone].length)]);
 }
 
 /** Coach of 12 m. */

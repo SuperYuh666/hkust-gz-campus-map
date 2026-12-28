@@ -220,7 +220,7 @@ export class CampusBuilder {
     this.mechMatrices = []; // dark grey rooftop plant rooms
     this.ahuMatrices = []; // light grey rooftop units and ducts
     this.parapetMatrices = []; // white roof parapets of the residences
-    this.hosted = new Map(FEATURES.filter((f) => f.host).map((f) => [f.host, f])); // wing key -> interior feature inside it
+    this.hosted = new Map(FEATURES.filter((f) => f.key === 'HIGHBAY').map((f) => [f.host, f])); // wing key -> interior feature inside it: this model knows the High Bay only
     this.walkItems = new Map(); // key -> walk-mode footprint item (interiors cut holes into it)
     this.interiors = []; // walkable interiors: {key, contains(x, y), floorAt(x, y, z)}
     this.walkSpawns = new Map(); // key -> {x, y, yaw}: where walk mode starts for a feature

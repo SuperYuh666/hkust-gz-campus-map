@@ -227,7 +227,7 @@ function instance(C, list) {
     for (const [x, y, h, size, k, upper, high, tone] of C.tufts) {
       if (k !== kind || (h < 0 && (C.onDeck?.(x, y) || C.onRoad(x, y)))) continue; // nothing grows through the decks of the bridges
       const s = size * K.size;
-      own[upper ? 1 : 0].push(plant(x, y, h, hash(y, x) * 6.283, s, high ? high / 0.86 : s * (0.8 + 0.4 * hash(x, y)), leaf(a.set(K.tint[0]).lerp(b.set(K.tint[1]), hash(x * 2.1, y * 1.3)).clone(), tone), s * 1.2));
+      own[upper === true || upper?.cut ? 1 : 0].push(plant(x, y, h, hash(y, x) * 6.283, s, high ? high / 0.86 : s * (0.8 + 0.4 * hash(x, y)), leaf(a.set(K.tint[0]).lerp(b.set(K.tint[1]), hash(x * 2.1, y * 1.3)).clone(), tone), s * 1.2));
     }
     own.forEach((q, i) => {
       if (!q.length) return;

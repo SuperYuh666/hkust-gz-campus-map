@@ -57,6 +57,7 @@ export const BAYS = [['n', 5.3], ['w', 12.8], ['n', 6.4], ['w', 12.8], ['c', 17.
 //         the court goes on into it, wall: with ribbed sides, back: [from, to] of windows in the wall at its back }; flat: [layer, colour] of a smooth wall instead of the ribbed one;
 //         panels, slits: white panels, with a row of low windows at their head; yard: the wall stands back under the edge of the deck,
 //         with glass doors [.., [how far, head of the doors, [[s0, s1, open], …]]]; corner: length of the windows round the outer corner;
+//         room: the front is drawn with the room behind it (iadc.js);
 //         shaft: how far the white shaft beside the glazed block stands out
 // link    s-range in which a glazed block joins this side
 // hall    where the High Bay (highbay-plan.js) takes the place of the two lower storeys: s-range, the side of the court it goes on under,
@@ -77,8 +78,8 @@ export const WINGS = {
     front: { s: [6.5, 7.8, 9.1, 10.4], bend: [-1, 0.15], even: [-17.7, 20.4], odd: [-14.5, 22.3], ledge: 4.87, lip: [-0.4, 0.15], mid: [3.94, -7, 19], glass: 1.05, nook: [9.55, -4] },
     hub: { side: -1, gap: [16.3, 19.9, -12.7], rear: [19.9, 26.8, -17.9], pier: [28.2, 34.5, -9.7], blades: [26.9, 28.2, -17.6, -10.2], walk: [19.7, 24.6],
       foot: { s: 26.6, doors: [16, 19.2], canopy: [14.4, 25.65], pier: [20.2, 20.85], gate: [21.7, 24.1, 6.22, 8.92] } },
-    hall: { s: [35.3, 54.6], side: 1, from: 50.7, rooms: 8.6, back: [[-1, 5.4, 35.3, 54.6], [-1, 0.05, 49.7, 54.6]] },
-    sides: [{ kind: 'A', side: -1, t: -7.3, s: [34.9, 121.5], edge: -10.6, pod: 34.5, base: [['bay', 35.4, 49.5, { depth: 6.45 }], ['fins', 49.5, 60.3], ['small', 60.3, 62], ['fins', 62, 84.3], ['garage', 84.3, 87.8], ['fins', 87.8, 103.5], ['door', 104.2, 111.2], ['door', 113.9, 121], ['canopy', 124, 137]] }, { kind: 'B', side: 1, t: 21.9, s: [29.8, 132], edge: 24.2, pod: 113.4, corner: 3.4, flat: ['PANEL', '#eaeef0'], base: [['yard', 113.4, 122.6, [2.3, 2.5, [[115.6, 117.8, 1], [120.4, 122.4, 0]]]], ['slits', 122.6, 130], ['panels', 130, 132.8], ['fins', 132.8, 137.3], ['panels', 137.3, 139.3]] }],
+    hall: { s: [35.3, 54.6], side: 1, from: 50.7, rooms: [8.6, 89.6], back: [[-1, 5.4, 35.3, 54.6], [-1, 0.05, 49.7, 54.6]] },
+    sides: [{ kind: 'A', side: -1, t: -7.3, s: [34.9, 121.5], edge: -10.6, pod: 34.5, base: [['bay', 35.4, 49.5, { depth: 6.45 }], ['fins', 49.5, 60.3], ['small', 60.3, 62], ['fins', 62, 84.3], ['garage', 84.3, 87.8], ['fins', 87.8, 103], ['room', 103, 126], ['room', 127.1, 129.5], ['room', 134.5, 136.9]] }, { kind: 'B', side: 1, t: 21.9, s: [29.8, 132], edge: 24.2, pod: 113.4, corner: 3.4, flat: ['PANEL', '#eaeef0'], base: [['yard', 113.4, 122.6, [2.3, 2.5, [[115.6, 117.8, 1], [120.4, 122.4, 0]]]], ['slits', 122.6, 130], ['panels', 130, 132.8], ['fins', 132.8, 137.3], ['panels', 137.3, 139.3]] }],
     link: [1, 20.5, 29.8],
     end: { path: [[121.4, -7.3], [121.5, -5.3], [125.1, -5.2], [125, -2.4], [132.3, -2.5]], tower: [127.5, 136.3, 8.3, 20.4], shafts: [[127, 132.4, 0.2, 4.4], [129.4, 132.4, 4.4, 8.3]], flights: [132.4, 136, 1.9, 8.2], deck: 137.9, edge: 139.3,
       gap: [8.3, 14], walls: [[127.6, 14.1, 136.1, 14.1], [128.9, 14.1, 128.9, 17.5], [128.9, 17.5, 136.1, 17.5], [132.6, 17.5, 132.6, 20.2], [129.7, 0.4, 129.7, 4.4], [127.2, 1.9, 132.2, 1.9]], lids: [[129, 136, 14.2, 17.4, '#6a5347']], pit: '#6d7175', flues: [[130.2, 14.8], [133.5, 14.8], [131.7, 16.8], [135, 16.8]] },

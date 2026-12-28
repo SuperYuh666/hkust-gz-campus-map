@@ -3,7 +3,7 @@
 // a glass front that looks out under the podium into the court between W2 and W3. One can walk out there. Plan: data/highbay-plan.js.
 import { Mesher } from '../build/mesher.js';
 import { Face, ROOM, fins } from '../build/facade.js';
-import { Interior, LAYER, BACK, LEFT, RIGHT, TOP, BOTTOM, band, beside, cards, door, face } from '../build/indoor.js';
+import { Interior, LAYER, BACK, LEFT, RIGHT, TOP, BOTTOM, band, beside, cards, door, face, hydrant, leaf } from '../build/indoor.js';
 import { Sheet, exitSign, line } from '../build/pictures.js';
 import { spline } from '../build/shape.js';
 import { FOYER as K } from '../data/highbay-plan.js';
@@ -48,9 +48,7 @@ export function buildFoyer(C) {
     I.use(LAYER.EPOXY, PALE).cap(rect(d0, d1, tS - 0.1, tS), [], F0); box(I.use(LAYER.BRUSHED, '#a9aca9'), d0, d1, tS - 0.12, tS - 0.08, F0, F0 + 0.005, BOTTOM); plan.floor(rect(d0, d1, tS - 0.3, tS + 0.05), F0);
     const wide = (d1 - d0) / 2 - 0.06;
     K.leaves.forEach((deg, i) => { // hinged at the outer edges of the opening; `deg` from shut
-      const m = i ? -1 : 1, k = (deg * Math.PI) / 180, h = [(i ? d1 : d0) + m * 0.055, tS + 0.03], x = [m * Math.cos(k), Math.sin(k)], p = Q(...h), q = Q(h[0] + x[0] * wide, h[1] + x[1] * wide), F = () => face(I, p, q), z0 = F0 + 0.012, z = F0 + dz - 0.06, [u0, u1, y0, y1] = [wide * 0.6, wide * 0.6 + 0.13, F0 + 0.36, F0 + 1.8];
-      I.use(LAYER.POWDER, '#e9e8e4'); F().box(0, u0, z0, z, -0.022, 0.022, 0).box(u1, wide, z0, z, -0.022, 0.022, 0).box(u0, u1, z0, y0, -0.022, 0.022, LEFT | RIGHT).box(u0, u1, y1, z, -0.022, 0.022, LEFT | RIGHT); face(T.use(0, '#d9e3e2'), p, q).rect(u0, u1, y0, y1, 0);
-      I.use(LAYER.BRUSHED, '#bfc1bf'); for (const o of [-1, 1]) { F().box(0.02, wide - 0.02, z0 + 0.01, z0 + 0.29, Math.min(o * 0.022, o * 0.025), Math.max(o * 0.022, o * 0.025)).box(wide - 0.105, wide - 0.045, F0 + 0.86, F0 + 1.12, Math.min(o * 0.022, o * 0.034), Math.max(o * 0.022, o * 0.034)).box(wide - 0.2, wide - 0.065, F0 + 1.02, F0 + 1.04, o * 0.07 - 0.009, o * 0.07 + 0.009).box(wide - 0.085, wide - 0.065, F0 + 1.02, F0 + 1.04, Math.min(o * 0.034, o * 0.065), Math.max(o * 0.034, o * 0.065)); }
+      const m = i ? -1 : 1, k = (deg * Math.PI) / 180, h = [(i ? d1 : d0) + m * 0.055, tS + 0.03], p = Q(...h), q = Q(h[0] + m * Math.cos(k) * wide, h[1] + Math.sin(k) * wide); leaf(I, T, p, q, F0, F0 + dz - 0.06);
       plan.block([[p, q], 0.03], 0, dz);
     });
     R.beyond(Q(d0, tS - 0.1), Q(d1, tS - 0.1), F0, F0 + dz, '#d3d8d8', 0.9);
@@ -89,11 +87,7 @@ export function buildFoyer(C) {
     I.use(LAYER.EPOXY, PALE).cap([beside(a, b, m0), beside(a, b, m1), d, c], [], F0); door(I, c, d, 0, m1 - m0, F0, dz, { leaves: 1, tone: '#e3e2dd', back: -0.02, frame: '#5b3a30' }); plan.block([[c, d], 0.06], 0, dz);
     plate(a, b, m0 + 0.2, m0 + 0.56, 2.52, 2.69, '#a9adaa', LAYER.POWDER, 0.012); pin(shining, a, b, m0 + 0.215, m0 + 0.545, 2.532, 2.678, 0.0165, EXIT[1]);
     { const [s0, s1, z0, z1] = N.board; plate(a, b, k(s1), k(s0), z0, z1, '#cbb98c', LAYER.POWDER, 0.03); face(I.use(LAYER.PLASTER, '#efe6c8'), a, b).rect(k(s1) + 0.025, k(s0) - 0.025, F0 + z0 + 0.025, F0 + z1 - 0.025, 0.0345); }
-    { // hydrant: two fields in a frame of aluminium, red writing
-      const [s0, s1, z0, z1] = N.hydrant, p = k(s1), q = k(s0), y = z0 + 0.52; face(I.use(LAYER.BRUSHED, '#b4b8b9'), a, b).box(p, q, F0 + z0, F0 + z1, 0, 0.022, BACK); I.use(LAYER.GLOSS, '#d5dcdc').rect(p + 0.05, q - 0.05, F0 + y + 0.03, F0 + z1 - 0.05, 0.0262).rect(p + 0.05, q - 0.05, F0 + z0 + 0.05, F0 + y - 0.03, 0.0262);
-      pin(printed, a, b, p + 0.05, q - 0.05, y + 0.03, z1 - 0.05, 0.0305, prints.add(270, 386, (g, x, w) => { g.clearRect(0, 0, x, w); g.fillStyle = 'rgba(120, 132, 134, 0.5)'; for (let i = 0; i < 4; i++) g.fillRect(30, 30 + i * 13, x - 60 - 40 * (i % 2), 4); [...'消火栓'].forEach((c, i) => line(g, c, x * (0.23 + 0.27 * i), w * 0.42, 66, '#c43328', { align: 'center' })); line(g, '火警 119', x / 2, w * 0.63, 40, '#c43328', { align: 'center' }); g.fillStyle = 'rgba(196, 51, 40, 0.85)'; g.fillRect(24, w * 0.74, x - 48, 58); g.fillStyle = '#eef0ee'; for (let i = 0; i < 3; i++) g.fillRect(44, w * 0.74 + 12 + i * 14, x - 88 - 50 * (i === 2), 5); }));
-      pin(printed, a, b, p + 0.05, q - 0.05, z0 + 0.05, y - 0.03, 0.0305, prints.add(270, 164, (g, x, w) => { g.clearRect(0, 0, x, w); line(g, '灭火器', x / 2, w / 2, 62, '#c43328', { align: 'center' }); }));
-    }
+    { const [s0, s1, z0, z1] = N.hydrant; printed.push(...hydrant(I, prints, a, b, k(s1), k(s0), F0 + z0, F0 + z1, F0 + z0 + 0.52)); }
     plate(a, b, k(N.plate) - 0.1, k(N.plate) + 0.1, 1.5, 1.7, '#9fa5a6'); plate(a, b, k(N.bell) + 0.05, k(N.bell) + 0.15, 1.44, 1.54, '#c0342b', LAYER.POWDER, 0.045); { const p = beside(a, b, k(N.bell), 0), q = beside(a, b, k(N.bell), 0.06); I.use(LAYER.POWDER, '#b92f27').tube([[...p, F0 + 2.45], [...q, F0 + 2.45]], 0.085, 20); }
     R.beyond(beside(a, b, k(W)), Q(W, tS), F0, Z1, '#cfc6b8', 0.7); // towards the lifts
   }

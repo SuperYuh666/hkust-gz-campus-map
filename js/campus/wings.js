@@ -114,7 +114,7 @@ export class Wing {
     if (step) low.M.walls(inner(s0, (step.back?.[0] ?? step.from) - 1), main.roof - 0.3, this.roof - 0.2);
     if (hall) {
       const far = inner(hall.s[1], s1), z = LEVEL.first - 0.2; low.M.walls(inner(s0, hall.s[0]), 0.05, OVER).walls(far, hall.rooms ? z : 0.05, OVER);
-      if (hall.rooms) low.M.walls(this.rect(hall.s[1], s1, t0, hall.rooms), 0.05, z); // further back where rooms are shown
+      if (hall.rooms) low.M.walls(this.rect(hall.s[1], hall.rooms[1], t0, hall.rooms[0]), 0.05, z); // further back where rooms are shown: up to [t, s]
       for (const [sg, z, a, b] of hall.back) { const f = this.side(low, sg, a, b, sg < 0 ? t0 : t1); f.M.use(LAYER.STUCCO, TONE.core).rect(0, f.len, z, OVER, 0); }
     }
 
@@ -261,6 +261,6 @@ export function buildWings(C) {
   for (const w of Object.values(C.wings)) w.build();
   for (const [key, q] of Object.entries(LINKS)) if (C.featureByKey.has(key)) link(C, key, q);
   buildCourts(C);
-  // the High Bay lies in W1, in W2 and under the court between them: to look into it, all of them are taken away (the other courts stay)
-  for (const p of C.parts.values()) if (['W1|', 'W1|court', 'W2|', 'LW1|'].includes(`${p.key}|${p.slot}`)) p.onMeshes = (m) => C.cutaway.push(...m);
+  // the High Bay lies in W1, in W2 and under the court between them: to look into it, all of them are taken away, and the bridge that would end in the air (the other courts stay)
+  for (const p of C.parts.values()) if (['W1|', 'W1|court', 'W2|', 'LW1|', 'LW2|'].includes(`${p.key}|${p.slot}`)) { p.cut = true; p.onMeshes = (m) => C.cutaway.push(...m); }
 }

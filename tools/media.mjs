@@ -16,7 +16,8 @@ const w1 = (s, t) => [-79.96 - 0.96001 * s + 0.27996 * t, -35.3 + 0.27996 * s + 
 /** And of a point on the axis of the campus: d along it from the ceremonial plaza to the library, e to its right. */
 const axis = (d, e = 0) => [-105 + 0.4947 * d + 0.8691 * e, -164 + 0.8691 * d - 0.4947 * e];
 
-// Stills: the hour, the eye and the point it looks at [x, y, height], the vertical field of view. Inside: seen by somebody walking.
+// Stills: the hour, the eye and the point it looks at [x, y, height], the vertical field of view. Inside: seen by somebody walking; cut: with
+// the storeys above the rooms of W1 taken away.
 const STILLS = {
   garden: { hour: 14.5, eye: [-62, -116, 24], at: [8, 8, 9], fov: 56 },
   library: { hour: 14, eye: [-36, 2, 24], at: [46, 112, 15], fov: 58 },
@@ -26,6 +27,8 @@ const STILLS = {
   night: { hour: 19.3, eye: [-36, 2, 24], at: [46, 112, 15], fov: 58 },
   hall: { hour: 14, eye: [...w1(28.9, 26.7), 1.9], at: [...w1(44, 28.6), 3.3], fov: 72, inside: true },
   corridor: { hour: 14, eye: [...w1(55.2, 20), 1.75], at: [...w1(66, 19.6), 1.72], fov: 76, inside: true },
+  center: { hour: 10, eye: [-203.5, -39, 39], at: [-184.6, -5.6, 1], fov: 32, cut: true },
+  workshop: { hour: 14, eye: [...w1(121.2, -2.15), 1.75], at: [...w1(112.2, -6.9), 1.45], fov: 62, inside: true },
 };
 
 /** Smooth curve through values given at certain places: [[place, [numbers]], …]. */
@@ -56,10 +59,15 @@ const HOURS = [[0, [5.55]], [0.2, [6.9]], [0.36, [9]], [0.55, [13.5]], [0.72, [1
 const WAY = [ // from the main entrance through the lobby and the High Bay into the corridor
   [11.6, 28, 2.1], [14.5, 26.7, 2.2], [18.4, 23.6, 2.3], [22.3, 23, 2.3], [26.6, 25.6, 2.4], [30, 26, 2.6], [35, 25.2, 2.8], [40, 25, 2.8], [43.4, 23.7, 2.4],
   [46.2, 21, 2], [49.4, 20.15, 1.8], [53, 20.15, 1.8], [60, 20.2, 1.8], [70, 20.2, 1.8], [80, 20.25, 1.8], [86.65, 20.42, 1.8], [92, 20.4, 1.8], [97.2, 20.6, 1.8]];
+const ROOMS = [ // from the corridor through office, laboratory and workshop of the Intelligent Autonomous Driving Center to the lane
+  [92, 20.4, 1.8], [96, 20.35, 1.7], [99, 19.7, 1.6], [99.9, 17.6, 1.5], [101.2, 15.4, 1.45], [104.6, 14.35, 1.45], [108.8, 13.85, 1.5], [113.6, 13.85, 1.5], [116.3, 13.5, 1.5], [116.85, 11.6, 1.45], [116.5, 9.4, 1.4],
+  [117, 6.8, 1.4], [119, 5.6, 1.4], [119.7, 2.4, 1.4], [121.8, 1.9, 1.4], [123.9, 1.9, 1.4], [124.8, 0.6, 1.4], [124.8, -0.8, 1.4], [123.8, -1.9, 1.4], [121.5, -2.2, 1.4], [118.3, -2.6, 1.4], [117.7, -4.8, 1.4], [118.6, -8.4, 1.4],
+  [121, -9.7, 1.4], [123.6, -9.9, 1.4], [124.4, -11.8, 1.5], [122.6, -14.4, 1.7], [117, -16.2, 1.9], [110, -17.4, 2]];
 const CLIPS = {
   fly: { ms: 71, blend: 8, list: () => frames(120, (x) => { const [d, h, D, H, fov] = curve(FLIGHT, x); return { eye: [...axis(d), h], at: [...axis(D), H], fov, hour: 16.2 }; }) },
   day: { ms: 83, blend: 8, list: () => frames(98, (x) => ({ eye: [-176, -300, 48], at: [-62, -98, 13], fov: 45, hour: curve(HOURS, x)[0] })) },
   walk: { ms: 71, blend: 8, inside: true, list: () => stroll(WAY, 168, 14) },
+  rooms: { ms: 71, blend: 8, inside: true, list: () => stroll(ROOMS, 140, 7) },
 };
 const SCREENS = { ui: 'LIB', cutaway: 'HIGHBAY' }; // the page itself with this place selected
 
@@ -82,7 +90,7 @@ async function open(width, height, deviceScaleFactor = 1) {
 async function prepare() {
   const app = window.campusApp, { SHARED } = await import('./js/render/chunks.js'), pause = () => new Promise((r) => { setTimeout(r, 1); });
   app.frame = () => {}; app.refine = () => {}; app.governScale = () => {}; app.scale = 1;
-  const sheet = document.createElement('canvas'), ctx = sheet.getContext('2d', { alpha: false }), heads = []; let hour = null;
+  const sheet = document.createElement('canvas'), ctx = sheet.getContext('2d', { alpha: false }), heads = []; let hour = null, clock = performance.now(), used = null; // `clock`: only ever runs forward
   async function light(day, h) { // sun, sky, mirror images and the bounced light of this hour, all of it before the first frame
     if (hour === h) return;
     hour = h; app.lighting.setDate(...day); app.lighting.setTime(h); for (let i = 0; i < 4; i++) app.lighting.update(performance.now() + i * 2000);
@@ -90,13 +98,17 @@ async function prepare() {
     for (let i = 0; app.bounce?.busy && i < 4000; i++) { app.bounce.step(); if (i % 12 === 11) await pause(); }
     if (app.bounce) SHARED.uBounceOn.value = 1;
   }
-  /** view: { hour, eye, at, fov, inside }, samples averaged; keep: number under which to remember it; mix: [such a number, its share]. */
-  window.__draw = async ({ view, day, samples, quality, keep, mix }) => {
+  /** view: { hour, eye, at, fov, inside, cut }, samples averaged; keep: number under which to remember it; mix: [such a number, its share]; ms: since the last frame of a clip. */
+  window.__draw = async ({ view, day, samples, quality, keep, mix, ms }) => {
     await light(day, view.hour);
     const { camera, walk, controls, renderer, lighting } = app, [x, y, h] = view.eye;
-    walk.enabled = !!view.inside; if (view.inside) { walk.pos = { x, y }; walk.eye = 1.7; app.among = 1; }
+    walk.enabled = !!view.inside; if (view.inside) { walk.pos = { x, y }; walk.eye = 1.7; }
+    app.builder.setCutaway(!!view.cut);
     camera.fov = view.fov; camera.updateProjectionMatrix(); camera.position.set(x, h, -y); controls.target.set(view.at[0], view.at[2], -view.at[1]); camera.up.set(0, 1, 0); camera.lookAt(controls.target); camera.updateMatrixWorld();
-    for (let i = 0, idle = 0; i < 3000 && idle < 3; i++) { app.showRooms(); idle = app.lightRooms(performance.now() + i * 1000) ? 0 : idle + 1; if (i % 10 === 9) await pause(); }
+    for (let i = 0, idle = 0; i < 3000 && idle < 3; i++) { app.showRooms(); idle = app.lightRooms(clock += 1000) ? 0 : idle + 1; if (i % 10 === 9) await pause(); }
+    if (view.inside) { // who steps out of a room or into one takes half a second to get used to its light
+      const goal = app.roomHere ? 1 : 0; used = used === null || !ms ? goal : used + Math.min(ms / 500, Math.max(-ms / 500, goal - used)); app.among = used; app.amongAt = clock; app.roomDirty = true; app.lightRooms(clock);
+    }
     app.shadowDirty = true; app.fine = 0; app.prepareView(); app.pipe.restart({ cut: true });
     for (let i = 0; i < samples; i++) {
       if (i % 6 === 5) await pause();
@@ -135,7 +147,7 @@ try {
     for (const name of want(CLIPS)) {
       const { ms, blend, inside, list } = CLIPS[name], views = list(), n = views.length, pictures = [];
       for (const [i, view] of views.entries()) {
-        const back = i - (n - blend), data = await draw(page, { view: { ...view, inside }, samples: 16, quality: 0.62, ...(i < blend ? { keep: i } : back >= 0 ? { mix: [back, (back + 1) / (blend + 1)] } : {}) });
+        const back = i - (n - blend), data = await draw(page, { view: { ...view, inside }, samples: 16, quality: 0.62, ms, ...(i < blend ? { keep: i } : back >= 0 ? { mix: [back, (back + 1) / (blend + 1)] } : {}) });
         if (data) pictures.push(data);
       }
       save(name, animate(pictures, width, height, ms));

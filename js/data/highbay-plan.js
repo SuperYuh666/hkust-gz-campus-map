@@ -116,16 +116,25 @@ export const LOBBY = {
 // pixels of 1600), then gave the cross-section (to 3 cm), heights (to 5 cm) and the places from s = 62 to 73 and 86 to 98 (to 0.1 to 0.3 m); elsewhere
 // they are good to about 0.5 m. The recess of IADC with the lettering beside it comes from a third one: to about 3 cm. How deep the rooms and passages beside the corridor go is an estimate.
 export const CORRIDOR = {
-  floor: 0.1, ceiling: 2.92, t: [18.8, 21.52], end: 130.4,
+  floor: 0.1, ceiling: 2.92, t: [18.8, 21.52], end: 132.1,
   // small lobby behind the door of the hall: s, t; glass door in its south wall, window to an office in its north wall [s0, s1, sill, head]
   lobby: { s: [49.75, 52.1], t: [18.5, 21.95], door: [51.15, 52.02], window: [49.95, 51.55, 1.25, 2.5], hall: [19.25, 21.05, 2.28] },
   // portal of bronze-coloured steel: front, plane of the doors, back; its sides; doors [t0, t1, head]; soffit; lettering
   portal: { s: [52.1, 53.45, 54.05], t: [18.95, 21.35], door: [19.14, 21.16, 2.3], soffit: 2.72, text: 'W1', names: ['BIO-IERF', 'IADC'] },
   // what stands in the two walls, outwards: [kind, s0, s1, …]; between them plain panels, from the steel door on plain plaster.
   // glass: white glass in a black frame · blue: the same in blue with a name · door, doors: recess with one or two leaves · way: passage [depth]
-  // closet: stands out of the wall [by] · leaf: door flush with the wall · steel: recess of dark steel [depth, top of its frame] · hall: opening of the unfinished hall · yard: doors to the yard [open]
+  // closet: stands out of the wall [by] · leaf: door flush with the wall · steel: recess of dark steel [depth, top of its frame], at its back the glass door of the office in iadc-plan.js · rear: the passage below · hall: opening of the unfinished hall · yard: doors to the yard [open]
   north: [['glass', 54.12, 57.05], ['door', 57.05, 58.8], ['glass', 60.75, 63.45], ['door', 65.4, 66.8], ['glass', 66.8, 70], ['door', 70, 71.7], ['doors', 72.45, 74.4], ['glass', 76.65, 79.55], ['way', 81.5, 83.7, 8], ['closet', 83.7, 86.6, 0.42], ['hall', 108.6, 110.5], ['yard', 115.6, 117.8, 1], ['yard', 120.4, 122.4, 0]],
-  south: [['mural', 54.5, 59.52], ['glass', 59.6, 61.45], ['blue', 61.45, 62.36, 'BIO-IERF', 'W1-123 OFFICE'], ['way', 63.1, 64.8, 7], ['doors', 81.3, 83.35], ['leaf', 88.3, 89.15], ['blue', 97.84, 98.75, 'IADC', 'W1-129 OFFICE', '智能自动驾驶技术中心', 'Intelligent Autonomous Driving Center'], ['steel', 98.75, 100.85, 0.97, 2.71], ['glass', 100.85, 103.55], ['way', 119.1, 121.4, 9.4]],
+  south: [['mural', 54.5, 59.52], ['glass', 59.6, 61.45], ['blue', 61.45, 62.36, 'BIO-IERF', 'W1-123 OFFICE'], ['way', 63.1, 64.8, 7], ['doors', 81.3, 83.35], ['leaf', 88.3, 89.15], ['blue', 97.84, 98.75, 'IADC', 'W1-129 OFFICE', '智能自动驾驶技术中心', 'Intelligent Autonomous Driving Center'], ['steel', 98.75, 100.85, 0.97, 2.71], ['glass', 100.85, 103.55], ['rear', 119.1, 121]],
+  // passage near the outer end, bent like a Z: past the lavatories and the doors at the end of the way behind the office to the door of the laboratory (iadc-plan.js).
+  // Outline from the corridor along its east side, the passage on its right; doors in it [piece of the outline, from, to, head]; way into the lavatories in the recess of its west side [t0, t1, head];
+  // lamps across it [s, t, half length, along s?]; cabinets of grey and turquoise steel [s0, s1, t0, t1]; red box; hydrant in the west wall [t0, t1]; signs of the way out [s, t]
+  rear: { ring: [[119.1, 18.8], [119.1, 9.6], [124.3, 9.6], [124.3, 4.45], [125.95, 4.45], [125.95, 11.2], [121, 11.2], [121, 14.15], [121.32, 14.15], [121.32, 15.35], [121, 15.35], [121, 18.8]], doors: [[0, 13.1, 14.52, 2.18], [3, 124.4, 125.86, 2.2]], wc: [14.27, 15.23, 2.14],
+    lamps: [[120.05, 17.5, 0.56, 1], [120.05, 14.2, 0.56, 1], [120.05, 10.9, 0.56, 1], [122.6, 10.4, 0.6, 0], [125.12, 9.2, 0.6, 1], [125.12, 6.3, 0.6, 1]], cabinets: [[119.3, 120.3, 9.68, 10.24], [124.36, 124.92, 5.5, 6.5]], red: [119.3, 11.0], hydrant: [9.2, 10] },
+  // outer end, from still 198 of the second video (its camera was found from the edges of the corridor, ±0.1 m): where the wall on the south side ends and how far back the next one stands [s, t];
+  // pier on the north side [s, t]; on the south wall hydrant [s0, s1, z0, z1, joint], bell over its button [s], sign of glass between two pale posts [s0, s1, z0, z1], plate, a door of wood and
+  // one of sheet metal [s0, s1, head]; in the end wall a door [t0, t1, head] and a grille [t0, t1, z0, z1]; red cabinet [s0, s1, t, height]; ends of the two lines of light
+  outer: { south: [128.45, 18.3], pier: [130.95, 20.83], hydrant: [121.2, 121.93, 0.13, 1.72, 0.68], bell: 122.36, sign: [122.46, 122.96, 0.82, 1.82], plate: [123.24, 123.43, 1.58, 1.7], wood: [125.02, 125.8, 2.21], metal: [127.25, 128.12, 2.09], door: [19.24, 20.21, 2.08], grille: [19.96, 20.37, 2.41, 2.74], cabinet: [129.55, 130.2, 21, 1.73], light: [130, 131.5] },
   // on the walls: screens [wall, s0, s1, z0, z1, on], black tablets, green signs, bells over red buttons, flush doors of hydrants
   screens: [['N', 54.57, 55.88, 1.26, 1.99, 1], ['N', 61.4, 62.75, 1.25, 2, 0], ['N', 67.45, 68.85, 1.26, 2.1, 1], ['N', 77.42, 78.7, 1.26, 2.05, 1], ['S', 59.86, 61.22, 1.35, 2.1, 1]],
   tablets: [['N', 59.27], ['N', 64.87], ['N', 69.1]], signs: [['N', 54.75, 0.7], ['N', 68.65, 0.5], ['N', 76.15, 0.52], ['N', 97.1, 0.53], ['N', 111.35, 0.53]],

@@ -33,7 +33,7 @@ uniform ivec3 uVoxels; // number of voxels
 uniform vec3 uStep;    // distance of the points, in voxels
 uniform mat3 uTurn;    // axes of the room → world
 uniform sampler3D tSolid; // rgb: root of the colour; a: 0 solid, 1 free, 2 and 3: so are all in its block of 4³ and 16³
-uniform sampler3D tLamp;  // rgb: root of the light given off; a: air of the room
+uniform sampler3D tLamp;  // rgb: root of the light given off; a: 1 air of the room, 0.25 a lamp whose light comes from spotlights instead
 uniform sampler2D tBeam;  // what comes straight from the spotlights: kept apart, or a ceiling would lose light to the lamps in it
 const vec3 WARM = vec3(1.0, 0.955, 0.89);
 bool solid(ivec3 v) { return texelFetch(tSolid, clamp(v, ivec3(0), uVoxels - 1), 0).a < 0.001; }
@@ -88,7 +88,7 @@ void main() {
     vec3 d = vec3(cos(a) * r, sin(a) * r, y) + 1e-5, w = uTurn * d, n, L = vec3(0.0);
     ivec3 cell; float t, day = 0.0;
     if (walk(p, d, cell, n, t)) {
-      if (uFirst) { L = texelFetch(tLamp, cell, 0).rgb; L *= L * ${LAMP.toFixed(1)}; }
+      if (uFirst) { vec4 l = texelFetch(tLamp, cell, 0); L = l.a > 0.1 ? vec3(0.0) : l.rgb * l.rgb * ${LAMP.toFixed(1)}; }
       else {
         vec3 c = texelFetch(tSolid, cell, 0).rgb, q = (p + d * t + n * 1.3) / uStep; vec4 N = vec4(uTurn * n, 1.0);
         c *= c / PI;
@@ -226,8 +226,8 @@ export class RoomLight {
     this.middle = new THREE.Vector3(o[0] + a[0] * (box[0] + size[0] / 2) + b[0] * (box[2] + size[1] / 2), 4, -(o[1] + a[1] * (box[0] + size[0] / 2) + b[1] * (box[2] + size[1] / 2)));
   }
 
-  /** Surfaces of the room: a mesh of the campus surface material. `glow`: strength of its lamps. */
-  add(geometry, { glow = 1.6 } = {}) { this.parts.push({ g: geometry, glow }); return this; }
+  /** Surfaces of the room: a mesh of the campus surface material. `glow`: strength of its lamps; `told`: `spots` tells what they give, here they only show in polished floors. */
+  add(geometry, { glow = 1.6, told = false } = {}) { this.parts.push({ g: geometry, glow, told }); return this; }
 
   /** Glass: light passes, but the air of the room ends there. */
   pane(geometry) { this.parts.push({ g: geometry, pane: true }); return this; }
@@ -243,9 +243,9 @@ export class RoomLight {
   // ------------------------------------------------------------------ voxels
   /** In shares: every `yield` is a place to stop until the next frame. */
   *voxelize() {
-    const [nx, ny, nz] = this.n, n = nx * ny * nz, { o, a, b, from } = this, col = new Float32Array(n * 4), lamp = new Float32Array(n * 3), lit = new Float32Array(n), shut = new Uint8Array(n), K = 1 / VOX; // shut: glass, and whatever is broader than a rail
+    const [nx, ny, nz] = this.n, n = nx * ny * nz, { o, a, b, from } = this, col = new Float32Array(n * 4), lamp = new Float32Array(n * 3), lit = new Float32Array(n), shut = new Uint8Array(n), spots = new Uint8Array(n), K = 1 / VOX; // shut: glass, and whatever is broader than a rail
     const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    for (const { g, glow, canvas, pane: isPane } of this.parts) {
+    for (const { g, glow, canvas, told, pane: isPane } of this.parts) {
       const pic = canvas && thumbnail(canvas), P = g.attributes.position.array, U = g.attributes.uv?.array, S = g.attributes.aSurf?.array, I = g.index.array;
       for (let t = 0; t < I.length; t += 3) {
         if (t % 6000 === 5997) yield;
@@ -270,7 +270,7 @@ export class RoomLight {
             if (isPane || broad) shut[q] = 1;
             if (isPane) continue;
             if (pic) { const d = (Math.min(pic.h - 1, Math.floor((1 - at(4)) * pic.h)) * pic.w + Math.min(pic.w - 1, Math.max(0, Math.floor(at(3) * pic.w)))) * 4; er = lin(pic.d[d]) * glow; eg = lin(pic.d[d + 1]) * glow; eb = lin(pic.d[d + 2]) * glow; r = gr = bl = 0.03; }
-            col[q * 4] += r * w; col[q * 4 + 1] += gr * w; col[q * 4 + 2] += bl * w; col[q * 4 + 3] += w; lamp[q * 3] += er * w; lamp[q * 3 + 1] += eg * w; lamp[q * 3 + 2] += eb * w; if (er + eg + eb > 0) lit[q] += w;
+            col[q * 4] += r * w; col[q * 4 + 1] += gr * w; col[q * 4 + 2] += bl * w; col[q * 4 + 3] += w; lamp[q * 3] += er * w; lamp[q * 3 + 1] += eg * w; lamp[q * 3 + 2] += eb * w; if (er + eg + eb > 0) { lit[q] += w; if (told) spots[q] = 64; }
           }
         }
       }
@@ -283,6 +283,7 @@ export class RoomLight {
       const w = col[q * 4 + 3], e = lamp[q * 3] + lamp[q * 3 + 1] + lamp[q * 3 + 2];
       if (w < 0.45 && e <= 0) { solid[q * 4 + 3] = 1; continue; } // rails and posts let the light pass
       const k = 1 / Math.max(1, lit[q]); for (let j = 0; j < 3; j++) { solid[q * 4 + j] = root(col[q * 4 + j] / w); light[q * 4 + j] = root((lamp[q * 3 + j] * k) / LAMP); }
+      light[q * 4 + 3] = spots[q];
       for (const m of busy) m.f[(((z / m.s) | 0) * m.h + ((y / m.s) | 0)) * m.w + ((x / m.s) | 0)] = 1;
     }
     yield;

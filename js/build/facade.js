@@ -101,7 +101,7 @@ export function hedge(C, P, path, h0, h1, t0, t1, { closed = false, color = TONE
   M.use(LAYER.SHRUB, color, 0.14).sweep(path, [[t1 - 0.04, h0], [t1 - 0.02, h0 + (h1 - h0) * 0.7], [m + w * 0.18, h1], [m - w * 0.18, h1], [t0 + 0.02, h0 + (h1 - h0) * 0.7], [t0 + 0.04, h0]], { closed, smooth: true });
   if (tufts && C) for (const p of along(path, tufts, { closed })) {
     const k = M.rand() - 0.5, q = m + k * w * 0.7;
-    C.tufts.push([p[0] + p[3] * q, p[1] - p[2] * q, p[5] + h0 + (h1 - h0) * 0.45, size * (0.75 + 0.6 * M.rand()), 0, P.slot === 'upper']);
+    C.tufts.push([p[0] + p[3] * q, p[1] - p[2] * q, p[5] + h0 + (h1 - h0) * 0.45, size * (0.75 + 0.6 * M.rand()), 0, P.slot === 'upper' || P]);
   }
 }
 

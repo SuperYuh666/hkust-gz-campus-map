@@ -213,6 +213,7 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
         for (let i = 0; i < 6; i++) m.box(c - 2.6, c + 2.6, 3.1, 3.19, 0.15 + i * 0.22, 0.27 + i * 0.22, 0);
         for (const x of [c - 2.4, c, c + 2.4]) F.M.box(x - 0.04, x + 0.04, 3.0, 3.1, 0, 1.45, BACK);
       }
+    } else if (kind === 'room') { // drawn with the room behind it
     } else if (kind === 'fins') { // screen of upright fins in front of dark glass
       F.glass(s, e, 0.1, OPEN, -0.7, { room: ROOM.OFFICE, w: 4, sh: Z1, d: 8, base: 0, tint: '#8f9b9d', seed: 5 });
       fins(F.M.use(LAYER.POWDER, TONE.pier), s, e, 0.1, OPEN, -0.35, 0.02, { step: 0.62, w: 0.13, ends: true });

@@ -132,7 +132,7 @@ class CampusApp {
     this.rooms = this.builder.rooms || [];
     if (this.pipe instanceof Pipeline) for (const r of this.rooms) {
       const l = (r.solver = new RoomLight(this.renderer, r.field, this.quality.room));
-      for (const [g, glow] of r.solids) l.add(g, { glow });
+      for (const [g, glow, told] of r.solids) l.add(g, { glow, told });
       for (const g of r.panes) l.pane(g);
       for (const s of r.screens) l.screen(...s);
       l.spots(r.lamps);
@@ -288,7 +288,7 @@ class CampusApp {
     if (key && key !== this.selected) {
       this.highlight(key, 1);
       const f = featureByKey.get(key);
-      this.hoverHalo.show(key, this.builder.footprints.get(key), CATEGORIES[f?.cat]?.color || '#1f5fa6', performance.now());
+      if (f?.cutaway && this.builder.cutawayOn) this.hoverHalo.hide(); else this.hoverHalo.show(key, this.builder.footprints.get(key), CATEGORIES[f?.cat]?.color || '#1f5fa6', performance.now());
     } else this.hoverHalo.hide();
     this.renderer.domElement.classList.toggle('hovering', !!key);
     this.invalidate(30);
@@ -312,6 +312,7 @@ class CampusApp {
     this.highlight(key, 2);
     const f = featureByKey.get(key);
     this.selHalo.show(key, this.builder.footprints.get(key), CATEGORIES[f.cat]?.color || '#1f5fa6', performance.now());
+    this.showHalo();
     this.ui.showInfo(f);
     if (fly) {
       if (this.walk.enabled) this.toggleWalk(false);
@@ -348,7 +349,11 @@ class CampusApp {
       this.shadowDirty = true;
       this.invalidate(150);
     }
+    this.showHalo();
   }
+
+  /** The ring of light round the selected place is a mark for the map: not for someone standing beside it, nor on the floors of rooms that lie open. */
+  showHalo() { this.selHalo.mesh.visible = !!this.selHalo.key && !this.walk.enabled && !this.builder.cutawayOn; }
 
   keyFromHash() {
     const h = decodeURIComponent(location.hash.replace(/^#/, ''));
@@ -605,7 +610,6 @@ class CampusApp {
     this.labels.lastUpdate = 0;
     this.pipe.restart({ cut: true });
     this.shadowDirty = true;
-    this.selHalo.mesh.visible = !on && !!this.selHalo.key; // a mark for the map, not for someone standing beside it
     this.applyCutaway();
     this.ui.setWalkUI(on);
     this.invalidate(200);

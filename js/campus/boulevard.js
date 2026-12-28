@@ -213,7 +213,15 @@ function fences(C, P) {
   }
   // sheets on a frame round the idle meadow; beside the streets they stand on blocks with warning stripes
   for (const [side, line] of Object.entries(B.HOARDING)) {
-    const l = spline(line, { step: 3, straight: 9 }), street = side === 'street', h = 2.6;
+    const l = spline(line, { step: 3, straight: 9 }), street = side === 'street', lane = side === 'lane', h = 2.6;
+    if (lane) { // six pale boards one over the other between posts that stand higher; before them blocks of concrete, black and yellow
+      P.M.use(LAYER.POWDER, '#e0e3e4').sweep(l, [[0.03, 0.1], [0.03, h], [-0.03, h], [-0.03, 0.1]], { caps: true }).use(LAYER.POWDER, '#8f9598'); for (let i = 1; i < 6; i++) P.M.sweep(l, [[0.034, 0.1 + i * 0.417 - 0.007], [0.034, 0.1 + i * 0.417 + 0.007]], {});
+      for (const p of along(l, 3)) P.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#d3d7d9').box(-0.05, 0.05, 0, h + 0.36, -0.09, 0.09, BOTTOM);
+      const foot = shift(l, 0.62); P.M.use(LAYER.PLASTER, '#e4c27c').sweep(foot, [[0.27, 0], [0.24, 0.16], [0.14, 0.42], [0.1, 0.46], [-0.14, 0.46], [-0.24, 0.16], [-0.27, 0]], { caps: true });
+      for (const p of along(foot, 0.62)) { const F = P.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.PLASTER, '#484b50'), q = (s, k) => [[s + k * 0.02, 0.005, 0.2745], [s + 0.08 + k * 0.02, 0.16, 0.2445], [s + 0.2 + k * 0.02, 0.42, 0.1445], [s + 0.21, 0.4645, 0.1], [s + 0.21, 0.4645, -0.14]], a = q(-0.26, 0), b = q(0.06, 0); for (let i = 0; i < 4; i++) F.quad(a[i], b[i], b[i + 1], a[i + 1]); }
+      for (let i = 1; i < l.length; i++) C.addBlocker(ccw([...shift([l[i - 1], l[i]], 0.9), ...shift([l[i - 1], l[i]], -0.2).reverse()]), 0, C.walkBlockers, [], { top: h });
+      continue;
+    }
     P.M.use(LAYER.PANEL, '#c3cbd1').sweep(l, [[0.03, 0.1], [0.03, h], [-0.03, h], [-0.03, 0.1]], { caps: true }).use(LAYER.POWDER, '#9aa3a9').sweep(l, [[0.05, h], [0.05, h + 0.07], [-0.05, h + 0.07], [-0.05, h]], { caps: true });
     for (const p of along(l, 3)) P.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, street ? '#3f464b' : '#7d868c').box(-0.05, 0.05, 0, h + 0.25, -0.11, 0.11, BOTTOM);
     if (street) along(l, 0.62).forEach((p, i, a) => { if (i + 1 < a.length) P.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, i % 2 ? '#3a3a38' : '#d9b655').box(0, 0.62, 0, 0.34, 0.08, 0.44, BOTTOM); });

@@ -97,7 +97,7 @@ export class Sheet {
   constructor(w = 1024, h = 1024, ground = null) { const c = (this.canvas = document.createElement('canvas')); c.width = w; c.height = h; this.g = c.getContext('2d'); this.x = this.y = this.row = 0; if (ground) { this.g.fillStyle = ground; this.g.fillRect(0, 0, w, h); } }
   add(w, h, draw) {
     const { g, canvas: { width: W, height: H } } = this; if (this.x + w > W) { this.x = 0; this.y += this.row + 4; this.row = 0; }
-    const { x, y } = this; this.x += w + 4; this.row = Math.max(this.row, h); if (y + h > H) console.warn('sheet full');
+    const { x, y } = this; this.x += w + 4; this.row = Math.max(this.row, h); if (y + h > H) console.warn('sheet full', W, H, y + h);
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(g, w, h); g.restore();
     return [(x + 0.5) / W, 1 - (y + h - 0.5) / H, (x + w - 0.5) / W, 1 - (y + 0.5) / H];
   }

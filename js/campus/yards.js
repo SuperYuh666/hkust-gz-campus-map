@@ -24,7 +24,7 @@ const D2R = Math.PI / 180, SPARSE = ['#4f6034', '#6a6f42', '#3e5030'].map((c) =>
 const kinds = () => ({
   lane: [LAYER.POUR, H.road, '#dbd9d1'], pale: [LAYER.POUR, H.road + 0.012, '#dedcd5'], slab: [LAYER.SLABS, H.path + 0.012, '#cfcdc6'], flag: [LAYER.SLABS, H.path + 0.011, null], walk: [LAYER.POUR, H.path + 0.02, '#cfcdc6'],
   deck: [LAYER.PAVERS, H.path + 0.019, '#b7aca4'], pebble: [LAYER.GRAVEL, H.path + 0.006, '#c9c6bd'], patch: [LAYER.SCREED, H.road + 0.016, null],
-  fleck: [LAYER.FLECK, H.path + 0.012, null], worn: [LAYER.WORN, H.path + 0.012, '#c4c3bf'], sand: [LAYER.SCREED, H.path + 0.016, '#cfcdc6'], road: [LAYER.ASPHALT, H.road, null], tarmac: [LAYER.ASPHALT, H.road + 0.006, null], drive: [LAYER.ASPHALT, H.road, '#dcdad3', H.kerb], way: [LAYER.ASPHALT, H.path + 0.014, '#c6c5bf'], apron: [LAYER.ASPHALT, H.road + 0.012, null], band: [LAYER.POUR, H.road + 0.014, null], rubber: [LAYER.RUBBER, H.road + 0.014, null],
+  fleck: [LAYER.FLECK, H.path + 0.012, null], worn: [LAYER.WORN, H.path + 0.012, '#c4c3bf'], sand: [LAYER.SCREED, H.path + 0.016, '#cfcdc6'], road: [LAYER.ASPHALT, H.road, null], tarmac: [LAYER.ASPHALT, H.road + 0.006, null], drive: [LAYER.ASPHALT, H.road, '#dcdad3', H.kerb], way: [LAYER.ASPHALT, H.path + 0.014, '#c6c5bf'], lot: [LAYER.ASPHALT, H.path + 0.012, null], apron: [LAYER.ASPHALT, H.road + 0.012, null], band: [LAYER.POUR, H.road + 0.014, null], rubber: [LAYER.RUBBER, H.road + 0.014, null],
   cycle: [LAYER.RUBBER, H.path + 0.006, null], pave: [LAYER.POUR, H.path - 0.006, null],
   rows: [LAYER.ROWS, H.path + 0.007, null], cast: [LAYER.POUR, H.path + 0.012, '#c4c3bf'], bay: [LAYER.ROWS, H.path + 0.002, null], sett: [LAYER.SETTS, H.path + 0.004, null],
 });
@@ -130,9 +130,9 @@ function besideFrame([p, q], ring) {
 
 /** Yellow grids, crossings, raised crossings, edge lines, parking bays, low walls and small things lying about. */
 function marks(C, M) {
-  for (const [ring, deg, step = 1.1, gap] of GRIDS) {
+  for (const [ring, deg, step = 1.1, gap, tint = '#e8c566'] of GRIDS) {
     const z = H.mark + 0.004;
-    M.use(LAYER.MARK, '#e8c566');
+    M.use(LAYER.MARK, tint);
     ribbon(M, [...ring, ring[0]], 0.15, z);
     for (const a of [deg + 45, deg - 45]) for (const l of hatchLines(ring, a, step)) for (const q of gap ? besideFrame(l, gap) : [l]) ribbon(M, q, 0.15, z);
   }
@@ -145,6 +145,9 @@ function marks(C, M) {
     if (kind === 'wall') { M.use(LAYER.CONCRETE, tint).sweep(l, [[w / 2, H.base - 0.1], [w / 2, 0.42], [-w / 2, 0.42], [-w / 2, H.base - 0.1]], { caps: true }); continue; }
     if (kind === 'strip') { M.use(LAYER.POWDER, tint).sweep(l, [[w / 2, 0], [w * 0.3, 0.11], [-w * 0.3, 0.11], [-w / 2, 0]], { smooth: true, caps: true }); continue; }
     if (kind === 'inlay') { M.use(LAYER.STONE, tint); ribbon(M, l, w, H.path + 0.024); continue; }
+    if (kind === 'gully') { // two rows of small dark bricks
+      M.use(LAYER.PLAIN, '#3f3e3d'); ribbon(M, l, w, H.path + 0.024); for (const p of along(l, 0.21, { closed: false })) for (const e of [-1, 1]) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.STONE, tint, 0.1).quad([-0.098, H.path + 0.028, e * w * 0.25 + w * 0.225], [0.098, H.path + 0.028, e * w * 0.25 + w * 0.225], [0.098, H.path + 0.028, e * w * 0.25 - w * 0.225], [-0.098, H.path + 0.028, e * w * 0.25 - w * 0.225]); continue;
+    }
     if (kind === 'drain' || kind === 'slot') { M.use(LAYER.PLAIN, tint); ribbon(M, l, w, H.path + 0.028); continue; }
     M.use(LAYER.MARK, tint); ribbon(M, l, w, H.mark);
   }

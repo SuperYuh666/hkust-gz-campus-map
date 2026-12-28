@@ -12,7 +12,7 @@ import { surfaceMaterial } from '../materials/surfaces.js';
 import { clearMaterial, daylightMaterial } from '../materials/glass.js';
 import { campusLit, roomUniforms } from '../render/chunks.js';
 import { CASTERS } from '../render/sun.js';
-import { netTexture } from './pictures.js';
+import { line, netTexture } from './pictures.js';
 import { pointInRing, distToRing, distToSegment, bbox, offsetRing } from '../geo-utils.js';
 
 export const TINT = { white: '#ecebe8', shade: '#dcdcd9', alu: '#d3d7d8', steel: '#d6d8d7', dark: '#2b3035', black: '#1b1e21', grey: '#8d9599', timber: '#c79a62', orange: '#e8742a' };
@@ -65,6 +65,34 @@ export function door(M, a, b, s0, s1, z0, h, { leaves = s1 - s0 > 1.3 ? 2 : 1, t
     if (kick) { if (kick !== true) M.use(LAYER.BRUSHED, kick); M.rect(p + 0.03, p + w - 0.03, z0 + 0.03, z0 + 0.28, -back + 0.004); }
     if (lite) M.use(LAYER.GLOSS, '#3c484d').rect(right ? x - 0.32 : x + 0.16, right ? x - 0.16 : x + 0.32, z0 + 1.0, z0 + 1.95, -back + 0.004);
   }
+  return M;
+}
+
+/** Door of a hydrant in the wall a→b, from u to v and from z0 to z1: two fields in a frame of light metal that meet at y, red writing on both; gives the two cards that have to be printed. */
+export function hydrant(M, prints, a, b, u, v, z0, z1, y) {
+  const F = face(M.use(LAYER.POWDER, '#b3b9ba'), a, b).box(u, v, z0, z1, 0, 0.024, BACK), red = '#c43328', cards = (prints.hydrant ||= [
+    prints.add(190, 280, (g, x, h) => { g.clearRect(0, 0, x, h); g.fillStyle = '#a9b1b5'; g.fillRect(40, 6, x - 80, 34); for (let i = 0; i < 2; i++) { g.fillStyle = 'rgba(196, 51, 40, 0.7)'; g.fillRect(50, 14 + i * 11, 40 + 26 * i, 5); } line(g, '消火栓', x / 2, h * 0.41, 50, red, { align: 'center' }); line(g, 'FIRE HYDRANT', x / 2, h * 0.52, 15, red, { align: 'center' }); line(g, '火警119', x / 2, h * 0.68, 25, red, { align: 'center' }); g.fillStyle = red; g.fillRect(4, h * 0.8, x - 8, 50); g.fillStyle = '#f0c33a'; g.fillRect(4, h * 0.8 + 8, x - 8, 3); g.fillStyle = '#e9e6e0'; for (let i = 0; i < 5; i++) g.fillRect(11 + i * 34, h * 0.8 + 17, 29, 22); }),
+    prints.add(190, 110, (g, x, h) => { g.clearRect(0, 0, x, h); line(g, '灭火器', x / 2, h * 0.42, 44, red, { align: 'center' }); line(g, 'FIRE EXTINGUISHER', x / 2, h * 0.72, 13, red, { align: 'center' }); }),
+  ]);
+  F.use(LAYER.POWDER, '#c6cccd').rect(u + 0.045, v - 0.045, y + 0.015, z1 - 0.045, 0.0282).rect(u + 0.045, v - 0.045, z0 + 0.04, y - 0.015, 0.0282).use(LAYER.STUCCO, '#2b2f31'); for (const z of [y + 0.34, z0 + 0.22]) F.box(u + 0.012, u + 0.034, z, z + 0.11, 0.024, 0.036, BACK);
+  return [[beside(a, b, u + 0.05, 0.0325), beside(a, b, v - 0.05, 0.0325), y + 0.02, z1 - 0.05, cards[0]], [beside(a, b, u + 0.05, 0.0325), beside(a, b, v - 0.05, 0.0325), z0 + 0.05, y - 0.02, cards[1]]];
+}
+
+/** Leaf of a door from its hinge to its free edge, open or shut: painted metal round a narrow pane [width, sill, head], a plate of steel at the foot, a lever on either side. */
+export function leaf(M, T, a, b, z0, z1, { tone = '#e9e8e4', share = 0.6, pane = [0.13, 0.36, 1.8], kick = 0.29, lever = 1.03 } = {}) {
+  const l = dir(a, b)[2], F = () => face(M, a, b), lo = z0 + 0.012, u0 = l * share, u1 = u0 + pane[0], [y0, y1] = [z0 + pane[1], z0 + pane[2]], out = (o, n0, n1) => (o > 0 ? [n0, n1] : [-n1, -n0]);
+  M.use(LAYER.POWDER, tone); F().box(0, u0, lo, z1, -0.022, 0.022, 0).box(u1, l, lo, z1, -0.022, 0.022, 0).box(u0, u1, lo, y0, -0.022, 0.022, LEFT | RIGHT).box(u0, u1, y1, z1, -0.022, 0.022, LEFT | RIGHT); face(T.use(0, '#d9e3e2'), a, b).rect(u0, u1, y0, y1, 0);
+  M.use(LAYER.BRUSHED, '#bfc1bf'); for (const o of [-1, 1]) F().box(0.02, l - 0.02, lo + 0.01, lo + kick, ...out(o, 0.022, 0.025)).box(l - 0.105, l - 0.045, z0 + lever - 0.17, z0 + lever + 0.09, ...out(o, 0.022, 0.034)).box(l - 0.2, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.061, 0.079)).box(l - 0.085, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.034, 0.065));
+  return M;
+}
+
+/** Leaf of a glass door from its hinge to its free edge: frame of alloy or steel, a ribbon at the height of the hand, long pulls (`pull` < 0: at the hinge). Heights are those over the ground outside. */
+export function glassLeaf(M, T, a, b, z0, z1, { tone = '#e3e6e5', layer = LAYER.POWDER, w = 0.075, foot = 0.12, pull = 0, grip: [g0, g1] = [0.75, 1.75], frost = false, ribbon = 1.12, stripe = '#155a9c' } = {}) {
+  const l = dir(a, b)[2]; face(M.use(layer, tone), a, b).box(0, w, z0, z1, -0.024, 0.024, 0).box(l - w, l, z0, z1, -0.024, 0.024, 0).box(w, l - w, z0, z0 + foot, -0.024, 0.024, LEFT | RIGHT).box(w, l - w, z1 - w, z1, -0.024, 0.024, LEFT | RIGHT);
+  if (frost) face(M.use(LAYER.PLASTER, '#eceae6'), a, b).box(w, l - w, z0 + foot, ribbon, -0.005, 0.005, LEFT | RIGHT | TOP | BOTTOM); // white film on the lower half
+  face(T.use(0, '#e2ecea'), a, b).rect(w, l - w, frost ? ribbon : z0 + foot, z1 - w, 0);
+  if (stripe) face(M.use(LAYER.PLASTER, stripe), a, b).box(w, l - w, ribbon, ribbon + 0.1, -0.006, 0.006, LEFT | RIGHT | TOP | BOTTOM);
+  if (pull) { const x = l - w / 2 - (pull < 0 ? l - w : 0); face(M.use(LAYER.BRUSHED, '#c9cbca'), a, b); for (const m of [-1, 1]) { M.box(x - 0.014, x + 0.014, g0, g1, m * 0.07 - 0.014, m * 0.07 + 0.014); for (const z of [g0 + 0.12, g1 - 0.12]) M.box(x - 0.008, x + 0.008, z - 0.008, z + 0.008, Math.min(m * 0.024, m * 0.06), Math.max(m * 0.024, m * 0.06), FRONT | BACK); } }
   return M;
 }
 
@@ -231,7 +259,7 @@ export class Storeys {
 export class Interior {
   constructor(C, key, name, w) {
     Object.assign(this, { C, key, name, w, light: roomUniforms(), plan: (C.storeys ||= new Storeys()) });
-    this.I = new Mesher(); this.top = new Mesher(); this.T = new Mesher({ cap: 256 }); this.W = new Mesher({ cap: 256 }); this.day = new Mesher({ cap: 64 });
+    this.I = new Mesher(); this.top = new Mesher(); this.lines = new Mesher({ cap: 512 }); this.T = new Mesher({ cap: 256 }); this.W = new Mesher({ cap: 256 }); this.day = new Mesher({ cap: 64 });
     this.meshes = []; this.solids = []; this.screens = []; this.panels = []; this.lamps = []; this.panes = []; this.sight = []; this.near = []; this.wires = []; this.stand = [];
     this.group = new THREE.Group(); this.group.name = `room:${name}`; this.group.matrixAutoUpdate = false; C.groups.buildings.add(this.group);
     (C.rooms ||= []).push(this);
@@ -297,6 +325,15 @@ export class Interior {
     M.use(LAYER.GLOW, tone).cyl(...p, z - 0.016, z - 0.012, r, r, 16, { top: false, bottom: true }); if (power) this.spot(s, t, z - 0.1, 0, 0, -1, power, 3); return this;
   }
 
+  /**
+   * Straight lamp under a ceiling, its middle at (s, t), its lower side at z, `l` long along s (`across`: along t) and `d` wide, `power` times as bright as a white wall in the light. What it
+   * gives comes from spotlights along it: of thin lamps far away, the rays that look for light would meet too few, and leave blotches.
+   */
+  strip(s, t, z, l, d, power, tone = '#fff8ec', across = false) {
+    const [a, b] = across ? [d, l] : [l, d], n = Math.max(1, Math.round(l / 0.9)); this.box(this.lines.use(LAYER.GLOW, tone), s - a / 2, s + a / 2, t - b / 2, t + b / 2, z, z + 0.006, TOP);
+    for (let i = 0; i < n; i++) { const u = (l * (i + 0.5)) / n - l / 2; this.spot(s + (across ? 0 : u), t + (across ? u : 0), z - 0.06, 0, 0, -1, (power * l * d) / n, 1); } return this;
+  }
+
   /** Something can be seen of this room from outside through an opening at [s, t] of the wing's frame that faces (ds, dt), up to `reach` metres away. */
   seen(s, t, ds, dt, reach) { const p = this.w.pt(s, t), q = this.w.pt(s + ds, t + dt), [x, y] = dir(p, q); this.sight.push([p[0], p[1], x, y, reach]); return this; }
 
@@ -308,13 +345,13 @@ export class Interior {
     if (this.wires.length) this.net(curtain(this.wires, 0.3), netTexture(6, 3.2, true), this.wires[0].tone);
     const { C, w, name, light } = this, inner = surfaceMaterial({ interior: light }), [s0, s1, t0, t1] = box;
     const solid = (M, k, o) => { if (M.empty) return null; const m = this.add(M.mesh(inner, { name }), o); this.solids.push([m.geometry, k]); return m; };
-    solid(this.I, glow); solid(this.top, high, { hide: true }); for (const [g] of this.solids.slice(-2)) this.shade(g, inner);
+    solid(this.I, glow); solid(this.top, high, { hide: true }); for (const [g] of this.solids.slice(-2)) this.shade(g, inner); if (solid(this.lines, high, { hide: true })) this.solids[this.solids.length - 1].push(true);
     if (!this.W.empty) this.panes.push(this.add(this.W.mesh(clearMaterial({ coated: light }), { name: `${name}:front` })).geometry);
     if (!this.T.empty) this.add(this.T.mesh(clearMaterial({ interior: light }), { name: `${name}:glass` }));
     if (!this.day.empty) { const m = (this.sky = this.day.mesh(daylightMaterial(), { cast: false, name: `${name}:day` })); m.visible = false; this.group.add(m); }
     this.field = { o: [w.x0, w.y0], a: [w.ux, w.uy], b: [-w.uy, w.ux], box: [s0, s1, -t1, -t0], floor, top, slab, seed: [seed[0], -seed[1], seed[2]], uniforms: light };
     this.rings = rings; this.dayLift = dayLift; // see DAYLIGHT in room.js
-    this.I = this.top = this.T = this.W = this.day = null;
+    this.I = this.top = this.lines = this.T = this.W = this.day = null;
     this.group.visible = false;
     return this;
   }
