@@ -1,12 +1,16 @@
 // Measured plan of the rooms of the Intelligent Autonomous Driving Center (智能自动驾驶技术中心, W1-129) on the ground floor of W1, south of the
 // corridor: the office, the way past the meeting room to the laboratory, the laboratory, the workshop with its glass front, and what lies before it.
 //
-// Sources, looked at and measured only (nothing of them ships with this app): two videos and a photograph taken there in December 2026.
+// Sources, looked at and measured only (nothing of them ships with this app): two videos and eight photographs taken there in December 2026.
 // Method: structure from motion of the videos in eight pieces (COLMAP), each turned upright and square by the straight edges of walls and doors and
 // laid on what it shares with rooms measured before: the door from the corridor, the passage to the south, the glass front, which also shows in the
 // 3D Gaussian Splatting tour (https://hkustgz-tour.dreamscrf.com/). Scale: the ceiling lamps of 1.8 m in the office, the four glass gates of the
 // front (16.8 m in the capture) in the workshop, the passage beside it in the laboratory. Walls, doors and columns were then read by crossing
 // lines of sight from two or more places. Errors: about 0.1 m where three walls or more were crossed, 0.2 to 0.4 m elsewhere, heights 0.1 m.
+// The laboratory was measured again in seven of the photographs: their cameras and the places of walls, doors, panes, cabinets and lamps were solved
+// for together (edges read to 2 to 3 pixels of 4032; the lamps, all of one length and in one row, tie the views to each other), which leaves about 0.05 m.
+// By the same views the gates of the front stand 0.8 m further east of it than here, where they follow the capture of the outside: the plan of the
+// inside is that much longer over the 115 m from the garden.
 //
 // Outside, the floor of the workshop lies about 0.3 m above the lane; this map has all ground floors at 0.1 m, so its ramps are flatter than the real ones.
 //
@@ -45,20 +49,27 @@ export const IADC = {
     band: [104.75, 109.3, 1.22, 2.98], out: [109.6, 110.7, 2.13], // glass towards the place under the net [s0, s1, sill, head]; door beside it
     table: [104.95, 108.05, 9.26, 10.7],
   },
-  // laboratory: an arm along the passage and a wide part before the workshop
+  // laboratory: an arm along the way of the office with a niche at its end, and a wide part before the workshop; bands of glass in two of its walls
   lab: {
-    ring: [[115.45, -0.6], [125.95, -0.6], [125.95, 4.35], [124.05, 4.35], [124.05, 6.5], [118.95, 6.5], [118.95, 12.15], [115.45, 12.15]],
-    door: [115.5, 117.4, 2.2], note: [124.4, 125.86, 2.2], // doors to the way of the office and to the passage
-    shut: [2.9, 3.7, 2.1], // flush door in the west wall [t0, t1, head]
-    cabinets: [116, 7.2, 12, 2.02], // with panes in their doors, along the east wall: s of their face, t0, t1, height
-    benches: [[115.5, 116.25, 0.35, 6.9], [116.35, 123.4, -0.56, 0.2]], island: [[117.2, 118.75, 7.3, 11.0], [119.7, 121.1, 2, 5.3], [122.2, 123.3, 2.4, 4.9]],
-    lamps: [[117.1, [-0.1, 1.7, 3.5, 5.3, 7.1, 8.9, 10.7]], [120.6, [0.4, 2.2, 4, 5.8]], [124, [0.4, 2.2, 3.9]]], // [s of their middle, t of each]
+    ring: [[115.45, -0.6], [125.95, -0.6], [125.95, 4.35], [124.05, 4.35], [124.05, 6.45], [118.95, 6.45], [118.95, 12.84], [118.2, 12.84], [118.2, 12], [115.45, 12]],
+    door: [115.53, 117.04, 2.2], note: [124.4, 125.86, 2.2], // doors to the way of the office and to the passage
+    shut: [2.9, 3.7, 2.1], store: [119.28, 120.24, 2.15], // flush doors in the west wall [t0, t1, head] and in the wall north of the wide part
+    cloth: [4.6, 6.04, 2.24], // black cloth over the doors to the place under the net [t0, t1, top]
+    trunk: [0.84, 1.16, 4.06, 4.28, 123.45], // channel for cables under the glass: foot, top; its upright part beside the glass [t0, t1]; its west end
+    cabinets: [115.96, 6.63, 10.22, 1.87], // four, with panes in their doors, along the east wall: s of their face, t0, t1, height
+    benches: [115.52, 123.35, 5, -0.56, 0.16], // along the south wall: s0, s1, how many, t0, t1
+    desk: [115.52, 116.16, 0.2, 3.02], arm: [115.6, 116.66, 3.86, 4.9], table: [115.66, 116.32, 4.98, 6.5], // along the east wall: desk, cabinet on castors that carries an arm, table under a cloth
+    row: [117.3, 118, 7.7, 10.64], white: [118.28, 119, 2.72, 4.16], green: [119.42, 120.16, 3, 4.52], // desks: in the arm, in the wide part
+    lamp: [3.285, 1.76, 0.14], lamps: [[117.18, [0.04, 1.85, 3.66, 5.48, 7.37, 9.25, 11.07]], [120.82, [0.04, 1.85, 3.66, 5.48]], [124.2, [0.04, 1.85, 3.66]]], // underside, length, width; s of their middle, t of each
+    // wide duct along the east wall, which turns back at the end of the arm: underside and top, sides, south end, t where it turns, its outer edge there; outlets beside it [s0, s1, t0, t1, t of the grille]
+    duct: { z: [3.94, 4.42], s: [115.5, 117.15], t: [-0.2, 8.9], turn: [[115.5, 8.9], [115.5, 10], [115.5, 10.72], [116.2, 10.78], [116.95, 10.78], [117.55, 10.66], [118.05, 10.25], [118.33, 9.6], [118.4, 8.9]], back: 117.85 },
+    outlets: [[117.47, 118.36, 0.25, 2.2, 0.55], [117.47, 118.36, 4.6, 6.6, 6.38], [117.5, 118.3, 7.2, 8.95, 8.66]],
   },
   shop: {
     slab: 4.9, duct: 3.95, lamp: 3.65, // underside of the floor above and of the ducts, lamps on rods
     s: [104.25, 125.8], wall: -0.75, front: -10.5, // sides, north wall of the workshop, plane of the panes in the glass front
     net: { s: [104.25, 115.3], t: 6.95, tiles: -1.5, top: 3.75, low: [[104.25, 115.3, -0.45, 6.9]] }, // place under the net, open to the workshop: sides, its north wall; the chequered floor begins at t; the net
-    door: [124.1, 125.55, 2.2], band: [115.45, 123.3, 1.48, 3.08], side: [0.1, 6.85, 1.48, 3.08], // door and glass towards the laboratory: [s0, s1, sill, head], [t0, t1, …]
+    door: [124.1, 125.55, 2.2], band: [115.49, 123.2, 1.225, 2.88], side: [-0.46, 4.04, 1.225, 2.88], post: 0.02, pair: [4.3, 6.35, 2.22], // towards the laboratory: door, glass [s0, s1, sill, head] and [t0, t1, …], whose last pane ends at the post; double door
     columns: [[121.25, 122.65, -4.2, -2.7], [112.3, 113.75, -3.9, -2.5]],
     // in the east wall [t0, t1, z0, z1]: windows of the office with blinds, doors, a blue banner, a board; the wall stands out a little south of the pier
     east: { windows: [[-5.35, -3.8, 1.12, 2.78], [0.46, 1.46, 1.12, 2.75]], door: [2.8, 4.35, 2.1], pier: -5.62, banner: [-6.3, -5.75, 0.36, 2.43], board: [-8.25, -7.1, 1.33, 1.95], cabinets: [0.25, 2.75] },

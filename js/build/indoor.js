@@ -43,10 +43,10 @@ export function wall(M, a, b, z0, z1, openings = [], deep = 0.2) {
   return M;
 }
 
-/** Glass between two places of a wall in a frame of slim sections: `cols` panes across, level bars at `rows`. */
+/** Glass between two places of a wall in a frame of slim sections: `cols` panes across, or a list of places where posts stand between them; level bars at `rows`. */
 export function glazing(M, T, a, b, s0, s1, z0, z1, { cols = 4, rows = [], w = 0.06, d = 0.1, t = 0, tone = TINT.white, tint = '#dfeae9', pane = true } = {}) {
   const F = face(M.use(LAYER.POWDER, tone), a, b);
-  for (let i = 0; i <= cols; i++) { const s = Math.min(s1 - w, Math.max(s0, s0 + ((s1 - s0) * i) / cols - w / 2)); F.box(s, s + w, z0, z1, t - d / 2, t + d / 2, TOP | BOTTOM); }
+  for (const x of Array.isArray(cols) ? [s0, ...cols, s1] : Array.from({ length: cols + 1 }, (_, i) => s0 + ((s1 - s0) * i) / cols)) { const s = Math.min(s1 - w, Math.max(s0, x - w / 2)); F.box(s, s + w, z0, z1, t - d / 2, t + d / 2, TOP | BOTTOM); }
   for (const z of [z0, ...rows, z1 - w]) F.box(s0, s1, z, z + w, t - d / 2 + 0.006, t + d / 2 - 0.006, LEFT | RIGHT);
   if (pane && T) face(T.use(0, tint), a, b).rect(s0, s1, z0, z1, t);
   return M;

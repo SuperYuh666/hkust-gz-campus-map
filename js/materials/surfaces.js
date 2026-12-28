@@ -64,6 +64,7 @@ const DEFS = [
   ['SIEVE', { tile: [0.512, 0.512], rough: 1, bump: 0.6, macro: 0.02 }], // powder-coated sheet, finely perforated
   ['MARK', { tile: [4, 4], rough: 1, bump: 1, macro: 0.1, fine: [FINE.CEMENT, 0.8] }], // painted road markings: rough with glass beads, cracked and worn down to the asphalt here and there
   ['GLAZED', { tile: [1.2, 1.144], rough: 1, bump: 1, macro: 0.015 }], // glazed wall tiles of 0.6 x 0.143 m laid like bricks, finely ribbed upright
+  ['FOIL', { tile: [1.8, 1.8], rough: 1, metal: 0.72, bump: 1, macro: 0.05 }], // aluminium foil round the wool of air ducts, held by pins
 ];
 export const LAYER = Object.fromEntries(DEFS.map(([name], i) => [name, i]));
 export const TILE = DEFS.map(([, d]) => d.tile);
@@ -353,6 +354,17 @@ Surf surf(int id, vec2 uv) {
     float row = floor(p.y / 0.143), x = p.x + 0.3 * mod(row, 2.0), j = max(groove(edgeDist(x, 0.6), 0.003, 0.003), groove(edgeDist(p.y, 0.143), 0.004, 0.003));
     float rib = smoothstep(0.98, 0.60, abs(fract(x / 0.0230769) - 0.5) * 2.0), tone = hash1(wrap(ivec2(int(floor(x / 0.6)), int(row)), ivec2(2, 8)), 21) - 0.5; // 26 ribs to a tile
     s.a *= (1.0 + 0.03 * tone + 0.015 * n1) * mix(0.90, 1.0, rib) * (1.0 - 0.05 * j); s.h = 0.0010 * rib * (1.0 - j) - 0.0002 * j; s.r = 0.27 + 0.04 * n2 + 0.4 * j; s.o = 1.0 - 0.22 * (1.0 - rib) - 0.10 * j;
+  } else if (id == ${LAYER.FOIL}) {
+    // pins some 0.3 m apart hold the foil down; creases run out from them, a net of finer ones fills the cushions between
+    vec2 q = uv * 6.0, to = vec2(1.0); ivec2 cell = ivec2(floor(q)); float near = 9.0, own = 0.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      ivec2 c = cell + ivec2(x, y), w = wrap(c, ivec2(6)); vec2 v = vec2(c) + vec2(0.25 + 0.5 * float(w.y & 1), 0.5) + 0.40 * (hash2(w, 163) - 0.5) - q;
+      float l = length(v); if (l < near) { near = l; to = v; own = hash1(w, 167); }
+    }
+    float m = near * 0.3, turn = atan(to.y, to.x) / 6.2831853 + 0.5, star = fbm(vec2(turn * 18.0, own * 60.0), ivec2(18, 64), 2, 171), ray = star * exp(-m / 0.075); // m: metres from the pin
+    float fold = abs(fbm(uv * 10.0 + 0.6 * vec2(n2, n1), ivec2(10), 4, 173)), net = abs(fbm(uv * 27.0 + 0.5 * vec2(n1, n2), ivec2(27), 3, 177));
+    s.h = 0.011 * (1.0 - exp(-m * m / 0.0014)) + 0.013 * smoothstep(0.0, 0.17, m) + 0.20 * m * ray + 0.0024 * min(fold * 4.0, 1.0) + 0.0006 * min(net * 5.0, 1.0);
+    s.a *= (1.0 + 0.05 * n1 + 0.10 * ray) * (1.0 - 0.45 * exp(-m / 0.009)); s.r = 0.44 + 0.08 * n2; s.o = 1.0 - 0.35 * exp(-m / 0.03);
   } else if (id == ${LAYER.SKYLIGHT}) {
     float j = max(groove(edgeDist(p.x, 1.0), 0.07, 0.01), groove(edgeDist(p.y, 1.5), 0.06, 0.01));
     float tone = hash1(wrap(ivec2(floor(p / vec2(1.0, 1.5))), ivec2(3, 2)), 8) - 0.5;

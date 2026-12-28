@@ -382,7 +382,7 @@ export class Mesher {
     return this.mark(2 * Math.max(...rings.map((g) => g.r)));
   }
 
-  /** Surface from a grid of points P(i, j) → [x, y, h] (map space), smooth normals; seen from the side where i × j points. */
+  /** Surface from a grid of points P(i, j) → [x, y, h] (map space), smooth normals; seen from the side where i × j points. A point may bring its place in the pattern as well: [x, y, h, u, v]. */
   grid(nu, nv, P, { uvScale = 1, flip = false } = {}) {
     this.at(0, 0, 1, 0, 0);
     this.grow((nu + 1) * (nv + 1), nu * nv * 6);
@@ -398,7 +398,7 @@ export class Mesher {
       const k = j * (nu + 1) + i;
       lu[k] = i ? lu[k - 1] + Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]) : 0;
       lv[k] = j ? lv[k - nu - 1] + Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) : 0;
-      this.vert(p[0], p[2], -p[1], nx, nz, -ny, lu[k] * uvScale, lv[k] * uvScale);
+      this.vert(p[0], p[2], -p[1], nx, nz, -ny, (p[3] ?? lu[k]) * uvScale, (p[4] ?? lv[k]) * uvScale);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = base + j * (nu + 1) + i, b = a + 1, c = a + nu + 2, d = a + nu + 1, q = this.ni;

@@ -10,19 +10,19 @@ const made = new Map(), once = (key, make) => { if (!made.has(key)) { const M = 
 const rounded = (w, d, r) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([x, y], q) => [0, 1, 2].map((k) => { const a = (q + k / 2) * Math.PI / 2; return [x * (w / 2 - r) + r * Math.cos(a), y * (d / 2 - r) + r * Math.sin(a)]; }));
 
 const MAKE = {
-  /** Swivel chair with a back of black mesh; who sits on it looks along +t. `chrome`: its foot is of steel; `rest`: with a rest for the head. */
-  chair(M, { chrome = false, rest = false }) {
+  /** Swivel chair with a back of mesh; who sits on it looks along +t. `chrome`: its foot is of steel; `rest`: with a rest for the head; `shell`, `mesh`: colours of the frame and of the back. */
+  chair(M, { chrome = false, rest = false, shell = BLACK, mesh = '#26282a' }) {
     const at = () => M.at(0, 0, 1, 0, 0), foot = chrome ? [LAYER.BRUSHED, CHROME] : [LAYER.POWDER, BLACK], P = ([s, t, h]) => [s, -t, h]; // tubes and caps are written in map coordinates
     for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.3, c = Math.cos(a), n = Math.sin(a); M.use(...foot); at().boxAt(c * 0.165, n * 0.165, 0.065, 0.1, 0.29, 0.038, -a, 0); M.use(LAYER.RUBBER, '#1a1b1c'); at().boxAt(c * 0.3, n * 0.3, 0, 0.062, 0.055, 0.04, 0.8 - a, BOTTOM); }
     M.use(...foot).cyl(0, 0, 0.08, 0.24, 0.032, 0.03, 10, { top: false }).use(LAYER.POWDER, BLACK).cyl(0, 0, 0.24, 0.42, 0.02, 0.02, 8, { top: false }); at().box(-0.13, 0.13, 0.4, 0.43, -0.12, 0.12, TOP);
     const seat = rounded(0.49, 0.47, 0.09); M.use(LAYER.FABRIC, '#1f2123').sweep(seat, [[-0.03, 0.425], [0, 0.445], [0, 0.475], [-0.035, 0.505]], { closed: true, smooth: true }).cap(rounded(0.42, 0.4, 0.06), [], 0.505);
     // the back: mesh in a frame, bent a little
     const N = 4, back = (k, side) => { const f = k / N; return [side * (0.235 - 0.03 * Math.abs(f - 0.45)), -0.21 - 0.055 * f - 0.035 * Math.sin(f * Math.PI), 0.56 + f * 0.46]; };
-    M.use(LAYER.SIEVE, '#26282a'); at(); for (let k = 0; k < N; k++) { const [a, b, c, d] = [back(k, -1), back(k, 1), back(k + 1, 1), back(k + 1, -1)].map(([s, t, h]) => [s, h, t]); M.quad(a, b, c, d).quad(b, a, d, c); }
-    M.use(LAYER.POWDER, BLACK); for (const side of [-1, 1]) M.tube([0, 1, 2, 3, 4].map((k) => P(back(k, side))), 0.016, 5); for (const k of [0, N]) M.tube([-1, 1].map((side) => P(back(k, side))), 0.016, 5);
+    M.use(LAYER.SIEVE, mesh); at(); for (let k = 0; k < N; k++) { const [a, b, c, d] = [back(k, -1), back(k, 1), back(k + 1, 1), back(k + 1, -1)].map(([s, t, h]) => [s, h, t]); M.quad(a, b, c, d).quad(b, a, d, c); }
+    M.use(LAYER.POWDER, shell); for (const side of [-1, 1]) M.tube([0, 1, 2, 3, 4].map((k) => P(back(k, side))), 0.016, 5); for (const k of [0, N]) M.tube([-1, 1].map((side) => P(back(k, side))), 0.016, 5);
     M.tube([[0, -0.1, 0.415], [0, -0.27, 0.45], [0, -0.3, 0.72]].map(P), 0.022, 6);
-    for (const side of [-1, 1]) { M.use(LAYER.POWDER, BLACK).tube([[side * 0.2, 0, 0.42], [side * 0.28, 0, 0.47], [side * 0.285, 0, 0.655]].map(P), 0.016, 5, { caps: false }); at().box(side * 0.285 - 0.028, side * 0.285 + 0.028, 0.65, 0.68, -0.13, 0.13, 0); }
-    if (rest) { M.use(LAYER.FABRIC, '#1f2123'); at().box(-0.14, 0.14, 1.11, 1.24, -0.32, -0.27, 0); M.use(LAYER.POWDER, BLACK); at().box(-0.02, 0.02, 1.0, 1.12, -0.31, -0.295, TOP | BOTTOM); }
+    for (const side of [-1, 1]) { M.use(LAYER.POWDER, shell).tube([[side * 0.2, 0, 0.42], [side * 0.28, 0, 0.47], [side * 0.285, 0, 0.655]].map(P), 0.016, 5, { caps: false }); at().box(side * 0.285 - 0.028, side * 0.285 + 0.028, 0.65, 0.68, -0.13, 0.13, 0); }
+    if (rest) { M.use(LAYER.FABRIC, mesh === '#26282a' ? '#1f2123' : mesh); at().box(-0.14, 0.14, 1.11, 1.24, -0.32, -0.27, 0); M.use(LAYER.POWDER, shell); at().box(-0.02, 0.02, 1.0, 1.12, -0.31, -0.295, TOP | BOTTOM); }
   },
   /** Monitor on a table; its face looks along +t. */
   monitor(M, { w = 0.61, h = 0.36, low = 0.13 }) {
@@ -49,10 +49,10 @@ export function office(R, w, F0, rnd) {
   const kit = {
     frame, of, pick,
     put(kind, s, t, deg = 0, { h = 0, ...o } = {}) { frame(I, s, t, h, deg).stamp(once(kind + JSON.stringify(o), (M) => MAKE[kind](M, o))); return kit; },
-    /** What lies about on a desk whose middle is at [s, t], h above the floor, in front of somebody who looks along `deg`. */
-    things(s, t, deg, h, { wide = 1.4, two = 0.45, lit = null } = {}) {
+    /** What lies about on a desk whose middle is at [s, t], h above the floor, in front of somebody who looks along `deg`; `on`: how many of the screens are lit. */
+    things(s, t, deg, h, { wide = 1.4, two = 0.45, lit = null, on = 0.16 } = {}) {
       const F = () => frame(I, s, t, h, deg), n = rnd() < two ? 2 : 1, x0 = n > 1 ? -0.33 : (rnd() - 0.5) * 0.3;
-      for (let i = 0; i < n; i++) { const turn = n > 1 ? (i ? 12 : -12) : (rnd() - 0.5) * 16, p = of(s, t, deg, x0 + i * 0.66, 0.16); const low = pick([0.13, 0.17]); kit.put('monitor', ...p, deg + 180 + turn, { h, low }); if (lit && rnd() < 0.16) lit(...p, deg + 180 + turn, h + low); }
+      for (let i = 0; i < n; i++) { const turn = n > 1 ? (i ? 12 : -12) : (rnd() - 0.5) * 16, p = of(s, t, deg, x0 + i * 0.66, 0.16); const low = pick([0.13, 0.17]); kit.put('monitor', ...p, deg + 180 + turn, { h, low }); if (lit && rnd() < on) lit(...p, deg + 180 + turn, h + low); }
       I.use(LAYER.POWDER, pick([BLACK, BLACK, '#d8d8d4'])); F().box(x0 - 0.2, x0 + 0.22, 0, 0.018, -0.2, -0.07, BOTTOM); F().box(x0 - 0.34, x0 - 0.28, 0, 0.032, -0.19, -0.09, BOTTOM);
       const side = x0 > 0 ? -1 : 1, e = wide / 2;
       if (rnd() < 0.7) { const m = 0.01 + 0.07 * rnd(); I.use(LAYER.PLASTER, pick(['#f1efe9', '#e9e4d6', '#cfd9e4', '#5b7fa8', '#b9503f'])); F().boxAt(side * (e - 0.2), -0.12, 0, m, 0.21, 0.29, rnd() - 0.5); }
