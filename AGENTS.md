@@ -8,6 +8,7 @@
 - 网站在 GitHub Pages 上，由 `main` 分支直接发布：<https://superyuh666.github.io/hkust-gz-campus-map/>。推到 `main` 一两分钟后就上线。仓库是 <https://github.com/SuperYuh666/hkust-gz-campus-map>。
 - `cs2/` 是教学区的 CS2 白模：生成、浏览器预览、导出 Hammer 能导入的 FBX/OBJ。给人看的说明在 `cs2/README.md`。
 - `tools/cs2/` 是无头浏览器里跑的导出和检查脚本。
+- `docs/` 是 README 里的截图和动图，全部由 `node tools/media.mjs` 从地图渲染，不放照片。外观改动明显时才重出：一套约 15 MB，会一直留在仓库历史里；只出某几张就写上名字，例如 `node tools/media.mjs hall walk`。
 - 两台电脑共用 GitHub 上的 `main`。
 
 ## 规矩

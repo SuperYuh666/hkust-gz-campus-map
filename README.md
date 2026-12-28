@@ -4,6 +4,29 @@
 
 An unofficial, original interactive 3D map of the HKUST(GZ) Nansha campus. It is a static site with no build step. three.js is vendored locally, so no CDN is needed at runtime.
 
+![沿中轴线飞过校园：礼仪广场、行政楼、中枢平台、图书馆](docs/fly.webp)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/garden.webp" alt="从行政楼上方看中心花园与中枢平台"><br>中心花园与中枢平台</td>
+    <td width="50%"><img src="docs/library.webp" alt="从中枢平台上方看图书馆和它的拱门"><br>图书馆</td>
+  </tr>
+  <tr>
+    <td><img src="docs/wings.webp" alt="从西侧看 W1 到 W4 的端部、庭院与连桥"><br>西侧翼楼与庭院</td>
+    <td><img src="docs/dorms.webp" alt="从笃学路上方看学生宿舍"><br>学生宿舍与笃学路</td>
+  </tr>
+  <tr>
+    <td><img src="docs/sports.webp" alt="体育馆的草坡屋顶、田径场和看台"><br>体育馆与田径场</td>
+    <td><img src="docs/night.webp" alt="夜里亮着灯的图书馆和翼楼"><br>夜晚</td>
+  </tr>
+  <tr>
+    <td><img src="docs/hall.webp" alt="嗨呗天地：蓝色看台、画着图案的柱子和映着字的青绿地坪"><br>嗨呗天地（W1 首层）</td>
+    <td><img src="docs/corridor.webp" alt="W1 首层走廊：彩色漩涡墙面和两排灯带"><br>W1 首层走廊</td>
+  </tr>
+</table>
+
+本页的图都由地图自己渲染（`tools/media.mjs`），没有照片。地图数据 © OpenStreetMap 贡献者（ODbL）。
+
 ## 打开方式 · How to open
 
 在线访问：<https://superyuh666.github.io/hkust-gz-campus-map/>（GitHub Pages，由 `main` 分支直接发布；根目录的 `.nojekyll` 让 Pages 原样提供所有文件）。
@@ -39,7 +62,20 @@ python3 -m http.server 8000
 
 键盘快捷键：`/` 或 `Ctrl/⌘ K` 搜索（↑ ↓ 选择，Enter 打开），`R` 重置视角，`T` 俯视，`N` 朝北，`L` 标签，`+ / −` 缩放，`[ / ]` 时间前后 30 分钟。
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/ui.webp" alt="选中图书馆：左侧列表、标签和右侧的信息面板"><br>选中图书馆，右侧是信息面板</td>
+    <td width="50%"><img src="docs/cutaway.webp" alt="选中嗨呗天地：上面的楼层移开，俯瞰大厅、门厅和走廊"><br>选中嗨呗天地，上面的楼层移开</td>
+  </tr>
+</table>
+
+漫游：从正门穿过门厅和嗨呗天地，走进 W1 的首层走廊。
+
+![第一人称漫游：正门、门厅、嗨呗天地、W1 首层走廊](docs/walk.webp)
+
 ## 渲染说明 · Rendering notes
+
+![九月的一天，从清晨到入夜的光](docs/day.webp)
 
 - **按需渲染，静止时逐帧精修**：相机移动、悬停、动画或面板操作时才绘制。画面停下后，相机位置、太阳圆面与遮蔽采样每帧错开一点，约半秒内把 32 帧平均成一张，得到干净的边缘与随距离变软的阴影。
 - **移动时每个像素只画一次**：不用多重采样，靠时间抗锯齿——每帧错开不到一个像素，按深度把上一张图挪到现在的位置再混合。一帧最多画 200 万像素（低画质 90 万），高分屏上由前几帧补足；窄于四分之一像素的构件移动时先不画，停下再画全。
@@ -100,6 +136,8 @@ js/data/grass-map.js、road-tones.js、soil-map.js、track-map.js   草地、沥
 cs2/                       教学区的 CS2（Hammer）白模：生成、预览与 FBX / OBJ 导出，说明见 cs2/README.md
 tools/cs2/                 CS2 白模的无头导出与检查脚本（npm run export / walk / fbx / shots）
 AGENTS.md, CLAUDE.md       给编程 agent 的工作说明（CLAUDE.md 只是引用 AGENTS.md）
+docs/                      本页的图片，由 tools/media.mjs 生成
+tools/media.mjs            用地图渲染 docs/ 里的截图与动图（node tools/media.mjs [名字…]，用 tools/cs2 里装的 Playwright）
 tools/preload.mjs          把所有模块写进 index.html 的预加载清单（加、删或移动模块后运行一次）
 tools/overpass_query.overpassql   获取 OSM 数据所用的 Overpass 查询
 tools/extract_osm.py       将 Overpass JSON 转换为 js/data/campus-geo.js
