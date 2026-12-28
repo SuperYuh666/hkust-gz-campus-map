@@ -80,10 +80,11 @@ export function along(path, step, { closed = false, inset = 0 } = {}) {
 
 /**
  * Guard rail along a path of map points at height h. `fill`: 'glass' panes between the posts, clear or frosted (`milk`: opacity, up to 238),
- * 'bars' upright flat bars (one sheet, see OPEN), 'rails' three thin rails. A railing of flat bars has flat posts and a flat handrail.
+ * 'bars' upright flat bars (one sheet, see OPEN), 'rails' three thin rails. A railing of flat bars has flat posts and a flat handrail. `grip`: half width and
+ * half height of the handrail.
  */
-export function railing(P, path, h, { height = 1.1, t = 0, post = 1.8, closed = false, fill = 'glass', color = TONE.rail, tint = '#dcebee', milk = 0 } = {}) {
-  const M = P.M, H = h + height, flat = fill === 'bars', w = flat ? 0.028 : 0.022, e = flat ? 0.007 : 0.022;
+export function railing(P, path, h, { height = 1.1, t = 0, post = 1.8, closed = false, fill = 'glass', color = TONE.rail, tint = '#dcebee', milk = 0, grip = null } = {}) {
+  const M = P.M, H = h + height, flat = fill === 'bars', [w, e] = grip || (flat ? [0.028, 0.007] : [0.022, 0.022]);
   const bar = (y, r, k = r) => M.sweep(path, [[t + r, y - k], [t + r, y + k], [t - r, y + k], [t - r, y - k], [t + r, y - k]], { closed });
   M.use(LAYER.POWDER, color);
   bar(H, w, e);

@@ -82,7 +82,7 @@ export const LOBBY = {
   first: 5.6, upper: 9.56, second: 11.1, top: 15.4, // first floor, its ceiling, the floor above, top of the well over the stair
   // front: s of the glass, from W1's base to W2's; the doors between the two lower corners; beyond `t[1]` the glass goes up two storeys before a closed room
   front: { s: 10.35, t: [21.66, 30.7, 38.45], doors: [26, 29.9], open: [26.95, 28.95], leaf: 2.7, head: 3.05, soffit: 3.95, strip: [1.28, 1.42], beam: [22.95, 30.7, 9.7], pane: 1.35 },
-  trees: [[-76.6, -2.9, 6.4, 2.1, 'dense'], [-72.7, -3.7, 7.2, 1.7, 'open']], // in the lawn beside the doors, on the map: x, y, height, radius, kind (capture; their kinds after a video)
+  trees: [[-76.6, -2.9, 6.4, 2, 'vase'], [-72.7, -3.7, 7.2, 1.5, 'vase']], // in the lawn beside the doors, on the map: x, y, height, radius, kind (capture; their kinds after a video)
   ends: { south: 21.8, west: 29.5, north: [[23.5, 32.65], [10.45, 30.74]] }, // walls: south, west (beside the opening of the hall), north from its far end
   // stair of three flights side by side, along t: lanes [s0, s1], [foot, head] in t, levels, steps; two landings
   flights: [

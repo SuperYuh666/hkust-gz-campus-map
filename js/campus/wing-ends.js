@@ -135,7 +135,7 @@ export function gardenEnd(C, w, up, low) {
 
   // ---- ledge below it: a white fascia as high as the floor behind it, whose ends run back to the glass, and a railing well behind its edge
   const mp = low, [m, t0, t1] = front.mid, out = (d) => (t) => m + w.edgeAt(t) - front.ledge + d, base = w.baseRuns().flat(), sg = front.nook ? hub.side : 0, front0 = run(out(0), t0, t1);
-  const ring = [...front0, ...between(base, t0, t1).reverse().map(([s, t]) => w.pt(s - 0.03, sg && t === front.nook[1] ? t + sg * 0.03 : t))], n = ring.length, deep = front.ledge + front.glass - m;
+  const ring = [...front0, ...between(base, t0, t1).reverse().map(([s, t]) => w.pt(s - 0.03, sg && t === front.nook[1] ? t + sg * 0.03 : front.porch && t === front.porch[1] ? t + 0.03 : t))], n = ring.length, deep = front.ledge + front.glass - m;
   mp.M.use(LAYER.PANEL, TONE.white).sweep(ring, [[0, HEAD], [0, FLOOR]], { closed: true }).use(LAYER.POWDER, TONE.slab).sweep(ring, [[0, FLOOR], [-0.18, FLOOR], [-0.18, FLOOR - 0.2]], { closed: true });
   mp.M.use(LAYER.PANEL, UNDERSIDE).cap(ring, [], HEAD, { up: false }).use(LAYER.SCREED, TONE.deck).cap(ring, [], FLOOR - 0.18);
   for (const p of along([ring[n - 1], ...front0, ring[front0.length]], 1.55)) mp.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#c5cacc').box(-0.012, 0.012, HEAD, FLOOR, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);

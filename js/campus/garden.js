@@ -7,6 +7,7 @@ import { waterMaterial } from '../materials/water.js';
 import { ccw } from './campus.js';
 import { pointInRing } from '../geo-utils.js';
 import { lawn, seating } from './hub.js';
+import { buildForecourt } from './forecourt.js';
 import * as PLAN from '../data/core-plan.js';
 import { GROUND } from './tones.js';
 
@@ -148,6 +149,7 @@ export function buildGarden(C) {
     lawn(M, r, -0.02, { tone: '#5e6e3a', kerb: 0.07, rise: 0.1, edge: '#6f7271' });
     for (const [x, y] of scatter(r, 1.5, () => M.rand(), { gap: 0.8 })) C.tufts.push([x, y, 0.08, 0.38 + 0.4 * M.rand(), M.rand() < 0.35 ? 3 : 0]);
   }
+  buildForecourt(C, P);
   for (const line of PLAN.PURPLE) for (const p of along(line, 0.36)) for (const t of [-0.17, 0.17]) C.tufts.push([p[0] + p[3] * t + 0.1 * (M.rand() - 0.5), p[1] - p[2] * t, 0.05, 0.27 + 0.08 * M.rand(), 2, false, 0.3 + 0.12 * M.rand(), new THREE.Color('#6e2058')]);
 }
 

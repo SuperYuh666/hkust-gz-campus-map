@@ -3,16 +3,17 @@
 // and stepped seating.
 // Outlines are traced from the reference views (data/core-plan.js); storey heights and the glazing are fitted to them.
 import * as THREE from 'three';
-import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM, along, railing, hedge } from '../build/facade.js';
-import { spline, ellipse, shift, strip, blend, resample, scatter, pathLength, edgeDistance, fbm } from '../build/shape.js';
+import { Face, LAYER, TONE, ROOM, BACK, LEFT, RIGHT, TOP, BOTTOM, along, railing, hedge } from '../build/facade.js';
+import { spline, ellipse, shift, strip, blend, resample, scatter, pathLength, edgeDistance, fbm, cut as piece } from '../build/shape.js';
 import { roomAttr } from '../materials/glass.js';
 import { ccw } from './campus.js';
 import { pointInRing } from '../geo-utils.js';
 import * as PLAN from '../data/core-plan.js';
 import { GROUND } from './tones.js';
 
-const { roof: RF, first: F1, drum: DR, lantern: LT, canopy: CN, seats: ST } = PLAN.LEVEL;
-const WHITE = '#f0eee8', SOFFIT = '#dadcdb', MULLION = '#e8eaea', PAVE = '#c6c7c5', DECK = '#5f5457', DECK_PALE = '#958983', GRASS = GROUND.roof;
+const { roof: RF, first: F1, drum: DR, lantern: LT, canopy: CN, seats: ST } = PLAN.LEVEL, { EDGE } = PLAN;
+const WHITE = '#f1eee5', SOFFIT = '#d6d9d8', MULLION = '#e8eaea', PAVE = '#c6c7c5', DECK = '#5f5457', DECK_PALE = '#958983', GRASS = GROUND.roof;
+const RED = new THREE.Color('#8fa565'), MAGENTA = new THREE.Color('#6b8f4e'); // leaves of the climbers; how red they are sets the colour of the flowers (materials/foliage.js)
 
 // the lower slab arches up where the channel passes under the building
 const ARCHES = [[-28.5, -23.5, 8.5, 1.35], [-12.6, 8.6, 7, 1.0]];
@@ -66,23 +67,56 @@ export function seating(C, P, { front, back, bed = null, rails = [], top = ST },
 }
 const cutEnd = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 
-/** White slab edge with its guard: glass rail, or a trough of hanging plants under a thin top rail. */
-function slabEdge(C, P, path, h0, h1, { planted = false, out = 0, ends = false } = {}) {
-  const M = P.M, o = out;
-  M.use(LAYER.GRC, WHITE).sweep(path, [[o - 0.62, h0], [o - 0.3, h0 + 0.02], [o - 0.08, h0 + 0.12], [o, h0 + 0.34], [o + 0.03, h1 - 0.12]], { smooth: true, caps: false });
-  M.use(LAYER.GRC, '#f3f0e9').sweep(path, [[o + 0.03, h1 - 0.12], [o + 0.07, h1 - 0.1], [o + 0.07, h1], [o - 0.16, h1], [o - 0.16, h1 - 0.12]], { smooth: true });
-  if (ends) M.use(LAYER.POWDER, WHITE).sweep([path[0], path[1]], [[o - 0.62, h0], [o, h0 + 0.3], [o, h1], [o - 0.62, h1], [o - 0.62, h0]], { caps: true });
-  if (!planted) { railing(P, path, h1, { t: o - 0.06, height: 1.08, post: 1.6, fill: 'bars' }); return; }
-  M.use(LAYER.SOIL, '#6b5a45').sweep(path, [[o - 0.14, h1 - 0.1], [o - 1.0, h1 - 0.1]], {});
-  M.use(LAYER.SHRUB, '#5b7a3a', 0.1).sweep(path, [[o + 0.02, h1 - 0.1], [o + 0.06, h1 + 0.16], [o - 0.22, h1 + 0.46], [o - 0.7, h1 + 0.4], [o - 0.98, h1 - 0.1]], { smooth: true });
-  M.use(LAYER.POWDER, WHITE).sweep(path, [[o - 0.02, h1 + 0.98], [o - 0.02, h1 + 1.05], [o - 0.1, h1 + 1.05], [o - 0.1, h1 + 0.98], [o - 0.02, h1 + 0.98]], { smooth: true });
-  for (const p of along(path, 2.5)) {
-    M.at(p[0], p[1], p[2], p[3], p[5]).use(LAYER.POWDER, WHITE).box(-0.03, 0.03, h1 - 0.1, h1 + 1, o - 0.1, o - 0.04, TOP | BOTTOM);
+/**
+ * Edge of a slab: cast panels, hollow-cheeked, their foot turned in; behind it a level soffit with spotlights and a board that comes down to the
+ * ceiling. On top a guard of thin flat bars, where it is `planted` with white boxes of bougainvillea behind it.
+ */
+function slabEdge(C, P, path, { foot, top, deck, soffit, ceiling, at }, { planted = false, out: o = 0, ends = false } = {}) {
+  const M = P.M, low = soffit - ceiling < 0.5;
+  M.use(LAYER.GRC, WHITE).sweep(path, [[o - 0.28, foot + 0.03], [o + 0.02, foot], [o + 0.03, foot + 0.05], [o - 0.005, foot + 0.5], [o - 0.04, foot + 1], [o - 0.05, top], [o - 0.2, top], [o - 0.2, deck]], { smooth: true, su: 3.6 / EDGE.panel });
+  M.use(LAYER.POWDER, SOFFIT).sweep(path, [[o - at - (low ? 0 : 0.12), ceiling], [o - at, soffit], [o - 0.28, soffit]], { smooth: true });
+  if (low) M.use(LAYER.POWDER, '#eff1f0').sweep(path, [[o - at - 0.1, ceiling - 0.006], [o - at + 0.07, ceiling - 0.006], [o - at + 0.07, ceiling + 0.055], [o - at, ceiling + 0.055]], { smooth: true });
+  if (ends) M.use(LAYER.POWDER, WHITE).sweep([path[0], path[1]], [[o - 0.62, foot], [o, foot], [o, top], [o - 0.62, top], [o - 0.62, foot]], { caps: true });
+  for (const p of along(path, EDGE.spots)) {
+    const x = p[0] + p[3] * (o - 0.34), y = p[1] - p[2] * (o - 0.34), h = p[5] + soffit;
+    M.use(LAYER.POWDER, '#222425').cyl(x, y, h - 0.05, h, 0.026, 0.026, 5, { top: false }).use(LAYER.POWDER, '#f0f2f2').cyl(x, y, h - 0.21, h - 0.05, 0.042, 0.042, 7, { bottom: true });
   }
-  for (const p of along(path, 0.55)) { // bushes in the trough, some of them trailing over the edge
-    const r = M.rand(), hang = r < 0.45, t = hang ? o + 0.02 : o - 0.3 - 0.4 * r;
-    C.tufts.push([p[0] + p[3] * t, p[1] - p[2] * t, p[5] + h1 + (hang ? 0.12 : 0.36), hang ? 0.5 + 0.3 * M.rand() : 0.42 + 0.3 * M.rand(), hang ? 1 : 0]);
+  railing(P, path, top, { t: o - 0.13, height: EDGE.rail, post: EDGE.panel, fill: 'bars', grip: [0.03, 0.024] });
+  if (!planted) return;
+  if (top - deck > 0.3) M.use(LAYER.CONCRETE, '#d8d8d3').sweep(path, [[o - 0.2, top - 0.02], [o - 1, top - 0.02], [o - 1, deck]], {});
+  for (const p of along(path, 2.15)) M.at(p[0], p[1], p[2], p[3], p[5]).use(LAYER.POWDER, '#eef0ef').box(-0.68, 0.68, top - 0.03, top + 0.43, o - 0.76, o - 0.32, BOTTOM);
+  const put = (p, t, h, ...rest) => C.tufts.push([p[0] + p[3] * t, p[1] - p[2] * t, p[5] + h, ...rest]), front = (p) => Math.atan2(p[3], p[2]), tone = low ? RED : MAGENTA;
+  for (const p of along(path, 0.62)) put(p, o - 0.2 - 0.12 * M.rand(), top + 0.44 + 0.2 * M.rand(), 0.86 + 0.3 * M.rand(), low || M.rand() < 0.3 ? 6 : 10, false, 0, tone, front(p) + 0.5 * (M.rand() - 0.5)); // over the boxes and through the bars
+  for (const p of along(path, 0.9)) if (M.rand() < 0.84) put(p, o + 0.05, top + 0.06, 0.4 + 0.9 * M.rand() ** 2, 7 + Math.floor(2 * M.rand()), false, 0, tone, front(p) + 0.24 * (M.rand() - 0.5)); // shoots over the edge, a few of them long
+}
+
+/** Where a path passes the line across the direction (ux, uy) at the distance `s` from the point `o`. */
+function passing(path, [ox, oy], [ux, uy], s) {
+  for (let i = path.length - 1; i > 0; i--) {
+    const a = (path[i][0] - ox) * ux + (path[i][1] - oy) * uy - s, b = (path[i - 1][0] - ox) * ux + (path[i - 1][1] - oy) * uy - s;
+    if (a >= 0 !== b >= 0) { const f = a / (a - b); return [path[i][0] + (path[i - 1][0] - path[i][0]) * f, path[i][1] + (path[i - 1][1] - path[i][1]) * f]; }
   }
+  return null;
+}
+/**
+ * Ceiling of an arm: white slats square across it, dark above them. `a`, `b`: its two edges, both from the hub outwards; `d`: how far it stays away
+ * from them. It ends where the arm widens towards the hub. Returns the outline of the opening.
+ */
+function slatted(M, a, b, h, d) {
+  const [step, w, deep] = EDGE.slats, A = shift(a, -d), B = shift(b, d), mid = (k) => { const p = piece(A, k, k + 0.1)[0], q = piece(B, k + pathLength(B) - pathLength(A), 1e3)[0]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
+  const l = pathLength(A), o = mid(l - 0.2), i = mid(l - 9), k = Math.hypot(o[0] - i[0], o[1] - i[1]), u = [(o[0] - i[0]) / k, (o[1] - i[1]) / k], p = [], q = []; let wide = 0;
+  for (let s = 3; s > -40; s -= step) {
+    const x = passing(A, o, u, s), y = passing(B, o, u, s), g = x && y && Math.hypot(x[0] - y[0], x[1] - y[1]);
+    if (!g) { if (p.length) break; continue; }
+    wide ||= g; if (g > 1.3 * wide) break;
+    p.push(x); q.push(y);
+  }
+  const hole = ccw([...p, ...q.slice().reverse()]), n = p.length;
+  M.use(LAYER.PLASTER, '#26292a').cap(hole, [], h + 0.42, { up: false }).sweep(hole.slice().reverse(), [[0, h], [0, h + 0.42]], { closed: true });
+  M.use(LAYER.POWDER, '#7c4a43'); for (const f of [0.24, 0.7]) M.tube(blend(p, q, f).filter((_, i) => i % 12 === 0 || i === n - 1).map((c) => [c[0], c[1], h + 0.27]), 0.05, 5);
+  M.use(LAYER.POWDER, '#f0f1f0');
+  for (let i = 1; i < n - 1; i++) { const [x, y] = p[i], u = q[i][0] - x, v = q[i][1] - y, k = Math.hypot(u, v); M.at(x, y, u / k, v / k, h).box(0, k, 0, deep, -w / 2, w / 2, TOP | LEFT | RIGHT); }
+  return hole;
 }
 
 export function buildHub(C) {
@@ -95,7 +129,7 @@ export function buildHub(C) {
     const i0 = near(r.body[0]), i1 = near(r.body[1]);
     return { ...r, path, body: path.slice(i0, i1 + 1), head: path.slice(0, i0 + 1), tail: path.slice(i1) };
   });
-  const EDGE = runs.flatMap((r) => [r.ends[0], ...r.path, r.ends[1], ...r.to]), BODY = runs.flatMap((r) => r.body);
+  const OUTLINE = runs.flatMap((r) => [r.ends[0], ...r.path, r.ends[1], ...r.to]), BODY = runs.flatMap((r) => r.body);
   // the terrace over the lobby of W1 is a piece of its own, taken away when the building is shown cut open
   const L = C.part(key, 'lobby'), over = runs.findIndex((r) => r.front), next = runs[over + 1], own = (r, i) => (r.front && i ? L : r === next && !i ? L : P); L.onMeshes = (m) => C.cutaway.push(...m);
   const TERRACE = [runs[over].path.at(-1), runs[over].ends[1], ...runs[over].to, next.ends[0], next.path[0]], ROOF = runs.flatMap((r) => [...(r === next ? [] : [r.ends[0]]), ...r.path, ...(r.front ? [] : [r.ends[1], ...r.to])]);
@@ -110,18 +144,27 @@ export function buildHub(C) {
   const oculus = ellipse(PLAN.OCULUS.x, PLAN.OCULUS.y, PLAN.OCULUS.a, PLAN.OCULUS.b, PLAN.OCULUS.rot, 56);
   const oc1 = ellipse(PLAN.OCULUS.x, PLAN.OCULUS.y, PLAN.OCULUS.a - 0.5, PLAN.OCULUS.b - 0.5, PLAN.OCULUS.rot, 56), cwise = (r) => r.slice().reverse();
   M.use(LAYER.SLABS, PAVE).cap(ROOF, [cwise(oculus)], RF, { ang: -0.5 }); L.M.use(LAYER.SLABS, PAVE).cap(TERRACE, [], RF, { ang: -0.5 });
-  M.use(LAYER.PANEL, SOFFIT).cap(inset(ROOF), [cwise(oculus)], 9.72, { up: false }); L.M.use(LAYER.PANEL, SOFFIT).cap(TERRACE, [], 9.72, { up: false });
   M.use(LAYER.SLABS, '#bdbebc').cap(F1EDGE, [cwise(oc1)], F1);
-  M.use(LAYER.PANEL, SOFFIT).cap(inset(F1EDGE), [cwise(oc1)], (x, y) => 4.22 + lift(x, y), { up: false });
+  // ceilings: their outlines keep behind the boards of the edges and end on the walls of the wings; those of the arms are slatted
+  const on = (p, q, d) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [p[0] + ((q[0] - p[0]) / l) * d, p[1] + ((q[1] - p[1]) / l) * d]; };
+  const under = (d, first) => runs.flatMap((r, i) => {
+    const prev = runs[(i + 4) % 5], line = first && r === R3 ? [...shift(r.path.slice(0, up + 1), -d), ...shift(stairLine, -2.2 - d), ...shift(r.path.slice(low), -d)] : shift(r.path, -d);
+    return [...(prev.front ? [] : [on(r.ends[0], prev.to[1], d)]), ...line, ...(!r.front ? [on(r.ends[1], r.to[0], d), ...r.to] : first ? [on(r.front[0], r.front[1], d), on(r.front[1], r.front[0], d)] : [])];
+  });
+  const arms = (z, skip) => runs.flatMap((r, i) => (skip && r.glazed ? [] : [cwise(slatted(M, r.tail, runs[(i + 1) % 5].head.slice().reverse(), z.ceiling, z.at + 0.3))]));
+  M.use(LAYER.PANEL, SOFFIT).cap(under(EDGE.roof.at + 0.11), [cwise(oculus), ...arms(EDGE.roof, true)], EDGE.roof.ceiling, { up: false }); L.M.use(LAYER.PANEL, SOFFIT).cap(TERRACE, [], 9.72, { up: false });
+  { const holes = arms(EDGE.first); M.use(LAYER.PANEL, SOFFIT).cap(under(EDGE.first.at - 0.02, true), [cwise(oc1), ...holes], (x, y) => EDGE.first.ceiling + lift(x, y), { up: false }); }
+  M.use(LAYER.POWDER, SOFFIT).sweep([runs[over].path.at(-1), next.path[0]], [[0, EDGE.roof.ceiling], [0, 9.72]], {}); // the ceiling over the lobby is higher
+  M.use(LAYER.GRC, WHITE).sweep(lifted(shift(stairLine, -2.2)), [[-0.9, EDGE.first.ceiling], [0, EDGE.first.ceiling], [0, F1]], { smooth: true, su: 3.6 / EDGE.panel }); // beside the outer stair
   for (const r of runs) {
-    slabEdge(C, P, r.path, 9.7, 11.42, { planted: r.planted });
+    slabEdge(C, P, r.path, EDGE.roof, { planted: r.planted });
     const l = lifted(r.path);
-    if (r !== R3) slabEdge(C, P, l, 4.2, 5.72, { out: 0.12 });
+    if (r !== R3) slabEdge(C, P, l, EDGE.first, { out: 0.12 });
     else {
-      slabEdge(C, P, l.slice(0, up + 1), 4.2, 5.72, { planted: true, out: 0.12 });
-      slabEdge(C, P, l.slice(low), 4.2, 5.72, { planted: true, out: 0.12, ends: true });
+      slabEdge(C, P, l.slice(0, up + 1), EDGE.first, { planted: true, out: 0.12 });
+      slabEdge(C, P, l.slice(low), EDGE.first, { planted: true, out: 0.12, ends: true });
     }
-    for (const [i, [t, u]] of [[[r.ends[0], r.path[0]]], [[r.path[r.path.length - 1], r.ends[1]], r.front && [r.path[r.path.length - 1], r.front[0]]]].entries()) { slabEdge(C, own(r, i), t, 9.7, 11.42); slabEdge(C, P, u || t, 4.2, 5.72, { out: 0.12 }); } // short returns to the wings
+    for (const [i, [t, u]] of [[[r.ends[0], r.path[0]]], [[r.path[r.path.length - 1], r.ends[1]], r.front && [r.path[r.path.length - 1], r.front[0]]]].entries()) { slabEdge(C, own(r, i), t, EDGE.roof); slabEdge(C, P, u || t, EDGE.first, { out: 0.12 }); } // short returns to the wings
   }
   for (const l of PLAN.ROOF_DRAINS) M.use(LAYER.POWDER, '#aab0cb').sweep(spline(l, { step: 0.8 }), [[0.08, RF + 0.075], [-0.08, RF + 0.075]], {}); // drains in the lawns, parallel to the edge
 
@@ -169,27 +212,24 @@ export function buildHub(C) {
   tent(C, P);
 
   // ---- oculus: white ring through both slabs with a guard rail
-  M.use(LAYER.GRC, WHITE).sweep(cwise(oculus), [[-0.4, 9.7], [0, 9.9], [0, 11.6], [-0.35, 11.6], [-0.35, RF]], { closed: true, smooth: true });
-  M.use(LAYER.GRC, WHITE).sweep(cwise(oc1), [[-0.4, 4.2], [0, 4.4], [0, 5.85], [-0.3, 5.85], [-0.3, F1]], { closed: true, smooth: true });
-  railing(P, cwise(oculus), 11.6, { closed: true, t: -0.18, height: 1.15, post: 1.3, fill: 'bars' });
-  railing(P, cwise(oc1), 5.85, { closed: true, t: -0.18, height: 0.95, post: 1.3, fill: 'bars' });
+  M.use(LAYER.GRC, WHITE).sweep(cwise(oculus), [[-0.4, EDGE.roof.ceiling], [0, 9], [0, 11.3], [-0.35, 11.3], [-0.35, RF]], { closed: true, smooth: true });
+  M.use(LAYER.GRC, WHITE).sweep(cwise(oc1), [[-0.4, EDGE.first.ceiling], [0, 4.3], [0, 6.1], [-0.3, 6.1], [-0.3, F1]], { closed: true, smooth: true });
+  railing(P, cwise(oculus), 11.3, { closed: true, t: -0.18, height: 1.15, post: 1.3, fill: 'bars' });
+  railing(P, cwise(oc1), 6.1, { closed: true, t: -0.18, height: 0.95, post: 1.3, fill: 'bars' });
   const oc2 = shift(oculus, 2.4, { closed: true });
   P.G.use(0, '#b9c6c5').roomType(roomAttr(ROOM.LOBBY, 5, 4.1, 8, 9)).sweep(cwise(oc2), [[0, F1], [0, 9.72]], { closed: true, smooth: true });
   M.use(LAYER.POWDER, MULLION);
   for (const p of along(cwise(oc2), 1.3, { closed: true })) M.at(p[0], p[1], p[2], p[3], 0).box(-0.05, 0.05, F1, 9.72, 0, 0.2, BACK | TOP | BOTTOM);
 
   // ---- simplified volumes
-  C.solid(key, ROOF, 4.2, RF, { holes: [oculus], walk: false }); { const n = C.pickables.length; C.solid(key, TERRACE, 9.6, RF, { walk: false }); C.cutaway.push(...C.pickables.slice(n)); }
+  C.solid(key, ROOF, 4.1, RF, { holes: [oculus], walk: false }); { const n = C.pickables.length; C.solid(key, TERRACE, 9.6, RF, { walk: false }); C.cutaway.push(...C.pickables.slice(n)); }
   const D = PLAN.DRUM, N = PLAN.LANTERN, T = PLAN.TENT;
   C.solid(key, ellipse(D.x, D.y, D.a, D.b, D.rot, 32), RF, DR, { walk: false });
   C.solid(key, ellipse(N.x, N.y, N.a, N.b, N.rot, 28), DR, LT, { walk: false });
   C.solid(key, ellipse(T.x, T.y, T.a * 0.8, T.b * 0.8, T.rot, 20), 14.8, 16.4, { walk: false });
-  C.addFootprint(key, EDGE);
+  C.addFootprint(key, OUTLINE);
   C.anchors.set(key, { x: 4, y: 4, h: 25 });
 }
-
-/** Ring of the slabs drawn in a little for their undersides; the corners of the terraces stay where they are. */
-const inset = (ring) => ring.map((p, i) => { const a = ring[(i + ring.length - 1) % ring.length], b = ring[(i + 1) % ring.length], u = Math.hypot(p[0] - a[0], p[1] - a[1]), v = Math.hypot(b[0] - p[0], b[1] - p[1]); if (u > 1.6 || v > 1.6) return [p[0], p[1]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - ((b[1] - a[1]) / l) * 0.5, p[1] + ((b[0] - a[0]) / l) * 0.5]; });
 
 /** Stair that winds round the south-west lobe from the first floor to the ground, between white parapets. */
 function outerStair(P, line) {

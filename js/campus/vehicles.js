@@ -1,4 +1,4 @@
-// Cars, vans, a coach, box trucks and electric scooters. Where they stand comes from the capture; the models are generic and mean no particular make.
+// Cars, vans, a coach, box trucks, electric scooters and bicycles. Where they stand comes from the capture; the models are generic and mean no particular make.
 //
 // A body is a net of outlines that lie one over the other: sill, flank, shoulder, bonnet, foot of the windows, roof. All outlines have the
 // same stations, so wheel arches, windows and lamps are nothing but patches of the net with a colour of their own, and light runs over it
@@ -238,4 +238,48 @@ const LACQUER = ['#26292c', '#8c1d1f', '#dfe2e2', '#24507a', '#5f666b', '#c99a2e
 export function scooter(M, x, y, a, seed) {
   const box = hash(seed, 7) < 0.3, lean = Math.floor(hash(seed, 3) * 3);
   stamp(M.at(x, y, Math.cos(a), Math.sin(a), 0), once(`ride${box}${lean}`, () => rider({ box, lean: [0, -0.12, -0.14][lean], steer: [0, 0.45, -0.3][lean] })), LACQUER[Math.floor(hash(seed, 5) * LACQUER.length)]);
+}
+
+// ------------------------------------------------------------------ bicycles
+/** Bicycle on its side stand, front to +s: one for hire, with a step-through frame, mudguards and a basket, or a mountain bike. */
+function cycle({ hire = true, lean = 0.1, steer = 0, basket = '#17191b', white = false } = {}) {
+  const M = new Mesher({ cap: 1500 }), R = hire ? 0.325 : 0.34, w = hire ? 0.019 : 0.027, back = -0.52, fore = 0.55, at = ([s, h, t = 0]) => [s, -t, h], tube = (c, r, l, n = 5) => M.use(...c).tube(l.map(at), r, n, { caps: false });
+  const METAL = [LAYER.POWDER, '#a9aeb0'], DARK = [LAYER.PLAIN, '#17191b'], BODY = white ? [LAYER.GLOSS, '#e6e8e6'] : PAINT, both = (f) => { f(1); f(-1); };
+  M.at(0, 0, 1, 0, 0);
+  const hoop = (s) => { // tyre, rim, spokes, hub
+    turned(M, s, R, w, 1, [[R - 0.04, -0.6 * w], [R - 0.018, 0], [R, -0.7 * w], [R, -1.3 * w], [R - 0.018, -2 * w], [R - 0.04, -1.4 * w]], 18, TYRE);
+    turned(M, s, R, w, 1, [[R - 0.06, -0.8 * w], [R - 0.038, -0.5 * w]], 18, hire ? PAINT : METAL); turned(M, s, R, -w, -1, [[R - 0.06, -0.8 * w], [R - 0.038, -0.5 * w]], 18, hire ? PAINT : METAL); turned(M, s, R, 0, 1, [[R - 0.06, -0.012], [R - 0.06, 0.012]].reverse(), 18, hire ? PAINT : METAL);
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, b = a + (k % 2 ? 0.5 : -0.5); tube(METAL, 0.0022, [[s + 0.02 * Math.cos(b), R + 0.02 * Math.sin(b), k % 2 ? 0.02 : -0.02], [s + (R - 0.055) * Math.cos(a), R + (R - 0.055) * Math.sin(a), 0]], 3); }
+    M.at(0, 0, 1, 0, 0); both((t) => turned(M, s, R, 0.045 * t, t, [[0, 0.002], [0.022, 0], [0.026, -0.05]], 7, METAL));
+  };
+  hoop(back);
+  // frame
+  if (hire) { tube(BODY, 0.029, [[0.405, 0.84], [0.35, 0.64], [0.2, 0.44], [0.05, 0.36], [-0.06, 0.33]], 7); tube(BODY, 0.02, [[-0.05, 0.3], [-0.175, 0.76]], 6); if (white) tube(PAINT, 0.034, [[0.34, 0.62], [0.2, 0.445], [0.1, 0.39]], 7); }
+  else { tube(PAINT, 0.02, [[0.4, 0.8], [-0.17, 0.75]], 6); tube(PAINT, 0.024, [[0.415, 0.75], [-0.05, 0.3]], 6); tube(PAINT, 0.018, [[-0.05, 0.3], [-0.19, 0.8]], 6); }
+  both((t) => { tube(BODY, 0.01, [[-0.06, 0.31, 0.03 * t], [back, R, 0.055 * t]], 4); tube(BODY, 0.009, [[-0.165, hire ? 0.66 : 0.72, 0.02 * t], [back, R, 0.055 * t]], 4); });
+  tube(METAL, 0.013, [[-0.17, 0.74], [-0.222, 0.9]], 5);
+  skin(M, [[-0.375, 0.905, 0.945, 0.05], [-0.34, 0.9, 0.97, 0.088], [-0.22, 0.905, 0.955, 0.06], [-0.1, 0.905, 0.95, 0.022]], () => DARK, { n: 8, shut: true });
+  // cranks, chain, stand
+  M.use(...(hire ? PAINT : DARK)).box(-0.5, 0.03, 0.29, 0.355, 0.05, 0.062, 0).use(...METAL).box(-0.065, -0.035, 0.16, 0.33, 0.07, 0.085, 0).box(-0.065, -0.035, 0.31, 0.48, -0.085, -0.07, 0).use(...DARK).box(-0.1, 0, 0.145, 0.17, 0.085, 0.17, 0).box(-0.1, 0, 0.47, 0.495, -0.17, -0.085, 0);
+  tube(METAL, 0.008, [[-0.4, 0.31, -0.05], [-0.46, 0.012, -0.2]], 4);
+  if (hire) { guard(M, back, R, R + 0.028, 0.35, 3.0, 0.028, PAINT); M.use(...RED).box(back - R - 0.03, back - R - 0.005, R + 0.14, R + 0.2, -0.022, 0.022, 0).use(LAYER.GLOSS, '#dfe3e4').box(-0.5, -0.26, 0.335, 0.43, -0.075, -0.055, 0); } else M.use(LAYER.GLOSS, '#c9ced0').box(0.1, 0.27, 0.51, 0.57, -0.035, 0.035, 0);
+  // what turns with the handlebar
+  const from = M.nv; hoop(fore);
+  if (hire) guard(M, fore, R, R + 0.028, 0.5, 2.75, 0.028, PAINT);
+  both((t) => tube(hire ? BODY : METAL, hire ? 0.011 : 0.017, [[0.425, 0.74, 0.03 * t], [0.45, 0.68, 0.05 * t], [fore, R, 0.055 * t]], 5));
+  tube(hire ? BODY : DARK, 0.018, [[0.43, 0.72], [0.385, 0.9]], 6); tube(METAL, 0.012, [[0.385, 0.9], [0.355, hire ? 1.03 : 0.98]], 5);
+  tube(DARK, 0.011, hire ? [[0.2, 1.05, -0.28], [0.29, 1.07, -0.19], [0.36, 1.03, 0], [0.29, 1.07, 0.19], [0.2, 1.05, 0.28]] : [[0.32, 1, -0.33], [0.37, 0.99, -0.1], [0.37, 0.99, 0.1], [0.32, 1, 0.33]], 5);
+  both((t) => tube(DARK, 0.017, hire ? [[0.19, 1.049, 0.29 * t], [0.255, 1.062, 0.22 * t]] : [[0.318, 1, 0.34 * t], [0.338, 0.996, 0.22 * t]], 6));
+  if (hire) { // basket of bars
+    const c = [LAYER.POWDER, basket], ring = (h, a, b, q) => [[a, h, -q], [b, h, -q], [b, h, q], [a, h, q], [a, h, -q]], lo = ring(0.72, 0.46, 0.68, 0.125), hi = ring(0.95, 0.42, 0.75, 0.17), mid = ring(0.84, 0.44, 0.715, 0.148);
+    tube(c, 0.009, hi, 4); tube(c, 0.006, mid, 4); tube(c, 0.007, lo, 4); for (let k = 0; k < 4; k++) for (const f of [0, 0.25, 0.5, 0.75]) { const e = (l) => l[k].map((v, i) => mix(v, l[k + 1][i], f)); tube(c, 0.004, [e(lo), e(hi)], 3); }
+    M.at(0, 0, 1, 0, 0).use(...c).box(0.46, 0.68, 0.716, 0.724, -0.125, 0.125, 0);
+  }
+  turn(M, from, steer, 0.44, 1); turn(M, 0, lean, 0, 0);
+  return pack(M);
+}
+/** A bicycle as they stand about, its front to the direction `a`; `tint`: a mountain bike of that colour, otherwise one for hire in blue. */
+export function bicycle(M, x, y, a, seed, tint = null) {
+  const steer = Math.floor(hash(seed, 11) * 3), blue = hash(seed, 13) < 0.4, white = !tint && hash(seed, 17) < 0.45;
+  stamp(M.at(x, y, Math.cos(a), Math.sin(a), 0), once(`cycle${tint ? 'm' : 'h'}${steer}${blue}${white}`, () => cycle({ hire: !tint, steer: [0, 0.4, -0.32][steer], basket: blue && !tint ? '#2b7fc6' : '#17191b', white })), tint || '#2b7fc6');
 }

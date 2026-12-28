@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { LEAF, leafCell } from '../materials/foliage.js';
 
 const OFFSET = 2.56; // metres: the longest way from a corner to the middle of its card (materials/foliage.js)
-const LEAFY = 0, STIFF = 64, RINGS = 160, STUBS = 200, BARK = 255; // what a corner belongs to: soft leaves, palm leaflets with an upper side and a lower one, the trunks of two palms, bark
-const SOLID = [0.564, 0.1934]; // a spot of the atlas that is covered all over
+const LEAFY = 0, FRESH = 8, BLOOM = 16, STIFF = 64, RINGS = 160, STUBS = 200, BARK = 255; // what a corner belongs to: soft leaves, those of plants close to the eye, petals, palm leaflets with an upper side and a lower one, the trunks of two palms, bark
+const SOLID = [0.564, 0.4623]; // a spot of the atlas that is covered all over
 
 class Leafer {
   constructor(seed = 1, sink = 1) { this.sink = sink * 255; this.p = []; this.n = []; this.u = []; this.a = []; this.o = []; this.i = []; this.seed = seed * 7919 + 13; }
@@ -20,7 +20,7 @@ class Leafer {
   }
 
   /** Leaf card centred at c, facing `face`; vertex normals point away from `heart`. */
-  card(c, face, size, cell, { heart, ao = 1, roll = null, aspect = 1, bend = 0.3, foot = false, tint = null, keep = false } = {}) {
+  card(c, face, size, cell, { heart, ao = 1, roll = null, aspect = 1, bend = 0.3, foot = false, tint = null, keep = false, kind = LEAFY } = {}) {
     const f = face.clone().normalize(), up = Math.abs(f.y) > 0.92 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     let x = new THREE.Vector3().crossVectors(up, f).normalize(), y = new THREE.Vector3().crossVectors(f, x);
     const t = roll ?? this.r(0, 6.283), cs = Math.cos(t), sn = Math.sin(t), x2 = x.clone().multiplyScalar(cs).addScaledVector(y, sn), y2 = y.clone().multiplyScalar(cs).addScaledVector(x, -sn);
@@ -29,18 +29,18 @@ class Leafer {
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const q = c.clone().addScaledVector(x, a * h).addScaledVector(y, (foot ? b + 1 : b) * h * aspect);
       const n = q.clone().sub(heart || c.clone().sub(f)).normalize().lerp(f, bend).normalize();
-      k.push(this.v(q, n, a < 0 ? u0 : u1, b < 0 ? v0 : v1, ao, LEAFY, rnd, keep ? c : q));
+      k.push(this.v(q, n, a < 0 ? u0 : u1, b < 0 ? v0 : v1, ao, kind, rnd, keep ? c : q));
     }
     this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]);
   }
 
   /** Leafy twig: a card standing on `c`, growing towards `along`, its face as near as possible to `face`. */
-  twig(c, along, face, size, cell, { heart, ao = 1, aspect = 1, bend = 0.3, tint = null } = {}) {
+  twig(c, along, face, size, cell, { heart, ao = 1, aspect = 1, bend = 0.3, tint = null, kind = LEAFY } = {}) {
     const y = along.clone().normalize(), x = new THREE.Vector3().crossVectors(y, face); if (x.lengthSq() < 1e-4) x.set(y.y, -y.x, 0.1); x.normalize();
     const f = new THREE.Vector3().crossVectors(x, y), [u0, v0, u1, v1] = leafCell(cell), rnd = tint ?? this.R(), m = c.clone().addScaledVector(y, size * aspect * 0.5), k = [];
     for (const [a, b] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) {
       const q = c.clone().addScaledVector(x, a * size).addScaledVector(y, b * size * aspect), n = q.clone().sub(heart).normalize().lerp(f, bend).normalize();
-      k.push(this.v(q, n, a < 0 ? u0 : u1, b ? v1 : v0, ao, LEAFY, rnd, m));
+      k.push(this.v(q, n, a < 0 ? u0 : u1, b ? v1 : v0, ao, kind, rnd, m));
     }
     this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]);
   }
@@ -140,6 +140,39 @@ function leafy(seed, { h, r, foot, form, n = 110, size = 0.85, disc = LEAF.BROAD
   return T.geometry();
 }
 
+/**
+ * Young tree of several stems that open like a vase above a clear trunk, each forking twice, small leaves all along the outer twigs, so that
+ * the branches show through (the row before W1, after a film). `fork`: where the stems part.
+ */
+function vase(seed, { h = 7.2, r = 2.15, fork = 2.4, rt = 0.066, stems = 6 } = {}, lod = 0) {
+  const T = new Leafer(seed), heart = V(0, fork + (h - fork) * 0.42, 0), s = [0.62, 0.86, 1.5, 2.3][lod], a0 = T.r(0, 6.28), twigs = [];
+  if (lod > 1) T.tube([V(0, -0.2, 0), V(0, fork * 1.3, 0)], [rt * 1.2, rt * 0.7], 3);
+  else T.tube([V(0, -0.2, 0), V(0.03, fork * 0.5, 0.02), V(-0.02, fork, 0), V(0.05, fork + 1.3, 0.04)], [rt * 1.3, rt, rt * 0.92, rt * 0.4], [7, 5][lod]);
+  /** A branch from p towards q, first upright, then outwards; its shoots leave it left and right by turns. */
+  const grow = (p, q, w, order) => {
+    const m = p.clone().lerp(q, 0.5).add(V(0, 0.16 * p.distanceTo(q), 0)), on = (t) => p.clone().multiplyScalar((1 - t) ** 2).addScaledVector(m, 2 * t * (1 - t)).addScaledVector(q, t * t);
+    if (lod < 2 || !order) T.tube((lod > 1 ? [0, 1] : [0, 0.35, 0.7, 1]).map(on), (lod > 1 ? [w, 0.3 * w] : [w, 0.78 * w, 0.5 * w, 0.16 * w]), lod || order > 1 ? 3 : 5);
+    twigs.push([on, p.distanceTo(q), order]);
+    if (order > 1 || (order && lod > 1)) return;
+    const n = order ? 2 : 3, d = q.clone().sub(p).setY(0).normalize(), side = V(-d.z, 0, d.x);
+    for (let k = 0; k < n; k++) {
+      const t = (k + 1.1 + T.r(-0.15, 0.15)) / (n + 1), c = on(t), o = (k % 2 ? 1 : -1) * T.r(0.7, 1.15), l = (order ? 0.9 : 1.55) * T.r(0.85, 1.15) * (1 - 0.3 * t), e = c.clone().addScaledVector(d, l * 0.7).addScaledVector(side, l * o * 0.72).add(V(0, l * T.r(0.25, 0.75), 0));
+      const R = Math.hypot(e.x, e.z), top = Math.min(1, R / r); if (R > r) { e.x *= r / R; e.z *= r / R; } e.y = Math.min(e.y, h * (1 - 0.2 * top * top)); grow(c, e, w * 0.5, order + 1);
+    }
+  };
+  for (let j = 0; j < stems; j++) { const a = a0 + j * 2.39996 + T.r(-0.2, 0.2), f = (j + 0.5) / stems, R = r * (0.86 - 0.62 * f), y = h * (0.84 + 0.16 * f); grow(V(0.02 * Math.cos(a), fork + 0.16 * j, 0.02 * Math.sin(a)), V(Math.cos(a) * R, y, Math.sin(a) * R), rt * 0.62, 0); }
+  // leaves on the outer half of every branch
+  for (const [on, l, order] of twigs) {
+    if (lod > 1) { if (order || lod < 3) for (const t of order ? [0.75] : [0.62, 0.98]) { const c = on(t), d = c.clone().sub(heart).normalize(); T.card(c, d.clone().add(T.dir().multiplyScalar(0.4)).add(V(0, 0.3, 0)), s * T.r(0.85, 1.1), LEAF.SMALL, { heart, ao: 0.5 + 0.4 * Math.max(0, d.y) + 0.1 * T.R(), bend: 0.3, keep: true, kind: FRESH }); } continue; }
+    const n = Math.max(3, Math.round((l * [5.6, 3.1][lod]) / (order ? 1 : 1.6)));
+    for (let k = 0; k < n; k++) {
+      const t = (order ? 0.25 : 0.45) + (order ? 0.75 : 0.55) * ((k + T.r(0.3, 0.9)) / n), c = on(Math.min(1, t)), d = on(Math.min(1, t + 0.05)).sub(on(t - 0.05)).normalize(), e = d.multiplyScalar(0.7).add(T.dir().multiplyScalar(0.85)).normalize(), q = c.clone().sub(heart), deep = Math.min(1, Math.hypot(q.x / r, q.y / (h - heart.y), q.z / r));
+      T.twig(c, e, V(T.r(-0.8, 0.8), 1, T.r(-0.8, 0.8)), s * T.r(0.75, 1.1), k % 4 ? LEAF.TWIG : LEAF.BROAD, { heart, ao: Math.min(1, 0.05 + 0.62 * deep + 0.3 * T.R()), bend: 0.35, kind: FRESH });
+    }
+  }
+  return T.geometry();
+}
+
 /** Tree with a straight stem and branches in flat storeys, fine leaves on them (Terminalia). */
 function tiered(seed, { h = 7.8, r = 2.9, tiers = 8, foot = 1.7, rt = 0.085 } = {}, lod = 0) {
   const T = new Leafer(seed), step = lod > 2 ? 2 : 1, arms = [5, 5, 3, 2][lod], s = [0.95, 1.2, 1.9, 2.6][lod];
@@ -233,6 +266,33 @@ function clump(seed) {
   return T.geometry();
 }
 
+/** Bougainvillea that leans over a railing: a loose, broad mass a metre high with its front to +z, leaves of their real size, small sprays of bracts on it. */
+function vine(seed, lod = 0, rich = false) {
+  const T = new Leafer(seed, LOW), heart = V(0, -0.2, -0.5), n = (rich ? [10, 6, 3] : [13, 8, 4])[lod], big = [1.2, 1.4, 1.8][lod];
+  for (let k = 0; k < n; k++) {
+    const f = (k + 0.5) / n, x = ((k * 0.618) % 1 - 0.5) * 0.9, y = (f - 0.5) * 0.62 + T.r(-0.08, 0.08), z = 0.16 * Math.cos(y * 2.6) * (k % 3 ? 1 : -0.6) + T.r(-0.04, 0.04);
+    T.card(V(x, y, z), V(T.r(-0.7, 0.7), T.r(-0.1, 0.8), k % 3 ? 1 : -0.8), T.r(0.52, 0.72) * big, k % 2 ? LEAF.BROAD : LEAF.TWIG, { heart, ao: k % 3 ? T.r(0.5, 0.7) + 0.3 * f : 0.12, bend: 0.35, kind: FRESH });
+  }
+  for (let k = 0, m = (rich ? [13, 8, 4] : [6, 4, 2])[lod]; k < m; k++) T.card(V(((k * 0.618 + 0.3) % 1 - 0.5) * 0.8, ((k + 0.5) / m - 0.42) * 0.66, 0.2 + 0.03 * (k % 2)), V(T.r(-0.5, 0.5), T.r(-0.1, 0.6), 1), T.r(0.55, 0.75) * big, LEAF.BRACT, { heart, ao: 0.97, bend: 0.4, kind: BLOOM });
+  return T.geometry();
+}
+/** Its shoots hanging down in front of the wall below, `y` 0 at the edge. */
+function trail(seed, flip = 1) {
+  const T = new Leafer(seed, LOW), heart = V(0, 0, -1.2);
+  T.card(V(0, -0.5, 0), V(0.05 * flip, 0.1, 1), 1, LEAF.TRAIL, { heart, roll: 0, ao: 0.92, kind: FRESH });
+  T.card(V(-0.2 * flip, -0.29, 0.05), V(-0.12 * flip, 0.1, 1), 0.6, LEAF.TRAIL, { heart, roll: 0, ao: 0.97, kind: FRESH });
+  if (flip < 0) { const [u0, , u1] = leafCell(LEAF.TRAIL); for (let i = 0; i < 16; i += 2) T.u[i] = u0 + u1 - T.u[i]; } // drawn the other way round
+  T.card(V(0.12 * flip, 0.02, 0.06), V(0.2, 0.3, 1), 0.44, LEAF.BROAD, { heart, ao: 0.95, kind: FRESH }); T.card(V(-0.2 * flip, -0.06, 0.07), V(-0.2, 0.3, 1), 0.5, LEAF.BRACT, { heart, ao: 0.97, kind: BLOOM });
+  return T.geometry();
+}
+
+/** Surface of a clipped hedge: twigs of small leaves that lean every way, so that it is closed seen from above and has a rough edge against what lies behind. */
+function clipped(seed, lod = 0) {
+  const T = new Leafer(seed, LOW), heart = V(0, -0.7, 0), n = [6, 4, 2][lod];
+  for (let k = 0; k < n; k++) { const a = k * 2.4 + T.r(-0.3, 0.3), r = 0.1 + 0.13 * (k % 2); T.card(V(Math.cos(a) * r, T.r(-0.02, 0.04), Math.sin(a) * r), V(Math.cos(a), lod > 1 ? 1.1 : 0.62, Math.sin(a)), T.r(0.4, 0.54) * [1, 1.15, 1.6][lod], LEAF.CLIP, { heart, ao: k % 3 ? T.r(0.6, 1) : lod > 1 ? 0.35 : T.r(0, 0.2), bend: 0.25, kind: FRESH }); }
+  return T.geometry();
+}
+
 /** Outlines of crowns: share of the radius at height f. `e`: height of the widest place, `p`, `q`: how full below and above it. */
 const egg = (e, p = 0.55, q = 0.55) => (f) => (f < e ? (1 - (1 - f / e) ** 2) ** p : (1 - ((f - e) / (1 - e)) ** 2) ** q);
 
@@ -242,6 +302,7 @@ export const KINDS = {
   dense: { ref: [6.4, 2.6], crown: [0.6, 0.42], tint: ['#435d30', '#5b773b'], make: (l) => leafy(11, { h: 6.4, r: 2.6, foot: 1.2, form: egg(0.4, 0.42, 0.5), n: 92, size: 0.88, trunk: 1.7, rt: 0.1, limbs: 7, hollow: 0.5 }, l) },
   oval: { ref: [8.4, 2.3], crown: [0.6, 0.4], tint: ['#587339', '#76914a'], make: (l) => leafy(5, { h: 8.4, r: 2.3, foot: 1.7, form: egg(0.38, 0.5, 0.62), n: 78, size: 0.88, disc: LEAF.SMALL, trunk: 2.1, rt: 0.095, limbs: 8 }, l) },
   open: { ref: [6.6, 2.4], crown: [0.66, 0.32], tint: ['#6c8a42', '#8ea655'], make: (l) => leafy(8, { h: 6.6, r: 2.4, foot: 2.1, form: egg(0.36, 0.6, 0.75), n: 54, size: 0.82, disc: LEAF.SMALL, trunk: 2.1, rt: 0.07, limbs: 6, hollow: 0.75, spread: 0.8 }, l) },
+  vase: { ref: [7.2, 2.15], crown: [0.66, 0.32], tint: ['#56653a', '#6f7d48'], make: (l) => vase(41, {}, l) }, // several slender stems on a clear trunk
   umbrella: { ref: [7.2, 4.3], crown: [0.76, 0.2], tint: ['#557236', '#728d45'], make: (l) => leafy(17, { h: 7.2, r: 4.3, foot: 4.1, form: egg(0.3, 0.4, 0.6), n: 80, size: 1.0, disc: LEAF.SMALL, fan: LEAF.SPRAY, trunk: 2.6, rt: 0.135, limbs: 8, lean: 0.25, hollow: 0.72 }, l) },
   tiered: { ref: [7.8, 2.9], crown: [0.58, 0.4], tint: ['#6f8d3f', '#8faa52'], make: (l) => tiered(23, {}, l) },
   cone: { ref: [7.6, 1.9], crown: [0.52, 0.46], tint: ['#3f5a31', '#567039'], make: (l) => leafy(29, { h: 7.6, r: 1.9, foot: 0.75, form: (f) => egg(0.2, 0.5)(Math.min(f, 0.2)) * (1 - Math.max(0, f - 0.2) / 0.84) ** 0.8, n: 84, size: 0.78, trunk: 0.9, rt: 0.095, limbs: 8 }, l) },
@@ -275,4 +336,8 @@ export const TUFTS = [
   { make: () => bush(53, LEAF.STRAP, { cards: 3, aspect: 0.95 }), tint: ['#5b7a3c', '#86a052'], size: 1.7 },
   { make: () => bush(59, LEAF.BUSH, { cards: 3, aspect: 0.7, dome: true }), close: () => thick(59), far: () => clump(59), tint: ['#6b2f35', '#8d4440'], size: 2 },
   { make: () => bush(67, LEAF.STRAP, { cards: 4, aspect: 0.8, tilt: 0.35 }), tint: ['#8ba163', '#b7c38c'], size: 1.6 }, // grass with pale edges, for planters
+  { make: () => vine(71, 1), close: () => vine(71), far: () => vine(71, 2), tint: ['#75904c', '#8ca45c'], size: 1.15 }, // bougainvillea; these three take a direction, their front is +z
+  { make: () => trail(73), tint: ['#75904c', '#8ca45c'], size: 1 }, { make: () => trail(79, -1), tint: ['#75904c', '#8ca45c'], size: 1 },
+  { make: () => clipped(83, 1), close: () => clipped(83), far: () => clipped(83, 2), tint: ['#66704a', '#7f8c55'], size: 1 }, // clipped hedges
+  { make: () => vine(71, 1, true), close: () => vine(71, 0, true), far: () => vine(71, 2, true), tint: ['#75904c', '#8ca45c'], size: 1.15 }, // bougainvillea in full flower
 ];

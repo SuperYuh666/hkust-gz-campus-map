@@ -483,7 +483,7 @@ export function* buildGround(C) {
     M.use(k[0], k[1]).cap(ccw(a.outer), (a.holes || []).map(cw), H.area);
   }
   const channel = cw(channelRing());
-  M.use(LAYER.STREWN, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE)], H.plaza, { ang: -0.45 });
+  M.use(LAYER.STREWN, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE)], H.plaza, { ang: -0.47 });
   M.use(LAYER.PAVERS, GROUND.paving).cap(COURTS, [cw(DESCENT_HOLE)], H.plaza, { ang: -0.52 });
   for (const part of [lawns, yard, meadow, worksGround, paving, roads, streets, forecourts, concreteRoads, yards, boulevard, publicMarkings]) { yield; part(C, M, H); }
   C.bays = []; // where cars may stand

@@ -58,7 +58,7 @@ export class Campus {
     this.crowns = []; // tree crowns for the sky-visibility bake
     this.lampSpots = []; // {x, y, h, r, color, power}: street lamps, bollards, entrance lights
     this.farTrees = []; this.deckTrees = []; // deckTrees: [x, y, h, r, kind, level, tint, upper] on terraces (level null: on the ground)
-    this.tufts = []; // [x, y, h, size, kind, upper, height, tone]: bushes and hanging plants on planters and hedges, drawn with the vegetation; `upper`: hidden in the cutaway view, or the part they grow on, which may be (`cut`)
+    this.tufts = []; // [x, y, h, size, kind, upper, height, tone, turn]: bushes and hanging plants on planters and hedges, drawn with the vegetation; `upper`: hidden in the cutaway view, or the part they grow on, which may be (`cut`)
     this.lettering = new Lettering(this); // text on buildings and grounds, made into one mesh at the end
     this.occluder = new Mesher();
     this.solids = []; // the same as rings and heights: { ring, holes, h0, h1 }

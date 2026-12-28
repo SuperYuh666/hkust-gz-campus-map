@@ -41,7 +41,7 @@ const QUALITY = {
   low: { detail: 0, surface: 256, shadow: 1024, ao: 'low', budget: 1.5e6, moving: 0.9e6, samples: 14, near: 90, mid: 330, relief: 0, room: { rays: 48, rounds: 3 } },
 };
 const FINE = 0.25; // while the view moves, what is narrower than this share of a pixel is left out
-const LAMPS_OUTSIDE = 0.28; // what the lamps in the rooms look like by day to an eye outside, against what they look like to someone among them
+const LAMPS_OUTSIDE = 0.03; // what the lamps in the rooms look like by day to an eye outside, against what they look like to someone among them
 const ROOMS_NEAR = 170; // metres from which on the light of a room is worked out ahead
 const SKY_RECT = { minX: -420, minZ: -480, maxX: 680, maxZ: 660 }; // world metres covered by the sky-visibility volume: the campus
 const pause = () => new Promise((r) => setTimeout(r, 8));

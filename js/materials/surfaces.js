@@ -45,7 +45,7 @@ const DEFS = [
   ['WORN', { tile: [8, 8], rough: 1, bump: 1, macro: 0.2, hex: 2, fine: [FINE.CEMENT, 1] }], // old concrete: joints and cracks bled white, chipped
   ['ROWS', { tile: [6, 2.7], rough: 1, bump: 1, macro: 0.12, cell: [0.75, 0.3, 0, 0.035, 0.008], fine: [FINE.STONE, 1] }], // streets of granite slabs: two narrow courses with runs of grey ones, then a deeper one that is all pale
   ['POUR', { tile: [6, 6], rough: 1, bump: 1, macro: 0.18, hex: 0.02, fine: [FINE.CEMENT, 1] }], // poured concrete paving: broomed, stained, hair cracks
-  ['STREWN', { tile: [9, 9], rough: 1, bump: 1, macro: 0.14, fine: [FINE.STONE, 1] }], // grey granite paving, narrow white stones strewn in
+  ['STREWN', { tile: [9, 8.4], rough: 1, bump: 1, macro: 0.1, cell: [0.6, 0.35, 0, 0.075, 0.007], fine: [FINE.STONE, 1] }], // paving of the academic area: two narrow courses of grey granite with long sand-coloured slabs strewn in, then a deeper one that is all grey
   ['COURT', { tile: [3, 3], rough: 0.9, bump: 0.6, macro: 0.2, fine: [FINE.CHIPS, 0.5] }], // acrylic paint of ball courts: deep from above, pale at a flat angle
   ['PLASTER', { tile: [4, 4], rough: 1, bump: 0.7, macro: 0.015, fine: [FINE.PAINT, 0.35] }], // painted walls and ceilings indoors
   ['EPOXY', { tile: [5, 5], rough: 1, bump: 0.5, macro: 0.03, fine: [FINE.PAINT, 0.2] }], // poured floor with a satin gloss
@@ -77,6 +77,19 @@ const COURSES = /* glsl */`
 vec3 courses(float v) {
   float k = floor(v / 0.9), r = v - 0.9 * k, i = step(0.25, r) + step(0.5, r), row = 3.0 * k + i;
   return vec3(row, min(r - 0.25 * i, (i > 1.5 ? 0.9 : 0.25 * i + 0.25) - r), fract(mod(row, 9.0) * 0.44444));
+}
+/**
+ * Slab of STREWN at a place, as measured on the forecourt of W1 and W2: courses 0.3, 0.3 and 0.45 m deep in turn, the slabs in them one or two
+ * cells of 0.375 m long (2 + 1, 1 + 2 or 1 + 1 + 1), every other course pushed along by half a cell. Number of the first cell and of the course, distance to
+ * the nearest joint, below zero if that one runs across the courses, 1 for a long slab.
+ */
+vec4 strewn(vec2 p) {
+  float k = floor(p.y / 1.05), r = p.y - 1.05 * k, i = step(0.3, r) + step(0.6, r), row = 3.0 * k + i;
+  float x = p.x / 0.375 + 0.5 * mod(row, 2.0), g = floor(x / 3.0), c = x - 3.0 * g;
+  vec3 q = fract(vec3(mod(g, 8.0), mod(row, 24.0), mod(g, 8.0)) * 0.1031); q += dot(q, q.yzx + 33.33); float h = fract((q.x + q.y) * q.z);
+  vec2 s = h < 0.42 ? (c < 2.0 ? vec2(0.0, 2.0) : vec2(2.0, 3.0)) : h < 0.80 ? (c < 1.0 ? vec2(0.0, 1.0) : vec2(1.0, 3.0)) : floor(c) + vec2(0.0, 1.0);
+  float a = 0.375 * min(c - s.x, s.y - c), b = min(r - 0.3 * i, (i > 1.5 ? 1.05 : 0.3 * i + 0.3) - r);
+  return vec4(3.0 * g + s.x, row, a < b ? -a : b, step(1.5, s.y - s.x));
 }
 `;
 const SURF_GLSL = /* glsl */`
@@ -172,14 +185,15 @@ Surf surf(int id, vec2 uv) {
     s.a *= tone * (1.0 + 0.04 * n1 + 0.06 * n2 + 0.10 * grit) * (1.0 - 0.30 * j);
     s.h = -0.004 * j + 0.0008 * n3 + 0.002 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.3 * j; s.r = 0.78 + 0.1 * n2;
   } else if (id == ${LAYER.STREWN}) {
-    // one stone in six is split lengthwise: one half white, the other as grey as the rest
-    float row = floor(p.y / 0.3), slip = 0.6 * hash1(wrap(ivec2(5, int(row)), ivec2(30)), 43), x = p.x + slip;
-    ivec2 c = wrap(ivec2(int(floor(x / 0.6)), int(row)), ivec2(15, 30));
-    float t = hash1(c, 6), u = hash1(c, 16), y = p.y - row * 0.3, grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5;
-    bool split = t < 0.165; float white = split && (u < 0.5 ? y < 0.15 : y > 0.15) ? 1.0 : 0.0;
-    float j = max(groove(edgeDist(x, 0.6), 0.008, 0.009), max(groove(edgeDist(p.y, 0.3), 0.008, 0.009), split ? groove(y - 0.15, 0.008, 0.009) : 0.0));
-    s.a *= mix(0.96 + 0.07 * (hash1(c, 26) - 0.5), 1.40, white) * (1.0 + 0.05 * n1 + 0.06 * n2 + 0.08 * grit) * (1.0 - 0.26 * j);
-    s.h = -0.004 * j + 0.0008 * n3 + 0.002 * (hash1(c, 21) - 0.5); s.o = 1.0 - 0.25 * j; s.r = 0.80 + 0.1 * n2;
+    // half of the slabs are honed and even, the others coarse and speckled; a few have a vein of quartz. The joints are drawn in FRAG_COLOR
+    vec4 q = strewn(p); q.z = abs(q.z); ivec2 c = wrap(ivec2(int(q.x), int(q.y)), ivec2(24));
+    float t = hash1(c, 6), u = hash1(c, 16), i = mod(q.y, 3.0), grit = hash1(ivec2(floor(uv * 512.0)), 12) - 0.5, spot = vnoise(uv * 230.0, ivec2(230), 15) - 0.5;
+    float coarse = t < (q.w > 0.5 ? 0.34 : i > 1.5 ? 0.80 : 0.24) ? 1.0 : 0.0;
+    vec2 l = vec2(p.x + 0.1875 * mod(q.y, 2.0) - 0.375 * q.x, mod(p.y, 1.05) - 0.3 * i) - vec2(0.12 + 0.3 * u, 0.17);
+    float a = 0.5 + 2.2 * u, vein = t > 0.955 ? smoothstep(0.013, 0.004, abs(l.x * cos(a) + l.y * sin(a) + 0.05 * n2)) * step(-0.2, n1 + n2) : 0.0;
+    float rim = (1.0 - coarse) * smoothstep(0.07, 0.01, q.z + 0.05 * n2); // where water stood along the joints the stone has dried paler
+    s.a *= (1.0 + 0.03 * n1 + 0.05 * n2 + mix(0.035, 0.12, coarse) * grit + mix(0.03, 0.12, coarse) * spot + 0.045 * rim) * mix(1.0, 0.955, coarse); s.a = mix(s.a, vec3(1.28), 0.55 * vein);
+    s.h = 0.0010 * coarse * n3; s.r = mix(0.72, 0.90, coarse) + 0.06 * n2;
   } else if (id == ${LAYER.WORN}) {
     float n4 = fbm(uv * 26.0, ivec2(26), 5, 67), n5 = fbm(uv * 96.0, ivec2(96), 3, 69), fray = 0.09 * n2 + 0.05 * n4 + 0.03 * n5;
     float jx = edgeDist(p.x + 0.4 * fray, 4.0), jy = edgeDist(p.y + 0.4 * fray, 4.0), joint = min(jx, jy);
@@ -303,8 +317,8 @@ Surf surf(int id, vec2 uv) {
     float yarn = vnoise(uv * 125.0, ivec2(125), 139) - 0.5;
     s.a *= 0.86 + 0.16 * w + 0.12 * yarn + 0.04 * n1; s.h = 0.0011 * w; s.r = 1.0; s.o = 0.75 + 0.25 * w;
   } else if (id == ${LAYER.GRC}) {
-    float j = groove(edgeDist(p.x, 3.6), 0.010, 0.008), pore = smoothstep(0.30, 0.44, n3);
-    s.a *= (1.0 + 0.030 * n1 + 0.045 * n2 + 0.030 * n3 - 0.05 * pore) * (1.0 - 0.52 * j);
+    float j = groove(edgeDist(p.x, 3.6), 0.016, 0.008), pore = smoothstep(0.30, 0.44, n3);
+    s.a *= (1.0 + 0.030 * n1 + 0.045 * n2 + 0.030 * n3 - 0.05 * pore) * (1.0 - 0.62 * j);
     s.h = 0.0006 * n2 + 0.0005 * n3 - 0.0006 * pore - 0.010 * j; s.r = 0.80 + 0.07 * n2; s.o = 1.0 - 0.5 * j;
   } else if (id == ${LAYER.FLUTE}) {
     float x = p.x + 0.013 * sin(p.x * 9.8175) + 0.008 * sin(p.x * 24.5437 + 1.0), t = fract(x / 0.08), e = min(t, 1.0 - t); // canes of uneven width
@@ -464,6 +478,8 @@ varying vec3 vTint;
 flat varying int vLayer;
 flat varying int vWall;
 ${COURSES}${HEX}
+/** How much of a pixel of the width px is covered by a line of the half width w, its middle at the distance d. */
+float line(float d, float px, float w) { d = abs(d); return max(0.0, min(d + 0.5 * px, w) - max(d - 0.5 * px, -w)) / max(px, 1e-5); }
 mat3 campusTangentFrame(vec3 eye, vec3 N, vec2 st) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye);
   vec2 s0 = dFdx(st), s1 = dFdy(st);
@@ -522,7 +538,9 @@ ${PATTERN}
   sR.w = fract(sC.w) * 1.0101; sC.w = floor(sC.w) * 0.001;
   if (sC.w > 0.0) { // no two slabs or sheets have quite the same tone, or lie quite in one plane
     vec2 u = vec2(vMuv.x + sC.z * mod(floor(vMuv.y / sC.y), 2.0), vMuv.y) / sC.xy, fw = fwidth(vMuv) / sC.xy;
+    float sLong = 0.0, sGap = 0.0; // sGap: how much of the pixel is joint
     if (vLayer == ${LAYER.ROWS}) { vec3 row = courses(vMuv.y); u = vec2(u.x + row.z, row.x); }
+    else if (vLayer == ${LAYER.STREWN}) { vec4 q = strewn(vMuv); u = q.xy + 0.5; sLong = q.w; vec2 m = fw * sC.xy; sGap = line(q.z, q.z < 0.0 ? m.x : m.y, 0.0024); }
     vec3 h = (hash32(floor(u) + float(vLayer) * 7.0) - 0.5) * (1.0 - smoothstep(0.3, 1.1, max(fw.x, fw.y)));
     sA.rgb *= 1.0 + 2.0 * sC.w * h.x; sTilt = 2.0 * sR.w * h.yz;
     if (vLayer == ${LAYER.ROWS}) { // of every seven slabs of a narrow course two to five in a row are grey
@@ -530,6 +548,13 @@ ${PATTERN}
       float l = 2.0 + floor(4.0 * g.x), at = floor(g.y * (8.0 - l));
       bool grey = mod(u.y, 3.0) < 1.5 && i >= at && i < at + l;
       sA.rgb *= mix(grey ? mix(0.58, 0.74, g.z) : 1.04, 0.935, smoothstep(0.5, 1.6, max(fw.x * 0.3, fw.y)));
+    } else if (vLayer == ${LAYER.STREWN}) { // the long slabs of the narrow courses are sand-coloured, in places nearly all of them, in others one in five; now and then a short one
+      vec3 g = hash32(u + 0.37); vec2 at = u * vec2(0.375, 0.35); // one value for the whole slab
+      float many = mix(0.2, 0.86, smoothstep(0.42, 0.60, 0.6 * textureLod(uNoise, at * 0.0137, 0.0).y + 0.4 * textureLod(uNoise, at * 0.079 + 0.31, 0.0).x)), deep = step(1.5, mod(u.y - 0.5, 3.0));
+      bool sand = deep < 0.5 && g.x < (sLong > 0.5 ? many : 0.07);
+      vec3 grey = mix(vec3(0.955, 0.975, 0.985), vec3(0.985, 0.97, 0.955), g.y), warm = mix(vec3(1.215, 1.12, 1.05), vec3(1.285, 1.193, 1.108), g.z), mean = mix(vec3(0.97), vec3(1.235, 1.148, 1.068), 0.30 * many);
+      sA.rgb *= mix(sand ? warm : grey, mean, smoothstep(0.7, 1.8, max(fw.x * 0.5, fw.y))) * (1.0 - 0.68 * sGap);
+      sR.z *= mix(0.4, 1.7, smoothstep(0.77, 0.85, sN.b)); // only the coarse ones are speckled
     }
   }
   float sFine = sR.z * (1.0 - smoothstep(4.0, 14.0, sEye));

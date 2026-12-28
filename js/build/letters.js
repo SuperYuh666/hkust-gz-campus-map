@@ -12,15 +12,16 @@ const widthOf = (ch, font) => { if (ch >= '\u2e80') return 1; measure ||= docume
 export class Lettering {
   constructor(C) { this.C = C; this.glyphs = []; }
 
-  /** Straight text. `p`: centre of the line [x, y, h]; r, u: directions of writing and of "up" as [x, y, h] unit vectors; size: height of a Chinese character in metres. */
-  line(text, { p, r, u, size, color = '#ffffff', depth = 0, glow = 0, key = '', font = 'sans', gap = 0.08, vertical = false }) {
+  /** Straight text. `p`: centre of the line [x, y, h]; r, u: directions of writing and of "up" as [x, y, h] unit vectors; size: height of a Chinese character in metres;
+   * bars: distance from one to the next where the letters are cut as rows of upright slots. */
+  line(text, { p, r, u, size, color = '#ffffff', depth = 0, glow = 0, key = '', font = 'sans', gap = 0.08, vertical = false, bars = 0 }) {
     const ch = [...text], w = ch.map((c) => (vertical ? 1 : widthOf(c, font)) + gap), L = w.reduce((a, b) => a + b, 0) - gap;
     let s = -L / 2;
     ch.forEach((c, i) => {
       const m = (s + (w[i] - gap) / 2) * size; s += w[i];
       if (c === ' ') return;
       const at = vertical ? p.map((v, k) => v - u[k] * m) : p.map((v, k) => v + r[k] * m);
-      this.glyphs.push({ c, p: at, r, u, size, color, depth, glow, key, font });
+      this.glyphs.push({ c, p: at, r, u, size, color, depth, glow, key, font, bars });
     });
     return this;
   }
@@ -47,7 +48,7 @@ export class Lettering {
     for (const [k, i] of cells) { const [f, ch] = [k.slice(0, k.indexOf('|')), k.slice(k.indexOf('|') + 1)]; c.font = FONT[f]; c.fillText(ch, (i % cols) * CELL + CELL / 2, Math.floor(i / cols) * CELL + CELL / 2 + 5); }
     const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
     const layers = (g) => (g.depth > 0 ? Math.min(5, Math.max(2, Math.round(g.depth / 0.04))) : 1), n = G.reduce((a, g) => a + layers(g), 0);
-    const pos = new Float32Array(n * 12), nor = new Int8Array(n * 16), uv = new Float32Array(n * 8), sf = new Uint8Array(n * 16), idx = new Uint32Array(n * 6);
+    const pos = new Float32Array(n * 12), nor = new Int8Array(n * 16), uv = new Float32Array(n * 8), sf = new Uint8Array(n * 16), br = new Float32Array(n * 4), idx = new Uint32Array(n * 6);
     let q = 0;
     for (const g of G) {
       const i = cells.get(`${g.font}|${g.c}`), u0 = (i % cols) / cols, v1 = 1 - Math.floor(i / cols) / (cv.height / CELL), du = 1 / cols, dv = CELL / cv.height, [rx, ry, rz] = g.r, [ux, uy, uz] = g.u;
@@ -56,19 +57,19 @@ export class Lettering {
         const d = L > 1 ? (g.depth * k) / (L - 1) : 0, dim = L > 1 && k < L - 1 ? 0.78 : 1;
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], j) => {
           const v = q * 4 + j, x = g.p[0] + (rx * a + ux * b) * e + nx * d, y = g.p[1] + (ry * a + uy * b) * e + ny * d, z = g.p[2] + (rz * a + uz * b) * e + nz * d;
-          pos.set([x, z, -y], v * 3); nor.set([nx * 127, nz * 127, -ny * 127, 0], v * 4); uv.set([u0 + ((a + 1) / 2) * du, v1 - dv + ((b + 1) / 2) * dv], v * 2); sf.set([col[0] * dim, col[1] * dim, col[2] * dim, g.glow * 255], v * 4);
+          pos.set([x, z, -y], v * 3); nor.set([nx * 127, nz * 127, -ny * 127, 0], v * 4); uv.set([u0 + ((a + 1) / 2) * du, v1 - dv + ((b + 1) / 2) * dv], v * 2); sf.set([col[0] * dim, col[1] * dim, col[2] * dim, g.glow * 255], v * 4); br[v] = g.bars ? ((1 + 0.5 * (a + 1)) * 2 * e) / g.bars : 0;
         });
         idx.set([0, 1, 2, 0, 2, 3].map((t) => q * 4 + t), q * 6);
       }
     }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aSurf', new THREE.BufferAttribute(sf, 4, true)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aSurf', new THREE.BufferAttribute(sf, 4, true)); geo.setAttribute('aBars', new THREE.BufferAttribute(br, 1)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     campusLit(m, { key: 'letters', patch(sh) {
       Object.assign(sh.uniforms, { uGlyph: { value: tex }, uNight: SHARED.uNight });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nvarying vec2 vGuv;\nvarying vec4 vTint;').replace('#include <uv_vertex>', '#include <uv_vertex>\n  vGuv = uv; vTint = vec4(aSurf.rgb * aSurf.rgb, aSurf.a);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGlyph;\nuniform float uNight;\nvarying vec2 vGuv;\nvarying vec4 vTint;')
-        .replace('#include <color_fragment>', 'if (texture2D(uGlyph, vGuv).r < 0.5) discard;\n  diffuseColor = vec4(vTint.rgb, 1.0);')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSurf;\nattribute float aBars;\nvarying vec2 vGuv;\nvarying float vBars;\nvarying vec4 vTint;').replace('#include <uv_vertex>', '#include <uv_vertex>\n  vGuv = uv; vBars = aBars; vTint = vec4(aSurf.rgb * aSurf.rgb, aSurf.a);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGlyph;\nuniform float uNight;\nvarying vec2 vGuv;\nvarying float vBars;\nvarying vec4 vTint;')
+        .replace('#include <color_fragment>', 'float bW = fwidth(vBars); if (texture2D(uGlyph, vGuv).r < 0.5 || (vBars > 0.0 && bW < 0.6 && fract(vBars) > 0.5)) discard;\n  diffuseColor = vec4(vBars > 0.0 && bW >= 0.6 ? 0.5 * vTint.rgb + 0.22 : vTint.rgb, 1.0); // slots too fine for the picture: half slot, half sheet')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vTint.rgb * vTint.a * uNight * 4.0;');
     } });
     const mesh = new THREE.Mesh(geo, m); mesh.name = 'lettering'; mesh.receiveShadow = true; mesh.castShadow = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 1;

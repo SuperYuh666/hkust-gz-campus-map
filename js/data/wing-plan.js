@@ -46,7 +46,8 @@ export const BAYS = [['n', 5.3], ['w', 12.8], ['n', 6.4], ['w', 12.8], ['c', 17.
 // front   s of the glass of each storey at t = 0; bend: how much further out the front lies at its -t and +t end;
 //         even/odd: t-range of storeys 2 and 4 / 1 and 3; ledge: edge of the white slab, lip: its own bend where it is
 //         straighter than the storeys; mid: ledge below it [s, t0, t1]; glass: how far the glass of the two lower storeys
-//         stands behind the slab's edge; nook: beside the hub it stands further back, at s, up to t [s, t]; green: planting
+//         stands behind the slab's edge; nook: beside the hub it stands further back, at s, up to t [s, t];
+//         porch: at the other end too, from t on; green: planting
 //         along the edges, 1 dense, less where the capture shows it thin
 // hub     the side with the two pairs of glass boxes: gap between them [s0, s1, t], rear box [s0, s1, t], white pier
 //         [s0, s1, t], small blades [s0, s1, t0, t1], covered walkway leaving under the rear box [s0, s1]; foot: how far out the
@@ -71,11 +72,11 @@ export const BAYS = [['n', 5.3], ['w', 12.8], ['n', 6.4], ['w', 12.8], ['c', 17.
 //         Tops of tower and core, open to the sky: walls between their cells [s0, t0, s1, t1]; lids: roofed cells [s0, s1,
 //         t0, t1, colour]; gap: stretch of t where the wall towards the garden ends at a deck, or [t0, t1, level] under a lid; pit: colour of the floors;
 //         flues: white cabinets on a lid [s, t]
-// beds    planted strips on the ground along the garden front [s0, s1, t0, t1], or an outline [[s, t], …]
+// beds    planted strips on the ground along the garden front [s0, s1, t0, t1], or an outline [[s, t], …]; those before the doors of W1 and W2: FORECOURT in core-plan.js
 export const WINGS = {
   W1: {
     at: [-79.96, -35.3], dir: [-0.96001, 0.27996],
-    front: { s: [6.5, 7.8, 9.1, 10.4], bend: [-1, 0.15], even: [-17.7, 20.4], odd: [-14.5, 22.3], ledge: 4.87, lip: [-0.4, 0.15], mid: [3.94, -7, 19], glass: 1.05, nook: [9.55, -4] },
+    front: { s: [6.5, 7.8, 9.1, 10.4], bend: [-1, 0.15], even: [-17.7, 20.4], odd: [-14.5, 22.3], ledge: 4.87, lip: [-0.4, 0.15], mid: [3.94, -7, 17.2], glass: 1.05, nook: [9.55, -4], porch: [10.35, 11.28] },
     hub: { side: -1, gap: [16.3, 19.9, -12.7], rear: [19.9, 26.8, -17.9], pier: [28.2, 34.5, -9.7], blades: [26.9, 28.2, -17.6, -10.2], walk: [19.7, 24.6],
       foot: { s: 26.6, doors: [16, 19.2], canopy: [14.4, 25.65], pier: [20.2, 20.85], gate: [21.7, 24.1, 6.22, 8.92] } },
     hall: { s: [35.3, 54.6], side: 1, from: 50.7, rooms: [8.6, 89.6], back: [[-1, 5.4, 35.3, 54.6], [-1, 0.05, 49.7, 54.6]] },
@@ -83,7 +84,7 @@ export const WINGS = {
     link: [1, 20.5, 29.8],
     end: { path: [[121.4, -7.3], [121.5, -5.3], [125.1, -5.2], [125, -2.4], [132.3, -2.5]], tower: [127.5, 136.3, 8.3, 20.4], shafts: [[127, 132.4, 0.2, 4.4], [129.4, 132.4, 4.4, 8.3]], flights: [132.4, 136, 1.9, 8.2], deck: 137.9, edge: 139.3,
       gap: [8.3, 14], walls: [[127.6, 14.1, 136.1, 14.1], [128.9, 14.1, 128.9, 17.5], [128.9, 17.5, 136.1, 17.5], [132.6, 17.5, 132.6, 20.2], [129.7, 0.4, 129.7, 4.4], [127.2, 1.9, 132.2, 1.9]], lids: [[129, 136, 14.2, 17.4, '#6a5347']], pit: '#6d7175', flues: [[130.2, 14.8], [133.5, 14.8], [131.7, 16.8], [135, 16.8]] },
-    beds: [[0, 4.3, -19, -8.5], [0, 4.3, -5.5, 14.5], [-0.3, 4.7, 16.6, 23.9], [[19.5, -12.9], [19.5, -18.6], [17.7, -19.9], [15.8, -21], [13.1, -21.7], [9, -21.5], [9.1, -19.2], [16.3, -19.2], [16.3, -12.9]]],
+    beds: [[[19.5, -12.9], [19.5, -18.6], [17.7, -19.9], [15.8, -21], [13.1, -21.7], [9, -21.5], [9.1, -19.2], [16.3, -19.2], [16.3, -12.9]]],
   },
   W2: {
     at: [-67.23, 9.64], dir: [-0.90834, 0.41822],
@@ -93,7 +94,7 @@ export const WINGS = {
     hall: { s: [23.6, 51], side: -1, from: 50.8, plain: 48.4, back: [[1, 5.2, 23.6, 51]] },
     end: { path: [[119.2, 16.1], [119.2, 14.8], [122, 14.8], [122, 11.6], [130.1, 11.4]], tower: [124.5, 133.7, -11.3, 1.3], shafts: [[126.8, 130, 1.3, 5.2], [124.7, 130, 5.2, 9.5]], flights: [130, 133.9, 1.4, 7.8], deck: 135.3, edge: 136.6,
       gap: [-4.5, 1.3], walls: [[124.6, -4.6, 133.4, -4.6], [124.6, -8.2, 133.4, -8.2], [126.2, -8.2, 126.2, -4.6], [129.7, -11.1, 129.7, -8.2], [127.1, 5.2, 127.1, 9.3], [124.9, 7.8, 129.8, 7.8]], lids: [[126.3, 133.3, -8.1, -4.7, '#5d574b']], pit: '#6d7175' },
-    beds: [[[-3.2, 11], [-3.1, -15.7], [1.5, -16.4], [7.2, -16.2], [8, -10.2], [2, -10.2], [2, 11]]], // up to the tall glass beside the door of the lobby
+    beds: [],
   },
   W3: {
     at: [-42.13, 53.99], dir: [-0.81587, 0.57824],

@@ -67,9 +67,9 @@ export class Wing {
 
   /** Garden glass of these storeys from its -t end to its +t end as straight or gently bent runs of [s, t] that meet in corners. */
   baseRuns(step = 1.6) {
-    const { front: { glass, nook }, hub } = this, [a, b] = this.baseRange(), sg = nook ? hub.side : 0, p = sg < 0 ? nook[1] : a, q = sg > 0 ? nook[1] : b, n = Math.round((q - p) / step), run = [];
+    const { front: { glass, nook, porch }, hub } = this, [a, b] = this.baseRange(), sg = nook ? hub.side : 0, p = sg < 0 ? nook[1] : a, q = sg > 0 ? nook[1] : porch ? porch[1] : b, n = Math.round((q - p) / step), run = [];
     for (let i = 0; i <= n; i++) { const t = p + ((q - p) * i) / n; run.push([this.edgeAt(t) + glass, t]); }
-    if (sg < 0) return [[[nook[0], a], [nook[0], p]], [[nook[0], p], run[0]], run];
+    if (sg < 0) return [[[nook[0], a], [nook[0], p]], [[nook[0], p], run[0]], run, ...(porch ? [[run[n], [porch[0], q]], [[porch[0], q], [porch[0], b]]] : [])];
     return sg > 0 ? [run, [run[n], [nook[0], q]], [[nook[0], q], [nook[0], b]]] : [run];
   }
 
@@ -206,7 +206,7 @@ function link(C, key, [q0, q1, o = {}]) {
   const [f0, f1] = o.face ? [A.pt(o.face[0], o.face[1]), A.pt(o.face[2], o.face[3])] : [a1, b1], [n0, n1] = o.back || [], tB = o.back && facing(A, B, B.bar[-1]);
   const G = Face.between(P, a0, b0), H = Face.between(P, f1, f0), full = ccw([a0, a1, b1, b0]), ring = o.back ? ccw([a0, A.pt(n0, A.bar[1]), A.pt(n0, o.face[1]), f0, f1, A.pt(n1, o.face[3]), A.pt(n1, tB(n1)), b0]) : full, mid = [(a0[0] + b1[0]) / 2, (a0[1] + b1[1]) / 2];
   // towards the garden: dark glass between white uprights and strong rails, with a door to the terrace of the hub's arm
-  const g = G.len, foot = o.door ? 11.5 : WALL + 1.6, n = Math.max(4, Math.round(g / 2.1)), d = g / n;
+  const g = G.len, foot = o.door ? 11.15 : WALL + 1.6, n = Math.max(4, Math.round(g / 2.1)), d = g / n;
   G.glass(0, g, foot, END - 0.12, 0, { room: ROOM.CURTAIN, w: 4.4, sh: 5, d: 9, base: 11, tint: '#74878c', seed: 3 });
   fins(G.M.use(LAYER.POWDER, TONE.white), 0, g, foot, END - 0.12, 0, 0.24, { step: d, w: 0.1, ends: true });
   fins(G.M.use(LAYER.POWDER, '#9aa5a9'), d / 2, g - d / 2, foot, END - 0.12, 0, 0.07, { step: d, w: 0.04, ends: true });
@@ -214,9 +214,9 @@ function link(C, key, [q0, q1, o = {}]) {
   G.M.use(LAYER.PANEL, TONE.white).box(0, g, o.lobby ? 9.75 : WALL - 0.3, foot, -0.3, 0.06, BACK);
   if (o.door) {
     const x = Math.floor((o.door * g) / d) * d + 0.05, y = x + d - 0.1, m = (x + y) / 2;
-    G.glass(x, y, 11.5, 13.9, 0.05, { room: ROOM.LOBBY, w: 5.2, sh: 5, d: 10, base: 11.45, tint: '#b3c1c2', seed: 2 });
-    G.M.use(LAYER.POWDER, TONE.white).box(x, y, 13.9, 14.05, 0, 0.3, BACK).box(m - 0.03, m + 0.03, 11.5, 13.9, 0.05, 0.12, BACK | TOP | BOTTOM);
-    for (const q of [m - 0.12, m + 0.12]) G.M.use(LAYER.POWDER, '#7d878b').box(q - 0.015, q + 0.015, 12.2, 13, 0.1, 0.14, BACK);
+    G.glass(x, y, 11.15, 13.55, 0.05, { room: ROOM.LOBBY, w: 5.2, sh: 5, d: 10, base: 11.1, tint: '#b3c1c2', seed: 2 });
+    G.M.use(LAYER.POWDER, TONE.white).box(x, y, 13.55, 13.7, 0, 0.3, BACK).box(m - 0.03, m + 0.03, 11.15, 13.55, 0.05, 0.12, BACK | TOP | BOTTOM);
+    for (const q of [m - 0.12, m + 0.12]) G.M.use(LAYER.POWDER, '#7d878b').box(q - 0.015, q + 0.015, 11.9, 12.7, 0.1, 0.14, BACK);
     const l = G.pt(m, 1.5); C.lampSpots.push({ x: l[0], y: l[1], h: 14, r: 6, color: '#ffe4bd', power: 0.6 });
   }
   if (!o.lobby) { // the lobby of W1 has its own front, further out (lobby.js)
@@ -228,7 +228,7 @@ function link(C, key, [q0, q1, o = {}]) {
   if (o.deck) gardenDeck(C, P, key, o.deck, [a0, b0]);
   // towards the court: green glass in a strong white grid
   const h = H.len;
-  curtain(H, 0, h, w, { base: o.lobby ? 11.3 : Z1, seed: 6, step: h / Math.max(3, Math.round(h / 1.55)), grid: 0.1, coping: false });
+  curtain(H, 0, h, w, { base: o.lobby ? 11.1 : Z1, seed: 6, step: h / Math.max(3, Math.round(h / 1.55)), grid: 0.1, coping: false });
   for (const z of [13.4, 18.4, 23.4, 28.4]) H.M.use(LAYER.POWDER, TONE.slab).box(0, h, z, z + 0.1, -0.3, 0, BACK);
   for (const F of [G, H]) F.M.use(LAYER.POWDER, TONE.slab).box(-0.02, F.len + 0.02, END - 0.12, END + 0.1, -0.45, 0.26, 0);
   for (const F of [G, H]) railing(P, [F.pt(0.1, -0.6), F.pt(F.len - 0.1, -0.6)], LEVEL.roof, { fill: 'rails', height: 1.2, post: 2.2 });

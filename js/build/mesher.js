@@ -213,7 +213,7 @@ export class Mesher {
 
   // ------------------------------------------------------------------ map-space shapes
   /** Flat polygon (map coordinates) at height h. uv turned by `ang` so paving can follow a building. */
-  cap(ring, holes = [], h = 0, { up = true, ang = 0, soften = 0 } = {}) {
+  cap(ring, holes = [], h = 0, { up = true, ang = 0, soften = 0, zoom = 1 } = {}) {
     this.at(0, 0, 1, 0, 0);
     const pts = ring.map((p) => new THREE.Vector2(p[0], p[1])), hs = holes.map((r) => r.map((p) => new THREE.Vector2(p[0], p[1])));
     if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
@@ -222,7 +222,7 @@ export class Mesher {
     this.grow(all.length, faces.length * 3);
     const c = Math.cos(-ang), s = Math.sin(-ang), base = this.nv, n = up ? 1 : -1;
     const hf = typeof h === 'function' ? h : () => h;
-    for (const p of all) this.vert(p.x, hf(p.x, p.y), -p.y, 0, n, 0, p.x * c - p.y * s, p.x * s + p.y * c); // at(): t axis is -y
+    for (const p of all) this.vert(p.x, hf(p.x, p.y), -p.y, 0, n, 0, (p.x * c - p.y * s) * zoom, (p.x * s + p.y * c) * zoom); // at(): t axis is -y
     for (const f of faces) { const k = this.ni; this.idx[k] = base + f[0]; this.idx[k + 1] = base + f[up ? 1 : 2]; this.idx[k + 2] = base + f[up ? 2 : 1]; this.ni += 3; }
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, area = Math.abs(THREE.ShapeUtils.area(pts));
     for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
@@ -268,9 +268,9 @@ export class Mesher {
   /**
    * Sweep a cross-section along a path. Profile points are [t, h] (t to the right of the path), listed so that
    * the visible side is on the right when walking up the profile. Corners are mitred; `smooth` rounds the shading.
-   * Points that hardly bend the path are left out: `tol`, how far it may move, metres.
+   * Points that hardly bend the path are left out: `tol`, how far it may move, metres. `su`, `sv` press the pattern together along the path and up the profile.
    */
-  sweep(path, profile, { closed = false, smooth = false, caps = false, u0 = 0, v0 = 0, flip = false, tol = 0.0015 } = {}) {
+  sweep(path, profile, { closed = false, smooth = false, caps = false, u0 = 0, v0 = 0, su = 1, sv = 1, flip = false, tol = 0.0015 } = {}) {
     this.at(0, 0, 1, 0, 0);
     path = lighten(path, closed, tol);
     const n = path.length, P = [];
@@ -282,12 +282,12 @@ export class Mesher {
       const la = Math.hypot(ax, ay) || 1, lb = Math.hypot(bx, by) || 1;
       ax /= la; ay /= la; bx /= lb; by /= lb;
       if (!hasA) { ax = bx; ay = by; } if (!hasB) { bx = ax; by = ay; }
-      if (i > 0) u += la;
+      if (i > 0) u += la * su;
       let mx = ay + by, my = -ax - bx; const lm = Math.hypot(mx, my) || 1; mx /= lm; my /= lm; // mitre direction
       const k = 1 / Math.max(0.35, mx * ay + my * -ax);
       P.push({ x: p[0], y: p[1], h: p[2] || 0, mx: mx * k, my: my * k, sx: mx, sy: my, ax: ay, ay: -ax, bx: by, by: -bx, u });
     }
-    if (closed) { const a = path[n - 1], b = path[0]; P.push({ ...P[0], u: u + Math.hypot(b[0] - a[0], b[1] - a[1]) }); }
+    if (closed) { const a = path[n - 1], b = path[0]; P.push({ ...P[0], u: u + Math.hypot(b[0] - a[0], b[1] - a[1]) * su }); }
     const m = profile.length, layer = this.cl;
     let v = v0;
     for (let j = 0; j < m - 1; j++) {
@@ -302,11 +302,11 @@ export class Mesher {
         this.grow(4, 6);
         const w = (r, t, h, nx, ny, uu, vv) => this.vert(r.x + r.mx * t, r.h + h, -(r.y + r.my * t), nx * nt, nh, -ny * nt, uu, vv);
         const a = w(p, t0, h0, n0x, n0y, p.u, v);
-        w(q, t0, h0, n1x, n1y, q.u, v); w(q, t1, h1, n1x, n1y, q.u, v + l); w(p, t1, h1, n0x, n0y, p.u, v + l);
+        w(q, t0, h0, n1x, n1y, q.u, v); w(q, t1, h1, n1x, n1y, q.u, v + l * sv); w(p, t1, h1, n0x, n0y, p.u, v + l * sv);
         if (dt === 0 && dh > 0) this.opening(a, 99, dh, this.out - t0);
         this.quadIdx(a);
       }
-      v += l;
+      v += l * sv;
     }
     this.cl = layer;
     if (caps && !closed) {

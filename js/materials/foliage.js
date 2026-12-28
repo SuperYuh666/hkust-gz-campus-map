@@ -6,8 +6,9 @@ import * as THREE from 'three';
 import { SHARED, campusLit } from '../render/chunks.js';
 
 // BROAD, SMALL: a clump seen from outside the crown · TWIG, SPRAY: a twig growing up from the middle of the lower edge, with broad and with fine leaves
-export const LEAF = { BROAD: 0, SMALL: 1, SPRAY: 2, TWIG: 3, FROND: 4, STRAP: 5, BUSH: 6, HANG: 7 };
-const COLS = 4, ROWS = 2;
+// TRAIL: single shoots hanging from the upper edge · BRACT: papery bracts of bougainvillea in threes · CLIP: the close surface of a clipped hedge
+export const LEAF = { BROAD: 0, SMALL: 1, SPRAY: 2, TWIG: 3, FROND: 4, STRAP: 5, BUSH: 6, HANG: 7, TRAIL: 8, BRACT: 9, CLIP: 10 };
+const COLS = 4, ROWS = 3;
 /** Texture coordinates of a cell: [u0, v0, u1, v1]. */
 export const leafCell = (i) => { const c = i % COLS, r = Math.floor(i / COLS), e = 0.004; return [c / COLS + e, 1 - (r + 1) / ROWS + e, (c + 1) / COLS - e, 1 - r / ROWS - e]; };
 
@@ -100,6 +101,32 @@ function paint(S) {
       for (let d = 0; d < L; d += 8.5) { x += rnd(-2.4, 2.4); y = d; for (const q of [1, -1]) leaf(x, y, rnd(13, 21) * (1 - 0.4 * d / L), rnd(4.5, 7), Math.PI / 2 + q * rnd(0.5, 1.2), lum + rnd(-22, 22), hue); }
     }
     for (let i = 0; i < 90; i++) leaf(rnd(4, 252), rnd(0, 34), rnd(16, 26), rnd(5, 8), rnd(-3, 3), rnd(70, 170), 128 + rnd(-30, 30));
+  });
+  cell(LEAF.TRAIL, () => { // a few shoots of very different length, the leaves far apart; some of them fork
+    const shoot = (x, y, L, a) => {
+      const line = [[x, y]], lum = rnd(84, 168), hue = 128 + rnd(-30, 30); let q = R() < 0.5 ? 1 : -1;
+      for (let d = 0; d < L; d += 7.5, q = -q) {
+        x += Math.sin(a) * 7.5; y += Math.cos(a) * 7.5; a = a * 0.93 + rnd(-0.14, 0.14); line.push([x, y]);
+        leaf(x, y, rnd(10, 15.5), rnd(4.6, 6.6), Math.PI / 2 - a + q * rnd(0.5, 1.35), lum + rnd(-26, 26), hue);
+        if (R() < 0.35) leaf(x, y, rnd(8, 12), rnd(3.8, 5.4), Math.PI / 2 - a - q * rnd(0.4, 1.5), lum + rnd(-26, 26), hue);
+        if (L > 90 && R() < 0.045) shoot(x, y, (L - d) * rnd(0.3, 0.6), a + q * rnd(0.5, 0.9));
+      }
+      twig(line, 1.6);
+    };
+    for (const [x, L] of [[26, 96], [58, 150], [84, 74], [112, 214], [132, 168], [150, 232], [178, 120], [206, 172], [232, 66]]) shoot(x + rnd(-7, 7), 0, L * rnd(0.82, 1.08), rnd(-0.25, 0.25));
+    for (let i = 0; i < 60; i++) { const x = rnd(8, 248); leaf(x, rnd(0, 26), rnd(11, 17), rnd(4.8, 6.8), rnd(-3, 3), rnd(80, 175), 128 + rnd(-30, 30)); }
+  });
+  cell(LEAF.BRACT, () => { // small sprays of thin bracts in threes, far apart from each other
+    for (const [cx, cy, m] of [[46, 52, 7], [122, 30, 3], [204, 66, 9], [92, 112, 2], [164, 128, 6], [36, 172, 4], [112, 208, 9], [214, 196, 4], [232, 134, 2], [70, 226, 3]]) for (let i = 0; i < m; i++) {
+      const a = rnd(0, 6.283), r = Math.sqrt(R()) * 5.4 * Math.sqrt(m), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, s = rnd(0, 6.283), l = 74 + 116 * ((i + 1) / m);
+      for (let q = 0; q < 3; q++) leaf(x, y, rnd(6.4, 9), rnd(4.4, 6), s + q * 2.094 + rnd(-0.25, 0.25), l + rnd(-30, 30), 128 + rnd(-24, 24), 0.5);
+    }
+  });
+  cell(LEAF.CLIP, () => { // small leaves in rosettes, all of one height
+    for (let i = 0; i < 330; i++) {
+      const a = rnd(0, 6.283), r = Math.sqrt(R()) * 118, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, s = rnd(0, 6.283), l = 48 + 128 * (i / 330), n = 4 + Math.floor(R() * 3);
+      for (let q = 0; q < n; q++) leaf(x, y, rnd(8.5, 13), rnd(3.8, 5.4), s + (q / n) * 6.283 + rnd(-0.3, 0.3), l + rnd(-20, 20), 128 + rnd(-30, 30), 0.68);
+    }
   });
   return { data: g.getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height };
 }
@@ -229,6 +256,11 @@ ${SEEN}  if (vLeaf.y < 0.5 && gap(lT, lSeen)) discard;
     float l = lT.r, h = lT.g * 2.0 - 1.0 + (vLeaf.z - 0.5) * 0.5;
     vec3 leaf = vTint * (0.34 + 1.42 * l) * mix(vec3(1.0), h > 0.0 ? vec3(1.32, 1.10, 0.72) : vec3(0.78, 0.96, 1.12), min(abs(h) * 1.3, 1.0));
     leaf *= vec3(0.98, 0.91, 1.08); leaf.r = max(leaf.r, mix(leaf.r, leaf.g, 0.85 * smoothstep(0.35, 0.75, uSunLit.g / max(uSunLit.r, 1e-4)))); // as in the photographs: rather olive than green
+    if (vLeaf.y > 0.02 && vLeaf.y < 0.1) { // plants one stands close to: single leaves in the sun beside dark gaps (video of the forecourt: 1 : 12 between the darkest fifth and the brightest)
+      leaf = vLeaf.y < 0.04 ? vTint * mix(vec3(1.0), h > 0.0 ? vec3(1.22, 1.06, 0.80) : vec3(0.82, 0.97, 1.14), min(abs(h) * 1.3, 1.0))
+        : mix(vec3(0.56, 0.125, 0.225), vec3(0.68, 0.130, 0.120), smoothstep(0.66, 0.70, vTint.r / vTint.g)); // bougainvillea in flower, magenta or red from plant to plant
+      leaf *= (0.05 + 2.5 * l * l) * mix(0.3, 1.0, vLeaf.x);
+    }
     diffuseColor.rgb = vLeaf.y > 0.5 ? bark : leaf * (0.86 + 0.28 * vLeaf.z);
   }`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>${TURN}`)

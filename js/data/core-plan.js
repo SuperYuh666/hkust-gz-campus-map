@@ -7,7 +7,51 @@
 // Used as a reference only: nothing from the capture is embedded. Heights come from the same capture (0.5 m steps).
 // The far ends of the hub's five arms widen into terraces in front of the glazed links (LINKS in wing-plan.js).
 
-export const LEVEL = { roof: 11.45, drum: 17, lantern: 21.4, canopy: 14.95, seats: 13.05, tent: 18.6, tentEdge: 14.6, first: 5.6, water: -0.62 };
+export const LEVEL = { roof: 11.1, drum: 17, lantern: 21.4, canopy: 14.95, seats: 13.05, tent: 18.6, tentEdge: 14.6, first: 5.6, water: -0.62 };
+
+/**
+ * Cross-section of the slab edges on both levels: foot and top of the cast panels, the level soffit behind their foot, the ceiling further in and the
+ * depth at which a board comes down to it; the panels' width, the distance between the spotlights, height of the railing above the panels;
+ * the slats of the arms' ceilings: distance, width, depth. Measured on the arm between W1 and W2 in a film of the approach (143 stills, camera
+ * positions by structure from motion with COLMAP, fitted to four corners of W1 and W2 and to the module of the paving; ±0.05 m), taken over for the other runs.
+ */
+export const EDGE = {
+  roof: { foot: 9.66, top: 11.15, deck: 11.1, soffit: 9.6, ceiling: 8.84, at: 1.45 }, first: { foot: 4.47, top: 6.15, deck: 5.6, soffit: 4.5, ceiling: 4.11, at: 0.8 },
+  panel: 1.65, spots: 2.9, rail: 1.15, slats: [0.19, 0.055, 0.1],
+};
+
+/**
+ * Forecourt before the doors of W1 and W2, [s, t] in the frame of W1 (wing-plan.js).
+ * Method: 65 stills of a walk across it, camera positions by structure from motion (COLMAP), turned, scaled and placed by the module of the paving
+ * (three courses 1.05 m deep) and by two corners of the wings known from the capture. The ground was drawn out from above and traced, the face of the stele
+ * straightened and read, stele and bollards triangulated: 0.1 to 0.3 m. The rear edges of the hedges, which no picture shows, and those north of the stele are estimates.
+ */
+export const FORECOURT = {
+  apron: [[-1.15, -6.5], [5.2, -6.5], [5.2, 11.3], [10.3, 11.3], [10.3, 30.7], [8.6, 30.7], [6.5, 29.3], [-1.15, 29.3]], // paved along the front of W1; the court runs askew to it
+  // strips in the paving: guiding slabs with four bars each, with knobs where two of them meet; 0.35 m west of them the slotted lids of a drain
+  guide: { main: [[-2.78, -6.5], [-2.62, -1.5], [-2.3, 2.5], [-2.05, 5.5], [-1.82, 10], [-1.71, 14], [-1.7, 20], [-1.7, 27.15]], beyond: [[-1.7, 28.05], [-1.7, 35.8]], cross: [[[9.9, 27.72], [-1.15, 27.72]], [[-2.17, 27.66], [-4.95, 27.66]]], knobs: [[-1.7, 27.3], [-1.7, 27.6], [-1.7, 27.9], [-2.02, 27.66]], drain: 0.35 },
+  lawn: [[-1.15, 29.3], [6.5, 29.3], [8.6, 30.7], [9.9, 31.7], [9.8, 37.8], [3.87, 36.9], [0.75, 57.9], [-4.39, 57.1], [-1.16, 36]], // before W2, level with the paving
+  // clipped masses [outline, height, sunny green or dark]
+  hedges: [
+    [[[-1.95, -19], [4.3, -19], [4.3, -8.5], [-1.4, -8.5], [-1.95, -9.1]], 0.42, 0.25],
+    [[[-1.4, -5.6], [4.3, -5.5], [4.3, 14.5], [0.4, 14.4], [-0.9, 14], [-1.45, 13.2], [-1.62, 11.5], [-1.8, 6], [-2, 2.2], [-2.05, 0], [-1.4, -0.15]], 0.42, 0.25],
+    [[[-1.28, 16.9], [4.7, 16.9], [4.7, 24.9], [2.4, 25.1], [0.8, 24.7], [-0.3, 23.9], [-1, 22.9], [-1.28, 21.6]], 0.42, 0.5],
+    [[[-1.05, 31.2], [-0.1, 31.1], [-0.05, 40.6], [-1.6, 40.6], [-1.06, 36]], 0.4, 0.1],
+    [[[-1.7, 42.7], [2.5, 42.8], [2.3, 44.3], [-2, 44.3]], 0.5, 1],
+    [[[1.9, 33.3], [8.6, 34.3], [8.5, 35.2], [1.9, 34.2]], 0.5, 0.1],
+  ],
+  benches: [[-2.02, -5.6, -3], [-2.02, -2.75, -0.2]], // front edge s, from t to t: brown slats, 0.43 m high
+  lights: [[-0.31, 12.73, 0.92], [-0.35, 20.61, 0.97]], posts: [[-0.51, 29.9, 0.96], [1.52, 41.05, 0.89]], // silver bollards with a lamp under a cap, dark ones; heights
+  stele: { at: [1, 30.45], size: [0.88, 0.22], foot: 0.2, metal: 2.63, top: 2.92, plate: 2.385, line: 2.21, digits: [['1', -0.19, 1.64, 1.2], ['&', 0.08, 1.43, 0.41], ['2', 0.21, 0.79, 1.24]] }, // digits: how far right of the middle, height of the middle, size
+  pebbles: [[0.2, 29.85], [1.95, 29.85], [2.05, 30.4], [1.7, 30.85], [0.3, 30.85], [0.05, 30.4]],
+  shrubs: [[0.4, 32.7], [1.3, 32.9], [2.2, 32.6], [3, 33], [-0.2, 33.5]], // with sword leaves
+  red: [[7.6, 15.6], [8.5, 16.1], [9.4, 15.7], [7.4, 16.9], [8.2, 17.3], [9.2, 17], [7.9, 18.4], [8.9, 18.6], [9.6, 19.4], [8.3, 19.7], [9.1, 20.7], [8.4, 21.5]], // dark red ones before the glass beside the outer stair
+  trees: [[3.2, -15.4, 7.7, 2.2], [2.3, 0.3, 6.9, 2.2], [1.5, 6.4, 7.2, 2.1], [1.7, 11, 7.3, 2.15], [2.4, 19.5, 6.8, 1.95], [1.8, 36.1, 7.3, 2], [0.4, 41.5, 7.5, 1.7]], // height, radius of the crown (capture; where the film sees the trunks it agrees to 0.5 m, the crowns have grown a little since)
+  stair: { s: [5.22, 7], landing: [11.28, 11.95], foot: 14.72, level: 1.5, steps: 9 }, // open stair to a door in the end of the glazed front; its width is an estimate
+  // bicycles as they stood: [s, t, direction on the map in degrees, colour of a mountain bike; the others are for hire]
+  bikes: [[6.2, 28.5, 95, '#1d1f21'], [5.45, 28.5, 99, '#2a2f34'], [4.5, 28.45, 104, '#a8252b'], [2.75, 28.5, 100], [1.95, 28.35, 97], [0.95, 28.45, 98, '#1c1e20'], [-0.35, 28.35, 101, '#d4d6d3'], [-1.25, 28.45, 88], [-2.1, 28.8, 113], [-2.45, 30.1, 133], [-2.3, 20.3, 144],
+    [0.75, 25.2, 250, '#26292c'], [1.6, 25.4, 246, '#6d7276'], [2.45, 25.45, 252, '#1c1e20'], [8.9, 25.2, 158, '#d4d6d3'], [8.8, 24.5, 162, '#26292c'], [8.9, 23.8, 159], [-5.1, 50.2, 172], [-5.3, 51, 168], [-5.4, 51.9, 174, '#c9ccca']],
+};
 
 // Outer edge of the hub's slabs in five runs between the arms, counter-clockwise. `body`: the points between which the
 // run belongs to the building itself (the rest are the edges of the arms). `planted`: hanging plants instead of a bare glass rail.
