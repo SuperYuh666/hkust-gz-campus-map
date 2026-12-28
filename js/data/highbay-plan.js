@@ -53,7 +53,7 @@ export const HALL = {
   track: [[43.6, 4.4], [42.9, 12], [42.75, 20], [42.5, 24.2], [41.2, 25.7], [38, 26.4], [35, 27], [33.5, 29.2], [33.6, 32.6], [35.4, 35.8], [38.6, 37.6], [42, 37.4], [44.8, 35.9], [46.2, 32.4], [46.75, 27], [47, 20], [47.2, 12], [47.1, 4.4], [45.4, 2.6]],
   // doors: automatic glass door of the south wall [s0, s1, height, sliding part], double door into the corridor of W1 (west wall) and glass
   // wall and door of the north wall, measured along it from its west end
-  south: { s: [41.4, 46.7], h: 3.1, slide: [42.3, 45.8], transom: 2.53 }, west: { t: [19.25, 21.05], h: 2.35, glass: [37, 39.2, 2.35] }, north: { glass: [0.5, 6.9], h: 3.4, door: [8.4, 9.9] },
+  south: { s: [41.4, 46.7], h: 3.1, slide: [42.3, 45.8], transom: 2.53 }, west: { t: [19.25, 21.05], h: 2.18, glass: [37, 39.2, 2.35] }, north: { glass: [0.5, 6.9], h: 3.4, door: [8.4, 9.9] },
   // opening to the lobby; dark glass above it, through which the first floor of the lobby looks into the hall
   gate: { s: 29.7, t: [23.3, 35.4], h: 3.3, glass: [23.6, 33, 6.45, 8.75] },
   recess: { step: [[29.65, 36.4], [30.6, 36.45], [31.8, 36.85], [32.8, 37.7], [33.5, 38.9], [33.9, 40.3]], h: 4.2 }, // workshop niche beside the lobby: curved edge of its low platform
@@ -94,4 +94,37 @@ export const LOBBY = {
     doors: { white: [21.76, 22.88], timber: [-16.07, -15.14, -14.5] }, // beside the opening of the hall: in the wall across the corridor, in the one along it with a dark pane beside it
     beyond: 3.6, // depth of what shows behind the glass at the far end
   },
+};
+
+// Corridor of W1 behind the west door of the hall, as far as the doors to the yard between W1 and W2. [s, t] in the frame of W1.
+// Method: the path of one walk through it came from structure from motion; both walls, the ceiling and the floor were unrolled from its stills
+// and read. The length was set by two pairs of doors which the capture shows from the yard, 4.8 m apart in both, and by the west wall of the hall; the
+// tiles of the ceiling (1.2 x 0.6 m) come out 2 % short with it. Two photographs along the corridor, whose cameras were fitted to its lines (1 to 3
+// pixels of 1600), then gave the cross-section (to 3 cm), heights (to 5 cm) and the places from s = 62 to 73 and 86 to 98 (to 0.1 to 0.3 m); elsewhere
+// they are good to about 0.5 m. The recess of IADC with the lettering beside it comes from a third one: to about 3 cm. How deep the rooms and passages beside the corridor go is an estimate.
+export const CORRIDOR = {
+  floor: 0.1, ceiling: 2.92, t: [18.8, 21.52], end: 130.4,
+  // small lobby behind the door of the hall: s, t; glass door in its south wall, window to an office in its north wall [s0, s1, sill, head]
+  lobby: { s: [49.75, 52.1], t: [18.5, 21.95], door: [51.15, 52.02], window: [49.95, 51.55, 1.25, 2.5], hall: [19.25, 21.05, 2.28] },
+  // portal of bronze-coloured steel: front, plane of the doors, back; its sides; doors [t0, t1, head]; soffit; lettering
+  portal: { s: [52.1, 53.45, 54.05], t: [18.95, 21.35], door: [19.14, 21.16, 2.3], soffit: 2.72, text: 'W1', names: ['BIO-IERF', 'IADC'] },
+  // what stands in the two walls, outwards: [kind, s0, s1, …]; between them plain panels, from the steel door on plain plaster.
+  // glass: white glass in a black frame · blue: the same in blue with a name · door, doors: recess with one or two leaves · way: passage [depth]
+  // closet: stands out of the wall [by] · leaf: door flush with the wall · steel: recess of dark steel [depth, top of its frame] · hall: opening of the unfinished hall · yard: doors to the yard [open]
+  north: [['glass', 54.12, 57.05], ['door', 57.05, 58.8], ['glass', 60.75, 63.45], ['door', 65.4, 66.8], ['glass', 66.8, 70], ['door', 70, 71.7], ['doors', 72.45, 74.4], ['glass', 76.65, 79.55], ['way', 81.5, 83.7, 8], ['closet', 83.7, 86.6, 0.42], ['hall', 108.6, 110.5], ['yard', 115.6, 117.8, 1], ['yard', 120.4, 122.4, 0]],
+  south: [['mural', 54.5, 59.52], ['glass', 59.6, 61.45], ['blue', 61.45, 62.36, 'BIO-IERF', 'W1-123 OFFICE'], ['way', 63.1, 64.8, 7], ['doors', 81.3, 83.35], ['leaf', 88.3, 89.15], ['blue', 97.84, 98.75, 'IADC', 'W1-129 OFFICE', '智能自动驾驶技术中心', 'Intelligent Autonomous Driving Center'], ['steel', 98.75, 100.85, 0.97, 2.71], ['glass', 100.85, 103.55], ['way', 119.1, 121.4, 9.4]],
+  // on the walls: screens [wall, s0, s1, z0, z1, on], black tablets, green signs, bells over red buttons, flush doors of hydrants
+  screens: [['N', 54.57, 55.88, 1.26, 1.99, 1], ['N', 61.4, 62.75, 1.25, 2, 0], ['N', 67.45, 68.85, 1.26, 2.1, 1], ['N', 77.42, 78.7, 1.26, 2.05, 1], ['S', 59.86, 61.22, 1.35, 2.1, 1]],
+  tablets: [['N', 59.27], ['N', 64.87], ['N', 69.1]], signs: [['N', 54.75, 0.7], ['N', 68.65, 0.5], ['N', 76.15, 0.52], ['N', 97.1, 0.53], ['N', 111.35, 0.53]],
+  bells: [['S', 59.2], ['S', 67.7], ['N', 96.8], ['S', 107.2]], hydrants: [['S', 71.3, 72.05], ['N', 95.8, 96.75]],
+  wash: [96.6, 97.05, 0.88, 1.48], shower: [96.85, 19.2, 2.2], drain: [97.2, 18.97], red: 87.95, plan: [80.42, 81.36], label: 80.9, // niche for rinsing eyes [s0, s1, z0, z1], shower [s, t, z] and outlet before it; box of extinguishers; board with the plan of W2; the name of the hall in blue
+  // across it: joint in the ceiling; glass door: leaf that is shut, hinge of the open one, fixed panel on the north side, heights of leaf and frame;
+  // door in dark steel in a white wall: its sides, heights; roller shutter with a marked field before it
+  joint: 64.95, glass: { s: 86.65, shut: [18.88, 19.95], free: 20.95, panel: 21.1, leaf: 2.72, head: 2.81 }, steel: { s: 103.8, t: [19.09, 21.5], leaf: 2.62, head: 2.8 }, shutter: 118.95, field: [118.95, 120.05],
+  // ceiling: joints along it, lines of light [t, from, to, first lamp]: lamps of 1.5 m every 2.34 m (two tiles) in channels of metal; grilles [s0, s1, t0, t1]
+  joints: [19.91, 20.5], lamps: [[21.03, 54.3, 64.5, 55.8], [19.38, 54.3, 59.3, 54.9], [19.38, 61.3, 64.5, 61.5], [21.03, 65.4, 86.1, 67], [19.38, 65.4, 86, 65.9], [21.03, 87.2, 102.8, 88.3], [19.38, 87.2, 94.6, 88.2], [19.38, 97, 102.6, 97.5], [21.03, 104.3, 118.6, 106.1], [19.38, 104.3, 118.5, 105.7]], lamp: [1.5, 2.34],
+  grilles: [[59.45, 61.15, 19.34, 19.88], [69.26, 71.02, 19.95, 20.47], [94.9, 96.75, 19.34, 19.88]],
+  // unfinished hall under the raised court, open towards the yard between posts: s, t, underside of the deck, rows of columns [s, t…];
+  // closed room between it and the yard: s of its face, t of its corner; recess in the wall of W2 [s0, s1, t], its roller door [s0, s1, head]; main water pipe
+  under: { s: [97, 113.35], t: [21.9, 45], h: 3.97, columns: [[104.8, 28.4, 36.9, 44.6], [98.2, 28.4, 36.9, 44.6]], room: [111.4, 28.2], recess: [104.3, 110.4, 48.8], shutter: [105.8, 109.1, 2.9], pipe: 109.8 },
 };

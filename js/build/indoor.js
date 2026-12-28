@@ -11,6 +11,7 @@ import { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM } from './mesher.js';
 import { surfaceMaterial } from '../materials/surfaces.js';
 import { clearMaterial, daylightMaterial } from '../materials/glass.js';
 import { campusLit, roomUniforms } from '../render/chunks.js';
+import { CASTERS } from '../render/sun.js';
 import { netTexture } from './pictures.js';
 import { pointInRing, distToRing, distToSegment, bbox, offsetRing } from '../geo-utils.js';
 
@@ -51,7 +52,7 @@ export function glazing(M, T, a, b, s0, s1, z0, z1, { cols = 4, rows = [], w = 0
   return M;
 }
 
-/** Closed door in a wall: leaves standing `back` behind its face in a frame, with pulls or levers. `lite`: a narrow window in each leaf. */
+/** Closed door in a wall: leaves standing `back` behind its face in a frame, with pulls or levers. `lite`: a narrow window in each leaf; `kick`: a plate of steel at its foot, or the colour of it. */
 export function door(M, a, b, s0, s1, z0, h, { leaves = s1 - s0 > 1.3 ? 2 : 1, tone = TINT.white, frame = '#c9cdce', back = 0.08, lite = false, layer = LAYER.POWDER, kick = false } = {}) {
   const F = face(M.use(LAYER.POWDER, frame), a, b), f = 0.05, z1 = z0 + h, w = (s1 - s0 - 2 * f) / leaves;
   F.box(s0, s0 + f, z0, z1, -back - 0.02, 0.015, BACK | BOTTOM | TOP).box(s1 - f, s1, z0, z1, -back - 0.02, 0.015, BACK | BOTTOM | TOP).box(s0, s1, z1 - f, z1, -back - 0.02, 0.016, BACK | TOP);
@@ -61,7 +62,7 @@ export function door(M, a, b, s0, s1, z0, h, { leaves = s1 - s0 > 1.3 ? 2 : 1, t
   for (let i = 0; i < leaves; i++) {
     const p = s0 + f + i * w, right = leaves > 1 ? i === 0 : true, x = right ? p + w - 0.09 : p + 0.09;
     M.use(LAYER.BRUSHED, '#c5c9ca').box(x - 0.022, x + 0.022, z0 + 0.96, z0 + 1.16, -back, -back + 0.012, BACK).box(right ? x - 0.13 : x - 0.01, right ? x + 0.01 : x + 0.13, z0 + 1.045, z0 + 1.065, -back + 0.035, -back + 0.055).box(x - 0.01, x + 0.01, z0 + 1.045, z0 + 1.065, -back + 0.012, -back + 0.04, BACK | FRONT);
-    if (kick) M.rect(p + 0.03, p + w - 0.03, z0 + 0.03, z0 + 0.28, -back + 0.004);
+    if (kick) { if (kick !== true) M.use(LAYER.BRUSHED, kick); M.rect(p + 0.03, p + w - 0.03, z0 + 0.03, z0 + 0.28, -back + 0.004); }
     if (lite) M.use(LAYER.GLOSS, '#3c484d').rect(right ? x - 0.32 : x + 0.16, right ? x - 0.16 : x + 0.32, z0 + 1.0, z0 + 1.95, -back + 0.004);
   }
   return M;
@@ -88,6 +89,17 @@ export function curtain(lines, tile = 0, axis = null) {
   return g;
 }
 
+/** Upright rectangles with fields of one sheet of pictures: [a, b, z0, z1, field], read from the right of the line from a to b; or [three corners from the lower left one round, field] in map coordinates and height. */
+export function cards(list) {
+  const pos = [], uv = [], idx = [];
+  for (const q of list) {
+    const flat = q.length === 2, [u0, v0, u1, v1] = q[q.length - 1], k = pos.length / 3; let p;
+    if (flat) { const [a, b, c] = q[0]; p = [a, b, c, a.map((x, i) => x + c[i] - b[i])]; } else { const [a, b, z0, z1] = q; p = [[...a.slice(0, 2), z0], [...b.slice(0, 2), z0], [...b.slice(0, 2), z1], [...a.slice(0, 2), z1]]; }
+    for (const [x, y, z] of p) pos.push(x, z, -y); uv.push(u0, v0, u1, v0, u1, v1, u0, v1); idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
 /** Letters of a heavy sans serif, built from upright plates: each a list of four-cornered pieces in units of the letter height. */
 const GLYPHS = (() => {
   const box = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], W = 0.23;
@@ -104,6 +116,8 @@ const GLYPHS = (() => {
     N: [0.74, box(0, W, 0, 1), box(0.74 - W, 0.74, 0, 1), lean(0.51, 0, 0, 1)], E: [0.58, box(0, W, 0, 1), box(W, 0.58, 0.8, 1), box(W, 0.55, 0.4, 0.59), box(W, 0.58, 0, 0.2)], W: [1.06, lean(0.2, 0, 0, 1, 0.22), lean(0.2, 0, 0.42, 1, 0.22), lean(0.64, 0, 0.42, 1, 0.22), lean(0.64, 0, 0.84, 1, 0.22)],
     1: [0.42, box(0.19, 0.42, 0, 1), lean(0, 0.68, 0.19, 0.99, 0.2)], 2: [0.62, ...ring(0.31, 0.7, 0.31, 0.31, W, -8, 165, 10), [[0, 0.2], [0.27, 0.2], [0.62, 0.62], [0.36, 0.6]], box(0, 0.62, 0, 0.21)],
     3: [0.62, ...ring(0.31, 0.73, 0.29, 0.27, W * 0.9, -80, 160, 11), ...ring(0.31, 0.29, 0.31, 0.29, W * 0.9, -160, 80, 11)], 4: [0.68, box(0.36, 0.36 + W, 0, 1), box(0, 0.68, 0.2, 0.4), lean(0, 0.4, 0.32, 1, 0.2)],
+    O: [0.78, ...ring(0.39, 0.5, 0.39, 0.51, W, 0, 360, 20)], C: [0.74, ...ring(0.39, 0.5, 0.39, 0.51, W, 48, 312, 16)], D: [0.73, box(0, W, 0, 1), box(W, 0.37, 0.8, 1), box(W, 0.37, 0, 0.2), ...ring(0.35, 0.5, 0.38, 0.5, 0.22, -90, 90, 12)],
+    F: [0.56, box(0, W, 0, 1), box(W, 0.56, 0.8, 1), box(W, 0.52, 0.4, 0.59)], 6: [0.64, ...ring(0.32, 0.31, 0.32, 0.31, W * 0.9, 0, 360, 16), lean(0.0, 0.32, 0.27, 1, 0.24)], 9: [0.64, ...ring(0.32, 0.69, 0.32, 0.31, W * 0.9, 0, 360, 16), lean(0.13, 0, 0.4, 0.68, 0.24)], '-': [0.36, box(0.03, 0.33, 0.4, 0.58)],
     '&': [0.76, ...ring(0.32, 0.76, 0.24, 0.24, 0.17, 0, 360, 16), ...ring(0.3, 0.27, 0.3, 0.27, 0.19, 60, 350, 14), lean(0.54, 0, 0.16, 0.72, 0.2)],
   };
 })();
@@ -266,8 +280,8 @@ export class Interior {
     this.screens.push([geometry, tex.image, k]); this.panels.push([m, k]); return this.add(new THREE.Mesh(geometry, m));
   }
 
-  /** A printed picture. */
-  picture(geometry, tex) { return this.add(new THREE.Mesh(geometry, campusLit(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }), { key: 'print', interior: this.light, lamps: false }))); }
+  /** A printed picture; `cut`: only what is drawn on it, straight on the wall. */
+  picture(geometry, tex, { cut = false } = {}) { return this.add(new THREE.Mesh(geometry, campusLit(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, ...(cut && { transparent: true, depthWrite: false }) }), { key: 'print', interior: this.light, lamps: false }))); }
 
   /** Net or woven wire: a picture of its twine, see-through between. */
   net(geometry, tex, color, opacity = 0.95) {
@@ -290,19 +304,33 @@ export class Interior {
    * Everything written becomes meshes. `box` [s0, s1, t0, t1], `floor`, `top`: the space its light is worked out in; `slab`: middle of a
    * floor between two storeys; `seed` [s, t, z]: a place in its air; `rings`: outlines on the map in which somebody counts as inside.
    */
-  finish({ box, floor = -0.3, top, slab, seed, rings, glow = 3.6, high = 13 }) {
+  finish({ box, floor = -0.3, top, slab, seed, rings, glow = 3.6, high = 13, dayLift = [1, 1] }) {
     if (this.wires.length) this.net(curtain(this.wires, 0.3), netTexture(6, 3.2, true), this.wires[0].tone);
     const { C, w, name, light } = this, inner = surfaceMaterial({ interior: light }), [s0, s1, t0, t1] = box;
     const solid = (M, k, o) => { if (M.empty) return null; const m = this.add(M.mesh(inner, { name }), o); this.solids.push([m.geometry, k]); return m; };
-    solid(this.I, glow); solid(this.top, high, { hide: true });
+    solid(this.I, glow); solid(this.top, high, { hide: true }); for (const [g] of this.solids.slice(-2)) this.shade(g, inner);
     if (!this.W.empty) this.panes.push(this.add(this.W.mesh(clearMaterial({ coated: light }), { name: `${name}:front` })).geometry);
     if (!this.T.empty) this.add(this.T.mesh(clearMaterial({ interior: light }), { name: `${name}:glass` }));
     if (!this.day.empty) { const m = (this.sky = this.day.mesh(daylightMaterial(), { cast: false, name: `${name}:day` })); m.visible = false; this.group.add(m); }
     this.field = { o: [w.x0, w.y0], a: [w.ux, w.uy], b: [-w.uy, w.ux], box: [s0, s1, -t1, -t0], floor, top, slab, seed: [seed[0], -seed[1], seed[2]], uniforms: light };
-    this.rings = rings;
+    this.rings = rings; this.dayLift = dayLift; // see DAYLIGHT in room.js
     this.I = this.top = this.T = this.W = this.day = null;
     this.group.visible = false;
     return this;
+  }
+
+  /**
+   * To the sun the building round a room is an empty shell: shadows are drawn from the faces turned away from the light, and a front in the sun has
+   * none. So the walls and ceilings of the room, which are turned away from whatever comes in through them, throw their shadow themselves, seen or
+   * not; only the panes let the sun pass.
+   */
+  shade(g, mat) {
+    const P = g.attributes.position.array, I = g.index.array, keep = [];
+    for (let i = 0; i < I.length; i += 3) {
+      const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
+      if (l > 0.12 && n[1] < 0.5 * l) keep.push(I[i], I[i + 1], I[i + 2]); // twice the area; what looks up never lies between a floor and the sun
+    }
+    const s = new THREE.BufferGeometry(); s.setAttribute('position', g.attributes.position); s.setIndex(keep); const m = new THREE.Mesh(s, mat); m.name = `${this.name}:shade`; m.layers.set(CASTERS); m.castShadow = true; m.matrixAutoUpdate = false; this.C.groups.buildings.add(m);
   }
 
   contains(x, y) { return this.rings.some((r) => pointInRing(x, y, r)); }

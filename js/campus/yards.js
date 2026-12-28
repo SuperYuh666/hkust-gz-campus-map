@@ -26,11 +26,11 @@ const kinds = () => ({
   deck: [LAYER.PAVERS, H.path + 0.019, '#b7aca4'], pebble: [LAYER.GRAVEL, H.path + 0.006, '#c9c6bd'], patch: [LAYER.SCREED, H.road + 0.016, null],
   fleck: [LAYER.FLECK, H.path + 0.012, null], worn: [LAYER.WORN, H.path + 0.012, '#c4c3bf'], sand: [LAYER.SCREED, H.path + 0.016, '#cfcdc6'], road: [LAYER.ASPHALT, H.road, null], tarmac: [LAYER.ASPHALT, H.road + 0.006, null], drive: [LAYER.ASPHALT, H.road, '#dcdad3', H.kerb], way: [LAYER.ASPHALT, H.path + 0.014, '#c6c5bf'], apron: [LAYER.ASPHALT, H.road + 0.012, null], band: [LAYER.POUR, H.road + 0.014, null], rubber: [LAYER.RUBBER, H.road + 0.014, null],
   cycle: [LAYER.RUBBER, H.path + 0.006, null], pave: [LAYER.POUR, H.path - 0.006, null],
-  rows: [LAYER.ROWS, H.path + 0.007, null], bay: [LAYER.ROWS, H.path + 0.002, null], sett: [LAYER.SETTS, H.path + 0.004, null],
+  rows: [LAYER.ROWS, H.path + 0.007, null], cast: [LAYER.POUR, H.path + 0.012, '#c4c3bf'], bay: [LAYER.ROWS, H.path + 0.002, null], sett: [LAYER.SETTS, H.path + 0.004, null],
 });
 // the courts between the residences lie above the classified road that runs through them
 const RAISED = { slab: 0.036, lane: 0.04, tarmac: 0.04, road: 0.04, pale: 0.041, patch: 0.045, deck: 0.045, walk: 0.047, rubber: 0.047, apron: 0.0445 };
-const SOFT = new Set(['lawn', 'sward', 'bed', 'rough', 'scant', 'verge', 'earth', 'plot']), LAID = new Set(['fleck', 'slab', 'flag', 'deck', 'worn']); // planted; paved with slabs that follow the longest side
+const SOFT = new Set(['lawn', 'sward', 'bed', 'rough', 'scant', 'verge', 'earth', 'plot']), LAID = new Set(['fleck', 'slab', 'flag', 'deck', 'worn', 'cast']); // planted; paved with slabs that follow the longest side
 const COAT = 0.0038; // the least height between two of them that overlap
 const LANE_TINT = { 65: '#a3a29f', 66: '#bdbbb6', 67: '#bdbbb6' };
 

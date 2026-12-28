@@ -18,6 +18,9 @@
 // and 12.5 m, to about 0.4 m because the capture is blurred there; in W1 the photograph gives them to about 0.1 m, with the joints
 // and uprights of the glass that all wings share. The corner of W4 beside the hub follows W1.
 //
+// The outer end of W1's north front, the open space under the court beside it and the doors between them come from photographs and
+// videos of December 2026, placed by the capture.
+//
 // Wing frame: `at` is the origin, `dir` the direction of s, from the garden end outwards; t points to the right of s
 // (W wings: north, E wings: south). Metres. In lists the storeys run from the lowest to the top one.
 
@@ -41,11 +44,14 @@ export const BAYS = [['n', 5.3], ['w', 12.8], ['n', 6.4], ['w', 12.8], ['c', 17.
 //         glass of the lower storeys goes there, with doors to the ground under a canopy, a white pier and the door of the walkway
 // sides   long façades: kind A (mixed) or B (straight), t of the face, s-range; pre: a recessed first stretch [s0, s1, t];
 //         edge: outer face of the podium, pod: where it begins; base: openings of the podium [kind, s0, s1], ribbed wall between
-//         them (without a list they are arranged like the others); corner: length of the windows round the outer corner;
+//         them (without a list they are arranged like the others); flat: [layer, colour] of a smooth wall instead of the ribbed one;
+//         panels, slits: white panels, with a row of low windows at their head; yard: the wall stands back under the edge of the deck,
+//         with glass doors [.., [how far, head of the doors, [[s0, s1, open], …]]]; corner: length of the windows round the outer corner;
 //         shaft: how far the white shaft beside the glazed block stands out
 // link    s-range in which a glazed block joins this side
 // hall    where the High Bay (highbay-plan.js) takes the place of the two lower storeys: s-range, the side of the court it goes on under,
-//         where the storey above the podium begins there, with a plain wall before it; back: walls that close it off [side, foot, s0, s1]
+//         where the storey above the podium begins there, with a plain wall before it; back: walls that close it off [side, foot, s0, s1];
+//         rooms: beyond the hall the closed part of the ground floor ends at this t, because the corridor beside it is shown (corridor.js)
 // end     path: roof edge round the stacked corner balconies; tower [s0, s1, t0, t1]; shafts: walls of the stair core;
 //         flights: the open stair; deck and edge: rail and outer face of the podium; open: tower without a wall towards the
 //         garden, level of the deck in it; slab: free-standing wall; panes: windows in the outer face [t, sill, head];
@@ -61,8 +67,8 @@ export const WINGS = {
     front: { s: [6.5, 7.8, 9.1, 10.4], bend: [-1, 0.15], even: [-17.7, 20.4], odd: [-14.5, 22.3], ledge: 4.87, lip: [-0.4, 0.15], mid: [3.94, -7, 19], glass: 1.05, nook: [9.55, -4] },
     hub: { side: -1, gap: [16.3, 19.9, -12.7], rear: [19.9, 26.8, -17.9], pier: [28.2, 34.5, -9.7], blades: [26.9, 28.2, -17.6, -10.2], walk: [19.7, 24.6],
       foot: { s: 26.6, doors: [16, 19.2], canopy: [14.4, 25.65], pier: [20.2, 20.85], gate: [21.7, 24.1, 6.22, 8.92] } },
-    hall: { s: [35.9, 54.6], side: 1, from: 50.7, back: [[-1, 5.4, 35.9, 54.6], [-1, 0.05, 49.7, 54.6]] },
-    sides: [{ kind: 'A', side: -1, t: -7.3, s: [34.9, 121.5], edge: -10.6, pod: 34.5, base: [['bay', 35.4, 49.5], ['fins', 49.5, 60.3], ['small', 60.3, 62], ['fins', 62, 84.3], ['garage', 84.3, 87.8], ['fins', 87.8, 103.5], ['door', 104.2, 111.2], ['door', 113.9, 121], ['canopy', 124, 137]] }, { kind: 'B', side: 1, t: 21.9, s: [29.8, 132], edge: 24.2, pod: 113.4, corner: 3.4 }],
+    hall: { s: [35.9, 54.6], side: 1, from: 50.7, rooms: 8.6, back: [[-1, 5.4, 35.9, 54.6], [-1, 0.05, 49.7, 54.6]] },
+    sides: [{ kind: 'A', side: -1, t: -7.3, s: [34.9, 121.5], edge: -10.6, pod: 34.5, base: [['bay', 35.4, 49.5], ['fins', 49.5, 60.3], ['small', 60.3, 62], ['fins', 62, 84.3], ['garage', 84.3, 87.8], ['fins', 87.8, 103.5], ['door', 104.2, 111.2], ['door', 113.9, 121], ['canopy', 124, 137]] }, { kind: 'B', side: 1, t: 21.9, s: [29.8, 132], edge: 24.2, pod: 113.4, corner: 3.4, flat: ['PANEL', '#eaeef0'], base: [['yard', 113.4, 122.6, [2.3, 2.5, [[115.6, 117.8, 1], [120.4, 122.4, 0]]]], ['slits', 122.6, 130], ['panels', 130, 132.8], ['fins', 132.8, 137.3], ['panels', 137.3, 139.3]] }],
     link: [1, 20.5, 29.8],
     end: { path: [[121.4, -7.3], [121.5, -5.3], [125.1, -5.2], [125, -2.4], [132.3, -2.5]], tower: [127.5, 136.3, 8.3, 20.4], shafts: [[127, 132.4, 0.2, 4.4], [129.4, 132.4, 4.4, 8.3]], flights: [132.4, 136, 1.9, 8.2], deck: 137.9, edge: 139.3,
       gap: [8.3, 14], walls: [[127.6, 14.1, 136.1, 14.1], [128.9, 14.1, 128.9, 17.5], [128.9, 17.5, 136.1, 17.5], [132.6, 17.5, 132.6, 20.2], [129.7, 0.4, 129.7, 4.4], [127.2, 1.9, 132.2, 1.9]], lids: [[129, 136, 14.2, 17.4, '#6a5347']], pit: '#6d7175', flues: [[130.2, 14.8], [133.5, 14.8], [131.7, 16.8], [135, 16.8]] },
@@ -157,6 +163,7 @@ export const COURT_BRIDGES = [
 
 /**
  * Courts between the wings, in the frame of the wing `of` (its +t side) and up to the wing `to`.
+ *   under    open space below the raised garden, seen from the yard: [t0, t1], posts between; flat: wall beside it, as for the wings
  *   upper    terrace beside the glazed block, level with the first upper floor: [s0, s1]; hall: the High Bay lies under it, behind a plain wall
  *   decks    raised gardens on the podium: s-range, level, and how far their kerbs keep from the two façades
  *   strip    dark timber strip across the garden [s0, s1]          slope   garden falling from the podium to the ground: [s0, s1, s2] level from s0, falling from s1 to s2
@@ -164,7 +171,7 @@ export const COURT_BRIDGES = [
  *   trees    small trees [s, t, height, crown radius, level they stand on]
  */
 export const COURTS = [
-  { key: 'W1', of: 'W1', to: 'W2', sharp: true, hall: true, upper: [29.8, 50.6], decks: [{ s: [50.6, 88.2], h: 7.4, in: [3.3, 1.6] }, { s: [89.9, 112.4], h: 6.3, in: [3.3, 1] }], strip: [88.2, 89.9], end: [112.4, 113.4], gates: [[0.12, 0.3], [0.44, 0.62]], trees: [[53.4, 36.2, 3.8, 2, 7.4], [80.4, 36.2, 3.4, 1.7, 7.4], [66, 32, 3, 1.3, 7.4], [106.2, 42.6, 3, 1.4, 6.3], [106, 27, 2.6, 1.3, 6.3]],
+  { key: 'W1', of: 'W1', to: 'W2', sharp: true, hall: true, upper: [29.8, 50.6], decks: [{ s: [50.6, 88.2], h: 7.4, in: [3.3, 1.6] }, { s: [89.9, 112.4], h: 6.3, in: [3.3, 1] }], strip: [88.2, 89.9], end: [112.4, 113.4], under: { t: [28.2, 45], posts: [36.9], flat: ['GRC', '#e2ded4'] }, trees: [[53.4, 36.2, 3.8, 2, 7.4], [80.4, 36.2, 3.4, 1.7, 7.4], [66, 32, 3, 1.3, 7.4], [106.2, 42.6, 3, 1.4, 6.3], [106, 27, 2.6, 1.3, 6.3]],
     lawns: [[[94.5, 36], [98, 33], [101.5, 31.4], [101.3, 34.5], [98.5, 39], [95.5, 39]], [[104, 43], [106.4, 40], [107.6, 39], [108, 42], [107, 45], [104.4, 44.6]], [[93.5, 45], [97, 43.5], [100, 44.4], [101, 46], [97, 46.4]], [[104.6, 26], [108, 25.8], [107.6, 28.6], [105.4, 28.4]],
       [[79.4, 35], [82, 34.4], [83, 37], [80.6, 38.4]], [[63, 31], [67, 30.4], [68, 34], [64.4, 35.4]], [[52.2, 33], [56, 31.6], [57.4, 37], [53.4, 39]]] },
   { key: 'W3', of: 'W3', to: 'W4', upper: [27.2, 54], decks: [{ s: [54, 86.5], h: 7.9, in: [4.6, 2.9] }, { s: [89, 112], h: 6.4, in: [2.4, 1.2] }], strip: [86.5, 89], end: [112, 113.2], gates: [[0.3, 0.46], [0.56, 0.72]],
@@ -205,8 +212,8 @@ export const COURTS = [
  *   bollards  rows [s, t0, t1, step]. The mouths of the drives and the crossings are in data/street-plan.js.
  */
 export const FORECOURTS = {
-  W1: { lawns: [[136.4, 142.6, -15.6, -10.5], [139.5, 143, -6, -1.7], [138.4, 142.6, 4.1, 8.1], [138.9, 142.9, 11, 25]] },
-  W2: { lawns: [[136.6, 140.4, -9, 1.7], [136.1, 140.3, 4, 7.4], [136.4, 140.4, 11.3, 24]], bollards: [[130.6, -36.6, -20, 1.6]] },
+  W1: { lawns: [[136.4, 142.6, -15.6, -10.5], [139.5, 143, -6, -1.7], [138.4, 142.6, 4.1, 8.1], [138.9, 142.9, 11, 24.2]] },
+  W2: { lawns: [[136.6, 140.4, -9, 1.7], [136.1, 140.3, 4, 7.4], [136.4, 140.4, 11.3, 24]] },
   W3: { lawns: [[137.7, 139.9, -25, -18.2], [136.1, 139.6, -7.6, -1.2], [136.9, 140.3, 1.2, 13.6]], slats: [[136.1, 139.6, -5.2, -1.2]] },
   W4: { lawns: [[137.6, 141.4, -24, -18.2], [138.2, 141.8, -15, -0.6], [138.5, 142, 3.6, 9.3]], slats: [[138.2, 141.8, -2.6, -0.6]], bollards: [[131.3, 17.4, 26, 1.4]] },
   E1: { lawns: [[124.6, 128.9, -1.1, 4.5], [124.4, 128.4, 5.6, 12.6], [125.3, 127.4, -16.2, -8.8]] },

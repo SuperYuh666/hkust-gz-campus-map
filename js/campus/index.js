@@ -7,6 +7,7 @@ import { buildYards } from './yards.js';
 import { buildWings } from './wings.js';
 import { buildHighBay } from './highbay.js';
 import { buildLobby } from './lobby.js';
+import { buildCorridor } from './corridor.js';
 import { buildHub } from './hub.js';
 import { buildInside } from './inside.js';
 import { buildGarden } from './garden.js';
@@ -38,6 +39,7 @@ export const STAGES = [
   ['院子与车库坡道…', buildYards],
   ['嗨呗天地…', buildHighBay],
   ['门厅…', buildLobby],
+  ['W1 走廊…', buildCorridor],
   ['中心平台…', buildHub],
   ['室内…', buildInside],
   ['花园与水道…', buildGarden],

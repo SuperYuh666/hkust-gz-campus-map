@@ -142,6 +142,16 @@ void main() {
   if (uAdd) { oR += at(tR0, c); oG += at(tG0, c); oB += at(tB0, c); oD += at(tD0, c); }
 }`;
 
+// The lamps of a room are drawn as bright as someone among them sees them, whatever the day outside (main.js). Where daylight alone lights a deep
+// room, that eye has got used to little of it as well: up to `uLift.x` times as much where only a small share of the sky is seen, unchanged where the share
+// `uLift.y` or more is.
+// Its colour: that of the sky where it comes down, that of the sunlit ground where it comes up (a ray that leaves downwards counts half, see above).
+const DAYLIGHT = /* glsl */`
+uniform vec4 uMix;   // colour of the sky in the windows, strength of the lamps
+uniform vec3 uBelow; // colour of the ground outside, twice
+uniform vec2 uLift;
+vec3 daylight(vec4 d) { return mix(uBelow, uMix.rgb, 0.5 + 0.5 * clamp(d.y / (0.7 * max(d.w, 1e-4)), -1.0, 1.0)) * uLift.x / (1.0 + (uLift.x - 1.0) * min(d.w / (uLift.y * PI), 1.0)); }`;
+
 // One level of the finished soft light: lamps and today's daylight together. The three colours lie behind each other, and behind them the spotlights.
 const SOFT_FRAG = /* glsl */`${HEAD}
 layout(location = 0) out vec4 oCol;
@@ -150,12 +160,13 @@ uniform sampler2D tG;
 uniform sampler2D tB;
 uniform sampler2D tD;
 uniform int uSlice;
-uniform vec4 uMix; // colour of the daylight, strength of the lamps
+${DAYLIGHT}
 void main() {
   int k = uSlice / uCells.z; ivec3 c = ivec3(ivec2(gl_FragCoord.xy), uSlice % uCells.z);
   if (k == 3) { oCol = at(tBeam, c) * uMix.w; return; }
   vec4 l = k == 0 ? at(tR, c) : k == 1 ? at(tG, c) : at(tB, c);
-  oCol = l * uMix.w + at(tD, c) * (k == 0 ? uMix.r : k == 1 ? uMix.g : uMix.b);
+  vec4 d = at(tD, c);
+  oCol = l * uMix.w + d * daylight(d)[k];
 }`;
 
 // One level of the glowing voxels.
@@ -166,7 +177,7 @@ uniform sampler2D tG;
 uniform sampler2D tB;
 uniform sampler2D tD;
 uniform int uSlice;
-uniform vec4 uMix;
+${DAYLIGHT}
 void main() {
   ivec3 c = ivec3(ivec2(gl_FragCoord.xy), uSlice);
   vec4 s = texelFetch(tSolid, c, 0);
@@ -174,8 +185,8 @@ void main() {
   vec3 n = vec3(0.0); // towards the air of the room
   for (int k = 0; k < 6; k++) { ivec3 o = ivec3(0); o[k >> 1] = (k & 1) * 2 - 1; ivec3 q = c + o; if (all(greaterThanEqual(q, ivec3(0))) && all(lessThan(q, uVoxels)) && texelFetch(tLamp, q, 0).a > 0.5) n += vec3(o); }
   if (dot(n, n) > 0.0) n = normalize(n);
-  vec3 q = (vec3(c) + 0.5 + n * 1.3) / uStep, e = texelFetch(tLamp, c, 0).rgb; vec4 N = vec4(uTurn * n, 1.0);
-  vec3 E = max(vec3(dot(soft(tR, q), N), dot(soft(tG, q), N), dot(soft(tB, q), N)) * uMix.w + dot(soft(tD, q), N) * uMix.rgb, 0.0) + max(dot(soft(tBeam, q), N), 0.0) * uMix.w * WARM;
+  vec3 q = (vec3(c) + 0.5 + n * 1.3) / uStep, e = texelFetch(tLamp, c, 0).rgb; vec4 N = vec4(uTurn * n, 1.0), D = soft(tD, q);
+  vec3 E = max(vec3(dot(soft(tR, q), N), dot(soft(tG, q), N), dot(soft(tB, q), N)) * uMix.w + dot(D, N) * daylight(D), 0.0) + max(dot(soft(tBeam, q), N), 0.0) * uMix.w * WARM;
   oCol = vec4(min(e * e * ${LAMP.toFixed(1)} * uMix.w + s.rgb * s.rgb * E / PI, vec3(${LAMP.toFixed(1)})), 1.0);
 }`;
 
@@ -205,7 +216,7 @@ export class RoomLight {
     this.first = Math.max(FIRST, Math.ceil(load * FIRST)); this.each = Math.max(1, Math.ceil(load)); // pictures it takes: for the light from the lamps, for every round of thrown back light
     this.parts = []; this.list = [];
     this.stage = 0;
-    this.day = new THREE.Vector4(0, 0, 0, 1);
+    this.day = new THREE.Vector4(0, 0, 0, 1); this.below = { value: new THREE.Vector3() }; this.lift = { value: new THREE.Vector2(1, 1) };
     // map (x, y) = (world x, -world z)
     const da = o[0] * a[0] + o[1] * a[1] + box[0], db = o[0] * b[0] + o[1] * b[1] + box[2];
     uniforms.uRoom.value.set(a[0], 0, -a[1], -da, b[0], 0, -b[1], -db, 0, 1, 0, -z0, 0, 0, 0, 1);
@@ -297,7 +308,7 @@ export class RoomLight {
     const m = Math.max(1, list.length), d = new Float32Array(m * 8);
     list.forEach(([a, b, z, da, db, dz, power, narrow], i) => { const l = Math.hypot(da, db, dz); d.set([(a - from[0]) / VOX, (b - from[1]) / VOX, (z - from[2]) / VOX, power], i * 4); d.set([da / l, db / l, dz / l, narrow], (m + i) * 4); });
     const spot = new THREE.DataTexture(d, m, 2, THREE.RGBAFormat, THREE.FloatType); spot.needsUpdate = true;
-    const shared = { uCells: { value: cells }, uVoxels: { value: n }, uStep: { value: new THREE.Vector3(...CELL.map((c) => c / VOX)) }, uTurn: { value: this.turn }, tSolid: { value: solid }, tLamp: { value: light }, tBeam: { value: null }, uMix: { value: this.day }, uSlice: { value: 0 } };
+    const shared = { uCells: { value: cells }, uVoxels: { value: n }, uStep: { value: new THREE.Vector3(...CELL.map((c) => c / VOX)) }, uTurn: { value: this.turn }, tSolid: { value: solid }, tLamp: { value: light }, tBeam: { value: null }, uMix: { value: this.day }, uBelow: this.below, uLift: this.lift, uSlice: { value: 0 } };
     const from4 = (t, end = '') => Object.fromEntries(['tR', 'tG', 'tB', 'tD'].map((k, i) => [k + end, { value: t?.textures[i] || null }]));
     const pass = (frag, more) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: frag, uniforms: { ...shared, ...more }, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     this.gather = pass(GATHER_FRAG, { ...from4(null), tSpot: { value: spot }, uRays: { value: [0, 0, 1] }, uSpots: { value: [0, 0] }, uFirst: { value: true } });
@@ -337,9 +348,9 @@ export class RoomLight {
     return this.done;
   }
 
-  /** Today's light: colour of the daylight in the windows (radiance of the sky) and strength of the lamps. */
-  set(day, lamps = 1) {
-    this.day.set(day.r, day.g, day.b, lamps);
+  /** Today's light: radiance of sky and ground in the windows, strength of the lamps, and how far eyes in there have got used to little daylight. */
+  set([sky, ground], lamps = 1, lift = 1, full = 1) {
+    this.day.set(sky.r, sky.g, sky.b, lamps); this.below.value.set(ground.r, ground.g, ground.b).multiplyScalar(2); this.lift.value.set(lift, full);
     if (!this.done) return;
     const R = this.renderer, was = R.getRenderTarget(), auto = R.autoClear;
     R.autoClear = false; this.publish();

@@ -3,7 +3,6 @@
 // Everything follows the measured plan in data/wing-plan.js. A wing consists of the garden end (wing-ends.js), two long
 // sides above a glazed storey and a planted podium (wing-bays.js), the outer end with tower, stair and balconies
 // (wing-ends.js) and a roof full of plant (wing-roofs.js). The courts have their own module (courts.js).
-import { Mesher } from '../build/mesher.js';
 import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, railing } from '../build/facade.js';
 import { ccw } from './campus.js';
 import { LEVEL, BAYS, WINGS, LINKS, COURTS, DECK_PAINT } from '../data/wing-plan.js';
@@ -114,7 +113,8 @@ export class Wing {
     low.M.use(LAYER.STUCCO, TONE.core).walls(inner(s0, s1), hall ? OVER : 0.05, main.roof - 0.2);
     if (step) low.M.walls(inner(s0, (step.back?.[0] ?? step.from) - 1), main.roof - 0.3, this.roof - 0.2);
     if (hall) {
-      low.M.walls(inner(s0, hall.s[0]), 0.05, OVER).walls(inner(hall.s[1], s1), 0.05, OVER);
+      const far = inner(hall.s[1], s1), z = LEVEL.first - 0.2; low.M.walls(inner(s0, hall.s[0]), 0.05, OVER).walls(far, hall.rooms ? z : 0.05, OVER);
+      if (hall.rooms) low.M.walls(this.rect(hall.s[1], s1, t0, hall.rooms), 0.05, z); // further back where rooms are shown
       for (const [sg, z, a, b] of hall.back) { const f = this.side(low, sg, a, b, sg < 0 ? t0 : t1); f.M.use(LAYER.STUCCO, TONE.core).rect(0, f.len, z, OVER, 0); }
     }
 
@@ -168,8 +168,8 @@ export class Wing {
     const { C, end } = this, [m, p] = [this.sideOf(-1), this.sideOf(1)], e = end.edge;
     for (const q of [m, p]) {
       const sg = q.side, a = this.pods[sg], F = this.side(P, sg, a, e, q.edge), t = q.pre && a < q.pre[1] ? q.pre[2] : q.t;
-      podium(C, F, 0, F.len, { seed: this.seed + 3 * sg + 4, glow: this.key[0] === 'E', depth: Math.abs(q.edge - t), plants: Math.min(0.95, Math.abs(q.edge - t) * 0.4), list: q.base?.map(([k, x, y]) => [k, Math.max(0, sg > 0 ? x - a : e - y), Math.min(F.len, sg > 0 ? y - a : e - x)]) });
-      const r = this.across(P, -1, a - 0.012, Math.min(t - sg * 2.6, q.edge), Math.max(t - sg * 2.6, q.edge)); // short return towards the garden
+      podium(C, F, 0, F.len, { seed: this.seed + 3 * sg + 4, glow: this.key[0] === 'E', depth: Math.abs(q.edge - t), plants: Math.min(0.95, Math.abs(q.edge - t) * 0.4), flat: q.flat, list: q.base?.map(([k, x, y, m]) => [k, Math.max(0, sg > 0 ? x - a : e - y), Math.min(F.len, sg > 0 ? y - a : e - x), m && [m[0], m[1], m[2].map(([u, v, o]) => (sg > 0 ? [u - a, v - a, o] : [e - v, e - u, o]))]]) });
+      const back = q.base?.some((b) => b[0] === 'yard') ? t : t - sg * 2.6, r = this.across(P, -1, a - 0.012, Math.min(back, q.edge), Math.max(back, q.edge)); // short return towards the garden; not through a corridor that is shown
       r.M.use(LAYER.RIB, TONE.rib).rect(0, r.len, 0, LEVEL.podium - 0.08, 0).use(LAYER.POWDER, TONE.slab).box(0, r.len, LEVEL.podium - 0.08, LEVEL.podium, -0.35, 0.06, 0).use(LAYER.STUCCO, TONE.white).box(0, r.len, Z1, LEVEL.podium - 0.08, -0.35, -0.3, FRONT | LEFT | RIGHT | TOP | BOTTOM);
       C.solid(this.key, this.rect(a, e, Math.min(t - sg, q.edge), Math.max(t - sg, q.edge)), 0, LEVEL.podium, { walk: false });
       const b = this.rect(a, e, Math.min(0, q.edge), Math.max(0, q.edge)); C.noTrees.insertBox(...box4(b), { ring: b });

@@ -752,7 +752,7 @@ class CampusApp {
     for (const r of rooms) {
       if (!r.group.visible || !r.solver?.done) continue;
       const on = r.light.uRoomOn;
-      if (r.stale) { r.stale = false; r.solver.set(this.lighting.skyLight(), r.light.uRoomLamps.value); busy = true; }
+      if (r.stale) { r.stale = false; r.solver.set(this.lighting.windowLight(), r.light.uRoomLamps.value, 1 + (r.dayLift[0] - 1) * this.among, r.dayLift[1]); busy = true; }
       if (on.value < 1) { on.value = REDUCED_MOTION ? 1 : Math.min(1, (now - r.from) / 500); busy = true; }
     }
     if (busy) this.invalidate(60);

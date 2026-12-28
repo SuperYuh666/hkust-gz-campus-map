@@ -640,7 +640,7 @@ export function surfaceMaterial({ side = THREE.FrontSide, emissive = null, inter
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * sP.w;')
         .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
         .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += uHighlight * HIGHLIGHT_RIM;\n  if (vLayer == ${LAYER.GLOW}) totalEmissiveRadiance += vTint * ${interior ? '1.6 * uRoomLamps' : 'uNight * 5.0'};`)
-        .replace('#include <aomap_fragment>', CAVITY);
+        .replace('#include <aomap_fragment>', CAVITY + (interior ? `\n  if (vLayer == ${LAYER.GLOW}) polish = -1.0;` : ''));
     },
   });
   return m;

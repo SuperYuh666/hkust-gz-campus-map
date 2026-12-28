@@ -85,7 +85,8 @@ function court(C, c) {
 
   // wall at the street: the same planted band and openings as the podiums
   const F = w.across(P, 1, e1, edgeA, edgeB(e1));
-  podium(C, F, 0, F.len, { seed: w.seed + 21, depth: 0, glow: c.of[0] === 'E', list: c.gates?.map(([p, q]) => ['garage', p * F.len, q * F.len]) });
+  const un = c.under, d = (t) => edgeB(e1) - t;
+  podium(C, F, 0, F.len, { seed: w.seed + 21, depth: 0, glow: c.of[0] === 'E', flat: un?.flat, list: un ? [['under', d(un.t[1]), d(un.t[0]), un.posts.map(d)]] : c.gates?.map(([p, q]) => ['garage', p * F.len, q * F.len]) });
 
   /** Garden falling from the podium to the street between planted banks. */
   function slope() {

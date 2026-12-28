@@ -4,7 +4,7 @@
 // the screens show pictures drawn for this map (build/pictures.js).
 import { Mesher } from '../build/mesher.js';
 import { Face, ROOM } from '../build/facade.js';
-import { Interior, LAYER, TINT, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, band, beside, curtain, door, face, furniture, glazing, letters, lettersWide, rnd, wall } from '../build/indoor.js';
+import { Interior, LAYER, TINT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, band, beside, curtain, door, face, furniture, glazing, letters, lettersWide, rnd } from '../build/indoor.js';
 import { collage, netTexture, poster } from '../build/pictures.js';
 import { cut, pathLength, shift, spline } from '../build/shape.js';
 import { clipHalfPlane, offsetRing, pointInRing } from '../geo-utils.js';
@@ -67,7 +67,7 @@ export function buildHighBay(C) {
   const S0 = H.ring[0], sd = H.south;
   wl(S0, H.ring[1], F0, UNDER, [[sd.s[0] - S0[0], sd.s[1] - S0[0], F0, F0 + sd.h]], 0); wl([MOUTH.s, H.edge[0][1]], S0, F0, UNDER);
   { // west wall: panels of brushed metal in two rows, a niche with a counter, the long screen over a second one, a door into the corridor of W1
-    const dr = H.west.t, line = along1(-0.9, 60.8), len = (t) => pathLength(along1(-0.9, t)), zr = 2.02;
+    const dr = H.west.t, line = along1(-0.9, 60.8), len = (t) => pathLength(along1(-0.9, t)), zr = F0 + H.west.h;
     const [e0, e1, eh] = H.west.glass, ez = F0 + eh;
     for (const [t0, t1, z0, z1, tone, layer] of [[-0.9, 1.4, F0, UNDER, WHITE, LAYER.PLASTER], [1.4, dr[0], F0, UNDER, PANEL, LAYER.BRUSHED], [dr[0], dr[1], zr, UNDER, PANEL, LAYER.BRUSHED], [dr[1], e0, F0, UNDER, PANEL, LAYER.BRUSHED], [e0, e1, ez, UNDER, PANEL, LAYER.BRUSHED], [e1, 47.3, F0, UNDER, PANEL, LAYER.BRUSHED], [47.3, 60.8, F0, UNDER, WHITE, LAYER.PLASTER]]) I.use(layer, tone).walls(along1(t0, t1), z0, z1, { closed: false });
     for (const [t0, t1] of [[-0.9, dr[0]], [dr[1], 60.8]]) plan.block([along1(t0, t1), 0.02], 0, UNDER);
@@ -94,7 +94,11 @@ export function buildHighBay(C) {
     const r = rnd(41); for (const [t0, t1, zs] of [[21.8, 36.2, [0.9]], [3.6, 11.2, [0.9]], [K[0] + 0.2, 46.6, [0.9, 1.375, 1.845]]]) for (const z of zs) for (let t = t0; t < t1; t += 0.35 + 1.3 * r()) { // tools and cases
       const d = 0.12 + 0.25 * r(), h = 0.1 + 0.28 * r() * (zs.length > 1 ? 1 : 1.3); I.use(r() < 0.5 ? LAYER.POWDER : LAYER.PLASTER, ['#3b4348', '#d9dcdb', '#2d6fb7', '#d8623a', '#e9b93a', '#8f979b', '#23282c'][Math.floor(r() * 7)]); put(t, t + d, 0.12 + 0.1 * r(), 0.36, z, z + h);
     }
-    const a = along1(dr[0], dr[1]); door(I, a[0], a[a.length - 1], 0, len(dr[1]) - len(dr[0]), F0, zr - F0, { tone: '#e7e8e6' }); plan.block([a, 0.1], 0, 2.2);
+    { // double door into the corridor of W1 (corridor.js): its white leaves stand open into the hall
+      const [t0, t1] = dr, W = (t, s = 0) => P(west(t) + s, t), l = (t1 - t0) / 2 - 0.02; face(I.use(LAYER.POWDER, '#dfe0dd'), W(t0), W(t1)).box(-0.05, 0, F0, zr, -0.1, 0.02, BACK | BOTTOM).box(t1 - t0, t1 - t0 + 0.05, F0, zr, -0.1, 0.02, BACK | BOTTOM).box(-0.05, t1 - t0 + 0.05, zr - 0.05, zr, -0.1, 0.021, BACK);
+      for (const [t, g] of [[t0, -1], [t1, 1]]) { const h = W(t + 0.03 * g, -0.03), e = W(t + 0.1 * g, -0.03 - l), F = face(I.use(LAYER.POWDER, '#e9eae7'), h, e); F.box(0, l, F0 + 0.012, zr - 0.06, -0.022, 0.022); I.use(LAYER.BRUSHED, '#c5c9ca'); for (const m of [-1, 1]) F.box(l - 0.12, l - 0.05, F0 + 0.95, F0 + 1.15, Math.min(m * 0.022, m * 0.034), Math.max(m * 0.022, m * 0.034)).box(l - 0.21, l - 0.075, F0 + 1.04, F0 + 1.06, m * 0.065 - 0.01, m * 0.065 + 0.01).box(l - 0.095, l - 0.075, F0 + 1.04, F0 + 1.06, Math.min(m * 0.034, m * 0.06), Math.max(m * 0.034, m * 0.06)); plan.block([[h, e], 0.03], 0, 2.2); }
+      R.beyond(W(t0 - 0.05, 0.12), W(t1 + 0.05, 0.12), F0, zr, '#dcdad6', 0.9);
+    }
   }
   { // north wall: glass towards the corridor of W2, a door
     const a = P(...H.ring[8]), b = P(...H.ring[9]), N = H.north, l = Math.hypot(b[0] - a[0], b[1] - a[1]), D = 2.5, dd = [N.door[0], N.door[1]];

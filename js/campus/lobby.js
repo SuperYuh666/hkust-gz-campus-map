@@ -2,8 +2,8 @@
 // glazed block over it, and the corridor past the lifts into W2. Walls, stair, levels, lifts and doors stand where they were measured
 // (data/highbay-plan.js); the first floor is only known where the stair shows it. Pictures on the walls are drawn for this map.
 import { Mesher } from '../build/mesher.js';
-import { Face, ROOM, fins } from '../build/facade.js';
-import { Interior, LAYER, TINT, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, band, beside, curtain, door, face, furniture, letters, lettersWide, rnd } from '../build/indoor.js';
+import { Face, ROOM } from '../build/facade.js';
+import { Interior, LAYER, TINT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, band, beside, curtain, door, face, furniture, letters, lettersWide, rnd } from '../build/indoor.js';
 import { poster } from '../build/pictures.js';
 import { LOBBY as L, HALL } from '../data/highbay-plan.js';
 import { ccw, cw } from './campus.js';

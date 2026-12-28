@@ -92,6 +92,53 @@ export const poster = (w, h, seed, dark = false) => canvasTexture(w, h, (g) => {
   g.fillStyle = '#ffffff'; g.fillRect(w * 0.08, h * 0.08, w * 0.62, h * 0.075); g.fillRect(w * 0.08, h * 0.18, w * 0.44, h * 0.045); g.globalAlpha = 0.7; for (let i = 0; i < 3; i++) g.fillRect(w * 0.08, h * (0.25 + i * 0.03), w * (0.3 + 0.1 * r()), h * 0.012); g.globalAlpha = 1;
 });
 
+/** Many small pictures on one canvas, so that all of them are drawn at once. `add` keeps a field of w x h pixels, draws into it and returns where it lies: [u0, v0, u1, v1]. */
+export class Sheet {
+  constructor(w = 1024, h = 1024, ground = null) { const c = (this.canvas = document.createElement('canvas')); c.width = w; c.height = h; this.g = c.getContext('2d'); this.x = this.y = this.row = 0; if (ground) { this.g.fillStyle = ground; this.g.fillRect(0, 0, w, h); } }
+  add(w, h, draw) {
+    const { g, canvas: { width: W, height: H } } = this; if (this.x + w > W) { this.x = 0; this.y += this.row + 4; this.row = 0; }
+    const { x, y } = this; this.x += w + 4; this.row = Math.max(this.row, h); if (y + h > H) console.warn('sheet full');
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(g, w, h); g.restore();
+    return [(x + 0.5) / W, 1 - (y + h - 0.5) / H, (x + w - 0.5) / W, 1 - (y + 0.5) / H];
+  }
+  get texture() { const t = new THREE.CanvasTexture(this.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+}
+export const FONT = '"Helvetica Neue", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif';
+/** A line of text that fills a field to `share` of its height, or less if it would grow too wide. */
+export function line(g, text, x, y, size, color, { weight = 600, align = 'left', wide = 0 } = {}) {
+  g.font = `${weight} ${size}px ${FONT}`; const l = g.measureText(text).width; if (wide && l > wide) g.font = `${weight} ${(size * wide) / l}px ${FONT}`;
+  g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(text, x, y);
+}
+/** Sign of the way out: somebody running through a door, an arrow beside them. `turn`: the arrow points to the right. */
+export function exitSign(g, w, h, turn = false) {
+  g.fillStyle = '#0a5a35'; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = '#7dffb0'; const s = h / 100, X = (v) => (turn ? w * 0.3 : w * 0.7) + v * s;
+  g.fillRect(X(-34), 14 * s, 68 * s, 72 * s); g.fillStyle = g.strokeStyle = '#0a5a35'; g.lineWidth = 9 * s; g.lineCap = 'round'; g.lineJoin = 'round';
+  const m = turn ? 1 : -1, l = (...p) => { g.beginPath(); p.forEach(([x, y]) => g.lineTo(X(x * m), y * s)); g.stroke(); }; g.beginPath(); g.arc(X(9 * m), 26 * s, 7 * s, 0, 7); g.fill();
+  l([4, 38], [-6, 58], [6, 68], [2, 82]); l([-6, 58], [-14, 70], [-26, 70]); l([4, 40], [18, 46], [24, 40]); l([2, 40], [-12, 42], [-16, 52]);
+  g.strokeStyle = '#7dffb0'; g.lineWidth = 10 * s; const c = turn ? w * 0.74 : w * 0.26, d = turn ? 1 : -1; g.beginPath(); g.moveTo(c - 26 * d * s, 50 * s); g.lineTo(c + 24 * d * s, 50 * s); g.moveTo(c + 6 * d * s, 32 * s); g.lineTo(c + 24 * d * s, 50 * s); g.lineTo(c + 6 * d * s, 68 * s); g.stroke();
+}
+/** A page of a talk as it might stand on a screen: bars, rings, lines, no words. */
+export function slide(g, w, h, seed) {
+  const r = rng(seed), K = ['#2f6fd0', '#f0a83c', '#e4603f', '#3fae8c', '#8d6bd1'], pale = seed % 2; g.fillStyle = pale ? '#f3e6e4' : '#0f2338'; g.fillRect(0, 0, w, h); const ink = pale ? '#39424c' : '#c9dcf0', u = Math.min(w, h);
+  g.fillStyle = ink; g.fillRect(w * 0.06, h * 0.08, w * 0.42, h * 0.055); g.globalAlpha = 0.5; g.fillRect(w * 0.06, h * 0.17, w * 0.3, h * 0.025); g.globalAlpha = 1;
+  for (let i = 0; i < 2; i++) { const x = w * (0.16 + 0.26 * i), y = h * 0.52, k = u * 0.17; let a = r() * 6; g.lineWidth = k * 0.42; for (let j = 0; j < 4; j++) { const b = a + 0.8 + r() * 1.1; g.strokeStyle = K[(i + j) % 5]; g.beginPath(); g.arc(x, y, k, a, b); g.stroke(); a = b + 0.05; } }
+  g.fillStyle = pale ? '#ffffff' : '#17324c'; g.fillRect(w * 0.56, h * 0.08, w * 0.38, h * 0.38); g.fillRect(w * 0.56, h * 0.52, w * 0.38, h * 0.4); for (let i = 0; i < 9; i++) { const v = h * (0.06 + 0.26 * r()); g.fillStyle = K[i % 3]; g.fillRect(w * (0.58 + i * 0.039), h * 0.43 - v, w * 0.026, v); }
+  g.strokeStyle = K[2]; g.lineWidth = Math.max(1.5, u * 0.012); g.beginPath(); for (let i = 0; i <= 16; i++) g.lineTo(w * (0.58 + i * 0.0212), h * (0.86 - 0.014 * i - 0.09 * r())); g.stroke(); g.fillStyle = ink; g.globalAlpha = 0.45; for (let i = 0; i < 4; i++) g.fillRect(w * 0.06, h * (0.78 + i * 0.045), w * (0.3 + 0.12 * r()), h * 0.018); g.globalAlpha = 1;
+}
+/** Mural of a whirl of colours: strokes of a broad brush along the arms of a spiral, pale towards its eye. */
+export const whirl = (w, h, seed) => canvasTexture(w, h, (g) => {
+  const r = rng(seed), cx = w * 0.62, cy = h * 0.45, far = Math.hypot(cx, h * 0.6) * 1.1, TURN = 0.52; // ln(distance) that an arm loses per radian
+  const K = [[238, 242, 226], [214, 232, 208], [244, 226, 150], [236, 190, 58], [234, 132, 44], [212, 62, 38], [150, 34, 30], [52, 104, 52], [104, 172, 120], [40, 118, 160], [132, 190, 206]], hue = (p, light) => { const q = (((p % 1) + 1) % 1) * K.length, i = Math.floor(q), f = q - i, a = K[i], b = K[(i + 1) % K.length]; return `rgb(${a.map((v, n) => Math.round(Math.min(255, (v + (b[n] - v) * f) * light))).join(',')})`; };
+  g.fillStyle = '#e3e6cf'; g.fillRect(0, 0, w, h);
+  const stroke = (d, a, l, wide, alpha, off, light) => { // from the distance d inwards; its colour is that of the arm it runs along
+    g.fillStyle = hue(a / TAU + Math.log(d / far) / (TURN * TAU) + off, light); g.globalAlpha = alpha; g.beginPath();
+    for (let k = 0; k <= 20; k++) { const u = (k > 10 ? 20 - k : k) / 10, t = a + l * u, e = d * Math.exp(-TURN * l * u) + (k > 10 ? 0.5 : -0.5) * wide * Math.sin(Math.PI * Math.min(1, u * 0.93 + 0.07)) ** 0.7; g.lineTo(cx + Math.cos(t) * e * 1.2, cy + Math.sin(t) * e); } g.fill();
+  };
+  for (const [n, wide, alpha, spread] of [[900, 0.13, 0.6, 0.05], [2600, 0.03, 0.55, 0.1], [2600, 0.011, 0.6, 0.18]]) for (let i = 0; i < n; i++) { const d = far * Math.max(0.015, Math.sqrt(1 - i / n)) * (0.85 + 0.3 * r()); stroke(d, r() * TAU, 0.35 + 0.75 * r(), Math.max(1, d * wide * (0.4 + r())), alpha * (0.6 + 0.4 * r()), spread * (r() - 0.5), 0.86 + 0.26 * r()); }
+  const f = g.createRadialGradient(cx, cy, 0, cx, cy, h * 0.2); f.addColorStop(0, 'rgba(246,250,240,0.75)'); f.addColorStop(1, 'rgba(246,250,240,0)'); g.globalAlpha = 1; g.fillStyle = f; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 240; i++) { const a = r() * TAU, d = far * (0.2 + 0.8 * r()); g.globalAlpha = 0.8; g.fillStyle = hue(a / TAU + Math.log(d / far) / (TURN * TAU) + 0.5 * (r() - 0.5), 1); g.beginPath(); g.arc(cx + Math.cos(a) * d * 1.2, cy + Math.sin(a) * d, 0.8 + 3 * r() * r(), 0, TAU); g.fill(); } g.globalAlpha = 1; // drops
+});
+
 /** Net of square meshes: `cells` across the picture, the twine `px` wide; `skew` turns them into the lozenges of woven wire. */
 export const netTexture = (cells, px, skew = false) => canvasTexture(256, 256, (g, w) => {
   g.clearRect(0, 0, w, w); g.strokeStyle = '#ffffff'; g.lineWidth = px; g.beginPath();

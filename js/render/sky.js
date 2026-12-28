@@ -365,10 +365,10 @@ export class SkyLighting {
     return true;
   }
 
-  /** Mean radiance of the sky and the ground in front of a window. */
-  skyLight(out = new THREE.Color()) {
-    const u = this.envMat.uniforms, k = 0.5 * this.scene.environmentIntensity;
-    return out.copy(u.uZenith.value).add(u.uMid.value).multiplyScalar(k);
+  /** Radiance seen through a window: of the lower half of the sky, and of the ground in the light of this hour. Glass and its bars keep back a third. */
+  windowLight(sky = new THREE.Color(), ground = new THREE.Color()) {
+    const u = this.envMat.uniforms, k = 0.62 * this.scene.environmentIntensity;
+    return [sky.copy(u.uMid.value).add(u.uHorizon.value).multiplyScalar(k * 0.5), ground.copy(u.uGround.value).multiplyScalar(k)];
   }
 
   follow(camera) { this.skyGroup.position.copy(camera.position); this.skyMat.uniforms.uFar.value.set(Math.max(camera.position.y, 1), this.scene.fog.density, 0); }

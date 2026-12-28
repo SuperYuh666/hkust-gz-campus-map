@@ -117,7 +117,7 @@ uniform float uBounceOn;
 float sunLeft = 1.0; // share of the sunlight that arrives, for materials that want to know
 vec3 sunAside = vec3(0.0); // how far from its own place a surface asks for its shadow
 float skyPart = 0.0, mirrorLum = 1.0; // how much of what a pane or water mirrors is sky; how bright that is
-float polish = 0.0; // 1: polished floor of a room: the pipeline completes its reflections
+float polish = 0.0; // 1: polished floor of a room: the pipeline completes its reflections; -1: a lamp in it
 
 vec3 campusWorldPos(vec3 viewPos) { return cameraPosition + viewPos * mat3(viewMatrix); }
 vec3 campusWorldDir(vec3 viewDir) { return viewDir * mat3(viewMatrix); }
@@ -244,6 +244,9 @@ uniform vec4 uRoomSoftK; // 1 / size of the soft light, half a level
 uniform vec4 uRoomGlowK; // 1 / size of the glow, voxels per metre
 uniform float uRoomOn;
 uniform float uRoomLamps;
+#ifndef CAMPUS_RELIEF
+uniform vec2 uGrain; // number of the picture
+#endif
 uniform mediump sampler3D uRoomSoft;
 uniform mediump sampler3D uRoomGlow;
 // Light on a face with normal n, from harmonics of first order: a curve that never falls below zero, however one-sided the light is.
@@ -262,7 +265,8 @@ vec3 roomSoft(vec3 P, vec3 n) {
 vec3 roomGlow(vec3 P, vec3 R, float wide, vec3 outside) {
   vec3 p = (uRoom * vec4(P, 1.0)).xyz, d = mat3(uRoom) * R;
   vec4 c = vec4(0.0);
-  float t = 1.4 / uRoomGlowK.w;
+  // every pixel starts at another place within the first step, in every picture anew: the steps would show as lines on smooth metal
+  float t = (1.4 + fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + 0.61803399 * uGrain.x)) / uRoomGlowK.w;
   for (int i = 0; i < 40; i++) {
     float w = max(1.0 / uRoomGlowK.w, wide * t);
     vec3 q = (p + d * t) * uRoomGlowK.xyz;
@@ -433,7 +437,8 @@ gl_FragColor = vec4( max(outgoingLight - campusAmb, vec3(0.0)), diffuseColor.a )
 #endif
 gAmbient = vec4( campusAmb, diffuseColor.a );
 #ifdef CAMPUS_INTERIOR
-  if (polish > 0.5) gAmbient.a = -2.0; // so far below zero that a pane before it does not hide it
+  if (polish > 0.5) gAmbient.a = -2.0 - 16.0 * max(material.roughness - 0.14, 0.0); // so far below zero that a pane before it does not hide it, further where it is rougher
+  if (polish < -0.5) gAmbient.a = 3.0; // tells the reflection that lamps are far brighter than they can be drawn
 #endif
 #ifdef CAMPUS_MIRROR
   gAmbient.a = 1.0 - uSplit; // water: the pipeline completes the reflection
@@ -505,7 +510,7 @@ export function campusLit(mat, { key = '', patch = null, visOffset = 1.6, lamps 
   mat.onBeforeCompile = (shader) => {
     for (const k of SHARED_KEYS) shader.uniforms[k] = SHARED[k];
     if (relief) { for (const k of RELIEF_KEYS) shader.uniforms[k] = SHARED[k]; shader.uniforms.uReliefRag = SHARED.uNoise; }
-    if (interior || window) for (const k of ROOM_KEYS) shader.uniforms[k] = room[k];
+    if (interior || window) { for (const k of ROOM_KEYS) shader.uniforms[k] = room[k]; shader.uniforms.uGrain = SHARED.uGrain; }
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uFold;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uHazeDir;\n${HAZE_GLSL}${COMMON_GLSL}${relief ? RELIEF_GLSL : ''}${interior || window ? ROOM_GLSL : ''}`);
     patch?.(shader);

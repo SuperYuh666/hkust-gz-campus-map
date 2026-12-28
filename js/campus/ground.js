@@ -26,7 +26,7 @@ import { GARDEN, channelRing } from './garden.js';
 import { PLAZA_ZONE } from './plaza.js';
 import { SPORT_ZONES } from './sports.js';
 import { PLAZA } from '../data/south-plan.js';
-import { WINGS, FORECOURTS } from '../data/wing-plan.js';
+import { WINGS, FORECOURTS, COURTS as TERRACES } from '../data/wing-plan.js';
 import { ZONE as BEND } from '../data/bend-plan.js';
 import { TERRACE } from './terrace.js';
 
@@ -93,12 +93,16 @@ const quad4 = (pt, [s0, s1, t0, t1]) => ccw([pt(s0, t0), pt(s1, t0), pt(s1, t1),
 const ENDS = Object.keys(FORECOURTS).map((k) => { const e = WINGS[k].sides.map((q) => q.edge); return quad4(frame(k), [WINGS[k].end.edge - 1, WINGS[k].end.edge + 9, Math.min(...e) - 4, Math.max(...e) + 4]); });
 const TRACED = [...[GARDEN, PLAZA_ZONE, MEADOW, YARD.zone, BEND, ...SITES, ...SPORT_ZONES].map((r) => ({ ...zone(r), share: 0.5 })), ...ENDS.map((r) => ({ ...zone(r), share: 0.4 }))]; // areas with their own traced plan
 const NET_ZONES = NETS.map(([o]) => zone(o));
+// raised courts, from façade to façade: what the top view shows green there grows on their decks (courts.js), not on the ground below
+const wall = (key, side) => WINGS[key].sides.find((q) => q.side === side).t;
+const RAISED = TERRACES.filter((c) => c.end).map(({ of, to, end, upper }) => { const a = frame(of), b = frame(to), p = wall(of, 1), q = wall(to, -1); return { ...zone(ccw([a(upper[0], p), a(end[1], p), b(end[1], q), b(upper[0], q)])), share: 0.7 }; });
 
 function lawns(C, M) {
   const traced = (r) => covered(r, TRACED), yards = YARD_ZONES.map(zone), pave = (r) => r.filter(([x, y]) => onYard(x, y) || onBed(x, y)).length > r.length * 0.3;
   for (const [hex, o, ...hs] of LANDSCAPE.lawns) {
     const raw = ccw(decodeRing(o));
     if (traced(raw) || covered(raw, yards) || raw.filter(([x, y]) => onBed(x, y)).length > raw.length * 0.15) continue;
+    if (covered(raw, RAISED)) { C.addGrass(raw); continue; }
     // small gaps in the classified lawns are dry patches, not paving
     const area = ringArea(raw), ring = smooth(raw), holes = hs.map(decodeRing).filter((h) => Math.abs(ringArea(h)) > (area > 700 ? 140 : 30)).map((h) => cw(smooth(h)));
     M.use(LAYER.GRASS, grass(hex)).cap(ring, holes, H.lawn);

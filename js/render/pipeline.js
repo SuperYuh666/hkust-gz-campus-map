@@ -172,7 +172,7 @@ vec4 polished(vec3 P, vec3 R, float jitter) {
         vec4 A = textureLod(tAmbient, u, 0.0);
         if (A.a < 0.5) return vec4(0.0);
         vec2 e = smoothstep(vec2(0.0), vec2(0.05), u) * smoothstep(vec2(0.0), vec2(0.05), 1.0 - u);
-        return vec4(textureLod(tDirect, u, 0.0).rgb + A.rgb * 0.9, e.x * e.y);
+        return vec4((textureLod(tDirect, u, 0.0).rgb + A.rgb * 0.9) * (A.a > 1.5 ? 2.5 : 1.0), e.x * e.y); // a lamp: brighter than it is drawn
       }
     }
     was = f; zw = z;
@@ -227,7 +227,7 @@ void main() {
     vec3 P = vec3((n.x + uProj.z) * uProj.x * z, (n.y + uProj.w) * uProj.y * z, -z), V = normalize(P), up = vec3(0.0, 1.0, 0.0) * mat3(uCam);
     vec2 q = gl_FragCoord.xy, r = fract(52.9829189 * fract(vec2(dot(q, vec2(0.06711056, 0.00583715)), dot(q.yx + 31.7, vec2(0.06711056, 0.00583715)))) + uFrame * vec2(0.75487766, 0.56984029));
     vec3 R = reflect(V, up), S = normalize(cross(R, up) + 1e-5); // a little rough: further away the picture blurs
-    if (uMirror > 0.5) hit = polished(P, normalize(R + (S * (r.x - 0.5) + up * (r.y - 0.3)) * 0.02), r.x);
+    if (uMirror > 0.5) hit = polished(P, normalize(R + (S * (r.x - 0.5) + up * (r.y - 0.3)) * 0.02 * (1.0 + 2.5 * max(-0.5 * amb4.a - 1.0, 0.0))), r.x);
     // share that is mirrored: B. Karis, "Physically Based Shading on Mobile", 2014
     float c = clamp(-dot(V, up), 0.0, 1.0), a = min(0.81, exp2(-9.28 * c)) * 0.9 + 0.04, F = 0.04 * (0.983 - 1.04 * a) + 1.04 * a - 0.038;
     amb = mix(amb * ao, hit.rgb * F * min(-0.5 * amb4.a, 1.0), hit.a);
