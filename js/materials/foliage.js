@@ -205,7 +205,26 @@ const KEEP = /* glsl */`
  * with the noise of J. Jimenez, 2014.
  */
 const CUT = /* glsl */`
-bool gap(vec4 t, float seen) { return uGrain.y > 0.5 ? t.b * seen < 0.02 + 0.96 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uGrain.x, vec2(0.06711056, 0.00583715)))) : t.a * seen < 0.5; }
+float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uGrain.x, vec2(0.06711056, 0.00583715)))); }
+bool gap(vec4 t, float seen) { return uGrain.y > 0.5 ? t.b * seen < 0.02 + 0.96 * grain() : t.a * seen < 0.5; }
+`;
+/**
+ * A plant passes from one level of detail to the next over a stretch of the way: there both are drawn, one in the pixels that the other leaves free.
+ * Swapped in one go, the crowns twitch one after the other before a walker's eyes. The fourth number of aOff tells which level this is: 1 to 4 those
+ * of a tree, 5 to 7 those of a bush, 0: there is only one (Stand in campus/trees.js). `uSteps`: how far from the eye one gives way to the next.
+ */
+export const BAND = 0.12; // half the stretch, as a share of that distance
+const PASS = /* glsl */`
+  vPass = vec2(2.0, -1.0);
+  #ifdef USE_INSTANCING
+  int pK = int(aOff.w * 127.0 + 0.5);
+  if (pK > 0) {
+    vec3 pS = uSteps[pK > 4 ? 1 : 0]; int pL = pK > 4 ? pK - 5 : pK - 1; float pD = distance(cameraPosition, instanceMatrix[3].xyz);
+    if (pL > 0) vPass.x = (pD / pS[pL - 1] - ${(1 - BAND).toFixed(3)}) / ${(2 * BAND).toFixed(3)};
+    if (pL < 3) vPass.y = (pD / pS[pL] - ${(1 - BAND).toFixed(3)}) / ${(2 * BAND).toFixed(3)};
+    if (vPass.x <= 0.0 || vPass.y >= 1.0) transformed = vec3(0.0); // nothing of it is to be seen
+  }
+  #endif
 `;
 // A card of leaves that turns its edge to an eye close by shows them drawn out into a sheaf of lines. It fades instead; its neighbours stand at other angles.
 const SEEN = /* glsl */`
@@ -233,19 +252,21 @@ const TURN = /* glsl */`
 
 export function foliageMaterial() {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, metalness: 0 });
-  const uLeaf = { value: leafAtlas() };
+  const uLeaf = { value: leafAtlas() }, uSteps = { value: (m.userData.steps = [new THREE.Vector3(1e9, 1e9, 1e9), new THREE.Vector3(1e9, 1e9, 1e9)]) };
   campusLit(m, {
     key: 'foliage', visOffset: 1.2, thin: true, sink: 'vLeaf.w',
     patch(shader) {
-      Object.assign(shader.uniforms, { uLeaf, uNoise: SHARED.uNoise, uGrain: SHARED.uGrain });
+      Object.assign(shader.uniforms, { uLeaf, uSteps, uNoise: SHARED.uNoise, uGrain: SHARED.uGrain });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nattribute vec4 aOff;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>${KEEP}`)
+        .replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nattribute vec4 aOff;\nuniform vec3 uSteps[2];\nflat varying vec2 vPass;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${KEEP}${PASS}`)
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vLuv = uv; vLeaf = aLeaf; vTint = vec3(1.0);\n  #ifdef USE_INSTANCING_COLOR\n    vTint = instanceColor.rgb;\n  #endif');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform sampler2D uLeaf;\nuniform sampler2D uNoise;\nuniform vec2 uGrain;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;${CUT}`)
+        .replace('#include <common>', `#include <common>\nuniform sampler2D uLeaf;\nuniform sampler2D uNoise;\nuniform vec2 uGrain;\nflat varying vec2 vPass;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;${CUT}`)
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${LEAF_RE}`)
         .replace('#include <color_fragment>', /* glsl */`
+  float lQ0 = grain(); if (lQ0 >= vPass.x || lQ0 < vPass.y) discard;
+  if (vLeaf.y < 0.5 && lQ0 > smoothstep(0.3, 1.2, length(vViewPosition))) discard; // leaves that brush past the eye give way
   vec4 lT = texture2D(uLeaf, vLuv);
 ${SEEN}  if (vLeaf.y < 0.5 && gap(lT, lSeen)) discard;
   float lBark = 0.0; // height of the bark

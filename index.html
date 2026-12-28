@@ -29,7 +29,9 @@
   <link rel="modulepreload" href="js/labels.js">
   <link rel="modulepreload" href="js/ui.js">
   <link rel="modulepreload" href="js/walk.js">
+  <link rel="modulepreload" href="js/bodies.js">
   <link rel="modulepreload" href="js/walk-spot.js">
+  <link rel="modulepreload" href="js/build/indoor.js">
   <link rel="modulepreload" href="js/geo-utils.js">
   <link rel="modulepreload" href="js/effects.js">
   <link rel="modulepreload" href="js/render/chunks.js">
@@ -83,6 +85,8 @@
   <link rel="modulepreload" href="js/campus/surroundings.js">
   <link rel="modulepreload" href="js/campus/props.js">
   <link rel="modulepreload" href="js/campus/trees.js">
+  <link rel="modulepreload" href="js/build/facade.js">
+  <link rel="modulepreload" href="js/build/pictures.js">
   <link rel="modulepreload" href="js/materials/water.js">
   <link rel="modulepreload" href="vendor/three/addons/lights/SunLight.js">
   <link rel="modulepreload" href="vendor/three/addons/lights/SunLightShadow.js">
@@ -104,7 +108,6 @@
   <link rel="modulepreload" href="js/data/wing-plan.js">
   <link rel="modulepreload" href="js/data/bend-plan.js">
   <link rel="modulepreload" href="js/campus/terrace.js">
-  <link rel="modulepreload" href="js/build/facade.js">
   <link rel="modulepreload" href="js/data/east-plan.js">
   <link rel="modulepreload" href="js/data/river-plan.js">
   <link rel="modulepreload" href="js/data/west-plan.js">
@@ -117,8 +120,6 @@
   <link rel="modulepreload" href="js/campus/wing-ends.js">
   <link rel="modulepreload" href="js/campus/wing-roofs.js">
   <link rel="modulepreload" href="js/campus/courts.js">
-  <link rel="modulepreload" href="js/build/indoor.js">
-  <link rel="modulepreload" href="js/build/pictures.js">
   <link rel="modulepreload" href="js/data/highbay-plan.js">
   <link rel="modulepreload" href="js/build/office.js">
   <link rel="modulepreload" href="js/data/iadc-plan.js">
@@ -210,7 +211,7 @@
     <button id="btn-reset" class="tb-btn" type="button" title="恢复默认视角（R）"><svg class="ic"><use href="#i-reset"/></svg><span>重置</span></button>
     <button id="btn-top" class="tb-btn" type="button" title="俯视，正北朝上（T）"><svg class="ic"><use href="#i-top"/></svg><span>俯视</span></button>
     <i class="tb-sep" aria-hidden="true"></i>
-    <button id="btn-walk" class="tb-btn walk-only" type="button" aria-pressed="false" title="以行人视角在校园内漫游"><svg class="ic"><use href="#i-walk"/></svg><span>漫游</span></button>
+    <button id="btn-walk" class="tb-btn walk-only" type="button" aria-pressed="false" title="以第一人称在校园里走走"><svg class="ic"><use href="#i-walk"/></svg><span>漫游</span></button>
     <i class="tb-sep walk-only" aria-hidden="true"></i>
     <button id="btn-labels" class="tb-btn on" type="button" aria-pressed="true" title="显示 / 隐藏名称标签（L）"><svg class="ic"><use href="#i-tag"/></svg><span>标签</span></button>
     <button id="btn-trees" class="tb-btn on" type="button" aria-pressed="true" title="显示 / 隐藏树木"><svg class="ic"><use href="#i-tree"/></svg><span>树木</span></button>
@@ -269,9 +270,12 @@
     </footer>
   </section>
 
+  <i id="aim" aria-hidden="true"></i>
+  <div id="stick" aria-hidden="true"><i></i></div>
+
   <div id="hint" class="glass">
     <span id="hint-orbit" class="hint-body"></span>
-    <span id="hint-walk" class="hint-body" hidden><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>移动<i></i>拖动 环顾<i></i><kbd>Shift</kbd>奔跑<i></i><kbd>Q</kbd><kbd>E</kbd>转向<i></i><kbd>Esc</kbd>退出</span>
+    <span id="hint-walk" class="hint-body" hidden></span>
     <button id="hint-close" class="icon-btn xs" type="button" aria-label="关闭操作提示"><svg class="ic"><use href="#i-close"/></svg></button>
   </div>
 
@@ -351,6 +355,12 @@
           <div><kbd>左键拖动</kbd>旋转</div><div><kbd>右键拖动</kbd>平移</div><div><kbd>滚轮</kbd>缩放</div><div><kbd>双击</kbd>飞至建筑</div>
           <div><kbd>/</kbd>搜索</div><div><kbd>R</kbd>重置视角</div><div><kbd>T</kbd>俯视</div><div><kbd>N</kbd>朝北</div>
           <div><kbd>L</kbd>标签</div><div><kbd>+</kbd><kbd>−</kbd>缩放</div><div><kbd>[</kbd><kbd>]</kbd>时间 ∓ 半小时</div><div><kbd>Esc</kbd>关闭 / 退出</div>
+        </div>
+        <h3>漫游</h3>
+        <div class="keys">
+          <div><kbd>鼠标</kbd>环顾</div><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>移动</div><div><kbd>Shift</kbd>奔跑</div><div><kbd>空格</kbd>跳</div>
+          <div><kbd>C</kbd>蹲下</div><div><kbd>滚轮</kbd>视野宽窄</div><div><kbd>右键</kbd>按住放大</div><div><kbd>F</kbd>查看眼前的建筑</div>
+          <div><kbd>Q</kbd><kbd>E</kbd>转身</div><div><kbd>R</kbd>视野还原</div><div><kbd>Esc</kbd>松开鼠标，再按退出</div><div>触屏：左侧推着走，右侧环顾</div>
         </div>
 
         <h3>参考来源（访问于 2026 年 12 月）</h3>

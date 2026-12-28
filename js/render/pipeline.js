@@ -24,7 +24,7 @@ const AO_FRAG = /* glsl */`${HEAD}
 layout(location = 0) out vec4 oCol;
 uniform highp sampler2D tDepth;
 uniform vec4 uProj;    // 1/P00, 1/P11, P02, P12
-uniform vec2 uNF;      // near, far
+uniform vec4 uNF;      // near, far, and from what is stored to 1 / distance: near × far / (z + stored × w)
 uniform vec2 uRes;     // size of this target
 uniform float uPxPerM; // pixels of this target covered by one metre at one metre distance
 uniform float uFrame;
@@ -34,8 +34,7 @@ const int SLICES = AO_SLICES;
 const int STEPS = AO_STEPS;
 
 float viewZ(vec2 uv) {
-  float d = textureLod(tDepth, uv, 0.0).r;
-  return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); // positive distance along the view axis
+  return uNF.x * uNF.y / (uNF.z + textureLod(tDepth, uv, 0.0).r * uNF.w); // positive distance along the view axis
 }
 vec3 viewPos(vec2 uv) {
   float z = viewZ(uv);
@@ -45,10 +44,9 @@ vec3 viewPos(vec2 uv) {
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
 void main() {
-  float d0 = textureLod(tDepth, vUv, 0.0).r;
-  if (d0 >= 0.999999) { oCol = vec4(1.0, 60000.0, 0.0, 1.0); return; }
   vec3 P = viewPos(vUv);
   float z = -P.z;
+  if (z >= uNF.y * 0.99) { oCol = vec4(1.0, 60000.0, 0.0, 1.0); return; } // the sky
   vec2 px = 1.0 / uRes;
   // normal from depth: on each axis take the neighbour that lies closer to this surface
   vec3 pl = viewPos(vUv - vec2(px.x, 0.0)), pr = viewPos(vUv + vec2(px.x, 0.0));
@@ -118,7 +116,7 @@ uniform sampler2D tDirect;
 uniform sampler2D tAmbient;
 uniform sampler2D tAo;
 uniform highp sampler2D tDepth;
-uniform vec2 uNF;
+uniform vec4 uNF; // as in the occlusion pass
 uniform vec2 uAoRes;
 uniform float uAoPower;
 uniform float uAoOn;
@@ -129,7 +127,7 @@ uniform vec4 uProj;     // as in the occlusion pass
 uniform float uFrame;
 uniform sampler2D uNoise;
 ${RIPPLE_GLSL}
-float viewZ(vec2 uv) { float d = textureLod(tDepth, uv, 0.0).r; return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
+float viewZ(vec2 uv) { return uNF.x * uNF.y / (uNF.z + textureLod(tDepth, uv, 0.0).r * uNF.w); }
 vec2 toUv(vec3 p) { return vec2(p.x / (-p.z * uProj.x) - uProj.z, p.y / (-p.z * uProj.y) - uProj.w) * 0.5 + 0.5; }
 // what the ray from the water at P (view space) meets on the screen; alpha: how sure
 vec4 mirrored(vec3 P, vec3 R, float jitter) {
@@ -206,8 +204,7 @@ void main() {
   }
   float ao = 1.0;
   if (uAoOn > 0.5) {
-    float d = textureLod(tDepth, vUv, 0.0).r;
-    float z = uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x));
+    float z = viewZ(vUv);
     // joint bilateral upsampling from the half-resolution target
     vec2 p = vUv * uAoRes - 0.5, i = floor(p), f = p - i;
     float s = 0.0, w = 0.0;
@@ -401,7 +398,9 @@ uniform vec4 uOut;    // size of the picture
 uniform vec2 uShift;  // where in its pixel this frame has looked, from the middle
 uniform highp mat4 uBack; // position on the screen now → before
 uniform float uShare; // of this frame
+uniform float uTurned; // 1: the depth buffer runs from 1 close to the eye down to 0
 uniform float uStill;
+uniform float uKeep;
 vec3 toY(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c, vec3(-0.25, 0.5, -0.25))); }
 vec3 toRgb(vec3 c) { float t = c.x - c.z; return vec3(t + c.y, c.x + c.z, t - c.y); }
 // Catmull-Rom in five reads (J. Jimenez, "Filmic SMAA", SIGGRAPH 2016): a bilinear read at every frame would blur the past away
@@ -416,16 +415,16 @@ vec3 past(vec2 uv) {
 }
 void main() {
   vec2 pos = vUv * uIn.xy, mid = floor(pos) + 0.5;
-  if (uStill > 0.5) { oCol = vec4(mix(textureLod(tPast, vUv, 0.0).rgb, textureLod(tNow, vUv, 0.0).rgb, uShare), 1.0); return; }
+  if (uStill > 0.5) { vec4 p = textureLod(tPast, vUv, 0.0); oCol = vec4(mix(p.rgb, textureLod(tNow, vUv, 0.0).rgb, uShare), uShare < 1.0 ? p.a : 0.0); return; }
   ivec2 c = ivec2(mid), top = ivec2(uIn.xy) - 1, at = c;
   vec2 d0 = mid + uShift - pos;
-  float zoom = uOut.x * uIn.z, near = 1.0, sum = 0.0, best = 0.0;
+  float zoom = uOut.x * uIn.z, sgn = 1.0 - 2.0 * uTurned, near = 1.0 - uTurned, sum = 0.0, best = 0.0;
   vec3 m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(1e3), hi = vec3(-1e3), now = vec3(0.0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     ivec2 q = clamp(c + ivec2(x, y), ivec2(0), top);
     vec3 s = toY(texelFetch(tNow, q, 0).rgb);
     float z = texelFetch(tDepth, q, 0).r;
-    if (z < near) { near = z; at = q; } // an outline moves with what lies in front
+    if (z * sgn < near * sgn) { near = z; at = q; } // an outline moves with what lies in front
     m1 += s; m2 += s * s; lo = min(lo, s); hi = max(hi, s);
     vec2 o = (d0 + vec2(float(x), float(y))) * zoom;
     float w = exp(-2.2 * dot(o, o));
@@ -433,18 +432,23 @@ void main() {
   }
   now = sum > 0.002 ? now / sum : toY(textureLod(tNow, vUv, 0.0).rgb);
   vec2 n = (vec2(at) + 0.5) * uIn.zw;
-  highp vec4 b = uBack * vec4(vec3(n, near) * 2.0 - 1.0, 1.0);
+  highp vec4 b = uBack * vec4(n * 2.0 - 1.0, mix(near * 2.0 - 1.0, near, uTurned), 1.0);
   vec2 move = b.xy / b.w * 0.5 + 0.5 - n, uv = vUv + move;
-  if (b.w <= 0.0 || any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { oCol = vec4(toRgb(mix(toY(textureLod(tNow, vUv, 0.0).rgb), m1 / 9.0, 0.35)), 1.0); return; } // seen for the first time
+  if (b.w <= 0.0 || any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { oCol = vec4(toRgb(mix(toY(textureLod(tNow, vUv, 0.0).rgb), m1 / 9.0, 0.35)), 0.0); return; } // seen for the first time
   vec3 h = toY(past(uv)), mean = m1 / 9.0, dev = sqrt(max(m2 / 9.0 - mean * mean, 0.0));
   lo = max(lo, mean - 1.25 * dev); hi = min(hi, mean + 1.25 * dev);
+  // Bars and joints narrower than a pixel are hit in one frame and missed in the next; cut to what this frame has hit, the past would forget them again and
+  // again, and they blink. So every pixel remembers how far its brightness has swung lately, and what the past may differ by grows with it. What hurries by
+  // wipes that memory out, or it would leave a trail.
+  float shift = length(move * uOut.xy), swing = (1.0 - smoothstep(0.5, 4.0, shift)) * mix(textureLod(tPast, uv, 0.0).a, abs(now.x - h.x), 0.1), more = uKeep * swing;
+  lo -= more * vec3(1.0, 0.6, 0.6); hi += more * vec3(1.0, 0.6, 0.6);
   // towards the mean until inside
   vec3 half_ = max(0.5 * (hi - lo), 0.001), centre = 0.5 * (hi + lo), v = h - centre, u = abs(v / half_);
   float out_ = max(u.x, max(u.y, u.z));
   if (out_ > 1.0) h = centre + v / out_;
   float share = uShare * mix(clamp(best * 1.2, 0.12, 1.0), 1.0, step(zoom, 1.01));
-  share = mix(share, max(share, 0.25), smoothstep(8.0, 60.0, length(move * uOut.xy)));
-  oCol = vec4(max(toRgb(mix(h, now, share)), 0.0), 1.0);
+  share = mix(share, max(share, 0.25), smoothstep(8.0, 60.0, shift));
+  oCol = vec4(max(toRgb(mix(h, now, share)), 0.0), swing);
 }`;
 
 const OUT_FRAG = /* glsl */`${HEAD}
@@ -479,6 +483,7 @@ const HALF = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: T
 export class Pipeline {
   constructor(renderer, { ao = 'high', maxSamples = 32 } = {}) {
     this.renderer = renderer;
+    this.turned = renderer.capabilities.reversedDepthBuffer; // see targets()
     this.maxSamples = maxSamples; // frames averaged for a still view
     this.count = 0; // how many of them there are
     this.tick = 0;
@@ -487,7 +492,7 @@ export class Pipeline {
     this.view = new THREE.Matrix4(); this.last = new THREE.Matrix4(); // map → screen, in this frame and in the one before
     this.exposure = 1;
     this.bloom = 0.05;
-    this.sharpen = 0.14;
+    this.sharpen = 0.14; this.crisp = 1;
     this.debug = 0;
     this.scene = new THREE.Scene();
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -500,9 +505,9 @@ export class Pipeline {
     const v2 = () => new THREE.Vector2(), v4 = () => new THREE.Vector4();
     this.aoOn = ao !== 'off';
     const def = ao === 'high' ? { AO_SLICES: 3, AO_STEPS: 6 } : { AO_SLICES: 2, AO_STEPS: 4 };
-    this.mAo = pass(AO_FRAG, { tDepth: null, uProj: v4(), uNF: v2(), uRes: v2(), uPxPerM: 1, uFrame: 0, uRadiusScale: 1 }, def);
+    this.mAo = pass(AO_FRAG, { tDepth: null, uProj: v4(), uNF: v4(), uRes: v2(), uPxPerM: 1, uFrame: 0, uRadiusScale: 1 }, def);
     this.mBlur = pass(BLUR_FRAG, { tAo: null, uStep: v2() });
-    this.mCombine = pass(COMBINE_FRAG, { tDirect: null, tAmbient: null, tAo: null, tDepth: null, uNF: v2(), uAoRes: v2(), uAoPower: 1.25, uAoOn: 1, uDebug: 0, uMirror: 1, uCam: new THREE.Matrix4(), uProj: v4(), uFrame: 0, uNoise: null });
+    this.mCombine = pass(COMBINE_FRAG, { tDirect: null, tAmbient: null, tAo: null, tDepth: null, uNF: v4(), uAoRes: v2(), uAoPower: 1.25, uAoOn: 1, uDebug: 0, uMirror: 1, uCam: new THREE.Matrix4(), uProj: v4(), uFrame: 0, uNoise: null });
     this.mDown = pass(DOWN_FRAG, { tSrc: null, uPx: v2(), uFirst: 0 });
     this.mUp = pass(UP_FRAG, { tSrc: null, uPx: v2() });
     this.mUp.blending = THREE.CustomBlending;
@@ -518,7 +523,7 @@ export class Pipeline {
     this.mSpread = pass(SPREAD_FRAG, { tGrid: null });
     this.grid = [0, 1].map(() => new THREE.WebGLRenderTarget(TILES[0] * STOPS, TILES[1], { ...HALF, format: THREE.RGFormat }));
     { const m = this.mEye; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.transparent = true; }
-    this.mJoin = pass(JOIN_FRAG, { tNow: null, tPast: null, tDepth: null, uIn: v4(), uOut: v4(), uShift: v2(), uBack: new THREE.Matrix4(), uShare: 1, uStill: 0 });
+    this.mJoin = pass(JOIN_FRAG, { tNow: null, tPast: null, tDepth: null, uIn: v4(), uOut: v4(), uShift: v2(), uBack: new THREE.Matrix4(), uShare: 1, uStill: 0, uKeep: 1.5, uTurned: this.turned ? 1 : 0 });
     this.rtEye = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.mOut = pass(OUT_FRAG, { tCol: null, uPx: v2(), uSharp: 0 });
   }
@@ -538,9 +543,13 @@ export class Pipeline {
     this.count = 0; this.known = false;
   }
 
-  /** Everything a frame of this size is drawn into. */
+  /**
+   * Everything a frame of this size is drawn into. The depths are floating-point numbers that fall from 1 at the eye to 0 far away wherever the browser can
+   * do it (EXT_clip_control): that spreads their steps evenly over all distances, and faces a finger's breadth apart do not flicker even 500 m from a walker,
+   * whose own hand is 10 cm from the eye. N. Reed, "Depth Precision Visualized", 2015.
+   */
   targets(w, h) {
-    const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    const depth = new THREE.DepthTexture(w, h, this.turned ? THREE.FloatType : THREE.UnsignedIntType);
     depth.minFilter = depth.magFilter = THREE.NearestFilter;
     const aw = Math.ceil(w / 2), ah = Math.ceil(h / 2), one = { ...HALF, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, bloom = [];
     for (let i = 0, bw = aw, bh = ah; i < BLOOM_LEVELS && Math.min(bw, bh) > 6; i++, bw = Math.ceil(bw / 2), bh = Math.ceil(bh / 2)) bloom.push(new THREE.WebGLRenderTarget(bw, bh, HALF));
@@ -604,14 +613,14 @@ export class Pipeline {
     R.render(scene, camera);
     this.info = { calls: R.info.render.calls, triangles: R.info.render.triangles };
 
-    const depth = T.main.depthTexture, proj = [1 / P[0], 1 / P[5], P[8], P[9]];
+    const depth = T.main.depthTexture, proj = [1 / P[0], 1 / P[5], P[8], P[9]], deep = camera.far - camera.near, back = this.turned ? [camera.near, deep] : [camera.far, -deep];
     P[8] = p8; P[9] = p9;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     if (this.aoOn) {
       const [a, b] = T.ao, u = this.mAo.uniforms;
       u.tDepth.value = depth;
       u.uProj.value.set(...proj);
-      u.uNF.value.set(camera.near, camera.far);
+      u.uNF.value.set(camera.near, camera.far, ...back);
       u.uRes.value.set(a.width, a.height);
       u.uPxPerM.value = P[5] * a.height * 0.5;
       u.uFrame.value = k % 64;
@@ -626,7 +635,7 @@ export class Pipeline {
       u.uProj.value.set(...proj);
       u.tDirect.value = T.main.textures[0]; u.tAmbient.value = T.main.textures[1];
       u.tAo.value = T.ao[0].texture; u.tDepth.value = depth;
-      u.uNF.value.set(camera.near, camera.far);
+      u.uNF.value.set(camera.near, camera.far, ...back);
       u.uAoRes.value.set(T.ao[0].width, T.ao[0].height);
       u.uAoOn.value = this.aoOn ? 1 : 0; u.uDebug.value = this.debug;
       u.uCam.value.copy(camera.matrixWorld); u.uFrame.value = k % 64; u.uNoise.value = SHARED.uNoise.value;
@@ -687,7 +696,7 @@ export class Pipeline {
     this.count = still ? this.count + 1 : 0;
     this.mOut.uniforms.tCol.value = after.texture;
     this.mOut.uniforms.uPx.value.set(1 / this.w, 1 / this.h);
-    this.mOut.uniforms.uSharp.value = still ? this.sharpen : this.sharpen * 1.6;
+    this.mOut.uniforms.uSharp.value = this.sharpen * (this.crisp += ((still ? 1 : 1.6) - this.crisp) * 0.15); // no jolt at every stop
     this.blit(this.mOut, null);
     R.autoClear = autoClear;
   }

@@ -9,7 +9,9 @@ import { bakeSurfaces } from './materials/surfaces.js';
 import { LabelManager } from './labels.js';
 import { UI } from './ui.js';
 import { WalkControls } from './walk.js';
+import { Bodies } from './bodies.js';
 import { walkSpot } from './walk-spot.js';
+import { BODY } from './build/indoor.js';
 import { pointInPolygon, pointInRing, distToRing } from './geo-utils.js';
 import { GroundHalo } from './effects.js';
 import { SHARED, installChunks } from './render/chunks.js';
@@ -40,10 +42,12 @@ const QUALITY = {
   high: { detail: 1, surface: 512, shadow: 2048, ao: 'high', budget: 3.8e6, moving: 2e6, samples: 32, near: 210, mid: 640, blades: true, relief: 1536, room: { rays: 128, rounds: 4 } },
   low: { detail: 0, surface: 256, shadow: 1024, ao: 'low', budget: 1.5e6, moving: 0.9e6, samples: 14, near: 90, mid: 330, relief: 0, room: { rays: 48, rounds: 3 } },
 };
-const FINE = 0.25; // while the view moves, what is narrower than this share of a pixel is left out
+const FINE = 0.25; // while the view moves, and for a walker always, what is narrower than this share of a pixel is left out
 const LAMPS_OUTSIDE = 0.03; // what the lamps in the rooms look like by day to an eye outside, against what they look like to someone among them
 const ROOMS_NEAR = 170; // metres from which on the light of a room is worked out ahead
 const SKY_RECT = { minX: -420, minZ: -480, maxX: 680, maxZ: 660 }; // world metres covered by the sky-visibility volume: the campus
+const STEP = 0.46; // what is no higher one steps onto
+const ROUND = [[0, 0], ...Array.from({ length: 12 }, (_, i) => [Math.cos((i * Math.PI) / 6) * BODY, Math.sin((i * Math.PI) / 6) * BODY])]; // the outline of a walker
 const pause = () => new Promise((r) => setTimeout(r, 8));
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
@@ -55,7 +59,7 @@ class CampusApp {
     this.kept = keptView();
     this.quality = QUALITY[want] || (COARSE || this.kept.simple ? QUALITY.low : QUALITY.high);
     installChunks(); // before the first material compiles
-    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); // the pipeline smooths the edges itself
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true }); // the pipeline smooths the edges itself
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false; // static scene: shadows re-render only when the sun or the shadow frustum moves
@@ -70,6 +74,7 @@ class CampusApp {
     const scene = new THREE.Scene();
     this.scene = scene;
     const camera = new THREE.PerspectiveCamera(38, host.clientWidth / host.clientHeight, 1, 14000);
+    if ((camera._reversedDepth = renderer.capabilities.reversedDepthBuffer)) camera.updateProjectionMatrix(); // see Pipeline.targets
     camera.position.copy(DEFAULT_VIEW.position);
     this.camera = camera;
 
@@ -119,6 +124,7 @@ class CampusApp {
     await this.builder.build(STAGES, (f, text) => progress(0.06 + f * 0.8, text), warmed);
     const t0 = performance.now();
     this.builder.flushAll();
+    this.bodies = new Bodies(this.builder.pieces);
     this.occluders = this.builder.occluder.geometry();
     this.buildMs = Math.round(this.builder.computeMs + performance.now() - t0); // pure generation time, without progress frames
     progress(0.9, '编译着色器');
@@ -151,7 +157,11 @@ class CampusApp {
       this.builder.interiors.some((i) => i.key === it.f.key && i.contains(this.walk.pos.x, this.walk.pos.y));
     this.selHalo = new GroundHalo(this.scene, { strength: 1, ripple: !REDUCED_MOTION, width: 11 });
     this.hoverHalo = new GroundHalo(this.scene, { strength: 0.45, ripple: false, width: 7 });
-    this.walk = new WalkControls(this.camera, this.renderer.domElement, (x, y) => this.isWalkBlocked(x, y), (x, y, z) => this.walkFloor(x, y, z));
+    this.walk = new WalkControls(this.camera, this.renderer.domElement, {
+      ground: (x, y, z, lift) => (this.isWalkBlocked(x, y, z + lift) ? null : this.walkFloor(x, y, z, lift)),
+      indoors: () => !!this.roomHere,
+      told: (what, v) => this.ui?.showWalk(what, v),
+    });
     this.ui = new UI(this);
 
     this.lighting.onChange((L) => {
@@ -270,6 +280,14 @@ class CampusApp {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
+    return this.hitKey();
+  }
+
+  /** What somebody walking has right in front of them: the room they are in, else the building or place in the middle of the picture. */
+  lookedAt() {
+    if (this.roomHere && featureByKey.has(this.roomHere.key)) return this.roomHere.key;
+    this.camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(this.pointer.set(0, 0), this.camera);
     return this.hitKey();
   }
 
@@ -454,25 +472,25 @@ class CampusApp {
   }
 
   zoomBy(factor) {
-    if (this.walk.enabled) return;
+    if (this.walk.enabled) { this.walk.widen(factor < 1 ? 0.88 : 1 / 0.88); return; }
     const t = this.controls.target.clone();
     const off = this.camera.position.clone().sub(t);
     const len = THREE.MathUtils.clamp(off.length() * factor, this.controls.minDistance, this.controls.maxDistance);
     this.animateTo(t, t.clone().add(off.setLength(len)), 420, { arc: false });
   }
 
-  isWalkBlocked(x, y) {
+  /** Is there no room for a walker at (x, y) whose feet are z metres high? Over what is no higher than a stair the way is free (walkFloor). */
+  isWalkBlocked(x, y, z = 0) {
     for (const it of this.builder.walkBlockers.query(x, y)) {
       const { b } = it;
-      if (x < b.minX - 0.5 || x > b.maxX + 0.5 || y < b.minY - 0.5 || y > b.maxY + 0.5) continue;
-      for (const [ox, oy] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]])
-        if (pointInPolygon(x + ox, y + oy, it.ring, it.holes)) return true;
+      if ((it.top <= z + STEP && !it.wet) || x < b.minX - BODY || x > b.maxX + BODY || y < b.minY - BODY || y > b.maxY + BODY) continue;
+      for (const [ox, oy] of ROUND) if (pointInPolygon(x + ox, y + oy, it.ring, it.holes)) return true;
     }
-    if (this.builder.groundAt(x, y) < -0.35 && !this.builder.onDeck(x, y)) return true; // water and its banks, except on a bridge
-    if (this.builder.groups.trees.visible) {
-      for (const t of this.builder.treeGrid.query(x, y)) if (Math.hypot(t.x - x, t.y - y) < t.r + 0.3) return true;
+    if (z < 1.2 && this.builder.groundAt(x, y) < -0.35 && !this.builder.onDeck(x, y)) return true; // water and its banks, except on a bridge
+    if (z < 2.5 && this.builder.groups.trees.visible) {
+      for (const t of this.builder.treeGrid.query(x, y)) if (Math.hypot(t.x - x, t.y - y) < t.r + BODY) return true;
     }
-    return false;
+    return z < 1 && !this.builder.interiors.some((i) => i.contains(x, y)) && this.bodies.touch(x, y, BODY - 0.02);
   }
 
   walkBlockerItems() {
@@ -512,7 +530,7 @@ class CampusApp {
     if (spot) return spot;
     for (let r = 4; r <= 120; r += 4) for (let i = 0; i < 24; i++) { // anywhere one can stand
       const a = (i / 12) * Math.PI, x = tx + Math.sin(a) * r, y = ty + Math.cos(a) * r;
-      if (!this.isWalkBlocked(x, y)) return { x, y, yaw: Math.atan2(tx - x, ty - y), pitch: 0.1 };
+      if (!this.isWalkBlocked(x, y)) return { x, y, yaw: Math.atan2(tx - x, ty - y), pitch: 0.05 };
     }
     return { x: tx, y: ty, yaw };
   }
@@ -622,10 +640,11 @@ class CampusApp {
     this.toggleWalk(true, new THREE.Vector3(a.x, 0, -a.y), this.builder.walkSpawns.get(key), key);
   }
 
-  /** Floor height under the walker: the ground outdoors; floors, stairs and bleachers inside an interior. */
-  walkFloor(x, y, z) {
+  /** Height of what a walker stands on who comes from the height z: floors, stairs and bleachers inside an interior, outdoors the ground or something low: a kerb, a bench, the edge of a bed. */
+  walkFloor(x, y, z, lift = 0) {
     for (const it of this.builder.interiors) if (it.contains(x, y)) return it.floorAt(x, y, z);
-    return 0;
+    let h = 0; for (const it of this.builder.walkBlockers.query(x, y)) if (it.top > h && it.top <= z + lift + STEP && !it.wet && pointInPolygon(x, y, it.ring, it.holes)) h = it.top;
+    return h;
   }
 
   setTreesVisible(on) {
@@ -687,7 +706,7 @@ class CampusApp {
       if (!g.plain) { g.plain = true; document.body.classList.add('plain-ui'); }
       else if (this.walk.enabled && this.blades?.share > 0.45) this.blades.share = 0.45;
       else if (this.scale > g.floor) { g.from = med; g.before = this.scale; this.scale = Math.max(g.floor, this.scale - 0.25); g.retry = now + g.wait; }
-    } else if (this.scale < 1 && (med < 0.0125 || now > g.retry)) { g.from = med; g.before = this.scale; this.scale = Math.min(1, this.scale + 0.25); }
+    } else if (this.scale < 1 && (med < 0.0125 || now > g.retry + (this.walk.enabled ? 16000 : 0))) { g.from = med; g.before = this.scale; this.scale = Math.min(1, this.scale + 0.25); }
   }
 
   /** After the light has changed: new pictures of the campus from above for the reflections, a few times a second at most. */
@@ -724,7 +743,7 @@ class CampusApp {
     const { cutawayOn } = this.builder, { x, y: h, z } = this.camera.position;
     this.roomHere = h < 11 ? this.rooms.find((r) => r.contains(x, -z, h)) : null;
     for (const r of this.rooms) {
-      const on = cutawayOn || r === this.roomHere || !!this.roomHere?.near.includes(r.name) || r.open(x, -z, h);
+      const on = cutawayOn || r === this.roomHere || !!this.roomHere?.near.includes(r.name) || r.open(x, -z, h, r.group.visible ? 1.2 : 1);
       if (r.group.visible === on) continue;
       r.group.visible = on; for (const m of r.stand) m.visible = !on;
     }
@@ -773,13 +792,13 @@ class CampusApp {
   prepareView() {
     const cam = this.camera, walking = this.walk.enabled, dist = walking ? 60 : cam.position.distanceTo(this.controls.target);
     // adapt the depth range to the viewing distance for crisp layering of flat surfaces
-    const near = walking ? 0.22 : THREE.MathUtils.clamp(Math.min(Math.max(2, cam.position.y), dist) * 0.05, 0.4, 120);
+    const near = walking ? (cam.reversedDepth ? 0.09 : 0.2) : THREE.MathUtils.clamp(Math.min(Math.max(2, cam.position.y), dist) * 0.05, 0.4, 120);
     if (Math.abs(near - cam.near) / cam.near > (walking ? 0 : 0.15)) { cam.near = near; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
     this.lighting.follow(cam);
     this.lightWindows(walking);
     this.blades?.update(cam, cam.position.y < 16, walking ? cam.position.y - this.walk.eye : 0);
-    this.builder.thin(this.fine, cam, (this.fine ? this.pipe.moving?.h : this.pipe.h) || this.host.clientHeight);
+    this.builder.thin(this.fine, cam, (this.fine && !walking ? this.pipe.moving?.h : this.pipe.h) || this.host.clientHeight);
     this.builder.updateTrees(cam, this.quality);
     this.drawShadows(cam);
     return dist;
@@ -810,6 +829,7 @@ class CampusApp {
     }
     if (this.walk.enabled) {
       if (this.walk.update(dt)) moving = true;
+      this.bodies.look(this.walk.pos.x, this.walk.pos.y);
     } else {
       if (this.controls.update()) moving = true;
       // keep the orbit target inside a sensible area
@@ -837,7 +857,7 @@ class CampusApp {
     if (!active) { this.refine(now); return; }
     this.needsFrame = false;
     this.lastActive = now;
-    this.fine = this.pipe.moving ? FINE : 0;
+    this.fine = FINE;
     if (moving) {
       this.governScale(dt);
       if (this.drawScale !== this.scale) this.resize(this.scale);
@@ -865,9 +885,9 @@ class CampusApp {
    * coming from another point of the sun's disc, average the pictures, then stop until something changes.
    */
   refine(now) {
-    if (this.pipe.converged || now - this.lastActive < 60) return;
+    if (this.pipe.converged || now - this.lastActive < (this.walk.enabled ? 250 : 60)) return; // a walker looks round in many small moves
     if (this.relief && this.reliefDirty) { if (now - this.lastRelief >= 300) this.invalidate(); return; }
-    if (!this.pipe.count) { this.fine = 0; this.prepareView(); this.labels.place(this.host.clientWidth, this.host.clientHeight, true); } // from here on everything is drawn
+    if (!this.pipe.count) { this.fine = this.walk.enabled ? FINE : 0; this.prepareView(); this.labels.place(this.host.clientWidth, this.host.clientHeight, true); } // from here on everything is drawn; to a walker, who stops every few steps, nothing may come and go
     if (this.lighting.update(now)) this.pipe.restart();
     const n = this.pipe.maxSamples, disc = this.sun.shadow.disc;
     this.pipe.render(this.scene, this.camera, {

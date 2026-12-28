@@ -153,8 +153,9 @@ export class SkyVisibility {
   /** Trace `n` more directions; after the last one publish the result. Returns true while work remains. */
   step(n = 8) {
     if (this.done) return false;
-    const R = this.renderer, old = R.getRenderTarget(), auto = R.autoClear;
+    const R = this.renderer, old = R.getRenderTarget(), auto = R.autoClear, turned = R.capabilities.reversedDepthBuffer, { depth } = R.state.buffers;
     const { rect } = this;
+    if (turned) depth.setReversed(false); // these shaders work out their own depths
     const cx = (rect.minX + rect.maxX) / 2, cz = (rect.minZ + rect.maxZ) / 2;
     const rad = Math.hypot(rect.maxX - rect.minX, rect.maxZ - rect.minZ) / 2 + 20;
     const view = new THREE.Matrix4(), proj = new THREE.Matrix4(), rot = new THREE.Matrix4();
@@ -185,6 +186,7 @@ export class SkyVisibility {
     }
     R.setRenderTarget(old);
     R.autoClear = auto;
+    if (turned) depth.setReversed(true);
     SHARED.uSkyVis.value = this.volume.texture;
     SHARED.uSkyVisOn.value = 1;
     if (this.done) { this.depth.depthTexture.dispose(); this.depth.dispose(); this.sum.dispose(); this.raw.dispose(); this.out.dispose(); }

@@ -74,7 +74,7 @@ export class LabelManager {
       if (!it.live) continue;
       v.copy(it.at).applyMatrix4(M);
       let x = (v.x * 0.5 + 0.5) * width - it.w / 2, y = (0.5 - v.y * 0.5) * height - it.h;
-      if (v.z < -1 || v.z > 1) { x = -9999; y = 0; }
+      if (v.z < (cam.reversedDepth ? 0 : -1) || v.z > 1) { x = -9999; y = 0; }
       if (k) { x = Math.round(x * k) / k; y = Math.round(y * k) / k; }
       const css = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
       if (css !== it.css) it.el.style.transform = it.css = css;

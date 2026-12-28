@@ -200,7 +200,7 @@ export class Blades {
     if (!on) { this.at = null; return; }
     if (!A || Math.max(Math.abs(e.x - A.x), Math.abs(e.z - A.z)) > WINDOW / 2 - RANGE - 0.5 || Math.abs(e.y - A.y) > 1) this.survey(e);
     const H = (this.heights ||= this.reach());
-    this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
     const n = this.rings.map(() => 0), i0 = Math.floor((e.x - RANGE) / TILE), i1 = Math.floor((e.x + RANGE) / TILE), j0 = Math.floor((e.z - RANGE) / TILE), j1 = Math.floor((e.z + RANGE) / TILE);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const x = (i + 0.5) * TILE, z = (j + 0.5) * TILE, d = Math.hypot(Math.max(0, Math.abs(x - e.x) - TILE / 2), Math.max(0, Math.abs(z - e.z) - TILE / 2), Math.max(0, e.y - floor - 0.4));

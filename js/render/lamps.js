@@ -31,7 +31,7 @@ export function bakeLamps(renderer, spots, { cell = 1.1, pad = 30, max = 2048 } 
   quad.setAttribute('spot', new THREE.InstancedBufferAttribute(a, 4)); quad.setAttribute('light', new THREE.InstancedBufferAttribute(b, 3)); quad.instanceCount = spots.length;
   const [mat, enc] = lampPasses(); mat.uniforms.rect.value.set(x0, z0, w, h);
   const sum = new THREE.WebGLRenderTarget(W, Hh, { type: THREE.HalfFloatType, depthBuffer: false }), out = new THREE.WebGLRenderTarget(W, Hh, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  const scene = new THREE.Scene(), cam = new THREE.Camera(), mesh = new THREE.Mesh(quad, mat); mesh.frustumCulled = false; scene.add(mesh);
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mesh = new THREE.Mesh(quad, mat); mesh.frustumCulled = false; scene.add(mesh);
   enc.uniforms.t.value = sum.texture;
   const old = renderer.getRenderTarget(), auto = renderer.autoClear, col = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha(), sm = renderer.shadowMap.needsUpdate;
   renderer.autoClear = true; renderer.setClearColor(0, 1); renderer.shadowMap.needsUpdate = false;

@@ -54,5 +54,5 @@ export function walkSpot(app, tx, ty, { key = null, from = null, sun = null, gat
     for (let s = 3; s < Math.min(60, l * end); s += 3) if (!app.treeClear(x + ((tx - x) * s) / l, y + ((ty - y) * s) / l, s < 24 ? 3.6 : 2.4)) trees += s < 24 ? 0.35 : 0.06;
     if (!best || score - trees > best.score) best = { score: score - trees, x, y, d: l };
   }
-  return best && { x: best.x, y: best.y, yaw: Math.atan2(tx - best.x, ty - best.y), pitch: Math.min(0.3, Math.max(-0.04, Math.atan2(top * 0.4 - 1.7, best.d))) };
+  return best && { x: best.x, y: best.y, yaw: Math.atan2(tx - best.x, ty - best.y), pitch: Math.min(0.16, Math.max(-0.03, 0.5 * Math.atan2(top * 0.4 - 1.7, best.d))) };
 }

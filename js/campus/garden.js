@@ -46,7 +46,7 @@ export function buildGarden(C) {
   C.groups.water.add(water);
   if (C.featureByKey.has('CANAL')) { C.register('CANAL', water); C.addFootprint('CANAL', ring); C.pickGeometry('CANAL', W); C.anchors.set('CANAL', { x: -53, y: -62, h: 3 }); }
   for (const l of channel().coped) M.use(LAYER.CONCRETE, '#d3d3cf').sweep(l, [[0.42, -0.05], [0.42, 0], [0, 0]], {}).use(LAYER.STONE, '#7d8079').sweep(l, [[0, 0], [0, WL - 0.3]], {});
-  C.addBlocker(ring, 0, C.walkBlockers, [], { top: 0.5 });
+  C.addBlocker(ring, 0, C.walkBlockers, [], { top: 0.5, wet: true });
   C.channel = ring;
   for (const [from, to] of [[[-44.5, -51.4], [-6.3, 10.8]], [[-15.9, 13.8], [-54, -45]]]) C.shine.line(shift(pick(ring, from, to), -0.05).map(([x, y]) => [x, y, -0.16]), () => [0, 0, 1], 0.09, '#ffc872', 1.7); // under the hub a golden line follows both banks
 

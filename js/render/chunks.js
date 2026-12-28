@@ -371,13 +371,13 @@ uniform vec4 uSunMap[${CASCADES}];
 // Leaves: the light sinks into a crown and fades with the way it has to go through it, instead of ending at the first leaf. The map is
 // read once at each of three depths (metres), which together follow an exponential.
 float sunTent(sampler2DShadow map, vec2 q, vec4 M, float along) {
-  vec2 uv = vec2(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5); float z = min(M.z - along * M.w, 1.0), d = M.w * CAMPUS_SINK;
+  vec2 uv = vec2(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5); float z = clamp(M.z - along * M.w, 0.0, 1.0), d = M.w * CAMPUS_SINK;
   return (texture(map, vec3(uv, z - 0.18 * d)) + texture(map, vec3(uv, z - 0.69 * d)) + texture(map, vec3(uv, z - 1.79 * d))) / 3.0;
 }
 #else
 float sunTent(sampler2DShadow map, vec2 q, vec4 M, float along) {
   vec2 size = vec2(textureSize(map, 0)), px = 1.0 / size, uv = vec2(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5) * size + 0.5, base = (floor(uv) - 0.5) * px, st = fract(uv);
-  float z = min(M.z - along * M.w, 1.0); // land further out than anything that is drawn into the map lies in the sun
+  float z = clamp(M.z - along * M.w, 0.0, 1.0); // land further out than anything that is drawn into the map lies in the sun
   vec2 uw = vec2(3.0 - 2.0 * st.x, 1.0 + 2.0 * st.x), vw = vec2(3.0 - 2.0 * st.y, 1.0 + 2.0 * st.y);
   vec2 u = vec2((2.0 - st.x) / uw.x - 1.0, st.x / uw.y + 1.0) * px.x, v = vec2((2.0 - st.y) / vw.x - 1.0, st.y / vw.y + 1.0) * px.y;
   return (vw.x * (uw.x * texture(map, vec3(base + vec2(u.x, v.x), z)) + uw.y * texture(map, vec3(base + vec2(u.y, v.x), z)))

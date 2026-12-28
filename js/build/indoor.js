@@ -220,16 +220,18 @@ export function furniture(R, P) {
 }
 
 // ------------------------------------------------------------------ the plan one walks by
+export const BODY = 0.26; // half the width of whoever walks, metres
+const loose = (b, h) => h < 0.72 && b.maxX - b.minX < 0.98 && b.maxY - b.minY < 0.98; // stools, bins, small boxes: nobody's feet are caught by them
 /** Floors on several levels joined by stairs, and what stands in the way on each. Heights above the ground outside. */
 export class Storeys {
-  constructor({ body = 0.32, step = 0.62 } = {}) { this.body = body; this.step = step; this.floors = []; this.things = []; }
+  constructor({ body = BODY, step = 0.62 } = {}) { this.body = body; this.step = step; this.floors = []; this.things = []; }
 
   /** A floor one can stand on. `h`: its height, or a function of the place for stairs; `only`: near its height nothing else counts there (stairs over a floor). */
   floor(ring, h, { only = false } = {}) { this.floors.push({ ring, b: bbox(ring), h: typeof h === 'function' ? h : () => h, only }); return this; }
 
   /** In the way between the heights z0 and z1: an outline, [centre, radius], or [line of points, half its thickness]. */
   block(shape, z0 = -9, z1 = 99) {
-    const round = shape.length === 2 && typeof shape[1] === 'number', pts = (!round ? shape : typeof shape[0][0] === 'number' ? [shape[0]] : shape[0]).map((p) => [p[0], p[1]]), r = round ? shape[1] : 0, b = bbox(pts), m = r + this.body;
+    const round = shape.length === 2 && typeof shape[1] === 'number', pts = (!round ? shape : typeof shape[0][0] === 'number' ? [shape[0]] : shape[0]).map((p) => [p[0], p[1]]), r = round ? shape[1] : 0, b = bbox(pts), m = r + this.body; if (z0 > -9 && loose({ minX: b.minX - r, minY: b.minY - r, maxX: b.maxX + r, maxY: b.maxY + r }, z1 - z0)) return this;
     this.things.push({ pts, r, solid: !round, z0, z1, b: { minX: b.minX - m, minY: b.minY - m, maxX: b.maxX + m, maxY: b.maxY + m } }); return this;
   }
 
@@ -372,8 +374,8 @@ export class Interior {
 
   contains(x, y) { return this.rings.some((r) => pointInRing(x, y, r)); }
 
-  /** Is anything of it to be seen by an eye at a place on the map, h metres high? */
-  open(x, y, h) { return this.sight.some(([px, py, nx, ny, reach]) => { const dx = x - px, dy = y - py; return dx * nx + dy * ny > -0.5 && dx * dx + dy * dy + h * h < reach * reach; }); }
+  /** Is anything of it to be seen by an eye at a place on the map, h metres high? `more`: tolerance for a room that is shown already, or it would come and go on the limit. */
+  open(x, y, h, more = 1) { return this.sight.some(([px, py, nx, ny, reach]) => { const dx = x - px, dy = y - py; return dx * nx + dy * ny > -0.5 * more && dx * dx + dy * dy + h * h < (reach * more) ** 2; }); }
 }
 
 export { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, offsetRing };

@@ -157,7 +157,8 @@ class SlabShadow extends SunLightShadow {
     this._updateMatrix(c, this._matrices[i], this._frustums[i], this._viewports[i]);
     const deep = 1 / (c.far - c.near);
     SHARED.uSunBox.value[i].set(-cx - sx * (top + zc), -cy - sy * (top + zc), 1 / half, 0);
-    SHARED.uSunMap.value[i].set((0.5 - inset) / CASCADES, (i + 0.5) / CASCADES, (top - c.near) * deep + this.bias, deep);
+    const from = (top - c.near) * deep + this.bias; // in a map whose depths run the other way (pipeline.js, targets) the same place counts from the other end
+    SHARED.uSunMap.value[i].set((0.5 - inset) / CASCADES, (i + 0.5) / CASCADES, ...(c.reversedDepth ? [1 - from, -deep] : [from, deep]));
   }
 
   // What three.js asks for while it draws the maps: only those of this pass.

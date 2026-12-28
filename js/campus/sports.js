@@ -121,13 +121,25 @@ function shuttle(K) {
   K.rect(-6.7, 6.7, -3.05, 3.05).bar(-6.7, -2.59, 6.7, -2.59).bar(-6.7, 2.59, 6.7, 2.59).bar(-1.98, -3.05, -1.98, 3.05).bar(1.98, -3.05, 1.98, 3.05).bar(-5.94, -3.05, -5.94, 3.05).bar(5.94, -3.05, 5.94, 3.05).bar(-6.7, 0, -1.98, 0).bar(1.98, 0, 6.7, 0);
 }
 
-/** Wire fence with dark windscreen along a path of map points. */
+/** Wire fence with dark windscreen along a path of map points. `gates`: [side of the outline, from, to] in metres along it, where one walks in below a lintel. */
 export function meshFence(C, P, path, h0, { h = 4, closed = true, tone = '#24453a', opacity = 150, post = '#2f4a42', gates = [] } = {}) {
-  const M = P.M.use(LAYER.PLAIN, post), bar = (z, r) => M.sweep(path, [[r, z - r], [r, z + r], [-r, z + r], [-r, z - r], [r, z - r]], { closed });
-  bar(h0 + h, 0.035); bar(h0 + h * 0.5, 0.025); bar(h0 + 0.12, 0.025);
-  for (const p of along(path, 3, { closed })) { M.at(p[0], p[1], p[2], p[3], 0).box(-0.04, 0.04, h0, h0 + h + 0.06, -0.04, 0.04, BOTTOM); }
-  P.T.use(opacity, tone).sweep(path, [[0, h0 + 0.12], [0, h0 + h - 0.02]], { closed });
-  if (C) for (let i = 0; i < path.length - (closed ? 0 : 1); i++) { const a = path[i], b = path[(i + 1) % path.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = ((b[1] - a[1]) / l) * 0.12, ny = (-(b[0] - a[0]) / l) * 0.12; const cuts = gates.filter((g) => g[0] === i).map((g) => [g[1], g[2]]); let s = 0; for (const [g0, g1] of [...cuts, [l, l]]) { if (g0 > s + 0.1) { const A = [a[0] + ((b[0] - a[0]) * s) / l, a[1] + ((b[1] - a[1]) * s) / l], B = [a[0] + ((b[0] - a[0]) * g0) / l, a[1] + ((b[1] - a[1]) * g0) / l]; C.addBlocker([[A[0] + nx, A[1] + ny], [B[0] + nx, B[1] + ny], [B[0] - nx, B[1] - ny], [A[0] - nx, A[1] - ny]], 0, C.walkBlockers, [], { top: h }); } s = g1; } }
+  const M = P.M.use(LAYER.PLAIN, post), n = path.length, HEAD = h0 + 2.2, bar = (line, z, r, round = false) => M.sweep(line, [[r, z - r], [r, z + r], [-r, z + r], [-r, z - r], [r, z - r]], { closed: round });
+  const at = (i, s) => { const p = path[i], q = path[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + ((q[0] - p[0]) * s) / l, p[1] + ((q[1] - p[1]) * s) / l]; };
+  const G = [...gates].sort((p, q) => p[0] - q[0] || p[1] - q[1]), runs = G.map(([side, , to], k) => { // from one gate to the next
+    const [end, from] = G[(k + 1) % G.length], line = [at(side, to)]; let i = side;
+    for (let j = 0; j <= n && !(i === end && (j || from > to)); j++) line.push(path[(i = (i + 1) % n)]);
+    return [...line, at(end, from)];
+  });
+  if (!G.length) runs.push(path);
+  const round = closed && !G.length, sheet = P.T.use(opacity, tone);
+  bar(path, h0 + h, 0.035, closed);
+  for (const l of runs) {
+    bar(l, h0 + h * 0.5, 0.025, round); bar(l, h0 + 0.12, 0.025, round);
+    for (const p of along(l, 3, { closed: round })) M.at(p[0], p[1], p[2], p[3], 0).box(-0.04, 0.04, h0, h0 + h + 0.06, -0.04, 0.04, BOTTOM);
+    sheet.sweep(l, [[0, h0 + 0.12], [0, G.length ? HEAD : h0 + h - 0.02]], { closed: round });
+    if (C) for (let i = 1; i < l.length + (round ? 1 : 0); i++) C.addBlocker(ccwRing([...shift([l[i - 1], l[i % l.length]], 0.12), ...shift([l[i - 1], l[i % l.length]], -0.12).reverse()]), 0, C.walkBlockers, [], { top: h });
+  }
+  if (G.length) { sheet.sweep(path, [[0, HEAD], [0, h0 + h - 0.02]], { closed }); for (const [i, s0, s1] of G) bar([at(i, s0), at(i, s1)], HEAD, 0.03); }
 }
 /** Court light: mast with a cross arm carrying four lamps; row: they stand side by side on a longer arm in this direction. */
 function courtLight(C, P, x, y, h0, H = 8, row = null) {

@@ -338,7 +338,9 @@ body.is-night .map-label.is-water .ml-pill { color: #b9dcff; text-shadow: 0 0 4p
 .hint-body i { width: 3px; height: 3px; border-radius: 50%; background: var(--faint); margin: 0 5px; }
 .hint-body kbd { margin-right: 1px; }
 body.sidebar-collapsed #hint { left: var(--edge); max-width: calc(100vw - 460px); }
-body.walking #hint { background: rgba(20, 70, 130, 0.9); color: #fff; border-color: rgba(255, 255, 255, 0.15); }
+body.walking #hint { left: calc(50% + (var(--sidebar-w) + var(--edge)) / 2); translate: -50% 0; width: max-content; max-width: calc(100vw - var(--sidebar-w) - 4 * var(--edge)); background: rgba(20, 70, 130, 0.9); color: #fff; border-color: rgba(255, 255, 255, 0.15); }
+body.walking.sidebar-collapsed #hint, body.aiming #hint { left: 50%; max-width: min(94vw, 860px); }
+body.walking #hint { bottom: calc(var(--bottom) + 28px); } /* clear of the line with the sources */
 body.walking #hint .hint-body i { background: rgba(255, 255, 255, 0.5); }
 body.walking #hint kbd { background: rgba(255, 255, 255, 0.95); }
 body.walking #hint .icon-btn { color: rgba(255, 255, 255, 0.8); }
@@ -355,7 +357,6 @@ body.walking #hint .icon-btn { color: rgba(255, 255, 255, 0.8); }
 .zoom button { width: 40px; height: 38px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; color: var(--ink-2); transition: background 0.15s; }
 .zoom button:hover { background: rgba(16, 32, 48, 0.06); color: var(--ink); }
 .zoom i { width: 22px; height: 1px; background: var(--line-2); }
-body.walking .zoom { opacity: 0.4; pointer-events: none; }
 
 #scalebar { position: fixed; right: calc(var(--edge) + 62px); bottom: calc(var(--bottom) + 34px); z-index: 10; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; pointer-events: none; }
 #scalebar[hidden] { display: none; }
@@ -366,6 +367,16 @@ body.walking .zoom { opacity: 0.4; pointer-events: none; }
 body.is-night #scalebar-text { color: #e9eef3; text-shadow: 0 0 4px rgba(0, 0, 0, 0.9); }
 body.is-night #scalebar-bar { border-color: #e9eef3; background: rgba(0, 0, 0, 0.35); box-shadow: none; }
 body.is-night #scalebar-bar i:first-child { background: #e9eef3; }
+
+/* walking: a dot to aim by while the picture holds the mouse, a stick under the left thumb */
+#aim { position: fixed; left: 50%; top: 50%; z-index: 5; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 1px rgba(16, 32, 48, 0.4); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+body.aiming #aim { opacity: 1; }
+#stick { position: fixed; left: 0; top: 0; z-index: 5; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.6); background: rgba(16, 32, 48, 0.16); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+#stick.on { opacity: 1; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 255, 255, 0.8); box-shadow: 0 2px 8px rgba(16, 32, 48, 0.3); }
+/* the panels step aside: nobody can click on them then, and the browser need not blur the picture behind them */
+#titlebar, #toolbar, .zoom { transition: opacity 0.22s ease, visibility 0.22s; }
+body.aiming :is(#titlebar, #sidebar, #toolbar, #lightpanel, .zoom), body.aiming:not(.asking) #info { opacity: 0; visibility: hidden; pointer-events: none; }
 
 #tooltip {
   position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; display: flex; flex-direction: column; gap: 1px; max-width: 300px;
@@ -385,6 +396,7 @@ body.is-night #scalebar-bar i:first-child { background: #e9eef3; }
   transition: opacity 0.2s ease, transform 0.3s var(--ease);
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+body.walking #toast { bottom: calc(var(--bottom) + 80px); } /* above the hint */
 
 #attribution {
   position: fixed; right: var(--edge); bottom: calc(var(--bottom) - 6px); z-index: 10; font-size: 10.5px; color: #4b5964;
@@ -463,7 +475,7 @@ body.loading > :not(#loading) { visibility: hidden; }
 
 /* ------------------------------------------------------------------ responsive */
 @media (pointer: coarse) {
-  .walk-only { display: none !important; }
+  body.walking .map-label { pointer-events: none; } /* a thumb that lands on one is there to look round */
 }
 @media (max-width: 1180px) {
   #hint { bottom: calc(var(--bottom) + 26px); max-width: calc(100vw - var(--sidebar-w) - 150px); }
@@ -487,7 +499,7 @@ body.loading > :not(#loading) { visibility: hidden; }
   #info[aria-hidden="true"] { transform: translateY(16px); }
   body.light-open #info { opacity: 0; visibility: hidden; pointer-events: none; }
   .info-actions { padding: 8px 12px 10px; }
-  #hint, #scalebar, .zoom { display: none; }
+  #hint, #scalebar, .zoom, body.walking #info { display: none; }
   #navctl { top: calc(var(--top) + 2px); bottom: auto; }
   #compass { width: 42px; height: 42px; }
   #attribution { right: 50%; transform: translateX(50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 1px); font-size: 9.5px; background: rgba(255, 255, 255, 0.6); padding: 0 7px; max-width: calc(100vw - 20px); }

@@ -19,6 +19,12 @@ const icon = (id, cls = 'ic') => {
 const media = (q) => window.matchMedia?.(q).matches ?? false;
 const COARSE = media('(pointer: coarse)');
 const isMobile = () => media('(max-width: 820px)');
+/** What can be done while walking: with the mouse held by the picture, with the mouse free, with two thumbs. */
+const WALKING = {
+  held: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>移动<i></i><kbd>Shift</kbd>奔跑<i></i><kbd>空格</kbd>跳<i></i><kbd>C</kbd>蹲<i></i><kbd>滚轮</kbd>视野<i></i><kbd>右键</kbd>放大<i></i><kbd>F</kbd>查看建筑<i></i><kbd>Esc</kbd>松开鼠标',
+  free: '单击画面 用鼠标环顾<i></i><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>移动<i></i><kbd>Shift</kbd>奔跑<i></i><kbd>Q</kbd><kbd>E</kbd>转身<i></i><kbd>Esc</kbd>退出漫游',
+  touch: '左侧 推着走<i></i>右侧 环顾<i></i>双击右侧 跳',
+};
 const norm = (s) => s.toLowerCase().replace(/[\s（）()·・,，、]/g, '');
 const BUILDING_TYPES = new Set(['wing', 'library', 'podium', 'link', 'admin', 'uac', 'gym', 'grandstand', 'utility', 'dorm', 'faculty', 'small']);
 const PRESETS = [['dawn', '清晨'], ['morning', '上午'], ['noon', '正午'], ['afternoon', '午后'], ['dusk', '黄昏'], ['night', '夜晚']];
@@ -280,7 +286,7 @@ export class UI {
     const app = this.app;
     $('#btn-reset').addEventListener('click', () => app.resetView());
     $('#btn-top').addEventListener('click', () => app.topView());
-    $('#btn-walk').addEventListener('click', () => app.toggleWalk());
+    $('#btn-walk').addEventListener('click', () => { app.toggleWalk(); this.takeMouse(); });
     $('#btn-labels').addEventListener('click', () => this.toggleLabels());
     $('#btn-trees').addEventListener('click', (e) => {
       const on = e.currentTarget.classList.toggle('on');
@@ -290,7 +296,7 @@ export class UI {
     $('#btn-light').addEventListener('click', () => this.toggleLight());
     $('#info-close').addEventListener('click', () => app.select(null));
     $('#info-fly').addEventListener('click', () => { if (app.selected) app.flyTo(app.selected); });
-    $('#info-walk').addEventListener('click', () => { if (app.selected) app.walkAt(app.selected); });
+    $('#info-walk').addEventListener('click', () => { if (app.selected) app.walkAt(app.selected); this.takeMouse(); });
     $('#info-share').addEventListener('click', () => this.copyLink());
     $('#compass').addEventListener('click', () => app.faceNorth());
     $('#zoom-in').addEventListener('click', () => app.zoomBy(0.6));
@@ -334,7 +340,33 @@ export class UI {
     $('#hint-orbit').hidden = on;
     $('#hint').classList.toggle('gone', !on && this.hintDismissed);
     document.body.classList.toggle('walking', on);
-    if (on) this.toast('漫游模式：W A S D 移动，拖动鼠标环顾，Esc 退出', 2600);
+    document.body.classList.remove('asking');
+    if (on) { this.showWalk('mouse', this.app.walk.held); this.toast(COARSE ? '漫游：左侧推着走，右侧环顾，双击右侧跳' : '漫游：鼠标环顾，W A S D 移动，Esc 松开鼠标', 3200); }
+  }
+
+  /** A walk begun with a click has the mouse at once; begun any other way, with the first click on the picture. */
+  takeMouse() { if (!COARSE && this.app.walk.enabled) this.app.walk.hold(); }
+
+  /** News from the walker: the picture holds the mouse or has let go of it, the left thumb pushes the stick, somebody asks what they are looking at. */
+  showWalk(what, v) {
+    if (what === 'mouse') {
+      const { walk } = this.app, hint = $('#hint');
+      document.body.classList.toggle('aiming', !!v);
+      if (!v) document.body.classList.remove('asking');
+      if (!walk.enabled) return;
+      $('#hint-walk').innerHTML = COARSE ? WALKING.touch : v ? WALKING.held : WALKING.free;
+      hint.classList.remove('gone');
+      clearTimeout(this.walkHint); // once known, it need not stand in the picture
+      if (v || COARSE) this.walkHint = setTimeout(() => { if (walk.enabled && (walk.held || COARSE)) hint.classList.add('gone'); }, 9000);
+    } else if (what === 'stick') {
+      const s = $('#stick'); s.classList.toggle('on', !!v);
+      if (v) { s.style.transform = `translate(${v.x}px, ${v.y}px)`; s.firstElementChild.style.transform = `translate(${v.u * 34}px, ${-v.v * 34}px)`; }
+    } else if (what === 'ask') {
+      const open = document.body.classList.contains('asking'), key = open ? null : this.app.lookedAt();
+      if (!open && !key) this.toast('准星对准一栋建筑，再按 F');
+      this.app.select(key);
+      document.body.classList.toggle('asking', !!key);
+    }
   }
 
   // ---------------------------------------------------------------- light & time
@@ -474,14 +506,15 @@ export class UI {
         if (!$('#about').hidden) { this.closeAbout(); return; }
         if (typing) return;
         if ($('#lightpanel').getAttribute('aria-hidden') === 'false') { this.closeLight(); return; }
-        if (app.walk.enabled) { app.toggleWalk(false); return; }
+        if (app.walk.enabled) { if (!app.walk.escape()) app.toggleWalk(false); return; } // the first Esc lets go of the mouse
         app.select(null);
         return;
       }
       if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.focusSearch(); return; }
       if (typing || e.metaKey || e.ctrlKey || e.altKey || !$('#about').hidden) return;
       const k = e.key;
-      if (k === '/') { e.preventDefault(); this.focusSearch(); }
+      if (app.walk.enabled && /^[rtn]$/i.test(k)) return; // these leave the walk: too easily hit beside WASD
+      if (k === '/') { e.preventDefault(); app.walk.release(); this.focusSearch(); }
       else if (k === 'r' || k === 'R') app.resetView();
       else if (k === 't' || k === 'T') app.topView();
       else if (k === 'n' || k === 'N') app.faceNorth();

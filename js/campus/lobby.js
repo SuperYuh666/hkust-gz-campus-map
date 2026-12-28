@@ -235,7 +235,7 @@ export function buildLobby(C) {
   R.seen(G.s, 28, -1, 0, 70);
   R.finish({ box: [G.s - 0.65, 29.95, 21.2, 74.2], floor: -0.3, top: L.top + 0.3, slab: (LOW + F1) / 2, seed: [15, 26, 1.5], rings: [ring], glow: 2.5, high: 9 });
   outside(C, R, w);
-  { const a = P(13.4, 28.3), b = P(29, 27.4); C.walkSpawns.set(KEY, { x: a[0], y: a[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), pitch: 0.05 }); }
+  { const a = P(13.4, 28.3), b = P(29, 27.4); C.walkSpawns.set(KEY, { x: a[0], y: a[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), pitch: 0.02 }); }
 }
 
 /** Where a line of constant t crosses an outline of [s, t]: pairs of s between which it runs inside. */

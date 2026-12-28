@@ -354,7 +354,7 @@ export function buildHighBay(C) {
   C.highbay = { ring, gallery, roof, porch, upper: Z2 };
   { // looked at from the side of the lobby, whose walls are left out: the gallery with its letters, the stair to the left, the pool to the right
     const spot = P(41, 29), a = P(43.4, 33.6), b = P(36, 16), label = P(41, 31); C.views.set(KEY, { x: spot[0], y: spot[1], h: 1.5, az: (66 * Math.PI) / 180, polar: (47 * Math.PI) / 180, dist: 100 });
-    C.walkSpawns.set(KEY, { x: a[0], y: a[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), pitch: 0.08 });
+    C.walkSpawns.set(KEY, { x: a[0], y: a[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), pitch: 0.03 });
     C.anchors.set(KEY, { x: label[0], y: label[1], h: 13 }); C.addFootprint(KEY, ccw(ring));
   }
 }

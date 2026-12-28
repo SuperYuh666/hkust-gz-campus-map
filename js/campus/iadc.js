@@ -27,7 +27,7 @@ export function buildIADC(C) {
   outside(C, w, O, W);
   { // looked at from over the lane; a walk begins in the workshop, with the net, the cars and the glass front before one
     const [spot, a, b, label] = [[108, 2.5], [121, -2.2], [112.2, -6.9], [113.5, -8]].map((p) => w.pt(...p)), ring = K.outline.map((p) => w.pt(...p)); C.iadc = { ring };
-    C.views.set(KEY, { x: spot[0], y: spot[1], h: 1, az: (-30 * Math.PI) / 180, polar: (46 * Math.PI) / 180, dist: 62 }); C.walkSpawns.set(KEY, { x: a[0], y: a[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), pitch: -0.06 });
+    C.views.set(KEY, { x: spot[0], y: spot[1], h: 1, az: (-30 * Math.PI) / 180, polar: (46 * Math.PI) / 180, dist: 62 }); C.walkSpawns.set(KEY, { x: a[0], y: a[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), pitch: -0.03 });
     C.anchors.set(KEY, { x: label[0], y: label[1], h: 7 }); C.addFootprint(KEY, ccw(ring));
   }
 }

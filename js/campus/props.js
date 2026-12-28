@@ -27,7 +27,7 @@ export function buildProps(C) {
   lamps(C, P); cars(C); gates(C); carport(C); furniture(C, P);
   for (const [key, [x, y, a, b]] of Object.entries(STARTS)) { // look a little up, the more so the closer the building
     const top = C.bounds.get(key)?.max.y ?? C.anchors.get(key)?.h ?? 10, d = Math.hypot(a - x, b - y);
-    C.walkSpawns.set(key, { x, y, yaw: Math.atan2(a - x, b - y), pitch: Math.min(0.3, Math.max(-0.04, Math.atan2(top * 0.4 - 1.7, d))) });
+    C.walkSpawns.set(key, { x, y, yaw: Math.atan2(a - x, b - y), pitch: Math.min(0.16, Math.max(-0.03, 0.5 * Math.atan2(top * 0.4 - 1.7, d))) });
   }
 }
 

@@ -178,8 +178,8 @@ export class Campus {
 
   addBlocker(ring, pad, grid = this.walkBlockers, holes = [], meta = null) {
     const b = bbox(ring);
-    const item = { ring, holes, pad, b, key: meta?.key || null, top: meta?.top ?? 3 };
-    grid.insertBox(b.minX - pad, b.minY - pad, b.maxX + pad, b.maxY + pad, item);
+    const item = { ring, holes, pad, b, key: meta?.key || null, top: meta?.top ?? 3, wet: !!meta?.wet }, m = pad + (grid === this.walkBlockers ? 0.4 : 0); // (found also by a body that only touches it from the next square of the grid)
+    grid.insertBox(b.minX - m, b.minY - m, b.maxX + m, b.maxY + m, item);
     return item;
   }
 

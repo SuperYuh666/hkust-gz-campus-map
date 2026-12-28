@@ -1,6 +1,7 @@
 // The rooms inside W1, W2 and between them as one: where one walks from the open into them and from one into the next, how they are
 // picked, and what the cutaway view leaves of the buildings round them: a low grey block, as in an architect's section.
 import { Mesher, LAYER } from '../build/mesher.js';
+import { BODY } from '../build/indoor.js';
 import { difference } from '../build/shape.js';
 import { offsetRing, pointInRing } from '../geo-utils.js';
 import { ccw } from './campus.js';
@@ -11,7 +12,7 @@ export function buildInside(C) {
   const { rooms, storeys, highbay } = C; if (!rooms?.length) return;
   const rings = rooms.flatMap((r) => r.rings), solids = [...ROUND, 'front'].map((k) => C.walkItems.get(k)).filter(Boolean), clear = [...rings, ...(C.recesses || [])]; // `recesses`: under the podium, but outside
   for (const key of [KEY, CENTER]) C.interiors.push({ key, contains: (x, y) => rooms.some((r) => r.contains(x, y)), floorAt: (x, y, z) => storeys.at(x, y, z) }); // all of them under either name: who walks in one wants no label of the other
-  for (const it of [...solids, C.walkItems.get('HUB'), C.walkItems.get('LW2')]) it?.holes.push(...[...rings, ...(C.doorways || [])].map((r) => offsetRing(ccw(r), 0.5))); // whoever walks is kept off these outlines by half a metre
+  for (const it of [...solids, C.walkItems.get('HUB'), C.walkItems.get('LW2')]) it?.holes.push(...[...rings, ...(C.doorways || [])].map((r) => offsetRing(ccw(r), BODY + 0.06))); // whoever walks is kept off these outlines by half their width
 
   // ---- the cutaway view: storeys that have been taken away cannot be picked either
   const M = new Mesher(), outlines = solids.map((s) => s.ring), low = new Mesher({ cap: 1024 }).use(0, '#ffffff').at(0, 0, 1, 0, 0), only = (m) => { m.visible = false; C.cutOnly.push(m); return m; };

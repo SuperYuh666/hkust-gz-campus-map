@@ -115,7 +115,12 @@ const SKY_VERT = /* glsl */`
 varying vec3 vDir;
 void main() {
   vDir = position;
-  gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; // behind everything
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+#ifdef USE_REVERSED_DEPTH_BUFFER
+  gl_Position.z = 0.0; // behind everything
+#else
+  gl_Position.z = gl_Position.w;
+#endif
 }`;
 
 const SKY_FRAG = /* glsl */`

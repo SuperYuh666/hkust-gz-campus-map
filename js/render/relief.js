@@ -27,11 +27,11 @@ const HEAD = 'precision highp float;\nprecision highp int;\nin vec2 vUv;\nlayout
 const TOP_FRAG = /* glsl */`${HEAD}
 uniform sampler2D tCol;
 uniform highp sampler2D tDepth;
-uniform vec3 uCam; // height, near, far
+uniform vec3 uCam; // height of what lies on the nearer and on the farther end of the depth buffer, -
 uniform vec4 uReliefRect;
 uniform highp usampler2D uCrownMap;
 uniform highp sampler2D uCrownList;
-float at(ivec2 p) { return uCam.x - uCam.y - texelFetch(tDepth, clamp(p, ivec2(0), textureSize(tDepth, 0) - 1), 0).r * (uCam.z - uCam.y); }
+float at(ivec2 p) { return mix(uCam.x, uCam.y, texelFetch(tDepth, clamp(p, ivec2(0), textureSize(tDepth, 0) - 1), 0).r); }
 float pair(ivec2 p, ivec2 d) { return max(at(p + d), at(p - d)); }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -84,6 +84,7 @@ export class Relief {
     cam.up.set(0, 0, -1); // north is up
     cam.lookAt(cam.position.x, 0, cam.position.z);
     cam.updateMatrixWorld();
+    if ((cam._reversedDepth = renderer.capabilities.reversedDepthBuffer)) cam.updateProjectionMatrix();
     this.cam = cam;
     // the trees choose their detail for a perspective camera
     this.far = new THREE.PerspectiveCamera(40, sx / sz, 1, 1e4);
@@ -97,7 +98,7 @@ export class Relief {
     this.top = new THREE.WebGLRenderTarget(w, h, mips);
     this.side = new THREE.WebGLRenderTarget(w >> 1, h >> 1, mips);
     this.half = new THREE.WebGLRenderTarget(w >> 1, h >> 1, half);
-    this.mTop = pass(TOP_FRAG, { tCol: this.raw.texture, tDepth: depth, uCam: new THREE.Vector3(EYE, cam.near, cam.far) });
+    this.mTop = pass(TOP_FRAG, { tCol: this.raw.texture, tDepth: depth, uCam: new THREE.Vector3(...(cam.reversedDepth ? [EYE - cam.far, EYE - cam.near] : [EYE - cam.near, EYE - cam.far]), 0) });
     for (const k of ['uReliefRect', 'uCrownMap', 'uCrownList']) this.mTop.uniforms[k] = SHARED[k];
     this.mSide = pass(SIDE_FRAG, { tCol: this.raw.texture });
     this.mHigh = pass(HIGH_FRAG, { tFrom: this.top.texture, uLevel: 0 });
