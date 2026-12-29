@@ -424,8 +424,8 @@ export const FEATURES = [
   {
     key: 'REDBIRD', poi: 10062712727, cat: 'landmark', type: 'redbird', label: 1,
     zh: '红鸟广场 · 红鸟日晷雕塑', en: 'Red Bird Plaza · Red Bird Sundial',
-    desc: '主入口礼仪广场（OSM：红鸟广场），中央为红色日晷雕塑（官网：“半圆形建筑环绕中央的红色日晷雕塑”；KPF 称之为 firebird sculpture；OSM 标注“红鸟 Red Bird”）。广场东北侧为弧形的行政大楼，西南方向通往 1 号门（主入口）。',
-    src: ['osm', 'hkgz_topping', 'kpf', 'gs_tour'], approx: '广场的铺装、环形台阶、水池、草坪环与每棵树按 3DGS 实景模型测绘（约 ±0.5 m）；雕塑高约 9.8 m，对照实景的几个近景视图手工建模，曲面只是近似。',
+    desc: '主入口礼仪广场（OSM：红鸟广场），中央为红色日晷雕塑（官网：“半圆形建筑环绕中央的红色日晷雕塑”；KPF 称之为 firebird sculpture；OSM 标注“红鸟 Red Bird”）。广场东北侧为弧形的行政大楼，西南方向通往 1 号门（主入口）。广场中间高、朝主入口的一侧低：雕塑立在几圈环形台阶上，前面是一块下沉的扇形空地，外面环绕草坪和一圈步道（3DGS 实景模型）。',
+    src: ['osm', 'hkgz_topping', 'kpf', 'kpf_photos', 'gs_tour'], approx: '平面和每棵树按 3DGS 实景模型测绘（约 ±0.3–0.5 m），环形台阶和草坪的分缝又和 KPF 一张从正上方拍的照片（2022 年）对过。高低从实景模型的一百来条竖切面量出（约 ±0.1 m）：雕塑所在的圆台比四周的车道高约 0.6 m，朝主入口的扇形空地、那一侧的草坪和步道低约 0.8 m，步道往东北慢慢升回车道附近。四周几处台阶的级数、花池草坡的坡度是推断；那张照片里草坪环还是一圈水，草坪上的几道矮墙是当时的跌水。雕塑连同圆台离车道约 9.2 m，两片月牙的轮廓、厚度和倾斜按切面和剪影量出（约 ±0.1–0.2 m），曲面只是近似。',
   },
   {
     key: 'CANAL', custom: 'centralCanal', cat: 'landmark', type: 'water', label: 1,

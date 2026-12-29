@@ -10,7 +10,7 @@ import { BAYS, MEADOW, MEADOW_BARE, MEADOW_SHRUBS, YARD, RAMPS } from '../data/s
 import { offsetRing, pointInRing, ringArea, tidyRing, obb, bbox, distToSegment, distToRing, finder, SpatialGrid } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { GROUND } from './tones.js';
-import { spline, fbm, scatter, edgeDistance } from '../build/shape.js';
+import { spline, fbm, scatter, edgeDistance, bite } from '../build/shape.js';
 import { avenue, avenueDips, avenueMouths, isAvenue, diamond } from './avenues.js';
 import { boulevard, crossingDips, DESCENT_HOLE } from './boulevard.js';
 import { riverGround } from './water.js';
@@ -23,7 +23,7 @@ import { DRIVE } from '../data/yard-plan.js';
 import { BASE as COURTS, STREET } from '../data/court-plan.js';
 import { ROADS, OPEN, PALE_LANE } from '../data/boulevard-plan.js';
 import { GARDEN, STAIR_HOLES, channelRing } from './garden.js';
-import { PLAZA_ZONE } from './plaza.js';
+import { PLAZA_ZONE, PLAZA_HOLE } from './plaza.js';
 import { SPORT_ZONES } from './sports.js';
 import { PLAZA } from '../data/south-plan.js';
 import { WINGS, FORECOURTS, COURTS as TERRACES } from '../data/wing-plan.js';
@@ -462,7 +462,7 @@ export function* buildGround(C) {
   const far = 9000;
   M.use(LAYER.MEADOW, GROUND.grassFar).cap([[-far, -far], [far, -far], [far, far], [-far, far]], [cw(FINE)], H.land); // seen only at a distance
   M.sweep(FINE, [[2, H.land], [0, H.base]], { closed: true });
-  M.use(LAYER.MEADOW, GROUND.grass[2]).terrain(FINE, 10, (x, y) => (underRamp(x, y) ? -6.5 : H.base), { holes: [...R.list.map((r) => r.hole), offsetRing(besideRamp(CORE), -7), offsetRing(COURTS, -7), ...PITS.map((q) => offsetRing(q.patch, -7))], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
+  M.use(LAYER.MEADOW, GROUND.grass[2]).terrain(FINE, 10, (x, y) => (underRamp(x, y) ? -6.5 : H.base), { holes: [...R.list.map((r) => r.hole), bite(offsetRing(besideRamp(CORE), -7), offsetRing(PLAZA_HOLE, 1.5)), offsetRing(COURTS, -7), offsetRing(PLAZA_HOLE, 1.5), ...PITS.map((q) => offsetRing(q.patch, -7))], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
   for (const { hole, patch } of PITS) M.terrain(patch, 0.8, () => H.base + 0.003, { holes: [cw(hole)], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
   { // the bend of the river: bank and land in one, with the deck and its steps cut out
     const pal = GROUND.grass.map(encodeColor), low = encodeColor(GROUND.bank), mix = (a, b, w) => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * w);
@@ -484,7 +484,7 @@ export function* buildGround(C) {
     M.use(k[0], k[1]).cap(ccw(a.outer), (a.holes || []).map(cw), H.area);
   }
   const channel = cw(channelRing());
-  M.use(LAYER.STREWN, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE), ...STAIR_HOLES.filter(inCore).map(cw)], H.plaza, { ang: -0.47 });
+  M.use(LAYER.STREWN, GROUND.court).cap(bite(CORE, PLAZA_HOLE), [channel, cw(RAMP_HOLE), ...STAIR_HOLES.filter(inCore).map(cw)], H.plaza, { ang: -0.47 });
   M.use(LAYER.PAVERS, GROUND.paving).cap(COURTS, [cw(DESCENT_HOLE)], H.plaza, { ang: -0.52 });
   for (const part of [lawns, yard, meadow, worksGround, paving, roads, streets, forecourts, concreteRoads, yards, boulevard, publicMarkings]) { yield; part(C, M, H); }
   C.bays = []; // where cars may stand
