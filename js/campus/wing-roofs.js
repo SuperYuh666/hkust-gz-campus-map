@@ -35,7 +35,7 @@ export function roofs(C, w, P) {
 
   for (const g of groups(rooms)) {
     const h0 = mid(g[0]), h1 = g[0][4];
-    Plant.penthouse(F, g, h0, h1, { color: h1 - h0 < 4.4 ? '#9aa1a7' : TONE.plant });
+    Plant.penthouse(F, g, h0, h1, { color: h1 - h0 < 4.4 ? '#92908f' : '#858488' });
     for (const [a, b, c, d] of g) C.solid(w.key, w.rect(a, b, c, d), h0 - 1, h1, { walk: false });
   }
   for (const r of R.open || []) { Plant.penthouse(F, [r], mid(r), r[4], { color: '#8a939a', open: true }); C.solid(w.key, w.rect(...r.slice(0, 4)), mid(r) - 1, r[4], { walk: false }); }

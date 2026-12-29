@@ -6,7 +6,7 @@
 import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, railing } from '../build/facade.js';
 import { ccw } from './campus.js';
 import { LEVEL, BAYS, WINGS, LINKS, ENTRANCES, COURTS, DECK_PAINT } from '../data/wing-plan.js';
-import { sideA, sideB, recess, podium, blank, curtain } from './wing-bays.js';
+import { sideA, sideB, sideC, recess, podium, blank, curtain } from './wing-bays.js';
 import { gardenEnd, hubSide, outerEnd } from './wing-ends.js';
 import { roofs } from './wing-roofs.js';
 import { buildCourts, facing, gardenDeck } from './courts.js';
@@ -18,7 +18,7 @@ const box4 = (r) => [Math.min(...r.map((p) => p[0])), Math.min(...r.map((p) => p
 
 /** Window rows and sun blades: the usual ones, those of the lower wing W4 and those of the laboratories in E4. */
 const ROWS = {
-  std: { rows: LEVEL.floors.map((z) => [z + 0.9, z + 3.6]), blades: LEVEL.floors.map((z) => z + 3.6) },
+  std: { rows: LEVEL.floors.map((z) => [z + 1.1, z + 3.6]), court: LEVEL.floors.map((z, i) => [z + (i < 3 ? 1.65 : 2.15), z + 3.6]), blades: LEVEL.floors.map((z) => z + 3.6) }, // court: the windows of the side towards it
   low: { rows: [[11.9, 14.5], [16.9, 19.4], [21.9, 24.4]], blades: [14.6, 19.6, 24.6] },
   labM: { rows: [[11.9, 14.5], [16.8, 18.4], [23.2, 24.6]], blades: [14.6, 18.5, 24.6] },
   labP: { rows: [[11.9, 14.6], [16.6, 18.7], [23, 24.7]], blades: [14.6, 21.2, 24.7] },
@@ -125,10 +125,11 @@ export class Wing {
     for (const q of this.sides) {
       const { side: sg, t, s: [a, b] } = q, F = this.side(low, sg, a, b, t), w = key === 'E4' ? Object.assign(Object.create(main), sg > 0 ? ROWS.labP : ROWS.labM) : main;
       const place = (x, y) => (sg > 0 ? [x - a, y - a] : [b - y, b - x]);
-      if (q.kind === 'A') {
-        const bays = BAYS.slice(0, -1), k = (b - a) / bays.reduce((x, r) => x + r[1], 0); // the last narrow bay belongs to the stacked balconies
-        sideA(F, place, a, bays.map(([n, l]) => [n, l * k]), w);
-      } else sideB(F, sg < 0 ? q.corner || 0 : 0, F.len - (sg > 0 ? q.corner || 0 : 0), w, { flip: sg < 0, line: key === 'E4' ? 0.5 : 0.24 });
+      const A = this.sides.find((x) => x.kind === 'A'), c0 = sg < 0 ? q.corner || 0 : 0, c1 = F.len - (sg > 0 ? q.corner || 0 : 0);
+      const bays = BAYS.slice(0, -1), k = A ? (A.s[1] - A.s[0]) / bays.reduce((x, r) => x + r[1], 0) : 1; // the last narrow bay belongs to the stacked balconies
+      if (q === A) sideA(F, place, a, bays.map(([n, l]) => [n, l * k]), w);
+      else if (A) { let x = A.s[0]; sideC(F, c0, c1, Object.assign(Object.create(w), { rows: w.court }), bays.map(([, l]) => place((x += l * k), x)[0]).sort((u, v) => u - v)); } // the axes go through the whole wing
+      else sideB(F, c0, c1, w, { flip: sg < 0, line: key === 'E4' ? 0.5 : 0.24 });
       const under = hall?.side === sg, r = this.side(low, sg, under ? hall.from : a, b, t); recess(r, 0, r.len, { seed: this.seed % 9 });
       if (under && hall.plain) { const f = this.side(low, sg, hall.plain, hall.from, t); f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, Z1, WALL, 0); }
       if (q.pre) { // short recessed stretch before the long one
@@ -176,7 +177,7 @@ export class Wing {
       const b = this.rect(a, e, Math.min(0, q.edge), Math.max(0, q.edge)); C.noTrees.insertBox(...box4(b), { ring: b });
     }
     const F = this.across(P, 1, e, m.edge, p.edge), [, , f0, f1] = end.flights || [0, 0, end.tower[3] + 1.2, end.tower[3] + 4.6];
-    podium(C, F, 0, F.len, { seed: this.seed + 9, closed: true, depth: 0, gap: end.base ? null : [p.edge - f1, p.edge - f0], list: end.base?.map(([k, a, b]) => [k, Math.max(0, p.edge - b), Math.min(F.len, p.edge - a)]) });
+    podium(C, F, 0, F.len, { seed: this.seed + 9, closed: true, depth: 0, gap: [p.edge - f1, p.edge - f0], list: end.base?.map(([k, a, b, m]) => [k, Math.max(0, p.edge - b), Math.min(F.len, p.edge - a), m]) });
     P.M.use(LAYER.SLABS, TONE.deck).cap(this.rect(end.tower[0] - 6, e - 0.4, m.edge + 0.4, p.edge - 0.4), [], Z1 - 0.004, { ang: Math.atan2(this.uy, this.ux) });
     for (const [tint, ring] of DECK_PAINT[this.key] || []) P.M.use(LAYER.RUBBER, tint).cap(ccw(ring), [], Z1 + 0.012);
     C.solid(this.key, this.rect(end.tower[0], e, m.edge, p.edge), 0, LEVEL.podium, { walk: false });

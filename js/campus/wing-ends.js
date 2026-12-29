@@ -1,7 +1,7 @@
 // The two ends of the academic wings. Towards the garden: dark glass boxes, one per storey, shifted sideways against each
 // other and stepping back, with planted ledges and sun shades; on the hub side pairs of boxes hanging in front of a tall
 // dark wall. At the outer end: a hollow ribbed tower, the open stair and stacked balconies round the corner.
-import { LAYER, TONE, ROOM, OPEN, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, along, railing, hedge } from '../build/facade.js';
+import { Face, LAYER, TONE, ROOM, OPEN, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, along, railing, hedge } from '../build/facade.js';
 import * as Plant from './plant.js';
 import { roomAttr } from '../materials/glass.js';
 import { LEVEL } from '../data/wing-plan.js';
@@ -258,7 +258,7 @@ export function outerEnd(C, w, P) {
   const last = (e.shafts || []).reduce((a, q) => (!a || Math.abs(q[2] - t0) > Math.abs(a[2] - t0) ? q : a), null);
   for (const q of e.shafts || []) shell(w, P, q, core, { ribs: 2.2, tone: core < top ? '#cfc8bc' : tone, floor: core < top ? 0.12 : PIT, windows: q === last && e.shafts.length > 1 });
   crown(w, P, e, top);
-  if (e.flights) openStair(C, w, P, e.flights, e.landing ?? LEVEL.roof - 0.6, core);
+  if (e.flights) { openStair(C, w, P, e.flights, e.landing ?? LEVEL.roof - 0.6, core); openStair(C, w, P, e.flights, LEVEL.first + 0.01, core, 0); } // from the ground through the podium, and up from its terrace
   if (e.path) {
     const sg = A.side, [ps] = e.path[e.path.length - 1], near = sg > 0 ? Math.max(...e.shafts.map((q) => q[3])) : Math.min(...e.shafts.map((q) => q[2])), path = [...e.path, [ps, near]].map(([s, t]) => w.pt(s, t));
     balconies(P, sg < 0 ? path.reverse() : path, w);
@@ -268,7 +268,7 @@ export function outerEnd(C, w, P) {
     if (q.kind !== 'B') continue;
     const near = q.side > 0 ? Math.max(t1, ...(e.shafts || []).map((x) => x[3])) : Math.min(t0, ...(e.shafts || []).map((x) => x[2])), lo = Math.min(q.t, near), hi = Math.max(q.t, near);
     if (hi - lo < 0.2) continue;
-    if (q.corner) { const c = [[q.s[1] - q.corner, q.t], [q.s[1], q.t], [q.s[1], near]].map(([s, t]) => w.pt(s, t)); corner(P, q.side > 0 ? c : c.reverse(), w); } else { const f = w.across(P, 1, q.s[1], lo, hi); blank(f, 0, f.len, WALL, w.top, { step: 0.9 }); }
+    if (q.corner) { const c = [[q.s[1] - q.corner, q.t], [q.s[1], q.t], [q.s[1], near]].map(([s, t]) => w.pt(s, t)); corner(P, q.side > 0 ? c : c.reverse(), w.court ? Object.assign(Object.create(w), { rows: w.court }) : w); } else { const f = w.across(P, 1, q.s[1], lo, hi); blank(f, 0, f.len, WALL, w.top, { step: 0.9 }); }
   }
 }
 
@@ -337,15 +337,15 @@ function openTower(w, P, e, top) {
 
 /**
  * Open fire stair in front of the core, free at the front and at one end: short flights that turn every 1.25 m, so that every
- * half storey a flight with a white edge and a grey railing shows at the front, all of them rising the same way.
+ * half storey a flight with a white edge and a railing of thin bars shows at the front, all of them rising the same way. A round pier carries the landings.
  */
-function openStair(C, w, P, [s0, s1, t0, t1], last, core) {
-  const F = w.across(P, 1, s1, t0, t1), L = F.len, D = s1 - s0, mid = -D / 2, z0 = LEVEL.first, R = (last - z0) / Math.round((last - z0) / 2.5) / 2;
+function openStair(C, w, P, [s0, s1, t0, t1], last, core, z0 = LEVEL.first) {
+  const F = w.across(P, 1, s1, t0, t1), L = F.len, D = s1 - s0, mid = -D / 2, R = (last - z0) / Math.round((last - z0) / 2.5) / 2;
   const flip = w.sides.find((q) => q.kind === 'A' || q.side > 0).side > 0; // the long landing lies towards the balconies
   const X = (x) => (flip ? L - x : x), lo = 1.15, hi = L * 0.52; // short landing 0..lo, flight, long landing hi..L
-  F.M.use(LAYER.STUCCO, '#8d8c89').rect(0, L, z0, Math.min(last + 1, core), -D + 0.06);
-  { const at = (h) => [[...F.pt(0, 0.1 - D), h], [...F.pt(L, 0.1 - D), h]]; C.shine.pane(at(z0), at(last), ...(w.key === 'E2' ? ['#ff9c45', 0.7] : ['#ffeed2', 0.4])); } // lit after dark
-  F.M.use(LAYER.STUCCO, '#cbcccb').box(X(hi) - 0.14, X(hi) + 0.14, z0, last, mid - 0.14, mid + 0.14, TOP | BOTTOM);
+  F.M.use(LAYER.STUCCO, '#77797b').rect(0, L, z0, z0 ? Math.min(last + 1, core) : last, -D + 0.06);
+  if (z0) { const at = (h) => [[...F.pt(0, 0.1 - D), h], [...F.pt(L, 0.1 - D), h]]; C.shine.pane(at(z0), at(last), ...(w.key === 'E2' ? ['#ff9c45', 0.7] : ['#ffeed2', 0.4])); } // lit after dark
+  { const [x, y] = F.pt(X(hi + 0.3), mid); P.M.use(LAYER.STUCCO, '#e3e5e5').cyl(x, y, z0, last, 0.3, 0.3, 14, { top: false }); }
   const slab = (M, a, za, b, zb, u0, u1, th) => { // sloping plate between two points, seen from above, below and the front
     const [l, zl, q, zq] = X(a) < X(b) ? [X(a), za, X(b), zb] : [X(b), zb, X(a), za];
     M.quad([l, zl, u1], [q, zq, u1], [q, zq, u0], [l, zl, u0]).quad([l, zl - th, u0], [q, zq - th, u0], [q, zq - th, u1], [l, zl - th, u1]).quad([l, zl - th, u1], [q, zq - th, u1], [q, zq, u1], [l, zl, u1]).quad([q, zq - th, u0], [l, zl - th, u0], [l, zl, u0], [q, zq, u0]);
@@ -355,35 +355,37 @@ function openStair(C, w, P, [s0, s1, t0, t1], last, core) {
     slab(F.M.use(LAYER.CONCRETE, tone), lo, low, hi, z, mid, -0.12, 0.2); // front flight
     slab(F.M, 0, low, lo, low, -D + 0.1, -0.12, 0.2); slab(F.M, hi, z, L, z, -D + 0.1, -0.12, 0.2); // landings
     slab(F.M, lo, low, hi, z - 2 * R, -D + 0.1, mid - 0.1, 0.2); // back flight
-    // white edge, grey railing and handrail along landing, flight, landing, and round the free end
-    const P1 = [[0, low], [lo, low], [hi, z], [L, z]], layers = [[LAYER.POWDER, TONE.white, 0.06, 0.32, 0.14, 0], [LAYER.RIB, '#b6b6b4', 1.02, 0.96, 0.08, 0.04], [LAYER.POWDER, '#dfe4e6', 1.08, 0.05, 0.1, 0.02]];
+    // white edge, bars and handrail along landing, flight, landing, and round the free end
+    const P1 = [[0, low], [lo, low], [hi, z], [L, z]], layers = [[LAYER.POWDER, TONE.white, 0.06, 0.32, 0.14, 0], [LAYER.POWDER, '#e4e8ea', 1.1, 0.05, 0.1, 0.04]];
     for (const [layer, tint, h, th, u0, u1] of layers) {
       F.M.use(layer, tint);
       for (let i = 1; i < 4; i++) { const [a, za] = P1[i - 1], [b, zb] = P1[i]; slab(F.M, a, za + h, b, zb + h, -u0, -u1, th); }
       F.M.box(...[X(L - u0), X(L - u1)].sort((p, q) => p - q), z + h - th, z + h, -D + 0.1, -u1, 0);
     }
-  }
-}
-
-/** Stacked balconies: white bands and dark glass along a path that steps back round the corner. */
-function balconies(P, path, w) {
-  const M = P.M, Bz = [LEVEL.first, ...Z];
-  Bz.forEach((z, i) => {
-    const h0 = i ? z + 1.0 : LEVEL.first, h1 = i < Bz.length - 1 ? Bz[i + 1] - 1.15 : w.top - 1.9;
-    P.G.use(0, '#7f8d92').roomType(roomAttr(ROOM.OFFICE, 4, S, 6, i + 2)).sweep(path, [[-0.75, h0], [-0.75, h1]]);
-    if (i) {
-      M.use(LAYER.PANEL, TONE.white).sweep(path, [[-0.9, z - 1.15], [0.05, z - 1.15], [0.05, z + 0.72], [-0.2, z + 0.72], [-0.2, z + 1.0], [-0.9, z + 1.0]], { caps: true });
-      M.use(LAYER.POWDER, '#e6eaeb').sweep(path, [[0.02, z + 1.06], [0.02, z + 1.12], [-0.05, z + 1.12], [-0.05, z + 1.06], [0.02, z + 1.06]], { caps: true });
+    for (let i = 1; i < 4; i++) { // the bars stay upright on the flight
+      const [[p, zp], [q, zq]] = flip ? [P1[i], P1[i - 1]] : [P1[i - 1], P1[i]], g = 0.06, H = 1.06;
+      F.T.use(OPEN.BARS, '#d5dadd').quad([X(p), zp + g, -0.07], [X(q), zq + g, -0.07], [X(q), zq + H, -0.07], [X(p), zp + H, -0.07], [[X(p), 0], [X(q), 0], [X(q), H - g], [X(p), H - g]]);
     }
-    M.use(LAYER.POWDER, TONE.frame);
-    for (const p of along(path, 1.4)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.03, 0.03, h0, h1, -0.75, -0.6, BACK | TOP | BOTTOM);
-    M.sweep(path, [[-0.7, h1 - 0.9], [-0.66, h1 - 0.9], [-0.66, h1 - 0.83], [-0.7, h1 - 0.83]]);
-  });
-  M.use(LAYER.PANEL, TONE.white).sweep(path, [[-0.9, w.top - 1.9], [0.05, w.top - 1.9], [0.05, w.top - 0.1], [-0.4, w.top - 0.1], [-0.4, w.roof]], { caps: true });
-  M.use(LAYER.POWDER, TONE.slab).sweep(path, [[0.1, w.top - 0.1], [0.1, w.top], [-0.45, w.top], [-0.45, w.top - 0.1]], { caps: true });
-  for (let i = 1; i < path.length - 1; i++) { // white posts at the corners
-    const [a, p, b] = [path[i - 1], path[i], path[i + 1]], u = Math.hypot(p[0] - a[0], p[1] - a[1]), v = Math.hypot(b[0] - p[0], b[1] - p[1]), nx = (p[1] - a[1]) / u + (b[1] - p[1]) / v, ny = -(p[0] - a[0]) / u - (b[0] - p[0]) / v, k = 0.66 / Math.max(0.6, Math.hypot(nx, ny) ** 2 / 2);
-    M.use(LAYER.POWDER, TONE.white).cyl(p[0] - nx * k, p[1] - ny * k, LEVEL.first, w.top - 1.9, 0.07, 0.07, 8, { top: false });
+    const side = Face.between(P, F.pt(X(L - 0.07), flip ? 0.1 - D : -0.07), F.pt(X(L - 0.07), flip ? -0.07 : 0.1 - D)); side.T.use(OPEN.BARS, '#d5dadd').rect(0, side.len, z + 0.06, z + 1.06, 0);
   }
 }
 
+/** Stacked balconies: below the windows of each storey a white band, before its lower part a box that stands out like a trough; the path steps back round the corner. */
+function balconies(P, path, w) {
+  const M = P.M, Bz = [LEVEL.first, ...Z], BACKSET = -0.72, HEAD = 1.4; // the wall behind the boxes; how far the head of the windows lies below the floor above
+  Bz.forEach((z, i) => {
+    const h0 = i ? z + 1.1 : LEVEL.first, h1 = i < Bz.length - 1 ? Bz[i + 1] - HEAD : w.top - 3;
+    P.G.use(0, '#93a0a4').roomType(roomAttr(ROOM.OFFICE, 4, S, 6, i + 2)).sweep(path, [[BACKSET - 0.12, h0], [BACKSET - 0.12, h1]]);
+    if (i) M.use(LAYER.STUCCO, TONE.white).sweep(path, [[-1, z - HEAD], [0.05, z - HEAD], [0.05, z + 0.24], [BACKSET, z + 0.24], [BACKSET, z + 1.1], [-1, z + 1.1]], { caps: true });
+    M.use(LAYER.POWDER, TONE.frame);
+    for (const p of along(path, 1.45)) M.at(p[0], p[1], p[2], p[3], 0).box(-0.03, 0.03, h0, h1, BACKSET - 0.12, BACKSET, BACK | TOP | BOTTOM);
+    if (!i) M.sweep(path, [[BACKSET - 0.09, h1 - 0.9], [BACKSET - 0.05, h1 - 0.9], [BACKSET - 0.05, h1 - 0.83], [BACKSET - 0.09, h1 - 0.83]]);
+  });
+  M.use(LAYER.STUCCO, TONE.white).sweep(path, [[-1, w.top - 3], [0.05, w.top - 3], [0.05, w.top - 1.36], [BACKSET, w.top - 1.36], [BACKSET, w.top - 0.1]], { caps: true });
+  M.use(LAYER.POWDER, TONE.slab).sweep(path, [[BACKSET + 0.05, w.top - 0.1], [BACKSET + 0.05, w.top], [BACKSET - 0.48, w.top], [BACKSET - 0.48, w.top - 0.1]], { caps: true });
+  M.use(LAYER.STUCCO, '#dfe2e2').sweep(path, [[BACKSET - 0.46, w.top - 0.05], [BACKSET - 0.46, w.roof - 0.1]]);
+  for (let i = 1; i < path.length - 1; i++) { // white posts at the corners
+    const [a, p, b] = [path[i - 1], path[i], path[i + 1]], u = Math.hypot(p[0] - a[0], p[1] - a[1]), v = Math.hypot(b[0] - p[0], b[1] - p[1]), nx = (p[1] - a[1]) / u + (b[1] - p[1]) / v, ny = -(p[0] - a[0]) / u - (b[0] - p[0]) / v, k = 0.7 / Math.max(0.6, Math.hypot(nx, ny) ** 2 / 2);
+    M.use(LAYER.POWDER, TONE.white).cyl(p[0] - nx * k, p[1] - ny * k, LEVEL.first, w.top - 3, 0.08, 0.08, 8, { top: false });
+  }
+}
