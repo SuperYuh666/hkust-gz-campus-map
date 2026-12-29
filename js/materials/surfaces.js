@@ -55,7 +55,7 @@ const DEFS = [
   ['FABRIC', { tile: [0.5, 0.5], rough: 1, bump: 1, macro: 0.05 }], // woven upholstery
   ['GRC', { tile: [3.6, 3.6], rough: 1, bump: 1, macro: 0.05, streak: 0.09, cell: [3.6, 60, 0, 0.02, 0.004], fine: [FINE.CEMENT, 0.45] }], // panels of glass-fibre concrete, fine as sandstone, a joint every 3.6 m
   ['FLUTE', { tile: [1.28, 2.56], rough: 1, bump: 1, macro: 0.05, streak: 0.06, fine: [FINE.CEMENT, 0.35] }], // the same cast with upright flutes, like canes of bamboo side by side
-  ['CANE', { tile: [1.92, 15.36], rough: 1, metal: 0.35, bump: 1, macro: 0.05, fine: [FINE.PAINT, 0.5] }], // aluminium sections side by side, sprayed in several tones one over the other: pale at the top, v = 15.36
+  ['CANE', { tile: [3.84, 15.36], rough: 1, metal: 0.35, bump: 1, macro: 0.05, fine: [FINE.PAINT, 0.5] }], // aluminium sections side by side, sprayed in several tones one over the other: pale at the top, v = 15.36
   ['ALU', { tile: [1, 1], rough: 1, metal: 0.8, bump: 0.6, macro: 0.03 }], // anodised aluminium: mullions, blades
   ['GALV', { tile: [1.2, 1.2], rough: 1, metal: 0.75, bump: 0.6, macro: 0.08 }], // galvanised steel with its crystals: ducts, trays, gratings
   ['SPRAY', { tile: [2, 2], rough: 1, bump: 1, macro: 0.07, streak: 0.08 }], // stone-effect paint: coloured sand sprayed on walls
@@ -327,13 +327,13 @@ Surf surf(int id, vec2 uv) {
     s.h = 0.017 * smoothstep(0.0, 0.34, e) + 0.0006 * n3; s.o = mix(0.42, 1.0, smoothstep(0.02, 0.26, e));
     s.a *= (1.0 + 0.03 * n1 + 0.04 * n2 + 0.05 * (hash1(c, 31) - 0.5)) * mix(0.80, 1.0, smoothstep(0.02, 0.18, e)); s.r = 0.80 + 0.07 * n2;
   } else if (id == ${LAYER.CANE}) {
-    // half-round sections, five to a group of 0.96 m and a dark slot; each changes its tone at heights of its own, mostly darker downwards
+    // half-round sections, five to a group of 0.96 m and a dark slot; each changes its tone at heights of its own, mostly darker downwards, and its tint between straw, olive and clay
     float g = floor(p.x / 0.96), q = p.x - 0.96 * g - 0.10, k = 5.0 * g + clamp(floor(q / 0.152), 0.0, 4.0), t = clamp(q / 0.152 - (k - 5.0 * g), 0.0, 1.0), e = min(t, 1.0 - t), down = 15.36 - p.y;
     float at = down * 0.36 + 2.4 * hash1(ivec2(int(k), 0), 3) - 0.6; at += 0.35 * sin(at * 2.6 + k);
-    float own = hash1(wrap(ivec2(int(k), int(floor(at))), ivec2(10, 32)), 17) - 0.5, tone = mix(1.39, 0.52, clamp(floor(at) * 0.25 + 0.40 * own + 0.06, 0.0, 1.0));
-    float slot = groove(edgeDist(p.x, 0.96), 0.190, 0.010), brush = fbm(vec2(uv.x * 220.0, uv.y * 7.0), ivec2(220, 7), 2, 141);
-    s.a = vec3(tone) * (1.0 + 0.05 * brush + 0.03 * n1) * (1.0 - 0.80 * slot) * mix(0.72, 1.0, smoothstep(0.02, 0.16, e));
-    s.h = 0.040 * smoothstep(0.0, 0.5, e) - 0.03 * slot; s.r = 0.46 + 0.08 * own + 0.05 * brush; s.o = (1.0 - 0.6 * slot) * mix(0.55, 1.0, smoothstep(0.0, 0.22, e));
+    ivec2 piece = wrap(ivec2(int(k), int(floor(at))), ivec2(20, 32)); float own = hash1(piece, 17) - 0.5, hue = hash1(piece, 29) - 0.5, tone = mix(1.39, 0.52, clamp(floor(at) * 0.25 + 0.40 * own + 0.06, 0.0, 1.0));
+    float slot = groove(edgeDist(p.x, 0.96), 0.165, 0.012), brush = fbm(vec2(uv.x * 440.0, uv.y * 7.0), ivec2(440, 7), 2, 141);
+    s.a = tone * vec3(1.0 + 0.15 * hue, 1.0, 1.0 + 0.16 * (own + 0.5 * hue)) * (1.0 + 0.05 * brush + 0.03 * n1) * (1.0 - 0.72 * slot) * mix(0.72, 1.0, smoothstep(0.02, 0.16, e));
+    s.h = 0.040 * smoothstep(0.0, 0.5, e) - 0.03 * slot; s.r = 0.46 + 0.08 * own + 0.05 * brush; s.o = (1.0 - 0.5 * slot) * mix(0.55, 1.0, smoothstep(0.0, 0.22, e));
   } else if (id == ${LAYER.ALU}) {
     float b = fbm(vec2(uv.x * 200.0, uv.y * 3.0), ivec2(200, 3), 2, 143);
     s.a *= 1.0 + 0.05 * b + 0.02 * n1; s.h = 0.00008 * b; s.r = 0.40 + 0.05 * b + 0.05 * n2;
@@ -535,8 +535,8 @@ const TONE = /* glsl */`
     sTint = mix(sTint, g.rgb, g.a);
   }
   // plants as in the photographs from the air: rather olive than green, and darker than any paving
-  if (vLayer == ${LAYER.MEADOW}) sTint *= vec3(mix(0.98, 0.82, smoothstep(0.85, 1.08, sTint.r / max(sTint.g, 0.001))), 0.82, 0.88);
-  else if (vLayer == ${LAYER.GRASS} || vLayer == ${LAYER.SHRUB} || vLayer == ${LAYER.FIELD}) { sTint *= 0.80; sTint.r = max(sTint.r, mix(sTint.r, 0.96 * sTint.g, 0.85)); }
+  if (vLayer == ${LAYER.MEADOW}) sTint *= vec3(mix(0.88, 0.82, smoothstep(0.85, 1.08, sTint.r / max(sTint.g, 0.001))), 0.82, 0.80);
+  else if (vLayer == ${LAYER.GRASS} || vLayer == ${LAYER.SHRUB} || vLayer == ${LAYER.FIELD}) { sTint *= 0.80; sTint.r = max(sTint.r, mix(sTint.r, 0.87 * sTint.g, 0.85)); }
   vec3 sCol = sTint * sA.rgb * (1.0 / 0.72);
   sCol *= max(1.0 + sMac * sQ.y, 0.2);
   sCol *= mix(vec3(1.0), vec3(1.24, 1.02, 0.80), smoothstep(0.50, 0.80, m1.z * 0.7 + m2.x * 0.3) * 0.65 * sQ.w);
