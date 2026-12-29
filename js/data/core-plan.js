@@ -14,10 +14,18 @@ export const LEVEL = { roof: 11.1, drum: 17, lantern: 21.4, canopy: 14.95, seats
  * depth at which a board comes down to it; the panels' width, the distance between the spotlights, height of the railing above the panels;
  * the slats of the arms' ceilings: distance, width, depth. Measured on the arm between W1 and W2 in a film of the approach (143 stills, camera
  * positions by structure from motion with COLMAP, fitted to four corners of W1 and W2 and to the module of the paving; ±0.05 m), taken over for the other runs.
+ * `section`: outer face of the panels, [share of the height, metres out]: a hollow arc between a sharp lip at the foot and an equally far crest at the top; `ledge`: behind
+ * the crest the top rises a little, [metres in, metres up], as far as the railing `guard` behind the edge. `slot`, `lamp`: dark joint and flush lamps in the soffit, metres
+ * behind the edge. `pane`, `upright`: distance of the flat strips before the joints of the glass, their half width on the ground floor and above, how far they stand out;
+ * `door`: head of the doors on the ground floor, where a dark joint runs through all panes; `floor`: gallery along the edges without plants, a hand's breadth below the ledge.
+ * All these come from two photographs of the lobes at the channel published by the architects, KPF. Their cameras were worked out together from the outlines of both slabs
+ * in the plan, corners of the lawns and the row of strips; the edges then lie within 1 to 3 pixels, the height of the panels agrees with the film to 0.03 m.
  */
 export const EDGE = {
   roof: { foot: 9.66, top: 11.15, deck: 11.1, soffit: 9.6, ceiling: 8.84, at: 1.45 }, first: { foot: 4.47, top: 6.15, deck: 5.6, soffit: 4.5, ceiling: 4.11, at: 0.8 },
   panel: 1.65, spots: 2.9, rail: 1.15, slats: [0.19, 0.055, 0.1],
+  section: [[0, 0.02], [0.07, -0.022], [0.15, -0.065], [0.24, -0.104], [0.34, -0.134], [0.44, -0.149], [0.54, -0.151], [0.64, -0.138], [0.73, -0.112], [0.81, -0.08], [0.88, -0.042], [0.94, -0.008], [0.965, 0.002], [0.985, 0], [1, -0.018]],
+  ledge: [[0.05, 0.012], [0.12, 0.035], [0.24, 0.065], [0.34, 0.075]], guard: 0.25, slot: 0.29, lamp: 0.49, pane: 0.883, upright: [0.052, 0.042, 0.045], door: 3.12, floor: 6.02,
 };
 
 /**
@@ -224,9 +232,19 @@ export const HUB_WALLS = [
  * stay glass.
  */
 export const HUB_FACES = [
-  { from: [-41.66, -31.08], at: [[0, 'panels'], [25, 'glass']] },
+  { from: [-41.66, -31.08], at: [[0, 'panels'], [25, 'glass'], [53.4, 'panels'], [63.4, 'glass']] },
   { from: [1, -43.4], at: [[0.4, 'portal'], [6.8, 'panels'], [10.3, 'glass'], [13.5, 'doors'], [15, 'glass'], [15.7, 'panels'], [27.4, 'door'], [28.4, 'panels'], [37, 'glass']] },
 ];
+
+/**
+ * Glazed doors in the fronts of the hub, one leaf wide: the bay between two uprights nearest to each place. Read from the two photographs named at EDGE (0.1 to 0.3 m along the
+ * front); between them, and on the sides no picture shows, one in every eighth bay is an estimate, as is the northern flank of the western half, where the same pictures
+ * show pale panels as far as the trees let one see (from 53.4 to about 62 m along its ring).
+ */
+export const HUB_DOORS = {
+  ground: [[-26.93, 4.68], [1.7, 18.2], [6.05, 23.85], [10.5, 27.75], [28.46, 38.84], [28.7, 46.5], [31.05, 51.5]],
+  first: [[-24.2, 17.35], [-21.1, 11.5], [-15.7, 6.65], [12.26, 28.45], [27.57, 45.75], [28.85, 49.98]], every: 8,
+};
 
 /**
  * Passage of the channel under the hub: between which points of the slab's southern and northern edge its ceiling of slats lies; points inside the rooms on both sides that close the
@@ -298,21 +316,35 @@ export const WATER_BEDS = [ // flat frames level with the water in the pool sout
   [[27.1, 75], [31.9, 83.9], [34.6, 82.5], [29.9, 73.4]], [[31.1, 73.7], [37, 81.9], [39.3, 80.2], [33.5, 71.9]], [[36, 87.4], [39, 92.1], [42.5, 90], [39.5, 85.3]],
 ];
 export const BENCHES = [ // timber strips along the water: [line, width, height, without a second step]
-  [[[-76.2, -71.8], [-74, -73.1], [-71.8, -74.9]], 0.45, 0.42, true], [[[29.7, 85.3], [34.25, 93.6]], 1.6, 0.4], [[[41.15, 78.5], [45.7, 87.15]], 1.6, 0.4],
-  [[[13.5, 55.6], [14.55, 60.2], [16.4, 64.1]], 1.75, 0.42], [[[21, 43.1], [20.95, 46.7], [21.15, 51.2]], 2.8, 0.42], [[[-3.7, 19], [-2.4, 21.9], [-0.7, 24.4]], 1.5, 0.42], [[[3.1, 28.7], [5.9, 31], [8.8, 32.8]], 1.5, 0.42],
+  [[[-76.2, -71.8], [-74, -73.1], [-71.8, -74.9]], 0.45, 0.42, true],
 ];
-/** Broad pale copings of the pool, along the water with the pavement on the right; the coping of the basin north of the library goes round its end. */
-export const COPINGS = [[[35.6, 93], [32, 86.5], [26, 76.4], [23.1, 72.3]], [[33.5, 71.8], [36.3, 75], [39.4, 80], [41.3, 84], [43.6, 88]]];
-/** Strips of low ground cover between the coping and the paving: tint, outline. */
-export const COVERS = [
-  ['#55622d', [[20.6, 73.9], [25.6, 81.6], [28, 85.9], [29.9, 85.1], [25.2, 76.6], [22.5, 72.7]]], ['#5f7038', [[39.9, 79.1], [37.2, 75], [34.4, 71.6], [33.3, 70.5], [34.5, 69.6], [35.6, 70.6], [37.9, 73.8], [41, 78.4]]],
-  ['#6b7544', [[12.5, 55.9], [11.7, 52.5], [11.1, 49.5], [10.3, 47], [9.4, 45.1], [10.6, 44.3], [12.2, 46.6], [13.2, 48.9], [13.9, 51.6], [14.3, 55.2]]],
-  ['#7a8045', [[25.9, 64.3], [28, 63.3], [26.5, 60.6], [25, 58], [23.8, 55.6], [22.9, 51.7], [20.4, 51.7], [20.9, 54], [21.6, 56.5], [22.8, 58.6], [24.4, 61.2]]],
-  ['#888b56', [[8.9, 32.7], [12.4, 34.2], [16, 35.2], [16, 34.3], [13.1, 33.5], [9.3, 31.9]]], ['#838652', [[2.6, 27.9], [0.6, 25.6], [-0.4, 24.5], [0.4, 23.9], [1.4, 25.3], [3.4, 27.3]]],
-  ['#7a814b', [[-4, 18.4], [-5, 15.2], [-5.5, 11.6], [-4.3, 11.7], [-3.8, 15.2], [-3, 18]]],
-];
-/** Pale slabs between the water and the long green strip, and a strip of them on the ground along the edge of the arm to E3 and E4; bed round the basin north of the library. */
-export const PALE_WALKS = [[[8.4, 40.6], [2, 33.4], [-5, 26.8], [-10.5, 22.7], [-13.9, 20.2], [-15.7, 17.6], [-16.3, 14.7], [-17, 16.5], [-17.4, 18.4], [-16.2, 19.8], [-15.1, 21.7], [-13.6, 23.8], [-10.8, 25.1], [-7.9, 26.9], [-5.7, 29.2], [-3.6, 31], [-1.6, 32.8], [2.4, 36], [5.4, 38.7], [6.6, 40.3]], [[60.28, 12.33], [60, 11.53], [43.5, 16.91], [43.78, 17.71]]];
+/**
+ * Banks of the channel and of the pool that lie lower than the paving: planted strips that slope down to a pale coping close above the water, and between them timber steps.
+ * Method: 24 sections across the capture, each cut at right angles to the water's edge and looked at along it (scale 133 pixels to the metre): the coping lies 0.3 to 0.45 m below the
+ * paving, the lower step 0.4 to 0.5 m, the upper one level with it (+-0.1 m); the photographs named at EDGE show the same forms before the timber was laid (2022, steps of granite).
+ * `low`: height of the coping, `step`: of the lower step. A run goes from one point of the edge to the last one named in it; its parts: kind, point where it ends, distances of its
+ * back from the edge in even steps along it, then for a `bed` its tint, for `steps` how far the riser stands back from the edge and how far the lower step reaches out over the water,
+ * for a `deck` (timber, then the broad coping) where the coping begins.
+ */
+export const BANKS = { low: -0.36, step: -0.42, coping: 0.5, runs: [
+  { from: [-6.2, 11.6], parts: [['bed', [-4.6, 18.6], [1.9, 1.95, 1.8], '#7a814b'], ['steps', [-1.25, 24.55], [1.8, 1.75], 0.43, 0.32], ['bed', [2.25, 28.45], [1.6, 1.35, 1.55], '#838652'], ['steps', [8.9, 33.5], [1.6, 1.6], 0.25, 0.45], ['bed', [16.2, 36.1], [1.5, 1.45, 1.5], '#888b56']] },
+  { from: [19.6, 43], parts: [['steps', [19.75, 51.4], [2.7, 2.75], 1.45, 0.1], ['bed', [25.4, 64.15], [3.1, 3.05, 2.95, 2.2], '#7a8045']] },
+  { from: [33, 71.1], parts: [['bed', [39.6, 80.35], [2.1, 2.35, 2.05, 2.15], '#5f7038'], ['deck', [43.55, 87.95], [2.8, 2.8], 1.2]] },
+  { from: [35.6, 93], parts: [['deck', [31.2, 85.1], [2.35, 2.35], 1.1], ['bed', [23.1, 72.3], [3.1, 3, 2.95], '#55622d']] },
+  { from: [17.6, 63.8], parts: [['steps', [14.95, 55.4], [2.7, 2.75], 1.2, -0.15], ['bed', [11.2, 44.6], [2.5, 3, 2.85, 2.2, 1.8], '#6b7544']] },
+] };
+/**
+ * Path on the western bank between the water and the long green strip: a smooth pale coping, then pale slabs in strips that follow the path, about 0.65 m wide, their depth along it
+ * uneven, 0.1 to 0.35 m (read from the photograph named at EDGE). `water`: from where to where it follows the channel's edge; `land`: its other edge.
+ */
+export const BANK_WALK = { water: [[-15.8, 14.7], [9.1, 40.4]], coping: 0.6, land: [[-17, 16.3], [-17.4, 18.4], [-16.2, 19.8], [-15.1, 21.7], [-13.6, 23.8], [-10.8, 25.1], [-7.9, 26.9], [-5.7, 29.2], [-3.6, 31], [-1.6, 32.8], [2.4, 36], [5.4, 38.7], [7.2, 41.2]] };
+/** Strip of pale slabs on the ground along the edge of the arm to E3 and E4; bed round the basin north of the library. */
+export const PALE_WALKS = [[[60.28, 12.33], [60, 11.53], [43.5, 16.91], [43.78, 17.71]]];
+/**
+ * Tables of the café on the terraces at the channel, x, y and how many chairs stand round them. Each table was met by rays from three or more views of the capture (they miss each other by 0.05 to
+ * 0.1 m; the last two are less certain); size and shape of the furniture after the photographs named at EDGE, its colours after the capture, the places of the chairs an estimate.
+ */
+export const CAFE = { top: 0.45, h: 0.75, tables: [[16.1, 33, 4], [12.3, 31.7, 4], [8.85, 29.6, 3], [7.3, 28.1, 4], [5.7, 27.1, 3], [4.2, 25.55, 4], [-2.3, 15, 4], [-3.2, 12.3, 3], [25.6, 48.7, 4], [25.7, 46.4, 4], [25.25, 43.9, 3], [25.6, 40.4, 4], [28, 53.2, 4], [27.2, 52, 3]] };
 export const BASIN_BED = [[45.9, 113], [50.4, 123.5], [62.5, 117.2], [57.4, 106.6]];
 
 // ------------------------------------------------------------------ garden at ground level

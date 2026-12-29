@@ -269,8 +269,9 @@ export class Mesher {
    * Sweep a cross-section along a path. Profile points are [t, h] (t to the right of the path), listed so that
    * the visible side is on the right when walking up the profile. Corners are mitred; `smooth` rounds the shading.
    * Points that hardly bend the path are left out: `tol`, how far it may move, metres. `su`, `sv` press the pattern together along the path and up the profile.
+   * `round`: the shading also runs smoothly up the profile, but for its sharp corners.
    */
-  sweep(path, profile, { closed = false, smooth = false, caps = false, u0 = 0, v0 = 0, su = 1, sv = 1, flip = false, tol = 0.0015 } = {}) {
+  sweep(path, profile, { closed = false, smooth = false, round = false, caps = false, u0 = 0, v0 = 0, su = 1, sv = 1, flip = false, tol = 0.0015 } = {}) {
     this.at(0, 0, 1, 0, 0);
     path = lighten(path, closed, tol);
     const n = path.length, P = [];
@@ -288,21 +289,22 @@ export class Mesher {
       P.push({ x: p[0], y: p[1], h: p[2] || 0, mx: mx * k, my: my * k, sx: mx, sy: my, ax: ay, ay: -ax, bx: by, by: -bx, u });
     }
     if (closed) { const a = path[n - 1], b = path[0]; P.push({ ...P[0], u: u + Math.hypot(b[0] - a[0], b[1] - a[1]) * su }); }
-    const m = profile.length, layer = this.cl;
+    const m = profile.length, layer = this.cl, face = (j) => { const t = profile[j + 1][0] - profile[j][0], h = profile[j + 1][1] - profile[j][1], l = Math.hypot(t, h) || 1; return [h / l, -t / l]; };
+    const turn = (j, k) => { const a = face(j); if (k < 0 || k > m - 2) return a; const b = face(k), x = a[0] + b[0], h = a[1] + b[1], l = Math.hypot(x, h); return l < 1.8 ? a : [x / l, h / l]; }; // normal between two strips of the profile, unless they meet at more than 50 degrees
     let v = v0;
     for (let j = 0; j < m - 1; j++) {
       const [t0, h0] = profile[j], [t1, h1] = profile[j + 1];
       const dt = t1 - t0, dh = h1 - h0, l = Math.hypot(dt, dh);
       if (l < 1e-6) continue;
-      const nt = dh / l, nh = -dt / l; // normal of this strip in the (t, h) plane
+      const nt = dh / l, nh = -dt / l, lo = round ? turn(j, j - 1) : [nt, nh], hi = round ? turn(j, j + 1) : lo; // normal of this strip in the (t, h) plane
       this.cl = this.walled && nh > 0.95 && l < REACH && t1 < 0.06 && t1 > -0.35 && h1 > 0.5 ? layer + ON_TOP : layer;
       for (let i = 0; i < P.length - 1; i++) {
         const p = P[i], q = P[i + 1];
         const n0x = smooth ? p.sx : p.bx, n0y = smooth ? p.sy : p.by, n1x = smooth ? q.sx : p.bx, n1y = smooth ? q.sy : p.by;
         this.grow(4, 6);
-        const w = (r, t, h, nx, ny, uu, vv) => this.vert(r.x + r.mx * t, r.h + h, -(r.y + r.my * t), nx * nt, nh, -ny * nt, uu, vv);
-        const a = w(p, t0, h0, n0x, n0y, p.u, v);
-        w(q, t0, h0, n1x, n1y, q.u, v); w(q, t1, h1, n1x, n1y, q.u, v + l * sv); w(p, t1, h1, n0x, n0y, p.u, v + l * sv);
+        const w = (r, t, h, nx, ny, [nt, nh], uu, vv) => this.vert(r.x + r.mx * t, r.h + h, -(r.y + r.my * t), nx * nt, nh, -ny * nt, uu, vv);
+        const a = w(p, t0, h0, n0x, n0y, lo, p.u, v);
+        w(q, t0, h0, n1x, n1y, lo, q.u, v); w(q, t1, h1, n1x, n1y, hi, q.u, v + l * sv); w(p, t1, h1, n0x, n0y, hi, p.u, v + l * sv);
         if (dt === 0 && dh > 0) this.opening(a, 99, dh, this.out - t0);
         this.quadIdx(a);
       }

@@ -5,7 +5,7 @@ import { LAYER, ROOM, OPEN, BACK, LEFT, RIGHT, TOP, BOTTOM, along } from '../bui
 import { spline, shift, resample, pathLength, ellipse, cut as piece } from '../build/shape.js';
 import { roomAttr } from '../materials/glass.js';
 import { ccw } from './campus.js';
-import { LOBE, LEVEL, EDGE, HUB_WALLS, HUB_FACES } from '../data/core-plan.js';
+import { LOBE, LEVEL, EDGE, HUB_WALLS, HUB_FACES, HUB_DOORS } from '../data/core-plan.js';
 
 const F1 = LEVEL.first, CEILING = 9.72, PAVE = -0.03, WHITE = '#f1eee5', FRAME = '#eceeed', BEIGE = '#d9cfbb', FILM = '#9db5b2', DARK = '#4f5a59', PANEL = 0.88, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const S = LOBE.stair, UP = S.flights[1][1], END = S.lip.at(-1)[0]; // distances from the foot: last riser, where the cheek has become the edge of the slab
@@ -46,6 +46,26 @@ function leaves(M, a, b, head, { film = 2.36, stripe = 0, t = 0.05, sill = 0.02 
   M.use(LAYER.BRUSHED, '#c3c6c7'); for (const s of [m - 0.075, m + 0.05]) M.box(s, s + 0.025, 0.95, 1.4, t + 0.05, t + 0.08, 0);
 }
 
+/** Bays of a row of uprights that hold a door: those nearest to the places read from pictures, between them about every eighth. */
+function gates(U, places) {
+  const n = U.length - 1, out = [];
+  for (const [x, y] of places) { let best = [1.2, -1]; for (let k = 0; k < n; k++) { const d = Math.hypot((U[k][0] + U[k + 1][0]) / 2 - x, (U[k][1] + U[k + 1][1]) / 2 - y); if (d < best[0]) best = [d, k]; } if (best[1] >= 0) out.push(best[1]); }
+  for (let k = 4; k < n - 4; k++) if (!out.some((q) => Math.abs(q - k) < HUB_DOORS.every)) out.push(k);
+  return out.sort((a, b) => a - b);
+}
+/** Flat white strips before the joints of a glass front from h0 to h1, dark gaskets beside them, a glazed door of one leaf in some of its bays; `foot`: where the strips begin if not at h0. Returns the bays with doors as [from, to] along the path. */
+export function uprights(M, path, h0, h1, places, head, half, foot = h0) {
+  const U = along(path, EDGE.pane), deep = EDGE.upright[2], doors = gates(U, places), H = h0 + head;
+  for (const p of U) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#1c1f21').rect(-half - 0.028, half + 0.028, foot, h1, 0.009).use(LAYER.POWDER, FRAME).box(-half, half, foot, h1, 0, deep, BACK | TOP | BOTTOM);
+  for (const k of doors) {
+    const a = U[k], b = U[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), s0 = half + 0.004, s1 = l - s0, z = h0 + 0.02, w = 0.075, T = [0.01, 0.038], skip = BACK | BOTTOM;
+    M.at(a[0], a[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l, 0).use(LAYER.POWDER, FRAME).box(s0, s1, H - 0.055, H, 0, deep, BACK | LEFT | RIGHT)
+      .box(s0 + 0.008, s0 + w, z, H - 0.062, ...T, skip).box(s1 - w, s1 - 0.008, z, H - 0.062, ...T, skip).box(s0 + w, s1 - w, z, z + 0.1, ...T, skip | LEFT | RIGHT).box(s0 + w, s1 - w, H - 0.13, H - 0.062, ...T, BACK | LEFT | RIGHT)
+      .use(LAYER.BRUSHED, '#b4b8ba').box(s1 - 0.055, s1 - 0.024, h0 + 0.96, h0 + 1.15, T[1], T[1] + 0.008, BACK).box(s1 - 0.16, s1 - 0.03, h0 + 1.05, h0 + 1.07, T[1] + 0.035, T[1] + 0.053, 0).box(s1 - 0.048, s1 - 0.03, h0 + 1.05, h0 + 1.07, T[1], T[1] + 0.035, BACK);
+  }
+  return doors.map((k) => [U[k][4], U[k + 1][4]]);
+}
+
 /** Glass front of the lobe: white uprights on one line through both storeys, film on the panes, two double doors. */
 function front(C, P) {
   const M = P.M, W = LOBE.front, n = W.length, [half, deep] = LOBE.upright, { head, joint, film: [high, low], open, milky, door: [d0, d1], doorHead } = LOBE, H = head + 0.1;
@@ -81,11 +101,11 @@ const skin = (M, d0, d1, f, g, flip = false) => M.grid(Math.max(1, Math.round((d
 
 /** Stair from the terrace to the first floor: two flights on a cheek that grows out of the edge of the slab, bars on the cheek, none towards the glass, hollow below. */
 function outerStair(C, P, band) {
-  const M = P.M, T = P.T, IN = -0.2, line = (z, d0, d1, step = 0.5) => { const n = Math.round((d1 - d0) / step), out = []; for (let i = n; i >= 0; i--) { const d = d0 + ((d1 - d0) * i) / n, p = place(d); out.push([p[0], p[1], z(d)]); } return out; };
+  const M = P.M, T = P.T, IN = band(0, 0, 1).at(-1)[0], line = (z, d0, d1, step = 0.5) => { const n = Math.round((d1 - d0) / step), out = []; for (let i = n; i >= 0; i--) { const d = d0 + ((d1 - d0) * i) / n, p = place(d); out.push([p[0], p[1], z(d)]); } return out; };
   // cheek: the band of the first floor bends down
   const top = EDGE.first.top, foot = top - S.deep, su = 3.6 / EDGE.panel, sunk = line((d) => lip(d) - top, 0, END);
-  M.use(LAYER.GRC, WHITE).sweep(sunk, [[-0.28, foot + 1.3], ...band(0, foot, top), [IN, top - 1]], { smooth: true, su, u0: (LONG - END) * su });
-  M.sweep(sunk.slice(-2), [[-0.27, foot + 0.03], [0.03, foot + 0.03], [-0.05, top], [-0.2, top], [-0.27, foot + 0.03]], { caps: true });
+  M.use(LAYER.GRC, WHITE).sweep(sunk, [[-0.28, foot + 1.3], ...band(0, foot, top), [IN, top - 1]], { smooth: true, round: true, su, u0: (LONG - END) * su });
+  { const end = band(-0.004, foot + 0.004, top - 0.004); M.sweep(sunk.slice(-2), [...end, end[0]], { caps: true }); }
   M.use(LAYER.STUCCO, '#5b564d').sweep(line(() => 0, 0, 4.6), [[0.012, PAVE - 0.02], [0.012, 0.03]], { smooth: true }); // joint at its foot
   // steps
   M.use(LAYER.SPRAY, '#d9d4c9');
@@ -99,10 +119,10 @@ function outerStair(C, P, band) {
   skin(M.use(LAYER.POWDER, '#cfd2d0'), 0, UP, (d) => [side(d), low(d)], (d) => [-0.27, low(d)], true);
   skin(M.use(LAYER.GRC, WHITE), 0, UP, (d) => [side(d), low(d)], (d) => [side(d), pitch(d) + 0.1]);
   skin(M, 0, UP, (d) => [side(d), pitch(d) + 0.1], (d) => [side(d) + 0.1, pitch(d) + 0.1]); skin(M, 0, UP, (d) => [side(d) + 0.1, pitch(d) + 0.1], (d) => [side(d) + 0.1, pitch(d) - 0.2]);
-  { const [a, b] = landing().step, l = Math.hypot(b[0] - a[0], b[1] - a[1]); M.at(a[0], a[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l, 0).use(LAYER.GRC, WHITE).rect(0, l, EDGE.first.ceiling, F1 - rise, 0); } // end of the slab below the last step
+  { const [a, b] = landing().step, l = Math.hypot(b[0] - a[0], b[1] - a[1]); M.at(a[0], a[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l, 0).use(LAYER.GRC, WHITE).rect(0.3, l, EDGE.first.ceiling, F1 - rise, 0); } // end of the slab below the last step
   // guard: flat bars between the cheek and a handrail that keeps to the steps
   {
-    const n = Math.round(END / 0.4), q = Array.from({ length: n + 1 }, (_, i) => { const d = (END * i) / n, p = place(d); return [p[0] - p[2] * 0.13, p[1] - p[3] * 0.13, lip(d) + 0.05, grip(d), d]; });
+    const n = Math.round(END / 0.4), q = Array.from({ length: n + 1 }, (_, i) => { const d = (END * i) / n, p = place(d); return [p[0] - p[2] * EDGE.guard, p[1] - p[3] * EDGE.guard, lip(d) + 0.05, grip(d), d]; });
     T.use(OPEN.BARS, FRAME).at(0, 0, 1, 0, 0);
     for (let i = 1; i <= n; i++) { const a = q[i - 1], b = q[i]; T.quad([a[0], a[2], -a[1]], [b[0], b[2], -b[1]], [b[0], b[3], -b[1]], [a[0], a[3], -a[1]], [[a[4], a[2]], [b[4], b[2]], [b[4], b[3]], [a[4], a[3]]]); }
     const bar = (h, w, e) => M.use(LAYER.POWDER, FRAME).sweep(q.map((p) => [p[0], p[1], p[h]]), [[w, -e], [w, e], [-w, e], [-w, -e], [w, -e]], { caps: true });
@@ -157,9 +177,10 @@ export function groundFloor(C, P, band) {
       if (kind === 'portal') return void portal(C, P, q);
       P.G.use(0, i ? '#aebcbb' : '#c2cfcd').roomType(roomAttr(ROOM.LOBBY, 6, 4.5, 11, 6 + i)).sweep(q, [[0, 0.1], [0, F1]], { smooth: true });
       if (kind === 'doors') { leaves(M, a, b, 2.5, { film: 0 }); return; }
-      M.use(LAYER.POWDER, FRAME).sweep(q, [[0.1, PAVE - 0.05], [0.1, 0.1], [0, 0.1]], {});
-      for (const p of along(q, PANEL)) M.at(p[0], p[1], p[2], p[3], 0).box(-LOBE.upright[0], LOBE.upright[0], 0, F1, 0, LOBE.upright[1], BACK | TOP | BOTTOM);
-      M.sweep(q, [[0, 3.17], [0.05, 3.17], [0.05, 3.23], [0, 3.23]], { smooth: true });
+      const head = EDGE.door, doors = uprights(M, q, 0, F1, HUB_DOORS.ground, head, EDGE.upright[0]);
+      M.use(LAYER.POWDER, '#1c1f21').sweep(q, [[0.002, head], [0.011, head], [0.011, head + 0.028], [0.002, head + 0.028]], { smooth: true }); // joint of the panes above the heads of the doors
+      M.use(LAYER.POWDER, FRAME); // sill, open at the doors
+      for (let i = 0, s = 0; i <= doors.length; i++) { const e = doors[i]?.[0] ?? 1e3; if (e - s > 0.05) M.sweep(piece(q, s, e), [[0.1, PAVE - 0.05], [0.1, 0.1], [0, 0.1]], { caps: true }); s = doors[i]?.[1]; }
     });
     const item = C.solid(P.key, r, 0, 4.6, { pick: false });
     if (!i) C.walkItems.set(P.key, item);

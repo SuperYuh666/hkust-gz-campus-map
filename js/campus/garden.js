@@ -1,12 +1,13 @@
 // The garden between the wings: lawns and beds in the pale paving, the water channel with its planted footbridges,
-// timber benches along the water, white mushroom canopies, the small round amphitheatre. Traced: data/core-plan.js.
+// planted banks and timber steps along the water, white mushroom canopies, the small round amphitheatre. Traced: data/core-plan.js.
 import * as THREE from 'three';
-import { Face, LAYER, TONE, ROOM, BACK, TOP, BOTTOM, along, hedge } from '../build/facade.js';
-import { spline, ellipse, shift, scatter } from '../build/shape.js';
+import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, hedge } from '../build/facade.js';
+import { spline, ellipse, shift, scatter, resample, pathLength, place, cut } from '../build/shape.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw } from './campus.js';
 import { pointInRing } from '../geo-utils.js';
 import { lawn, seating } from './hub.js';
+import { buildCafe } from './cafe.js';
 import { buildForecourt } from './forecourt.js';
 import { buildLakeside, canopyRoof, flushLawn, post } from './lakeside.js';
 import * as PLAN from '../data/core-plan.js';
@@ -14,18 +15,31 @@ import { GROUND } from './tones.js';
 
 const WL = PLAN.LEVEL.water, GREEN = '#6b7f43', WHITE = '#f1f2f1', TIMBER = '#6a5650', FRESH = new THREE.Color('#7c9444');
 let traced = null;
-/** Edge of the paving along the water, the shelves before it (deep edge, land edge), and the stretches of the edge that carry a coping: all but those of the shelves. */
+/** Edge of the paving along the water, the shelves before it (deep edge, land edge), the low banks before it, and the stretches of the edge that carry a coping: all but those of shelves and banks. */
 function channel() {
   if (traced) return traced;
-  let ring = ccw(spline(PLAN.CHANNEL, { closed: true, step: 1, straight: 9 })); const shelves = [], bare = new Set(), coped = [];
+  let ring = ccw(spline(PLAN.CHANNEL, { closed: true, step: 1, straight: 9 })); const shelves = [], banks = [], bare = new Set(), coped = [];
   for (const line of PLAN.SHELVES) {
     const near = (p) => ring.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1], n = ring.length;
     let i = near(line[0]), j = near(line[line.length - 1]), land = line.slice(1, -1); if ((j - i + n) % n > n / 2) { [i, j] = [j, i]; land = land.slice().reverse(); }
     const deep = [], rest = []; for (let k = i; ; k = (k + 1) % n) { deep.push(ring[k]); if (k === j) break; } for (let k = j; ; k = (k + 1) % n) { rest.push(ring[k]); if (k === i) break; }
     shelves.push({ deep, land }); ring = [...rest, ...land]; for (const p of land) bare.add(p);
   }
+  for (const { from, parts } of PLAN.BANKS.runs) {
+    const near = (p) => ring.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1], n = ring.length, i = near(from), j = near(parts.at(-1)[1]), edge = [], rest = [], land = [];
+    for (let k = i; ; k = (k + 1) % n) { edge.push(ring[k]); if (k === j) break; } for (let k = j; ; k = (k + 1) % n) { rest.push(ring[k]); if (k === i) break; }
+    const L = pathLength(edge), at = (s) => cut(edge, Math.min(s, L - 1e-3), L)[0], off = (s, d) => { const a = at(Math.max(0, s - 0.7)), b = at(Math.min(L, s + 0.7)), p = at(s), l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + ((b[1] - a[1]) / l) * d, p[1] - ((b[0] - a[0]) / l) * d]; };
+    let s0 = 0;
+    banks.push(parts.map(([kind, to, back, ...more], m) => {
+      const a = s0, b = m < parts.length - 1 ? place(edge, to) : L, N = Math.max(2, Math.round((b - a) / 0.5)), S = Array.from({ length: N + 1 }, (_, k) => a + ((b - a) * k) / N); s0 = b;
+      const depth = S.map((_, k) => { const q = (k / N) * (back.length - 1), c = Math.min(back.length - 2, Math.floor(q)); return back[c] + (back[c + 1] - back[c]) * (q - c); }), line = (d) => S.map((s, k) => off(s, typeof d === 'number' ? d : depth[k]));
+      const behind = line(), dry = kind === 'bed' ? behind : line(more[0]); behind.forEach((p, k) => { p.wet = dry[k]; });
+      land.push(...behind); return { kind, line, more, back: Math.max(...back) };
+    }));
+    ring = [...rest, ...land]; for (const p of land) bare.add(p);
+  }
   for (let k = 0, n = ring.length, s = ring.findIndex((p) => bare.has(p)), run = []; k <= n; k++) { const p = ring[(s + k) % n]; if (!bare.has(p)) run.push(p); else { if (run.length > 1) coped.push(run); run = []; } }
-  return (traced = { ring, shelves, coped });
+  return (traced = { ring, shelves, banks, coped });
 }
 export const channelRing = () => channel().ring;
 export { STAIR_HOLE } from './lakeside.js';
@@ -38,20 +52,20 @@ export function buildGarden(C) {
   P.group = 'ground';
   const ring = channelRing();
 
-  // ---- water with a granite coping and dark walls
-  const W = new THREE.ShapeGeometry(new THREE.Shape(ring.map((p) => new THREE.Vector2(p[0], p[1]))));
+  // ---- water between dark walls, over which a pale coping juts out
+  const NOSE = 0.13, W = new THREE.ShapeGeometry(new THREE.Shape(shift(ring, NOSE + 0.02, { closed: true }).map((p) => new THREE.Vector2(p[0], p[1]))));
   W.rotateX(-Math.PI / 2); W.translate(0, WL, 0);
   const water = new THREE.Mesh(W, waterMaterial({ color: '#4a513f', deep: '#2d352c', ripple: 1.5, scale: 2 }));
   water.receiveShadow = true; water.matrixAutoUpdate = false;
   C.groups.water.add(water);
   if (C.featureByKey.has('CANAL')) { C.register('CANAL', water); C.addFootprint('CANAL', ring); C.pickGeometry('CANAL', W); C.anchors.set('CANAL', { x: -53, y: -62, h: 3 }); }
-  for (const l of channel().coped) M.use(LAYER.CONCRETE, '#d3d3cf').sweep(l, [[0.42, -0.05], [0.42, 0], [0, 0]], {}).use(LAYER.STONE, '#7d8079').sweep(l, [[0, 0], [0, WL - 0.3]], {});
-  C.addBlocker(ring, 0, C.walkBlockers, [], { top: 0.5, wet: true });
+  for (const l of channel().coped) M.use(LAYER.SPRAY, '#d6d6d1').sweep(l, [[0.42, -0.05], [0.42, 0], [0, 0], [0, -NOSE], [NOSE, -NOSE]], {}).use(LAYER.STONE, '#565c5e').sweep(l, [[NOSE, -NOSE], [NOSE, WL - 0.3]], {});
+  for (const r of betweenBridges(ring.map((p) => p.wet || p))) C.addBlocker(r, 0, C.walkBlockers, [], { top: 0.5, wet: true }); // the top of the timber steps can be walked on, and so can the footbridges
   C.channel = ring;
   for (const [from, to] of [[[-44.5, -51.4], [-6.3, 10.8]], [[-15.9, 13.8], [-54, -45]]]) C.shine.line(shift(pick(ring, from, to), -0.05).map(([x, y]) => [x, y, -0.16]), () => [0, 0, 1], 0.09, '#ffc872', 1.7); // under the hub a golden line follows both banks
 
-  // broad coping of the pool and of the basin, frames level with the water
-  for (const l of PLAN.COPINGS) M.use(LAYER.CONCRETE, '#d9d8d2').sweep(l, [[0.95, -0.05], [0.95, 0.085], [0, 0.085]], {});
+  for (const run of channel().banks) bank(C, M, run, NOSE);
+  // broad coping of the basin, frames level with the water
   const basin = pick(ring, [55.6, 107.5], [47.3, 112.9]), rim = shift(basin, 1.05);
   M.sweep(basin, [[1.05, -0.05], [1.05, 0.085], [0, 0.085]], {});
   for (const { deep, land } of channel().shelves) { // olive gravel close under the surface, its edge towards the deep water dark
@@ -80,15 +94,15 @@ export function buildGarden(C) {
   for (const [x, y, r, h] of PLAN.PEBBLES) { M.use(LAYER.BRUSHED, '#dfe3e6'); for (let i = 0; i < 14; i++) { const a = -1.1 + (i * 2.67) / 14, b = a + 2.67 / 14; M.cyl(x, y, (h / 1.9) * (0.9 + Math.sin(a)), (h / 1.9) * (0.9 + Math.sin(b)), r * Math.cos(a), Math.max(0.01, r * Math.cos(b)), 22, { top: i === 13 }); } }
   for (const [x, y, h, r] of PLAN.PALMS) C.deckTrees.push([x, y, h, r, 'date', null, null]);
   for (const [x, y, h, r, kind] of PLAN.TREES) C.deckTrees.push([x, y, h, r, kind, null, null]);
-  // low ground cover beside the water, bed round the northern basin
-  for (const [tint, l] of PLAN.COVERS) {
-    const r = ccw(l), t = new THREE.Color(tint);
-    lawn(M, r, -0.02, { tone: tint, kerb: 0.1, rise: 0.12, edge: '#d9d8d2' });
-    for (const [x, y] of scatter(r, 0.55, () => M.rand(), { gap: 0.5, margin: 0.2 })) C.tufts.push([x, y, 0.06, 0.2 + 0.14 * M.rand(), M.rand() < 0.3 ? 3 : 2, false, 0.16 + 0.16 * M.rand(), t]);
-  }
+  // bed round the northern basin
   lawn(M, [...rim, ...PLAN.BASIN_BED], -0.02, { tone: '#696d47', kerb: 0 });
   { const [l, w, h] = PLAN.CHANNEL_HEDGE; hedge(C, P, l, 0, h, -w / 2, w / 2, { tufts: 0.5, size: 0.34, color: '#4c6128' }); }
   for (const r of PLAN.PALE_WALKS) M.use(LAYER.SLABS, '#dcd9d3').cap(ccw(r), [], 0.012, { ang: 0.8 });
+  { // path on the western bank
+    const { water: [from, to], coping, land } = PLAN.BANK_WALK, e = pick(ring, to, from);
+    M.use(LAYER.SPRAY, '#e0e1dd').sweep(e, [[coping, -0.05], [coping, 0.014], [0, 0.014]], {});
+    laid(M, shift(e, coping).reverse(), spline(land, { step: 0.7 }), 0.012, '#dadcdb');
+  }
   for (const s of PLAN.SETTS) M.use(LAYER.SETTS, '#6a6a6b').cap(ccw(spline(s, { closed: true, step: 1, straight: 14 })), [], 0.0);
   for (const t of PLAN.TIMBER_PATHS) {
     const r = ccw(t), a = Math.atan2(t[t[0][1] > t[3][1] ? 2 : 3][1] - t[0][1], t[2][0] - t[0][0]);
@@ -104,27 +118,27 @@ export function buildGarden(C) {
   // ---- footbridges with planted edges
   for (const [ax, ay, bx, by, w, left, right, boxes = 0] of PLAN.FOOTBRIDGES) {
     const F = Face.between(P, [ax, ay], [bx, by]), L = F.len, h = w / 2;
-    F.M.use(LAYER.STREWN, GROUND.court).box(-0.4, L + 0.4, boxes ? -0.05 : -0.42, 0.09, -h, h, BOTTOM);
-    if (boxes) { // thin deck on dark girders, on its edge towards the pond a row of white boxes, two more round the corner
-      F.M.use(LAYER.POWDER, '#383b3d').box(-0.4, L + 0.4, -0.5, -0.05, -h + 0.3, h - 0.3, BOTTOM);
+    F.M.use(LAYER.STREWN, GROUND.court).box(-0.4, L + 0.4, -0.05, 0.09, -h, h, BOTTOM); // thin deck on dark girders
+    F.M.use(LAYER.POWDER, '#383b3d').box(-0.4, L + 0.4, boxes ? -0.5 : -0.42, -0.05, -h + 0.3, h - 0.3, BOTTOM);
+    if (!boxes) { F.M.box(0, L, -0.19, -0.18, -h, h, FRONT | BACK | LEFT | RIGHT | TOP); for (const s of [L * 0.3, L * 0.7]) for (const t of [-h + 0.45, 0, h - 0.45]) F.M.box(s - 0.15, s + 0.15, WL - 0.3, -0.42, t - 0.15, t + 0.15, TOP | BOTTOM); } // stubs in the water
+    else { // on its edge towards the pond a row of white boxes, two more round the corner
       for (let i = 0; i < boxes + 2; i++) {
         const [s, t] = i < boxes ? [0.12 + ((L - 0.2) * i) / (boxes - 1), h - 0.24] : [L + 0.1, h - 0.24 - 0.46 * (i - boxes + 1)], q = F.pt(s, t), a = 0.05 * (M.rand() - 0.5), u = [F.ux + F.uy * a, F.uy - F.ux * a];
         M.at(q[0], q[1], u[0], u[1], 0.09).use(LAYER.POWDER, '#eef0ef').box(-0.2, 0.2, 0, 0.45, -0.21, 0.21, BOTTOM).use(LAYER.SOIL, '#4b3f36').quad([-0.18, 0.453, 0.19], [0.18, 0.453, 0.19], [0.18, 0.453, -0.19], [-0.18, 0.453, -0.19]);
         for (const d of [-0.1, 0.1]) C.tufts.push([q[0] + u[0] * d, q[1] + u[1] * d, 0.6 + 0.05 * M.rand(), 0.34 + 0.08 * M.rand(), 2, false, 0.42 + 0.08 * M.rand(), FRESH]);
       }
     }
-    F.M.use(LAYER.POWDER, WHITE).box(...left, boxes ? -0.05 : -0.45, 0.08, -h - 0.08, -h, 0); if (!boxes) F.M.box(...right, -0.45, 0.08, h, h + 0.08, BACK);
+    F.M.use(LAYER.POWDER, boxes ? WHITE : '#d3d5d2').box(...left, boxes ? -0.05 : -0.19, 0.08, -h - 0.08, -h, 0); if (!boxes) F.M.box(...right, -0.19, 0.08, h, h + 0.08, BACK);
     for (const t of boxes ? [-h + 0.22] : [-h + 0.22, h - 0.22]) {
       const [a, b] = t < 0 ? left : right;
       F.M.use(LAYER.POWDER, '#8f948e').box(a, b, 0.08, 0.27, t - 0.14, t + 0.14, BOTTOM);
       F.M.use(LAYER.SHRUB, '#5d6b2f').box(a + 0.06, b - 0.06, 0.27, 0.36, t - 0.1, t + 0.1, BOTTOM);
       for (let s = a + 0.3; s < b; s += 0.52) { const q = F.pt(s, t); C.tufts.push([q[0], q[1], 0.29, 0.2 + 0.08 * M.rand(), 2]); }
     }
-    C.bridgesOver = [...(C.bridgesOver || []), ccw([F.pt(-0.6, h), F.pt(L + 0.6, h), F.pt(L + 0.6, -h), F.pt(-0.6, -h)])];
+    C.addBlocker(ccw([F.pt(-0.4, h), F.pt(L + 0.4, h), F.pt(L + 0.4, -h), F.pt(-0.4, -h)]), 0, C.walkBlockers, [], { top: 0.09 });
   }
 
-  // ---- timber benches in two steps along the water
-  for (const [l, w, h, plain] of PLAN.BENCHES) {
+  for (const [l, w, h, plain] of PLAN.BENCHES) { // timber benches along the water
     const path = spline(l, { step: 1.4, straight: 30 });
     M.use(LAYER.TIMBER, TIMBER).sweep(path, [[w / 2, 0], [w / 2, h], [-w / 2, h], [-w / 2, 0]], { caps: true });
     if (!plain) M.use(LAYER.TIMBER, '#7b655d').sweep(shift(path, -w * 0.28), [[w * 0.2, h], [w * 0.2, h + 0.3], [-w * 0.2, h + 0.3], [-w * 0.2, h]], { caps: true });
@@ -155,9 +169,62 @@ export function buildGarden(C) {
     lawn(M, r, -0.02, { tone: '#5e6e3a', kerb: 0.07, rise: 0.1, edge: '#6f7271' });
     for (const [x, y] of scatter(r, 1.5, () => M.rand(), { gap: 0.8 })) C.tufts.push([x, y, 0.08, 0.38 + 0.4 * M.rand(), M.rand() < 0.35 ? 3 : 0]);
   }
+  buildCafe(C, P);
   buildForecourt(C, P);
   buildLakeside(C, P);
   for (const line of PLAN.PURPLE) for (const p of along(line, 0.36)) for (const t of [-0.17, 0.17]) C.tufts.push([p[0] + p[3] * t + 0.1 * (M.rand() - 0.5), p[1] - p[2] * t, 0.05, 0.27 + 0.08 * M.rand(), 2, false, 0.3 + 0.12 * M.rand(), new THREE.Color('#6e2058')]);
+}
+
+/** The water without the strips below the footbridges, whose planters and boxes still stop who walks there: what is left of its outline on both sides of each. */
+function betweenBridges(water) {
+  let parts = [water];
+  for (const [ax, ay, bx, by, w, , , boxes] of PLAN.FOOTBRIDGES) {
+    const L = Math.hypot(bx - ax, by - ay), u = [(bx - ax) / L, (by - ay) / L], half = w / 2 - (boxes ? 0.47 : 0.38);
+    const split = (ring, t) => { // along the line t metres to the left of the bridge's axis: [left part, right part]
+      const n = ring.length, side = ([x, y]) => u[0] * (y - ay) - u[1] * (x - ax) - t, X = [];
+      ring.forEach((a, i) => { const b = ring[(i + 1) % n], p = side(a), q = side(b); if (p < 0 === q < 0) return; const f = p / (p - q), c = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], s = (c[0] - ax) * u[0] + (c[1] - ay) * u[1]; if (s > -2.5 && s < L + 2.5) X.push({ i, c, s }); });
+      X.sort((a, b) => a.s - b.s); let k = -1; for (let j = 1; j < X.length; j++) if (k < 0 || X[j].s - X[j - 1].s > X[k].s - X[k - 1].s) k = j; // from bank to bank
+      if (k < 0 || X[k].s - X[k - 1].s < L / 2) return null;
+      const [a, b] = [X[k - 1], X[k]].sort((p, q) => p.i - q.i), one = [a.c, ...ring.slice(a.i + 1, b.i + 1), b.c], two = [b.c, ...ring.slice(b.i + 1), ...ring.slice(0, a.i + 1), a.c];
+      return side(ring[(a.i + 1) % n]) > 0 ? [one, two] : [two, one];
+    };
+    parts = parts.flatMap((r) => { const a = split(r, half), b = a && split(a[1], -half); return b ? [a[0], b[1]] : [r]; });
+  }
+  return parts;
+}
+
+/** Low bank between water and paving: planted slopes behind a coping, and between them two broad timber steps or a deck with the coping before it. Every line of a part runs along the water, which lies on its left. */
+function bank(C, M, parts, nose) {
+  const { low, step, coping } = PLAN.BANKS, STONE = '#d6d6d1', at = ([x, y], h) => [x, h, -y];
+  const wall = (line, w, h) => M.use(LAYER.SPRAY, STONE).sweep(line, [[w, h - 0.06], [w, h], [0, h], [0, h - nose], [nose, h - nose]], {}).use(LAYER.STONE, '#565c5e').sweep(line, [[nose, h - nose], [nose, WL - 0.3]], {});
+  parts.forEach(({ kind, line, more, back }, k) => {
+    const e = line(0), n = e.length - 1;
+    if (kind === 'bed') {
+      wall(e, coping, low);
+      const F = [0, 0.3, 0.65, 1], H = [low + 0.05, low * 0.5, low * 0.14, 0.02], inner = line(coping - 0.02), land = line(), mix = (i, f) => inner[i].map((v, c) => v + (land[i][c] - v) * f), rise = (f) => { const c = f < F[1] ? 0 : f < F[2] ? 1 : 2; return H[c] + ((H[c + 1] - H[c]) * (f - F[c])) / (F[c + 1] - F[c]); };
+      M.use(LAYER.GRASS, more[0]).at(0, 0, 1, 0, 0);
+      for (let i = 1; i <= n; i++) for (let c = 1; c < 4; c++) M.quad(at(mix(i - 1, F[c - 1]), H[c - 1]), at(mix(i - 1, F[c]), H[c]), at(mix(i, F[c]), H[c]), at(mix(i, F[c - 1]), H[c - 1]));
+      M.use(LAYER.SOIL, '#544c3e'); // its ends, where a step or a deck lies lower
+      for (let c = 1; c < 4; c++) { const [p, q, r, s] = [mix(0, F[c - 1]), mix(0, F[c]), mix(n, F[c - 1]), mix(n, F[c])], a = H[c - 1], b = H[c]; M.quad(at(p, low - 0.1), at(q, low - 0.1), at(q, b), at(p, a)).quad(at(s, low - 0.1), at(r, low - 0.1), at(r, a), at(s, b)); }
+      const t = new THREE.Color(more[0]);
+      for (let i = 1; i <= n; i++) for (let w = Math.hypot(land[i][0] - inner[i][0], land[i][1] - inner[i][1]), j = M.rand(); j < w / 0.62; j++) { const f = Math.min(0.94, Math.max(0.08, ((j + 0.5 * M.rand()) * 0.62) / w)), a = mix(i - 1, f), b = mix(i, f), u = M.rand(); C.tufts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, rise(f) - 0.03, 0.2 + 0.14 * M.rand(), M.rand() < 0.3 ? 3 : 2, false, 0.15 + 0.13 * M.rand(), t]); }
+    } else {
+      const [r, out] = more, deck = kind === 'deck', foot = deck ? low : step;
+      M.use(LAYER.TIMBER, '#4a3833').sweep(e, [[back + 0.03, foot - 0.12], [back + 0.03, -0.012], [r, -0.012], [r, foot - 0.12]], { caps: true }).use(LAYER.TIMBER, '#8f7a72').sweep(e, [[back + 0.03, -0.012], [back + 0.03, 0.034], [r - 0.02, 0.034], [r - 0.02, -0.012]], { caps: true });
+      if (deck) wall(e, r + 0.02, low);
+      else M.use(LAYER.TIMBER, '#4a3833').sweep(e, [[r, WL - 0.3], [r, step - 0.045], [-out, step - 0.045], [-out, step - 0.12], [0.18 - out, step - 0.12], [0.18 - out, WL - 0.3]], { caps: true }).use(LAYER.TIMBER, '#8f7a72').sweep(e, [[r + 0.01, step - 0.045], [r + 0.01, step], [-out - 0.02, step], [-out - 0.02, step - 0.045]], { caps: true });
+    }
+    for (const [i, first] of [[0, true], [n, false]]) if (first ? !k : k === parts.length - 1) { // the bank ends against the paving
+      const a = e[i], b = line()[i], q = [first ? b : a, first ? a : b]; M.use(LAYER.SPRAY, STONE).at(0, 0, 1, 0, 0).quad(at(q[0], WL - 0.3), at(q[1], WL - 0.3), at(q[1], 0), at(q[0], 0));
+    }
+  });
+}
+
+/** Slabs laid along a path between its two edges, the first on its right: strips about 0.65 m wide that follow it, in each of them slabs of uneven depth. */
+function laid(M, A, B, h, tone) {
+  const n = Math.max(2, Math.round(pathLength(A) / 0.6)), a = resample(A, n), b = resample(B, n), P = ([x, y]) => [x, h, -y], wide = (i) => 0.46 * Math.hypot(b[i][0] - a[i][0], b[i][1] - a[i][1]); let u = 0;
+  M.use(LAYER.STREWN, tone).at(0, 0, 1, 0, 0);
+  for (let i = 1; i <= n; i++) { const v = u + 2 * Math.hypot(a[i][0] - a[i - 1][0], a[i][1] - a[i - 1][1]); M.quad(P(a[i - 1]), P(a[i]), P(b[i]), P(b[i - 1]), [[u, 0], [v, 0], [v, wide(i)], [u, wide(i - 1)]]); u = v; }
 }
 
 /** White elliptical roof on five posts, some with a kiosk underneath. */
