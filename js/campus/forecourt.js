@@ -8,6 +8,7 @@ import { lawn } from './hub.js';
 import { bicycle } from './vehicles.js';
 import { GROUND } from './tones.js';
 import { FORECOURT as F } from '../data/core-plan.js';
+import { ENTRANCES } from '../data/wing-plan.js';
 
 const COURT = 0.012, LEAF = ['#66704a', '#92a24e'].map((c) => new THREE.Color(c)), BODY = ['#5b6440', '#7f8f45'].map((c) => new THREE.Color(c)), DRY = new THREE.Color('#84604a'), D2R = Math.PI / 180;
 
@@ -47,6 +48,19 @@ function bollard(C, M, x, y, h, tone, glow) {
   M.use(LAYER.POWDER, tone).cyl(x, y, h - 0.12, h - 0.075, 0.1, 0.1, 14, { top: false, bottom: true }).cyl(x, y, h - 0.075, h - 0.025, 0.1, 0.066, 14, { top: false }).cyl(x, y, h - 0.025, h, 0.066, 0.012, 14);
   if (glow) C.lampSpots.push({ x, y, h: h - 0.15, r: 3.6, color: '#ffe6c0', power: 0.4 });
   C.addBlocker([[x - 0.12, y - 0.12], [x + 0.12, y - 0.12], [x + 0.12, y + 0.12], [x - 0.12, y + 0.12]], 0, C.walkBlockers, [], { top: h });
+}
+
+/** Stele with the numbers of two buildings: metal sheet with a stone-coloured head, the same on both faces. `u`: direction of its long side. */
+function stele(C, M, [x, y], u, letter, digits) {
+  const { size: [l, d], foot, metal, top, plate, line } = F.stele, B = M.at(x, y, u[0], u[1], 0), n = [u[1], -u[0]], a = l / 2, on = (s, h, k) => [x + u[0] * s + n[0] * (d / 2 + k), y + u[1] * s + n[1] * (d / 2 + k), h];
+  B.use(LAYER.POWDER, '#565b5f').box(-a + 0.03, a - 0.03, 0, foot, -d / 2 + 0.03, d / 2 - 0.03, BOTTOM).use(LAYER.POWDER, '#b3b7bc').box(-a, a, foot, metal, -d / 2, d / 2, 0).use(LAYER.POWDER, '#cfc9bb').box(-a - 0.006, -a + 0.03, foot, metal, -d / 2 - 0.006, d / 2 + 0.006, 0).box(a - 0.03, a + 0.006, foot, metal, -d / 2 - 0.006, d / 2 + 0.006, 0);
+  B.use(LAYER.STUCCO, '#a19a8f').box(-a + 0.01, a - 0.01, metal, top, -d / 2 + 0.01, d / 2 - 0.01, BOTTOM);
+  for (const g of [1, -1]) { // both faces
+    const S = M.at(x, y, u[0] * g, u[1] * g, 0), r = [u[0] * g, u[1] * g, 0], put = (t, s, h, size, color, k, bars = 0) => { const q = on(s * g, h, 0); C.lettering.line(t, { p: g > 0 ? on(s, h, k) : [q[0] - n[0] * (d + 2 * k) + n[0] * k, q[1] - n[1] * (d + 2 * k) + n[1] * k, h], r, u: [0, 0, 1], size, color, font: 'light', bars }); };
+    S.use(LAYER.POWDER, '#26292c').box(-0.082, 0.082, plate - 0.085, plate + 0.085, d / 2, d / 2 + 0.006, BACK).box(-0.34, 0.35, line - 0.004, line + 0.004, d / 2, d / 2 + 0.004, BACK);
+    put(letter, 0, plate, 0.15, '#f1f2f2', 0.01); for (const [t, s, h, size] of digits) put(t, s, h, size, '#2b2e32', 0.004, 0.0175); // cut into the sheet as rows of slots
+  }
+  C.addBlocker(ccw([[-a, -d / 2], [a, -d / 2], [a, d / 2], [-a, d / 2]].map(([s, t]) => [x + u[0] * s + n[0] * t, y + u[1] * s + n[1] * t])), 0, C.walkBlockers, [], { top });
 }
 
 export function buildForecourt(C, P) {
@@ -94,16 +108,7 @@ export function buildForecourt(C, P) {
   // ---- lamps, stele, bicycles
   for (const [s, t, h] of F.lights) bollard(C, M, ...w.pt(s, t), h, '#9aa1a5', true);
   for (const [s, t, h] of F.posts) bollard(C, M, ...w.pt(s, t), h, '#3a3f44', true);
-  {
-    const { at, size: [l, d], foot, metal, top, plate, line, digits } = F.stele, [x, y] = w.pt(...at), B = M.at(x, y, u[0], u[1], 0), n = [u[1], -u[0]], a = l / 2, on = (s, h, k) => [x + u[0] * s + n[0] * (d / 2 + k), y + u[1] * s + n[1] * (d / 2 + k), h];
-    B.use(LAYER.POWDER, '#565b5f').box(-a + 0.03, a - 0.03, 0, foot, -d / 2 + 0.03, d / 2 - 0.03, BOTTOM).use(LAYER.POWDER, '#b3b7bc').box(-a, a, foot, metal, -d / 2, d / 2, 0).use(LAYER.POWDER, '#cfc9bb').box(-a - 0.006, -a + 0.03, foot, metal, -d / 2 - 0.006, d / 2 + 0.006, 0).box(a - 0.03, a + 0.006, foot, metal, -d / 2 - 0.006, d / 2 + 0.006, 0);
-    B.use(LAYER.STUCCO, '#a19a8f').box(-a + 0.01, a - 0.01, metal, top, -d / 2 + 0.01, d / 2 - 0.01, BOTTOM);
-    for (const g of [1, -1]) { // both faces
-      const S = M.at(x, y, u[0] * g, u[1] * g, 0), r = [u[0] * g, u[1] * g, 0], put = (t, s, h, size, color, k, bars = 0) => { const q = on(s * g, h, 0); C.lettering.line(t, { p: g > 0 ? on(s, h, k) : [q[0] - n[0] * (d + 2 * k) + n[0] * k, q[1] - n[1] * (d + 2 * k) + n[1] * k, h], r, u: [0, 0, 1], size, color, font: 'light', bars }); };
-      S.use(LAYER.POWDER, '#26292c').box(-0.082, 0.082, plate - 0.085, plate + 0.085, d / 2, d / 2 + 0.006, BACK).box(-0.34, 0.35, line - 0.004, line + 0.004, d / 2, d / 2 + 0.004, BACK);
-      put('W', 0, plate, 0.15, '#f1f2f2', 0.01); for (const [t, s, h, size] of digits) put(t, s, h, size, '#2b2e32', 0.004, 0.0175); // cut into the sheet as rows of slots
-    }
-    C.addBlocker(ccw([[-a, -d / 2], [a, -d / 2], [a, d / 2], [-a, d / 2]].map(([s, t]) => [x + u[0] * s + n[0] * t, y + u[1] * s + n[1] * t])), 0, C.walkBlockers, [], { top });
-  }
+  stele(C, M, w.pt(...F.stele.at), u, 'W', F.stele.digits);
+  for (const { stele: q } of Object.values(ENTRANCES)) if (q) stele(C, M, q.at, [Math.cos(q.deg * D2R), Math.sin(q.deg * D2R)], q.text[0], F.stele.digits.map(([t, ...o], i) => [q.text[1][i], ...(q.text[1][0] === '1' ? o : F.stele.wide[i])]));
   for (const [s, t, deg, tint] of F.bikes) { const [x, y] = w.pt(s, t), a = deg * D2R; bicycle(M, x, y, a, s * 3.1 + t, tint); C.addBlocker(ccw([[-0.8, -0.2], [0.8, -0.2], [0.8, 0.2], [-0.8, 0.2]].map(([p, q]) => [x + p * Math.cos(a) - q * Math.sin(a), y + p * Math.sin(a) + q * Math.cos(a)])), 0, C.walkBlockers, [], { top: 1 }); }
 }

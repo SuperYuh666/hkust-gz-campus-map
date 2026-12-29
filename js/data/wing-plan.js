@@ -124,7 +124,7 @@ export const WINGS = {
     link: [-1, 5.8, 15],
     end: { path: [[107.8, 13.3], [108, 12.3], [111.1, 12.2], [111, 8.8], [118.8, 8.7]], tower: [113.1, 122.6, -14.2, -1.5], shafts: [[113.1, 119, -1.5, 6.6]], flights: [118.9, 122.4, -1.2, 4.7], deck: 124.1, edge: 125.4,
       walls: [[113.3, -11, 122.3, -11], [113.3, -8, 122.3, -8], [114.9, -11, 114.9, -5.9], [118.6, -14, 118.6, -11], [114.9, -5.9, 122.3, -5.9], [115.8, -1.4, 115.8, 6.4], [113.3, 2.4, 118.8, 2.4], [113.3, 4.9, 118.8, 4.9]], lids: [[115.1, 122.2, -10.9, -8.1, '#cbc6c1']], pit: '#b9b7b4' },
-    beds: [[-15.5, -12, -19.7, -12], [-15.5, -12, -9.7, 10.5], [-15.5, -12, 13, 22]],
+    beds: [[[-16.5, -19.9], [-14.2, -20.1], [-11.9, -19.9], [-10.9, -19.1], [-11.2, -17.9], [-12, -17.4], [-12, -12.4], [-15.1, -12.5], [-16.1, -13.9], [-16.6, -16.9], [-16.8, -19]], [-15.5, -12, -9.7, 10.5], [-15.5, -12, 13, 22]],
   },
   E2: {
     at: [36.54, -49.6], dir: [0.81848, -0.57454],
@@ -133,7 +133,7 @@ export const WINGS = {
     link: [1, 3.7, 13.2], link2: [-1, 0.8, 14.6],
     end: { path: [[105.2, -11], [105.2, -9.2], [108.6, -9.3], [108.5, -5.8], [116.2, -6]], tower: [111, 120, 4.5, 17], shafts: [[111, 116.4, -3.4, 4.5]], flights: [116.4, 120, -1.3, 4.4], deck: 121.5, edge: 123,
       walls: [[111.2, 10.8, 119.8, 10.8], [111.2, 13.9, 119.8, 13.9], [112.7, 10.8, 112.7, 13.9], [116.3, 13.9, 116.3, 16.8], [113.7, -3.2, 113.7, 4.5], [111.2, -1.8, 116.2, -1.8], [111.2, 0.5, 116.2, 0.5]], lids: [[112.8, 119.7, 10.9, 13.8, '#bcb4ad']], pit: '#b9b7b4' },
-    beds: [[-17, -12, -6, 15.7]],
+    beds: [[[-18.6, -3.6], [-18.2, -1.4], [-17.9, 0.8], [-17.6, 3.1], [-17.4, 5.3], [-17.4, 7.8], [-17.8, 10.5], [-18, 13.2], [-17.6, 15.3], [-16.9, 15.9], [-12.1, 15.8], [-12.1, -6], [-17, -5.9]]],
   },
   E3: {
     at: [60.92, -7.05], dir: [0.91022, -0.41412],
@@ -142,7 +142,7 @@ export const WINGS = {
     link: [-1, 3.5, 13], link2: [1, 0.8, 13.8],
     end: { path: [[104.9, 16.8], [105, 16.2], [108.2, 16.2], [108, 12.9], [115.7, 13]], tower: [110.5, 119.9, -10.3, 2.5], shafts: [[110.5, 115.9, 2.5, 10.2]], flights: [115.9, 119.9, 2.6, 8.2], deck: 121.2, edge: 122.7,
       walls: [[112.5, -6.1, 119.7, -6.1], [112.5, -6.1, 112.5, -3], [110.7, -3, 119.7, -3], [115.7, -6.1, 115.7, 2.3], [110.7, 8.9, 115.7, 8.9]], lids: [[110.7, 119.7, -10.1, -6.2, '#cbc6c1'], [110.7, 112.4, -6.2, -3.1, '#cbc6c1']], pit: '#b9b7b4' },
-    beds: [[-17.3, -12.3, -14.8, 10.5]],
+    beds: [[[-17.3, 10.5], [-17.3, -14.8], [-16.9, -15.5], [-16, -15.8], [-8.6, -16.5], [-8.1, -10.4], [-10.9, -9.9], [-12.3, -9.5], [-12.3, 10.5]]],
   },
   E4: {
     at: [76.62, 36.91], dir: [0.95962, -0.28131],
@@ -163,8 +163,28 @@ export const WINGS = {
  * side; well: planted light well in the roof [s0, s1, t0, t1]; deck: outer edge of a planted terrace on the garden side (map).
  */
 export const LINKS = {
-  LW1: [['W1', 1, 20.5, 29.8], ['W2', -1, 17.9, 27.6], { door: 0.42, lobby: true }], LW2: [['W2', 1, 15, 28.5], ['W3', -1, 14, 28], { door: 0.43, face: [29.3, 20.2, 28.3, 33.8], back: [25.6, 23], well: [18.2, 23.2, 25.1, 33] }], LW3: [['W3', 1, 17.8, 27.2], ['W4', -1, 18, 28], { deck: [[-41.4, 65.8], [-33.3, 74.8]] }],
+  LW1: [['W1', 1, 20.5, 29.8], ['W2', -1, 17.9, 27.6], { door: 0.42, lobby: true }], LW2: [['W2', 1, 15, 28.5], ['W3', -1, 14, 28], { door: 0.43, face: [29.3, 20.2, 28.3, 33.8], back: [25.6, 23], well: [18.2, 23.2, 25.1, 33] }], LW3: [['W3', 1, 17.8, 27.2], ['W4', -1, 18, 28], { deck: [[-41.4, 63.4], [-32.6, 74.1]] }],
   LE1: [['E1', -1, 5.8, 15], ['E2', 1, 3.7, 13.2], { door: 0.27 }], LE2: [['E2', -1, 0.8, 14.6], ['E3', 1, 0.8, 13.8], { door: 0.45, face: [14.1, 21.4, 13.6, 34.8], back: [11, 9.5] }], LE3: [['E3', -1, 3.5, 13], ['E4', 1, 3.3, 13.5], { door: 0.38 }],
+};
+
+/**
+ * Fronts of the entrance lobbies between two wings: glass two storeys high, set back under the terrace over the court. The filmed one of W1 and W2 (LOBBY.front in
+ * highbay-plan.js) has the same parts and the same measures. `out` is the distance from the garden face of the glazed block (LINKS) at the flanks of both wings,
+ * all other numbers are metres along the front, from the wing on the -t side.
+ *   mid     the entrance itself: one storey of glass with the doors, a white beam, glass again above it; on both sides of it tall panes before closed rooms
+ *   doors   between the two posts of their frame; open: double door in it (if not in the middle)
+ *   band    upper edge of the white band over the doors; beam: height of the beam; top: upper edge of the glass; posts: round columns in the glass [s, radius]
+ *   sill    plinth [from, to, height] behind the lawn
+ *   stele   sign with the numbers of both buildings: place on the map, direction of its long side in degrees; the same model as the filmed one (FORECOURT in core-plan.js)
+ * Method: uprights, posts and door frame intersected from three to five brightened views of the capture (they miss each other by 0.02 to 0.2 m), its local offset (2 m east,
+ * 2.3 m south) taken off. W3/W4 is clear in them, heights included. E1/E2 and E3/E4 stand in deep shade: the line of the front and both ends of the entrance are measured,
+ * the doors of E1/E2 follow W1 and W2, those of E3/E4 stand where no lawn lies before the glass, their form is an estimate. The steles stand clear in all views (0.01 to 0.4 m,
+ * their direction 15 degrees); what is written on them follows that of W1 and W2.
+ */
+export const ENTRANCES = {
+  LW3: { out: [11.08, 10.27], mid: [5.93, 13.78], doors: [9.41, 13.31], band: 4.55, beam: 0.6, top: 9.42, stele: { at: [-34.2, 62.45], deg: 126, text: ['W', '3&4'] } },
+  LE1: { out: [11.45, 11.3], mid: [3.53, 11.41], doors: [6.71, 10.61], band: 5.78, top: 9.62, posts: [[11.41, 0.19]], stele: { at: [14.83, -50.34], deg: 136, text: ['E', '1&2'] } },
+  LE3: { out: [11.3, 11.3], mid: [0.41, 7.86], doors: [0.85, 3.05], open: [0.94, 2.96], band: 5.78, top: 9.62, posts: [[0.41, 0.16], [7.86, 0.19]], sill: [3.4, 16.64, 0.45], stele: { at: [50.1, 9.15], deg: 150, text: ['E', '3&4'] } },
 };
 
 /** Open white bridges across the courts at the second upper floor: frame wing, centre line (s, t) between the two façades, width, wing at the far end. */

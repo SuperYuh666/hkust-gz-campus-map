@@ -141,15 +141,16 @@ export function buildHub(C) {
   });
   const OUTLINE = runs.flatMap((r) => [r.ends[0], ...r.path, r.ends[1], ...r.to]), BODY = runs.flatMap((r) => r.body);
   // the terrace over the lobby of W1 is a piece of its own, taken away when the building is shown cut open
-  const L = C.part(key, 'lobby'), over = runs.findIndex((r) => r.front), next = runs[over + 1], own = (r, i) => (r.front && i ? L : r === next && !i ? L : P); L.onMeshes = (m) => C.cutaway.push(...m);
-  const TERRACE = [runs[over].path.at(-1), runs[over].ends[1], ...runs[over].to, next.ends[0], next.path[0]], ROOF = runs.flatMap((r) => [...(r === next ? [] : [r.ends[0]]), ...r.path, ...(r.front ? [] : [r.ends[1], ...r.to])]);
+  const L = C.part(key, 'lobby'), over = runs.findIndex((r) => r.lobby), next = runs[over + 1], own = (r, i) => (r.lobby && i ? L : r === next && !i ? L : P); L.onMeshes = (m) => C.cutaway.push(...m);
+  const TERRACE = [runs[over].path.at(-1), runs[over].ends[1], ...runs[over].to, next.ends[0], next.path[0]], ROOF = runs.flatMap((r) => [...(r === next ? [] : [r.ends[0]]), ...r.path, ...(r.lobby ? [] : [r.ends[1], ...r.to])]);
   // glass of the first floor: 2.3 m behind the edge, at the south-west lobe on the front that runs through both storeys
   const inner = shift(BODY, -2.3, { closed: true }), nearest = (path, p) => path.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1];
   const G1 = [...inner.slice(nearest(inner, [-42, -29.3])), ...inner.slice(0, nearest(inner, [-60.4, -19.3]) + 1)], G2 = [...G1, ...LOBE.behind, ...LOBE.front];
 
   // round that lobe the first floor has an edge of its own: it ends in the outer stair and begins again above the lower steps
   const R3 = runs[2], west = landing(), rest = shift(R3.path.slice(nearest(R3.path, [-39.7, -27.9])), 0.12), south = [...spline(LOBE.south, { step: 0.9 }), ...rest], stairs = [west.step[1], ...LOBE.behind.slice(-1), ...LOBE.front.slice(0, LOBE.open + 1)];
-  const F1EDGE = runs.flatMap((r) => [r.ends[0], ...(r === R3 ? [...west.edge, ...stairs, ...south] : r.path), ...(r.front || [r.ends[1], ...r.to])]);
+  const cut = (r) => r !== next && runs[(runs.indexOf(r) + 4) % 5].front; // the front of a lobby ends the first floor before this run begins
+  const F1EDGE = runs.flatMap((r) => [...(cut(r) ? [] : [r.ends[0]]), ...(r === R3 ? [...west.edge, ...stairs, ...south] : r.path), ...(r.front || [r.ends[1], ...r.to])]);
 
   // ---- slabs
   const oculus = ellipse(PLAN.OCULUS.x, PLAN.OCULUS.y, PLAN.OCULUS.a, PLAN.OCULUS.b, PLAN.OCULUS.rot, 56);
@@ -175,8 +176,10 @@ export function buildHub(C) {
     M.use(LAYER.PANEL, SOFFIT).cap([p, ...a.slice(1), ...(r.front ? [] : [on(r.ends[1], r.to[0], d), ...r.to, on(n.ends[0], r.to[1], d)]), ...b.slice(0, -1), q], r.glazed ? [] : [slats(r, i, z)], z.ceiling, { up: false });
     M.use(LAYER.POWDER, SOFFIT).sweep([q, p], [[0, z.ceiling], [0, z.soffit + 0.01]], {});
   }
-  L.M.use(LAYER.PANEL, SOFFIT).cap(TERRACE, [], 9.72, { up: false });
-  M.use(LAYER.POWDER, SOFFIT).sweep([runs[over].path.at(-1), next.path[0]], [[0, EDGE.roof.ceiling], [0, 9.72]], {}); // the ceiling over the lobby is higher
+  for (const [i, r] of runs.entries()) if (r.front) { // over the lobbies the ceiling is higher
+    const n = runs[(i + 1) % 5]; own(r, 1).M.use(LAYER.PANEL, SOFFIT).cap(r.lobby ? TERRACE : [r.path.at(-1), r.ends[1], ...r.to, n.ends[0], n.path[0]], [], 9.72, { up: false });
+    M.use(LAYER.POWDER, SOFFIT).sweep([r.path.at(-1), n.path[0]], [[0, EDGE.roof.ceiling], [0, 9.72]], {});
+  }
   { // the gallery before the front of the lobe has a level ceiling right to the glass
     const g = LOBE.front.slice(LOBE.open), e = south.slice(0, nearest(south, LOBE.south.at(-1)) + 1), z = LOBE.soffit;
     M.use(LAYER.PANEL, SOFFIT).cap([...g, ...shift(e, -0.2).reverse()], [], z, { up: false }).use(LAYER.POWDER, SOFFIT).sweep([g.at(-1), e.at(-1)], [[0, EDGE.first.ceiling - 0.006], [0, z]], {});
@@ -187,7 +190,7 @@ export function buildHub(C) {
     else for (const [q, a, b, o] of [[west.level, 0, -4.5, { planted: true }], [west.level, -4.5, 1e3, {}], [south, 0, 5, { boards: [] }], [south, 5, 33.4, { planted: true, boards: [] }], [south, 33.4, 1e3, { planted: true }]]) {
       const k = pathLength(q); slabEdge(C, P, piece(q, a < 0 ? k + a : a, b < 0 ? k + b : Math.min(b, k)), EDGE.first, o);
     }
-    for (const [i, [t, u]] of [[[r.ends[0], r.path[0]]], [[r.path[r.path.length - 1], r.ends[1]], r.front && [r.path[r.path.length - 1], r.front[0]]]].entries()) { slabEdge(C, own(r, i), t, EDGE.roof); slabEdge(C, P, r === R3 && !i ? [t[0], west.edge[0]] : u || t, EDGE.first, { out: r === R3 && !i ? 0 : 0.12 }); } // short returns to the wings
+    for (const [i, [t, u]] of [[[r.ends[0], r.path[0]]], [[r.path[r.path.length - 1], r.ends[1]], r.front && [r.path[r.path.length - 1], r.front[0]]]].entries()) { slabEdge(C, own(r, i), t, EDGE.roof); slabEdge(C, P, i ? u || t : r === R3 ? [t[0], west.edge[0]] : cut(r) ? [cut(r)[1], t[1]] : t, EDGE.first, { out: r === R3 && !i ? 0 : 0.12 }); } // short returns to the wings, or to the front of a lobby
   }
   for (const l of PLAN.ROOF_DRAINS) M.use(LAYER.POWDER, '#aab0cb').sweep(spline(l, { step: 0.8 }), [[0.08, RF + 0.075], [-0.08, RF + 0.075]], {}); // drains in the lawns, parallel to the edge
 
@@ -206,11 +209,7 @@ export function buildHub(C) {
   for (const [i, r] of runs.entries()) {
     const next = runs[(i + 1) % runs.length], a = r.path[r.path.length - 1], b = next.path[0], back = r.to;
     own(r, 1).M.use(LAYER.POWDER, '#7b7f80').sweep([a, b], [[0.05, RF + 0.012], [-0.05, RF + 0.012]], {}); // joint where the terrace begins
-    if (!r.front) for (const f of [0.12, 0.88]) for (const g of [0.3, 0.8]) { // columns below the terrace
-      const p = [0, 1].map((k) => a[k] + (b[k] - a[k]) * f + (back[f < 0.5 ? 0 : 1][k] - (f < 0.5 ? a : b)[k]) * g);
-      post(p[0], p[1], 0.3, -0.03, 4.3);
-      M.use(LAYER.POWDER, WHITE).cyl(p[0], p[1], F1, 9.75, 0.15, 0.15, 10, { top: false });
-    }
+    for (const [x, y] of r.posts || []) { post(x, y, 0.3, -0.03, 4.3); M.use(LAYER.POWDER, WHITE).cyl(x, y, F1, 9.75, 0.15, 0.15, 10, { top: false }); } // columns below the terrace
     if (!r.glazed) continue;
     const far = (p, q) => { const l = Math.hypot(back[1][0] - back[0][0], back[1][1] - back[0][1]), n = [(back[1][1] - back[0][1]) / l, -(back[1][0] - back[0][0]) / l], d = (p[0] - back[0][0]) * n[0] + (p[1] - back[0][1]) * n[1], v = [q[0] - p[0], q[1] - p[1]], m = Math.hypot(...v) || 1, k = d / Math.min(-0.5 * m, v[0] * n[0] + v[1] * n[1]); return [p[0] - v[0] * k, p[1] - v[1] * k]; };
     for (const [line, flip] of [[r.tail, false], [next.head, true]]) {
@@ -241,7 +240,7 @@ export function buildHub(C) {
   C.solid(key, ellipse(D.x, D.y, D.a, D.b, D.rot, 32), RF, DR, { walk: false });
   C.solid(key, ellipse(N.x, N.y, N.a, N.b, N.rot, 28), DR, LT, { walk: false });
   C.solid(key, ellipse(T.x, T.y, T.a * 0.8, T.b * 0.8, T.rot, 20), 14.8, 16.4, { walk: false });
-  C.addFootprint(key, OUTLINE);
+  C.addFootprint(key, OUTLINE); { const [X, Y] = [0, 1].map((i) => OUTLINE.map((p) => p[i])); C.noTrees.insertBox(Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y), { ring: OUTLINE }); } // green seen there from above grows on the roof
   C.anchors.set(key, { x: 4, y: 4, h: 25 });
 }
 

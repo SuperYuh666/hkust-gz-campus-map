@@ -88,7 +88,7 @@ export function buildGarden(C) {
   }
   lawn(M, [...rim, ...PLAN.BASIN_BED], -0.02, { tone: '#696d47', kerb: 0 });
   { const [l, w, h] = PLAN.CHANNEL_HEDGE; hedge(C, P, l, 0, h, -w / 2, w / 2, { tufts: 0.5, size: 0.34, color: '#4c6128' }); }
-  M.use(LAYER.SLABS, '#dcd9d3').cap(ccw(PLAN.PALE_WALK), [], 0.012, { ang: 0.8 });
+  for (const r of PLAN.PALE_WALKS) M.use(LAYER.SLABS, '#dcd9d3').cap(ccw(r), [], 0.012, { ang: 0.8 });
   for (const s of PLAN.SETTS) M.use(LAYER.SETTS, '#6a6a6b').cap(ccw(spline(s, { closed: true, step: 1, straight: 14 })), [], 0.0);
   for (const t of PLAN.TIMBER_PATHS) {
     const r = ccw(t), a = Math.atan2(t[t[0][1] > t[3][1] ? 2 : 3][1] - t[0][1], t[2][0] - t[0][0]);

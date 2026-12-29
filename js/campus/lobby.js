@@ -7,6 +7,7 @@ import { Interior, LAYER, TINT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, band, bes
 import { poster } from '../build/pictures.js';
 import { LOBBY as L, HALL, FOYER } from '../data/highbay-plan.js';
 import { ccw, cw } from './campus.js';
+import { doorFrame } from './entrances.js';
 
 const KEY = 'LW1';
 // As the videos show it: pale polished stone, white walls and white steel, treads of orange-brown timber, bronze lifts, blades from ochre to teal.
@@ -265,9 +266,7 @@ function outside(C, R, w) {
   M().box(0, k(t1), G.soffit, L.first + 0.08, -0.05, 0.05, BACK).box(0, l, TOP1, TOP1 + 0.1, -0.1, 0.16, BACK).box(0, l, 0, z0, -0.05, 0.05, BACK | BOTTOM);
   F.M.use(LAYER.STUCCO, '#48555b'); for (const z of [2.95, 5.7]) F.M.rect(k(t1), l, z - 0.02, z + 0.02, 0.006); F.M.rect(0, k(t1), 8.1, 8.14, 0.006);
   F.M.use(LAYER.PLASTER, '#2a5aa6').rect(k(t1), l, ...G.strip, 0.007);
-  M().box(d0 - 0.14, d0, 0, G.head + 0.06, 0, 0.24, BACK | BOTTOM).box(d1, d1 + 0.14, 0, G.head + 0.06, 0, 0.24, BACK | BOTTOM).box(d0, d1, G.leaf, G.head + 0.06, 0, 0.24, BACK).box(d0, d1, 0, 0.06, -0.05, 0.2, BACK | BOTTOM);
-  for (const [p, q] of [[d0, o0], [o1, d1]]) M().box(p, p + 0.09, 0.06, G.leaf, 0, 0.05, BACK | TOP | BOTTOM).box(q - 0.09, q, 0.06, G.leaf, 0, 0.05, BACK | TOP | BOTTOM).box(p + 0.09, q - 0.09, 0.06, 0.15, 0, 0.05, BACK | LEFT | RIGHT).box(p + 0.09, q - 0.09, G.leaf - 0.09, G.leaf, 0, 0.05, BACK | LEFT | RIGHT);
-  { const c = (o0 + o1) / 2; F.M.use(LAYER.GLOSS, '#d9dad6').box(c - 0.09, c + 0.09, G.head - 0.2, G.head - 0.09, 0.24, 0.32, BACK); }
+  doorFrame(F, [d0, d1], [o0, o1]);
   const [b0, b1, bs] = G.beam; M().box(k(b0), k(b1), G.soffit, G.soffit + 0.3, 0.14, G.s - bs, 0); for (let s = k(b0) + 1.9; s < k(b1) - 0.5; s += 1.9) F.M.use(LAYER.STUCCO, '#a9aaa6').box(s - 0.004, s + 0.004, G.soffit, G.soffit + 0.3, G.s - bs, G.s - bs + 0.003, BACK | TOP | BOTTOM);
   const c = F.pt((o0 + o1) / 2, 1.2); C.lampSpots.push({ x: c[0], y: c[1], h: 3.9, r: 7, color: '#ffe4bd', power: 0.7 });
   // nothing grows in the way to the doors; two trees stand in the lawn beside them

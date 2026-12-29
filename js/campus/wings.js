@@ -5,11 +5,12 @@
 // (wing-ends.js) and a roof full of plant (wing-roofs.js). The courts have their own module (courts.js).
 import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, fins, railing } from '../build/facade.js';
 import { ccw } from './campus.js';
-import { LEVEL, BAYS, WINGS, LINKS, COURTS, DECK_PAINT } from '../data/wing-plan.js';
+import { LEVEL, BAYS, WINGS, LINKS, ENTRANCES, COURTS, DECK_PAINT } from '../data/wing-plan.js';
 import { sideA, sideB, recess, podium, blank, curtain } from './wing-bays.js';
 import { gardenEnd, hubSide, outerEnd } from './wing-ends.js';
 import { roofs } from './wing-roofs.js';
 import { buildCourts, facing, gardenDeck } from './courts.js';
+import { entrance } from './entrances.js';
 
 const Z1 = LEVEL.first, WALL = LEVEL.soffit, END = LEVEL.end, OVER = 10.2; // OVER: above the ceiling of the High Bay
 const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -211,7 +212,8 @@ function link(C, key, [q0, q1, o = {}]) {
   fins(G.M.use(LAYER.POWDER, TONE.white), 0, g, foot, END - 0.12, 0, 0.24, { step: d, w: 0.1, ends: true });
   fins(G.M.use(LAYER.POWDER, '#9aa5a9'), d / 2, g - d / 2, foot, END - 0.12, 0, 0.07, { step: d, w: 0.04, ends: true });
   for (const z of [16.3, 21.3, 26]) G.M.use(LAYER.POWDER, TONE.white).box(0, g, z - 0.12, z + 0.12, 0, 0.2, BACK);
-  G.M.use(LAYER.PANEL, TONE.white).box(0, g, o.lobby ? 9.75 : WALL - 0.3, foot, -0.3, 0.06, BACK);
+  const own = o.lobby || ENTRANCES[key]; // the lobby has its own front, further out (lobby.js, entrances.js)
+  G.M.use(LAYER.PANEL, TONE.white).box(0, g, own ? (o.deck ? WALL - 0.3 : o.lobby ? 9.75 : 9.7) : WALL - 0.3, foot, -0.3, 0.06, BACK);
   if (o.door) {
     const x = Math.floor((o.door * g) / d) * d + 0.05, y = x + d - 0.1, m = (x + y) / 2;
     G.glass(x, y, 11.15, 13.55, 0.05, { room: ROOM.LOBBY, w: 5.2, sh: 5, d: 10, base: 11.1, tint: '#b3c1c2', seed: 2 });
@@ -219,7 +221,8 @@ function link(C, key, [q0, q1, o = {}]) {
     for (const q of [m - 0.12, m + 0.12]) G.M.use(LAYER.POWDER, '#7d878b').box(q - 0.015, q + 0.015, 11.9, 12.7, 0.1, 0.14, BACK);
     const l = G.pt(m, 1.5); C.lampSpots.push({ x: l[0], y: l[1], h: 14, r: 6, color: '#ffe4bd', power: 0.6 });
   }
-  if (!o.lobby) { // the lobby of W1 has its own front, further out (lobby.js)
+  if (ENTRANCES[key]) entrance(C, key, A, B, [a0, b0]);
+  if (!own) {
     G.glass(0, g, Z1, WALL - 0.3, -1.6, { room: ROOM.LOBBY, w: 5, sh: 4.4, d: 9, base: Z1, tint: '#a9b8b8', seed: 8 });
     G.M.use(LAYER.PANEL, TONE.white).box(0, g, 4.4, Z1, -2, 0.06, BACK);
     G.glass(0, g, 0.05, 4.4, -2.6, { room: ROOM.LOBBY, w: 5, sh: 5, d: 11, base: 0, tint: '#a9b8b8', seed: 4 });
