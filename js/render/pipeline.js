@@ -33,24 +33,25 @@ const float PI = 3.14159265;
 const int SLICES = AO_SLICES;
 const int STEPS = AO_STEPS;
 
-float viewZ(vec2 uv) {
-  return uNF.x * uNF.y / (uNF.z + textureLod(tDepth, uv, 0.0).r * uNF.w); // positive distance along the view axis
-}
-vec3 viewPos(vec2 uv) {
-  float z = viewZ(uv);
-  vec2 n = uv * 2.0 - 1.0;
+// What is seen in pixel c of the full picture, at the middle of that pixel, where its depth was taken: a place between two pixels with the depth
+// of one of them would lie before or behind a slanting wall, and the wall would shade itself in stripes. After the note on snapping samples to
+// pixels in Intel's XeGTAO (MIT licence).
+vec3 seen(ivec2 c) {
+  ivec2 size = textureSize(tDepth, 0);
+  float z = uNF.x * uNF.y / (uNF.z + texelFetch(tDepth, clamp(c, ivec2(0), size - 1), 0).r * uNF.w); // positive distance along the view axis
+  vec2 n = (vec2(c) + 0.5) * 2.0 / vec2(size) - 1.0;
   return vec3((n.x + uProj.z) * uProj.x * z, (n.y + uProj.w) * uProj.y * z, -z);
 }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
 void main() {
-  vec3 P = viewPos(vUv);
+  ivec2 g = ivec2(gl_FragCoord.xy) * 2;
+  vec3 P = seen(g);
   float z = -P.z;
   if (z >= uNF.y * 0.99) { oCol = vec4(1.0, 60000.0, 0.0, 1.0); return; } // the sky
-  vec2 px = 1.0 / uRes;
   // normal from depth: on each axis take the neighbour that lies closer to this surface
-  vec3 pl = viewPos(vUv - vec2(px.x, 0.0)), pr = viewPos(vUv + vec2(px.x, 0.0));
-  vec3 pd = viewPos(vUv - vec2(0.0, px.y)), pu = viewPos(vUv + vec2(0.0, px.y));
+  vec3 pl = seen(g - ivec2(2, 0)), pr = seen(g + ivec2(2, 0));
+  vec3 pd = seen(g - ivec2(0, 2)), pu = seen(g + ivec2(0, 2));
   vec3 dx = abs(pr.z - P.z) < abs(P.z - pl.z) ? pr - P : P - pl;
   vec3 dy = abs(pu.z - P.z) < abs(P.z - pd.z) ? pu - P : P - pd;
   vec3 N = normalize(cross(dx, dy));
@@ -76,8 +77,8 @@ void main() {
     for (int k = 0; k < STEPS; k++) {
       float t = (float(k) + noiseB) / float(STEPS);
       t = t * t * rPx + 1.0 + 0.6 * float(k);
-      vec2 o = om * t * px;
-      vec3 a = viewPos(vUv + o) - P, b = viewPos(vUv - o) - P;
+      ivec2 o = ivec2(round(om * t * 2.0));
+      vec3 a = seen(g + o) - P, b = seen(g - o) - P;
       float la = length(a), lb = length(b);
       // occluders fade out towards the radius; thin things (leaves, railings) count less
       float wa = clamp(1.6 - 1.6 * la / radius, 0.0, 1.0), wb = clamp(1.6 - 1.6 * lb / radius, 0.0, 1.0);
@@ -206,7 +207,7 @@ void main() {
   if (uAoOn > 0.5) {
     float z = viewZ(vUv);
     // joint bilateral upsampling from the half-resolution target
-    vec2 p = vUv * uAoRes - 0.5, i = floor(p), f = p - i;
+    vec2 p = floor(gl_FragCoord.xy) * 0.5, i = floor(p), f = p - i; // each of its pixels was worked out for every other one here
     float s = 0.0, w = 0.0;
     for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
       vec2 t = textureLod(tAo, (i + vec2(float(x), float(y)) + 0.5) / uAoRes, 0.0).rg;

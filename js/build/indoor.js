@@ -361,15 +361,19 @@ export class Interior {
   /**
    * To the sun the building round a room is an empty shell: shadows are drawn from the faces turned away from the light, and a front in the sun has
    * none. So the walls and ceilings of the room, which are turned away from whatever comes in through them, throw their shadow themselves, seen or
-   * not; only the panes let the sun pass.
+   * not; only the panes let the sun pass. Where a wall meets a ceiling, the one lies so close before the other that the bias of the shadow maps would let
+   * a line of sun through: whatever is larger than the leaf of a door throws its shadow a second time from 8 cm further out, within the thickness of the wall.
    */
   shade(g, mat) {
-    const P = g.attributes.position.array, I = g.index.array, keep = [];
+    const P = g.attributes.position.array, I = g.index.array, keep = [], planes = new Map(), big = [], out = [];
     for (let i = 0; i < I.length; i += 3) {
       const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
-      if (l > 0.12 && n[1] < 0.5 * l) keep.push(I[i], I[i + 1], I[i + 2]); // twice the area; what looks up never lies between a floor and the sun
+      if (l < 0.12 || n[1] > 0.5 * l) continue; // twice the area; what looks up never lies between a floor and the sun
+      const k = [n[0] / l, n[1] / l, n[2] / l, (n[0] * P[a] + n[1] * P[a + 1] + n[2] * P[a + 2]) / l].map((v) => Math.round(v * 40)).join(); keep.push(I[i], I[i + 1], I[i + 2]); const [area, high] = planes.get(k) || [0, -1e9]; planes.set(k, [area + l, Math.max(high, P[a + 1], P[b + 1], P[c + 1])]); big.push([k, a, b, c, n.map((v) => (v / l) * 0.08)]);
     }
-    const s = new THREE.BufferGeometry(); s.setAttribute('position', g.attributes.position); s.setIndex(keep); const m = new THREE.Mesh(s, mat); m.name = `${this.name}:shade`; m.layers.set(CASTERS); m.castShadow = true; m.matrixAutoUpdate = false; this.C.groups.buildings.add(m);
+    for (const [k, a, b, c, n] of big) { const [area, high] = planes.get(k); if (area > 4.6) for (const q of [a, b, c]) out.push(P[q] - n[0], P[q + 1] - n[1] + (n[1] > -0.02 && P[q + 1] > high - 0.01 ? 0.18 : 0), P[q + 2] - n[2]); } // walls reach up into the ceiling
+    const near = new THREE.BufferGeometry(), far = new THREE.BufferGeometry(); near.setAttribute('position', g.attributes.position); near.setIndex(keep); far.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+    for (const s of [near, far]) { const m = new THREE.Mesh(s, mat); m.name = `${this.name}:shade`; m.layers.set(CASTERS); m.castShadow = true; m.matrixAutoUpdate = false; this.C.groups.buildings.add(m); }
   }
 
   contains(x, y) { return this.rings.some((r) => pointInRing(x, y, r)); }

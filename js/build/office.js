@@ -1,8 +1,9 @@
 // Furniture of offices and laboratories: swivel chairs, monitors, cabinets with drawers, double rows of desks with what lies about on them. A piece
-// is written once around the origin and stamped wherever one stands. The models are generic and mean no maker.
+// is written once around the origin and stamped wherever one stands. The models are generic and mean no maker. What stands in workshops: build/gear.js.
 //
 // Which way a piece looks is given as a bearing: 0 along +t of the wing, 90 along -s, clockwise on the map (in the W wings: 0 north, 90 east).
-import { Mesher, LAYER, BACK, LEFT, RIGHT, TOP, BOTTOM } from './mesher.js';
+import { Mesher, LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM } from './mesher.js';
+import { FOOT, GEAR } from './gear.js';
 
 const BLACK = '#1b1d1f', WHITE = '#efeeea', CHROME = '#c9cccd', TAU = Math.PI * 2;
 const made = new Map(), once = (key, make) => { if (!made.has(key)) { const M = new Mesher({ cap: 512 }); make(M.at(0, 0, 1, 0, 0)); made.set(key, M); } return made.get(key); };
@@ -10,6 +11,7 @@ const made = new Map(), once = (key, make) => { if (!made.has(key)) { const M = 
 const rounded = (w, d, r) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([x, y], q) => [0, 1, 2].map((k) => { const a = (q + k / 2) * Math.PI / 2; return [x * (w / 2 - r) + r * Math.cos(a), y * (d / 2 - r) + r * Math.sin(a)]; }));
 
 const MAKE = {
+  ...GEAR,
   /** Swivel chair with a back of mesh; who sits on it looks along +t. `chrome`: its foot is of steel; `rest`: with a rest for the head; `shell`, `mesh`: colours of the frame and of the back. */
   chair(M, { chrome = false, rest = false, shell = BLACK, mesh = '#26282a' }) {
     const at = () => M.at(0, 0, 1, 0, 0), foot = chrome ? [LAYER.BRUSHED, CHROME] : [LAYER.POWDER, BLACK], P = ([s, t, h]) => [s, -t, h]; // tubes and caps are written in map coordinates
@@ -24,9 +26,11 @@ const MAKE = {
     for (const side of [-1, 1]) { M.use(LAYER.POWDER, shell).tube([[side * 0.2, 0, 0.42], [side * 0.28, 0, 0.47], [side * 0.285, 0, 0.655]].map(P), 0.016, 5, { caps: false }); at().box(side * 0.285 - 0.028, side * 0.285 + 0.028, 0.65, 0.68, -0.13, 0.13, 0); }
     if (rest) { M.use(LAYER.FABRIC, mesh === '#26282a' ? '#1f2123' : mesh); at().box(-0.14, 0.14, 1.11, 1.24, -0.32, -0.27, 0); M.use(LAYER.POWDER, shell); at().box(-0.02, 0.02, 1.0, 1.12, -0.31, -0.295, TOP | BOTTOM); }
   },
-  /** Monitor on a table; its face looks along +t. */
-  monitor(M, { w = 0.61, h = 0.36, low = 0.13 }) {
-    M.use(LAYER.POWDER, BLACK).box(-w / 2, w / 2, low, low + h, -0.02, 0.012, 0).box(-0.03, 0.03, 0.01, low + h * 0.6, -0.055, -0.02, TOP | BOTTOM).box(-0.12, 0.12, 0, 0.014, -0.13, 0.07, BOTTOM);
+  /** Laptop, open; who uses it looks along +t. */
+  laptop(M, { tone = '#b9bcbd' }) { const l = [[-0.16, 0.015, 0.11], [0.16, 0.015, 0.11], [0.16, 0.225, 0.175], [-0.16, 0.225, 0.175]]; M.use(LAYER.POWDER, tone).box(-0.16, 0.16, 0, 0.015, -0.11, 0.11, BOTTOM).quad(...l).use(LAYER.PLASTER, '#24272a').quad([-0.145, 0.0186, 0.085], [0.145, 0.0186, 0.085], [0.145, 0.0186, -0.01], [-0.145, 0.0186, -0.01]).use(LAYER.GLOSS, '#10141a').quad(...[1, 0, 3, 2].map((i) => [l[i][0], l[i][1], l[i][2] - 0.004])); },
+  /** Monitor on a table; its face looks along +t. `foot`: colour of what holds it, null for one on an arm. */
+  monitor(M, { w = 0.61, high: h = 0.36, low = 0.13, foot = BLACK }) {
+    M.use(LAYER.POWDER, BLACK).box(-w / 2, w / 2, low, low + h, -0.014, 0.012, 0).box(-w * 0.36, w * 0.36, low + 0.02, low + h * 0.72, -0.032, -0.014, FRONT); if (foot) M.use(LAYER.POWDER, foot).box(-0.034, 0.034, 0.01, low + h * 0.72, -0.07, -0.056, BOTTOM).box(-0.045, 0.045, low + h * 0.42, low + h * 0.68, -0.056, -0.032, FRONT | BACK).box(-0.12, 0.12, 0, 0.014, -0.15, 0.07, BOTTOM);
     M.use(LAYER.GLOSS, '#0b0d0f').rect(-w / 2 + 0.01, w / 2 - 0.01, low + 0.018, low + h - 0.01, 0.0155);
   },
   /** White cabinet with drawers, which open along +t, `high` metres high. `top`: colour of a slab on it. */
@@ -49,6 +53,11 @@ export function office(R, w, F0, rnd) {
   const kit = {
     frame, of, pick,
     put(kind, s, t, deg = 0, { h = 0, ...o } = {}) { frame(I, s, t, h, deg).stamp(once(kind + JSON.stringify(o), (M) => MAKE[kind](M, o))); return kit; },
+    /** Everything of a list [piece, s, t, bearing, options]; what stands on the floor (no option h) keeps people off. `lit(s, t, bearing, height)` lights the screens whose option `on` is set. */
+    stand(list, lit = null) {
+      for (const [kind, s, t, deg = 0, { on = false, ...o } = {}] of list) { kit.put(kind, s, t, deg, o); if (on && lit) lit(s, t, deg, (o.h || 0) + (o.low ?? 0.13)); const f = !o.h && FOOT[kind]?.(o); if (f) plan.block([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => w.pt(...of(s, t, deg, x * f[0], y * f[1]))), 0, f[2]); }
+      return kit;
+    },
     /** What lies about on a desk whose middle is at [s, t], h above the floor, in front of somebody who looks along `deg`; `on`: how many of the screens are lit. */
     things(s, t, deg, h, { wide = 1.4, two = 0.45, lit = null, on = 0.16 } = {}) {
       const F = () => frame(I, s, t, h, deg), n = rnd() < two ? 2 : 1, x0 = n > 1 ? -0.33 : (rnd() - 0.5) * 0.3;
@@ -60,8 +69,7 @@ export function office(R, w, F0, rnd) {
       if (rnd() < 0.2) { I.use(LAYER.PLASTER, '#c29a66'); F().boxAt(side * (e - 0.22), 0.17, 0, 0.12 + 0.1 * rnd(), 0.28, 0.2, rnd() - 0.5); }
       return kit;
     },
-    /** Laptop, open. */
-    laptop(s, t, deg, h, tone = '#b9bcbd') { const F = () => frame(I, s, t, h, deg); I.use(LAYER.POWDER, tone); F().box(-0.16, 0.16, 0, 0.015, -0.11, 0.11, BOTTOM); const a = [-0.16, 0.015, 0.11], b = [0.16, 0.015, 0.11], c = [0.16, 0.225, 0.175], d = [-0.16, 0.225, 0.175]; F().quad(a, b, c, d); I.use(LAYER.GLOSS, '#10141a'); F().quad(...[b, a, d, c].map(([x, y, z]) => [x, y, z - 0.004])); return kit; },
+    laptop(s, t, deg, h, tone = '#b9bcbd') { return kit.put('laptop', s, t, deg, { h, tone }); },
     /** Desks in two rows back to back from s0 to s1, their common edge at t: white boards on black frames, a chair at most of them. */
     rows(s0, s1, t, [wide, deep], { h = 0.74, chairs = true, lit = null } = {}) {
       const n = Math.max(1, Math.round((s1 - s0) / wide)), W = (s1 - s0) / n, F = () => frame(I, 0, 0, 0, 0), box = (a, b, c, d, y0, y1, skip = 0) => F().box(a, b, y0, y1, c, d, skip);
