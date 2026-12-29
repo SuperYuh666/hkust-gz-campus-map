@@ -20,7 +20,7 @@ const RED = new THREE.Color('#8fa565'), MAGENTA = new THREE.Color('#6b8f4e'), OL
 export function lawn(M, ring, h, { tone = GRASS, holes = [], kerb = 0.09, rise = 0.06, edge = '#d6d6d0' } = {}) {
   const r = ccw(ring);
   M.use(LAYER.GRASS, tone).cap(r, holes, h + rise);
-  if (h < 0.5) M.onLawn?.(r);
+  if (h < 0.5) M.onLawn?.(r, holes);
   if (kerb) M.use(LAYER.CONCRETE, edge).sweep(r, [[kerb, h - 0.02], [kerb, h + rise + 0.015], [0, h + rise + 0.015], [0, h + rise - 0.01]], { closed: true });
 }
 

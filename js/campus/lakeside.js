@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, along } from '../build/facade.js';
 import { spline, shift, scatter, strip, ellipse, resample, blend, pathLength } from '../build/shape.js';
 import { ccw } from './campus.js';
+import { bbox } from '../geo-utils.js';
 import { lawn } from './hub.js';
 import { clippedMass, drain } from './forecourt.js';
-import { LAKE, LEVEL, SHELVES, MUSHROOMS } from '../data/core-plan.js';
+import { LAKE, LEVEL, SHELVES, MUSHROOMS, GARAGE_STAIRS } from '../data/core-plan.js';
 
 const PAVE = -0.03, WL = LEVEL.water, D2R = Math.PI / 180, STEEL = '#b3b9be', FENCE = '#e4e1dc', col = (c) => new THREE.Color(c);
 const off = (p, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = Math.min(1, Math.max(0, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(a[0] + x * t - p[0], a[1] + y * t - p[1]); };
@@ -15,15 +16,16 @@ const near = (p, path) => { let d = 1e9; for (let i = 1; i < path.length; i++) d
 /** The path turned so that the point q lies to its right. */
 const facing = (path, q) => { const m = path.length >> 1, a = path[m - 1], b = path[m]; return (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) > 0 ? path.slice().reverse() : path; };
 
-/** Frame of the stair under the canopy: s along its long side, n across it to the left. */
-const S = LAKE.stair, SU = [Math.cos(S.ang * D2R), Math.sin(S.ang * D2R)], onStair = (s, n) => [S.at[0] + SU[0] * s - SU[1] * n, S.at[1] + SU[1] * s + SU[0] * n], [W0, W1, N0, N1] = S.well;
-/** Opening of the stair in the paving. */
-export const STAIR_HOLE = ccw([onStair(W0, N0), onStair(W1, N0), onStair(W1, N1), onStair(W0, N1)]);
+/** The stairs down to the garage; frame: s along the long side, n across it to the left. `hole`: opening in the paving, `apron`: paving round it, `clear`: ground without trees and bushes. */
+export const STAIRS = [[0, {}], ...GARAGE_STAIRS].map(([canopy, own], i, all) => {
+  const S = { ...LAKE.stair, ...own }, u = [Math.cos(S.ang * D2R), Math.sin(S.ang * D2R)], onStair = (s, n) => [S.at[0] + u[0] * s - u[1] * n, S.at[1] + u[1] * s + u[0] * n], [a, b, c, d] = S.well, area = (s0, s1, n0, n1) => ccw([onStair(s0, n0), onStair(s1, n0), onStair(s1, n1), onStair(s0, n1)]);
+  return { S, SU: u, onStair, half: !S.kerb[1], high: MUSHROOMS[canopy][5], roof: all.findIndex((q) => q[0] === canopy) === i && MUSHROOMS[canopy], hole: area(a, b, c, d), apron: area(-0.35, b + 2, -0.6, d + 0.55), clear: area(-1.2, b + 2, -1.7, d + 1.3) };
+});
 
 /** Lawn level with the paving, a finger of dark earth at its edge. */
-export function flushLawn(M, ring, tone, h = 0.015) {
-  lawn(M, ring, h, { tone, kerb: 0, rise: 0 });
-  M.use(LAYER.SOIL, '#544c3e').sweep(ccw(ring), [[0, -0.08], [0, h - 0.003]], { closed: true });
+export function flushLawn(M, ring, tone, h = 0.015, holes = []) {
+  const inner = holes.map((q) => ccw(q).slice().reverse()); lawn(M, ring, h, { tone, kerb: 0, rise: 0, holes: inner });
+  for (const r of [ccw(ring), ...inner]) M.use(LAYER.SOIL, '#544c3e').sweep(r, [[0, -0.08], [0, h - 0.003]], { closed: true });
 }
 
 /** Sloping surface between two lines with the same number of points, `h`: height at each of them. */
@@ -74,47 +76,53 @@ function planter(C, M, x, y, h, tone, plant) {
   else for (let i = 0; i < 2; i++) C.tufts.push([x + 0.12 * (M.rand() - 0.5), y + 0.12 * (M.rand() - 0.5), h + 0.5, 0.42, i ? 0 : 4, false, 0.55, col(i ? '#5b5a3c' : '#4d2f33')]);
 }
 
-/** Round white roof: a rounded rim in lengths, below it a groove near the rim, an inner oval and joints between the two. */
-export function canopyRoof(C, M, [x, y, a, b, rot, h]) {
-  const e = ellipse(x, y, a, b, rot, 56), inner = ellipse(x, y, a * 0.6, b * 0.56, rot, 40), H = h - 0.19, line = (r, t, w) => M.sweep(r, [[t - w, H - 0.004], [t, H - 0.004]], { closed: true });
+/** White roof with a rounded rim over the closed outline e, its top about h. */
+export function slabRoof(C, M, e, h) {
+  const H = h - 0.19;
   M.use(LAYER.POWDER, '#eceded').sweep(e, [[-0.3, H], [-0.14, H + 0.01], [-0.04, H + 0.05], [0, H + 0.1], [-0.02, H + 0.15], [-0.09, h], [-0.4, h + 0.035]], { closed: true, smooth: true }).cap(shift(e, -0.4, { closed: true }), [], h + 0.035);
   M.use(LAYER.POWDER, '#dfe0df').cap(shift(e, -0.3, { closed: true }), [], H, { up: false });
+  C.solid('', e, h - 0.3, h, { pick: false, walk: false });
+}
+/** Round one: its rim in lengths, below it a groove near the rim, an inner oval and joints between the two. */
+export function canopyRoof(C, M, [x, y, a, b, rot, h]) {
+  const e = ellipse(x, y, a, b, rot, 56), inner = ellipse(x, y, a * 0.6, b * 0.56, rot, 40), H = h - 0.19, line = (r, t, w) => M.sweep(r, [[t - w, H - 0.004], [t, H - 0.004]], { closed: true });
+  slabRoof(C, M, e, h);
   M.use(LAYER.STUCCO, '#8a8c8d'); line(e, -0.3, 0.012); line(inner, 0, 0.01);
   for (let i = 0; i < 8; i++) { const k = i * 5 + 2, p = inner[k % 40], q = shift(e, -0.31, { closed: true })[(i * 7 + 3) % 56]; joint(M, q, p, H - 0.004, H - 0.004, 0.012, true); }
   M.use(LAYER.STUCCO, '#bdbfbf'); for (let i = 0; i < 56; i += 7) { const p = e[i], c = [x - p[0], y - p[1]], l = Math.hypot(...c); M.at(p[0], p[1], -c[1] / l, c[0] / l, 0).box(-0.006, 0.006, H + 0.05, H + 0.15, -0.01, 0.0035, BACK); }
   C.lampSpots.push({ x, y, h: h - 0.4, r: 7, color: '#ffe3bd', power: 0.9 });
-  C.solid('', e, h - 0.3, h, { pick: false, walk: false });
 }
 /** Square post of the roof with a thinner neck. */
 export const post = (F, s, t, h, w = 0.14) => F.use(LAYER.POWDER, STEEL).box(s - w, s + w, 0, h - 0.33, t - w, t + w, BOTTOM).box(s - w * 0.62, s + w * 0.62, h - 0.33, h - 0.18, t - w * 0.62, t + w * 0.62, TOP | BOTTOM);
 
 /** Stair to the garage: opening with plastered walls, kerb faced with odd stones, white fence of flat bars on three sides, rails, and the canopy on five posts. */
-function garageStair(C, P) {
-  const M = P.M, F = () => M.at(S.at[0], S.at[1], SU[0], SU[1], 0), roof = MUSHROOMS[0], [ks, kn] = S.kerb, deep = -2.75, out = 0.28, top = S.top;
+function garageStair(C, P, { S, SU, onStair, roof, high, half, clear }) {
+  const M = P.M, [W0, W1, N0, N1] = S.well, wall = S.fence[2], F = () => M.at(S.at[0], S.at[1], SU[0], SU[1], 0), [ks, kn] = S.kerb, deep = -2.75, out = 0.28, top = S.top;
   F().use(LAYER.PLASTER, '#b9bcbc').rect(W0, W1, deep, top, -N1); // northern wall; then the southern and the western one
   M.quad([W1, deep, -N0], [W0, deep, -N0], [W0, top, -N0], [W1, top, -N0]).quad([W0, deep, -N0], [W0, deep, -N1], [W0, top, -N1], [W0, top, -N0]);
-  M.use(LAYER.SLABS, '#b4b2ad'); const rise = 0.165, run = 0.27, count = 16;
+  M.use(LAYER.SLABS, '#b4b2ad'); const rise = 0.165, run = 0.27, count = 16, door = Math.min(0.5, (N1 - N0 - 1) / 2);
   for (let i = 0; i < count; i++) M.box(W1 - run * (i + 1), W1 - run * i + 0.02, PAVE - rise * (i + 1) - 0.2, PAVE - rise * (i + 1), -N1, -N0, FRONT | BACK | RIGHT | BOTTOM);
-  M.box(W0, W1 - run * count + 0.02, deep, PAVE - rise * count, -N1, -N0, FRONT | BACK | LEFT | RIGHT | BOTTOM).use(LAYER.POWDER, '#3b4044').box(W0, W0 + 0.05, PAVE - rise * count, PAVE - rise * count + 2.1, -N1 + 0.5, -N0 - 0.5, LEFT | BOTTOM);
+  M.box(W0, W1 - run * count + 0.02, deep, PAVE - rise * count, -N1, -N0, FRONT | BACK | LEFT | RIGHT | BOTTOM).use(LAYER.POWDER, '#3b4044').box(W0, W0 + 0.05, PAVE - rise * count, PAVE - rise * count + 2.1, -N1 + door, -N0 - door, LEFT | BOTTOM);
   M.use(LAYER.STONE, '#cfd2d3'); // kerb: south, north, west
-  M.box(-out, ks, -0.08, top, -N0, 0.14, BACK | BOTTOM).box(-out, kn, -0.08, top, -N1 - 0.3, -N1, FRONT | BOTTOM).box(-out, W0, -0.08, top, -N1, -N0, FRONT | BACK | RIGHT | BOTTOM);
-  M.quad([ks, -0.08, -N0], [W1, -0.08, -N0], [W1, top, -N0], [ks, top, -N0]).rect(W1, kn, -0.08, top, -N1);
+  M.box(-out, ks, -0.08, top, -N0, 0.14, BACK | BOTTOM).box(-out, W0, -0.08, top, half ? -wall : -N1, -N0, FRONT | (half ? 0 : BACK) | RIGHT | BOTTOM); if (half) M.box(W0, W1, 0, top, -wall, -N1, FRONT | BACK | LEFT | BOTTOM); else M.box(-out, kn, -0.08, top, -N1 - 0.3, -N1, FRONT | BOTTOM); // between two flights a thin wall
+  M.quad([ks, -0.08, -N0], [W1, -0.08, -N0], [W1, top, -N0], [ks, top, -N0]); if (!half) M.rect(W1, kn, -0.08, top, -N1);
   M.use(LAYER.STUCCO, '#8f9599'); // joints between the stones of its face
   for (let s = -0.1, i = 0; s < ks - 0.1; i++) { M.quad([s - 0.004, 0.02, 0.143], [s + 0.004, 0.02, 0.143], [s + 0.03, 0.12, 0.143], [s + 0.022, 0.12, 0.143]); const q = s + 0.13 + 0.1 * M.rand(); M.quad([q - 0.004, 0.12, 0.143], [q + 0.004, 0.12, 0.143], [q - 0.012, top - 0.02, 0.143], [q - 0.02, top - 0.02, 0.143]); s += 0.3 + 0.22 * M.rand(); }
   M.box(-out, ks, 0.117, 0.123, 0.13, 0.143, BACK).box(-out, ks, top - 0.022, top - 0.017, 0.13, 0.143, BACK);
   // fence: flat bars, a flat rail above and below, thicker ends
-  const [fs, fn, wide] = S.fence, r = S.rail, bars = (k, a, b, side) => { for (let q = a + 0.1; q < b - 0.05; q += 0.11) side ? M.box(k - 0.006, k + 0.006, top + 0.05, r, -q - 0.022, -q + 0.022, TOP | BOTTOM) : M.box(q - 0.022, q + 0.022, top + 0.05, r, -k - 0.006, -k + 0.006, TOP | BOTTOM); };
+  const [fs, , wide] = S.fence, fn = half ? (roof ? W1 : 0) : S.fence[1], r = S.rail, bars = (k, a, b, side) => { for (let q = a + 0.1; q < b - 0.05; q += 0.11) side ? M.box(k - 0.006, k + 0.006, top + 0.05, r, -q - 0.022, -q + 0.022, TOP | BOTTOM) : M.box(q - 0.022, q + 0.022, top + 0.05, r, -k - 0.006, -k + 0.006, TOP | BOTTOM); };
   M.use(LAYER.POWDER, FENCE); bars(0, 0, fs, false); bars(wide, 0, fn, false); bars(0, 0, wide, true);
-  for (const h of [top + 0.04, r]) M.box(0, fs, h, h + 0.014, -0.024, 0.024, 0).box(0, fn, h, h + 0.014, -wide - 0.024, -wide + 0.024, 0).box(-0.024, 0.024, h, h + 0.014, -wide, 0, 0);
-  for (const [s, n] of [[0, 0], [fs, 0], [0, wide], [fn, wide]]) M.box(s - 0.045, s + 0.045, top, r + 0.02, -n - 0.045, -n + 0.045, BOTTOM);
+  for (const h of [top + 0.04, r]) { M.box(0, fs, h, h + 0.014, -0.024, 0.024, 0).box(-0.024, 0.024, h, h + 0.014, -wide, 0, 0); if (fn) M.box(0, fn, h, h + 0.014, -wide - 0.024, -wide + 0.024, 0); }
+  for (const [s, n] of [[0, 0], [fs, 0], [0, wide], [fn, wide]].slice(0, fn ? 4 : 3)) M.box(s - 0.045, s + 0.045, top, r + 0.02, -n - 0.045, -n + 0.045, BOTTOM);
   for (const n of [N0 + 0.09, N1 - 0.09]) { // handrails down both walls
-    const at = (s, h) => [...onStair(s, n), h], k = rise / run; M.use(LAYER.POWDER, '#4a4e52').tube([at(W1 + 0.3, 1.06), at(W1, 1.06), at(W1 - run * count, 1.06 - k * run * count)], 0.022, 6);
-    for (let s = W1; s > 1; s -= 1.35) { const q = onStair(s, n), h = PAVE - k * (W1 - s); M.cyl(q[0], q[1], h - 0.1, h + 1.08, 0.015, 0.015, 6, { top: false }); }
+    const at = (s, h) => [...onStair(s, n), h], k = rise / run, down = 1.06 - rise * count; M.use(LAYER.POWDER, '#4a4e52').tube([at(W1 + 0.3, 1.06), at(W1, 1.06), at(W1 - run * count, down), ...(half ? [at(W0 + 0.4, down)] : [])], 0.022, 6);
+    for (let s = W1; s > 1; s -= 1.35) { const q = onStair(s, n), h = PAVE - Math.min(k * (W1 - s), rise * count); M.cyl(q[0], q[1], h - 0.1, h + 1.08, 0.015, 0.015, 6, { top: false }); }
   }
-  for (const [s, n] of S.posts) { F(); if (n < 0 || n > N1) M.use(LAYER.STONE, '#c6cacc').box(s - 0.21, s + 0.21, -0.08, top, -n - 0.21, -n + 0.21, BOTTOM); post(M, s, -n, roof[5]); }
-  canopyRoof(C, M, roof);
+  for (const [s, n] of S.posts) { F(); if (n < 0 || n > N1) M.use(LAYER.STONE, '#c6cacc').box(s - 0.21, s + 0.21, -0.08, top, -n - 0.21, -n + 0.21, BOTTOM); post(M, s, -n, high); }
+  if (roof) canopyRoof(C, M, roof);
   C.addBlocker(ccw([onStair(-out, -0.2), onStair(ks, -0.2), onStair(ks, N1 + 0.35), onStair(-out, N1 + 0.35)]), 0, C.walkBlockers, [], { top: r });
-  const [px, py] = onStair(...S.posts[4]); C.addBlocker(ellipse(px, py, 0.2, 0.2, 0, 6), 0, C.walkBlockers, [], { top: 3 });
+  const [px, py] = onStair(...S.posts.at(-1)); C.addBlocker(ellipse(px, py, 0.2, 0.2, 0, 6), 0, C.walkBlockers, [], { top: 3 });
+  const b = bbox(clear); C.noTrees.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring: clear });
 }
 
 /** Timber hut of the ducks: lapped boards, a gable at both ends, a roof of boards that reaches out. */
@@ -160,7 +168,7 @@ export function buildLakeside(C, P) {
     C.tufts.push([x, y, lie(x, y) - 0.02, 0.5 + 0.22 * M.rand(), 13, false, tall * (0.78 + 0.36 * M.rand()), null]);
   }
   hut(M, LAKE.hut);
-  garageStair(C, P);
+  for (const f of STAIRS) garageStair(C, P, f);
   clippedMass(C, P, LAKE.shrubs[0], LAKE.shrubs[1], 0.35, 0.45);
   // ---- lawn west of the path
   const [fx, fy, fr] = LAKE.fins; M.use(LAYER.POWDER, '#c3c9cd');
