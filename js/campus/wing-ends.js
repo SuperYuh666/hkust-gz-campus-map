@@ -23,7 +23,7 @@ export function pane(F, a, b, z0, z1, { step = PANE, fin = BLADE, w = FIN_W, tin
   F.glass(a, b, z0, soffit, t, { ...room, over }); if (soffit < z1) F.glass(a, b, soffit, z1, t, room);
   if (b - a > 0.5) fins(F.M.use(LAYER.POWDER, FIN), a, b, z0, cap && !over ? z1 + 0.12 : z1, t, t + fin, { step, w, ends, skip: cap && !over ? BOTTOM : BACK | TOP | BOTTOM });
   for (const z of [base + 0.15, base + 3.5]) if (z > z0 + 0.3 && z < z1 - 0.3) F.M.use(LAYER.STUCCO, JOINT).rect(a, b, z - 0.02, z + 0.02, t + 0.006);
-  if (cap) F.M.use(LAYER.POWDER, TONE.slab).box(a, b, z1, z1 + cap, t - lip, t + 0.02, 0);
+  if (cap) F.M.use(LAYER.POWDER, TONE.slab).box(a, b, z1, z1 + cap - 0.005, t - lip, t + 0.02, 0); // the terraces of the hub lie at the full height
   if (sill) F.M.use(LAYER.POWDER, RIM).box(a - 0.04, b + 0.04, z0 - sill, z0, t - 0.3, t + fin + 0.02, BACK);
 }
 

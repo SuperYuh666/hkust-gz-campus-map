@@ -13,7 +13,7 @@ import { buildLakeside, flushLawn, post, slabRoof, STAIRS } from './lakeside.js'
 import * as PLAN from '../data/core-plan.js';
 import { GROUND } from './tones.js';
 
-const WL = PLAN.LEVEL.water, GREEN = '#6b7f43', WHITE = '#f1f2f1', TIMBER = '#6a5650', FRESH = new THREE.Color('#7c9444');
+const WL = PLAN.LEVEL.water, GREEN = '#6b7f43', WHITE = '#f1f2f1', TIMBER = '#6a5650', FRESH = new THREE.Color('#7c9444'), DENSE = new THREE.Color('#43582a');
 let traced = null;
 /** Edge of the paving along the water, the shelves before it (deep edge, land edge), the low banks before it, and the stretches of the edge that carry a coping: all but those of shelves and banks. */
 function channel() {
@@ -62,7 +62,7 @@ export function buildGarden(C) {
   for (const l of channel().coped) M.use(LAYER.SPRAY, '#d6d6d1').sweep(l, [[0.42, -0.05], [0.42, 0], [0, 0], [0, -NOSE], [NOSE, -NOSE]], {}).use(LAYER.STONE, '#565c5e').sweep(l, [[NOSE, -NOSE], [NOSE, WL - 0.3]], {});
   for (const r of betweenBridges(ring.map((p) => p.wet || p))) C.addBlocker(r, 0, C.walkBlockers, [], { top: 0.5, wet: true }); // the top of the timber steps can be walked on, and so can the footbridges
   C.channel = ring;
-  for (const [from, to] of [[[-44.5, -51.4], [-6.3, 10.8]], [[-15.9, 13.8], [-54, -45]]]) C.shine.line(shift(pick(ring, from, to), -0.05).map(([x, y]) => [x, y, -0.16]), () => [0, 0, 1], 0.09, '#ffc872', 1.7); // under the hub a golden line follows both banks
+  for (const [from, to] of [[[-44.5, -51.4], [-6.3, 10.8]], [[-16.1, 10.8], [-54, -45]]]) C.shine.line(shift(pick(ring, from, to), -0.05).map(([x, y]) => [x, y, -0.16]), () => [0, 0, 1], 0.09, '#ffc872', 1.7); // under the hub a golden line follows both banks
 
   for (const run of channel().banks) bank(C, M, run, NOSE);
   // broad coping of the basin, frames level with the water
@@ -78,6 +78,7 @@ export function buildGarden(C) {
 
   // ---- lawns
   for (const l of PLAN.LAWNS) { const r = spline(l, { closed: true, step: 1.2, straight: 14 }); flushLawn(M, r, GREEN, 0.015, STAIRS.map((f) => f.apron).filter((q) => q.every((p) => pointInRing(...p, r)))); }
+  M.use(LAYER.SPRAY, '#e2e3df').sweep(ccw(spline(PLAN.LAWNS[0], { closed: true, step: 1.2 })), [[0.17, -0.04], [0.17, 0.035], [0, 0.035], [0, 0.01]], { closed: true });
   const beds = [];
   for (const [l, dense] of PLAN.BEDS) {
     const r = ccw(spline(l, { closed: true, step: 1, straight: 14 }));
@@ -91,8 +92,14 @@ export function buildGarden(C) {
     for (const [px, py] of scatter(g, 0.5, () => M.rand(), { gap: 0.4, margin: 0.1 })) C.tufts.push([px, py, top, 0.45 + 0.4 * M.rand(), M.rand() < 0.3 ? 3 : 0]);
     C.addBlocker(o, 0.1, C.walkBlockers, [], { top });
   }
+  for (const [x, y, r, h] of PLAN.BOWLS) {
+    M.use(LAYER.STUCCO, '#4f2f2a').sweep(ellipse(x, y, r, r, 0, 28), [[-0.2, 0], [-0.04, h * 0.45], [0, h], [-0.06, h], [-0.06, h - 0.1]], { closed: true, smooth: true }).use(LAYER.SOIL, '#544c3e').cap(ellipse(x, y, r - 0.05, r - 0.05, 0, 28), [], h - 0.08);
+    for (let k = 0; k < 7; k++) { const a = k * 0.9 + M.rand(), q = k ? r * 0.6 : 0; C.tufts.push([x + q * Math.cos(a), y + q * Math.sin(a), h - 0.1, 0.3 + 0.12 * M.rand(), k % 3 ? 2 : 3, false, 0.3 + 0.12 * M.rand(), FRESH]); }
+    C.addBlocker(ellipse(x, y, r, r, 0, 14), 0, C.walkBlockers, [], { top: h });
+  }
+  southBank(C, M);
   for (const [x, y, r, h] of PLAN.PEBBLES) { M.use(LAYER.BRUSHED, '#dfe3e6'); for (let i = 0; i < 14; i++) { const a = -1.1 + (i * 2.67) / 14, b = a + 2.67 / 14; M.cyl(x, y, (h / 1.9) * (0.9 + Math.sin(a)), (h / 1.9) * (0.9 + Math.sin(b)), r * Math.cos(a), Math.max(0.01, r * Math.cos(b)), 22, { top: i === 13 }); } }
-  for (const [x, y, h, r] of PLAN.PALMS) C.deckTrees.push([x, y, h, r, 'date', null, null]);
+  for (const [x, y, h, r, kind = 'date'] of PLAN.PALMS) C.deckTrees.push([x, y, h, r, kind, null, null]);
   for (const [x, y, h, r, kind] of PLAN.TREES) C.deckTrees.push([x, y, h, r, kind, null, null]);
   // bed round the northern basin
   lawn(M, [...rim, ...PLAN.BASIN_BED], -0.02, { tone: '#696d47', kerb: 0 });
@@ -105,7 +112,7 @@ export function buildGarden(C) {
   }
   for (const s of PLAN.SETTS) M.use(LAYER.SETTS, '#6a6a6b').cap(ccw(spline(s, { closed: true, step: 1, straight: 14 })), [], 0.0);
   for (const t of PLAN.TIMBER_PATHS) {
-    const r = ccw(t), a = Math.atan2(t[t[0][1] > t[3][1] ? 2 : 3][1] - t[0][1], t[2][0] - t[0][0]);
+    const r = ccw(t), a = Math.atan2(t[2][1] - t[1][1], t[2][0] - t[1][0]);
     M.use(LAYER.TIMBER, '#8a7570').cap(r, [], 0.12, { ang: a + Math.PI / 2 }).sweep(r, [[0, -0.02], [0, 0.12]], { closed: true });
   }
 
@@ -200,8 +207,16 @@ function bank(C, M, parts, nose) {
       for (let i = 1; i <= n; i++) for (let c = 1; c < 4; c++) M.quad(at(mix(i - 1, F[c - 1]), H[c - 1]), at(mix(i - 1, F[c]), H[c]), at(mix(i, F[c]), H[c]), at(mix(i, F[c - 1]), H[c - 1]));
       M.use(LAYER.SOIL, '#544c3e'); // its ends, where a step or a deck lies lower
       for (let c = 1; c < 4; c++) { const [p, q, r, s] = [mix(0, F[c - 1]), mix(0, F[c]), mix(n, F[c - 1]), mix(n, F[c])], a = H[c - 1], b = H[c]; M.quad(at(p, low - 0.1), at(q, low - 0.1), at(q, b), at(p, a)).quad(at(s, low - 0.1), at(r, low - 0.1), at(r, a), at(s, b)); }
+      if (more[1]) M.use(LAYER.SPRAY, STONE).sweep(land, [[0, -0.05], [0, 0.035], [-more[1], 0.035], [-more[1], -0.1]], {});
+      if (more[1]) C.shine.wash(inner.map(([x, y]) => [x, y, low + 0.12]), land.map(([x, y]) => [x, y, 0.12]), '#ffbf3c', 1.3);
       const t = new THREE.Color(more[0]);
       for (let i = 1; i <= n; i++) for (let w = Math.hypot(land[i][0] - inner[i][0], land[i][1] - inner[i][1]), j = M.rand(); j < w / 0.62; j++) { const f = Math.min(0.94, Math.max(0.08, ((j + 0.5 * M.rand()) * 0.62) / w)), a = mix(i - 1, f), b = mix(i, f), u = M.rand(); C.tufts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, rise(f) - 0.03, 0.2 + 0.14 * M.rand(), M.rand() < 0.3 ? 3 : 2, false, 0.15 + 0.13 * M.rand(), t]); }
+    } else if (kind === 'ledge') {
+      const land = line(), lit = (l, h) => l.map(([x, y]) => [x, y, h]), foot = land.map(([x, y], i) => { const d = [x - e[i][0], y - e[i][1]], l = Math.hypot(...d); return [x + (d[0] / l) * nose, y + (d[1] / l) * nose]; }); // the wall stands back under the coping
+      M.use(LAYER.SPRAY, STONE).sweep(land, [[0.42, -0.05], [0.42, 0], [0, 0], [0, -nose], [nose, -nose]], {}).use(LAYER.STONE, '#565c5e').sweep(land, [[nose, -nose], [nose, step - 0.02]], {});
+      M.use(LAYER.SPRAY, '#c9c6bd').at(0, 0, 1, 0, 0); for (let i = 1; i <= n; i++) M.quad(at(e[i - 1], step), at(foot[i - 1], step), at(foot[i], step), at(e[i], step));
+      M.use(LAYER.SPRAY, '#c9c6bd').sweep(e, [[0, step], [0, step - 0.07], [0.1, step - 0.07]], {}).use(LAYER.STONE, '#565c5e').sweep(e, [[0.1, step - 0.07], [0.1, WL - 0.3]], {});
+      C.shine.line(lit(shift(e, -0.03), step - 0.1), () => [0, 0, 1], 0.05, '#ffc872', 2.2); C.shine.wash(lit(land, step + 0.012), lit(e, step + 0.012), '#ffc872', 0.8);
     } else {
       const [r, out] = more, deck = kind === 'deck', foot = deck ? low : step;
       M.use(LAYER.TIMBER, '#4a3833').sweep(e, [[back + 0.03, foot - 0.12], [back + 0.03, -0.012], [r, -0.012], [r, foot - 0.12]], { caps: true }).use(LAYER.TIMBER, '#8f7a72').sweep(e, [[back + 0.03, -0.012], [back + 0.03, 0.034], [r - 0.02, 0.034], [r - 0.02, -0.012]], { caps: true });
@@ -212,6 +227,23 @@ function bank(C, M, parts, nose) {
       const a = e[i], b = line()[i], q = [first ? b : a, first ? a : b]; M.use(LAYER.SPRAY, STONE).at(0, 0, 1, 0, 0).quad(at(q[0], WL - 0.3), at(q[1], WL - 0.3), at(q[1], 0), at(q[0], 0));
     }
   });
+}
+
+/** The bank south-east of the hub: a bed along the path, before it a terrace at the water with a pale kerb between them. */
+function southBank(C, M) {
+  const { bed, deck, kerb: [i, j], turn, seats } = PLAN.SOUTH_BANK, r = ccw(spline(bed, { closed: true, step: 0.8 })), d = ccw(deck), a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  flushLawn(M, r, '#5f6d38'); C.noTrees.insertBox(-33, -41.3, -20, -32, { ring: d });
+  M.use(LAYER.TIMBER, '#a08c74').cap(d, [], 0.055, { ang: a }).use(LAYER.TIMBER, '#6d5d4e').sweep(d, [[0, -0.05], [0, 0.055]], { closed: true });
+  M.use(LAYER.SPRAY, '#dcdcd6').sweep(deck.slice(i, j + 1), [[0.14, -0.05], [0.14, 0.12], [0, 0.12], [0, 0.02]], { caps: true });
+  for (const [x, y] of scatter(r, 0.34, () => M.rand(), { gap: 0.4, margin: 0.25 })) { // thick and dark along the path, thin and light towards the hub
+    if (pointInRing(x, y, shift(d, 0.35, { closed: true }))) continue;
+    const thick = y < -40.6 - 0.12 * (x + 31) && x < -21; if (!thick && M.rand() < 0.55) continue;
+    C.tufts.push([x, y, 0, thick ? 0.42 + 0.22 * M.rand() : 0.24 + 0.16 * M.rand(), thick ? (M.rand() < 0.75 ? 2 : 0) : M.rand() < 0.4 ? 3 : 0, false, thick ? 0.55 + 0.25 * M.rand() : 0.28, thick ? DENSE : FRESH]);
+  }
+  for (const [x, y, l, w, h] of seats) {
+    M.at(x, y, c, s, 0.055).use(LAYER.POWDER, '#3d3a3b').box(-l / 2 + 0.06, l / 2 - 0.06, 0, 0.08, -w / 2 + 0.06, w / 2 - 0.06, TOP | BOTTOM).use(LAYER.FABRIC, '#8a555a').box(-l / 2, l / 2, 0.08, h, -w / 2, w / 2, 0);
+    C.addBlocker([[-l, -w], [l, -w], [l, w], [-l, w]].map(([p, q]) => [x + (p * c - q * s) / 2, y + (p * s + q * c) / 2]), 0, C.walkBlockers, [], { top: h });
+  }
 }
 
 /** Slabs laid along a path between its two edges, the first on its right: strips about 0.65 m wide that follow it, in each of them slabs of uneven depth. */
