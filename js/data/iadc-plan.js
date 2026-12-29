@@ -7,6 +7,12 @@
 // 3D Gaussian Splatting tour (https://hkustgz-tour.dreamscrf.com/). Scale: the ceiling lamps of 1.8 m in the office, the four glass gates of the
 // front (16.8 m in the capture) in the workshop, the passage beside it in the laboratory. Walls, doors and columns were then read by crossing
 // lines of sight from two or more places. Errors: about 0.1 m where three walls or more were crossed, 0.2 to 0.4 m elsewhere, heights 0.1 m.
+// The office was then drawn into the stills of the first video from the cameras found for them, edges of floor and ceiling, columns, lamps and rows of
+// desks, and moved until all of it lay on what they show; cabinets, boards, tables and what stands on them were placed one by one where lines of sight
+// from two to four stills cross. That leaves 0.1 to 0.2 m around the entry, the way and the round tables, and up to 0.4 m towards the south end. The door from
+// the corridor was measured again with the corridor (highbay-plan.js) and lies 2.2 m further east than the first survey had it, and the office with it:
+// the strip that is left between the office and the workshop, 2.2 m deep, belongs to rooms no picture shows. From the corridor to the way it is about
+// 0.45 m further in the building than here; the walls of the workshop, laid on the front, leave no more.
 // The laboratory was measured again in seven of the photographs: their cameras and the places of walls, doors, panes, cabinets and lamps were solved
 // for together (edges read to 2 to 3 pixels of 4032; the lamps, all of one length and in one row, tie the views to each other), which leaves about 0.05 m.
 // By the same views the gates of the front stand 0.8 m further east of it than here, where they follow the capture of the outside: the plan of the
@@ -21,37 +27,49 @@
 // Outside, the floor of the workshop lies about 0.3 m above the lane; this map has all ground floors at 0.1 m, so its ramps are flatter than the real ones.
 //
 // Estimated: the closed room beside the meeting room, whatever lies behind shut doors, the south end of the office, which the videos show from afar
-// only, the undersides of slab and ducts. In the office the desks stand in the rows seen in the video, not every single one of them. Furniture, machines
-// and vehicles are generic; screens, posters and notices show pictures drawn for this map.
+// only, the undersides of slab and ducts. The rows of desks in the office stand where they are, with their aisles; how many places each one has, what lies on
+// them, how far the first row goes on behind the boards and the far side of the easternmost row are not certain. Furniture, machines and vehicles are
+// generic; screens, posters and notices show pictures drawn for this map.
 //
 // Metres. [s, t] in the frame of W1 (wing-plan.js): s from the garden outwards, t north; heights above the finished floor.
 // Outlines run with the room on their right: along the south wall outwards, up the west wall, back along the north wall.
 
 export const IADC = {
   floor: 0.1,
-  outline: [[89.9, -5.2], [104.2, -5.2], [104.2, -10.5], [125.95, -10.5], [125.95, 4.35], [124.05, 4.35], [124.05, 6.5], [119.05, 6.5], [119.05, 14.65], [108.1, 14.65], [108.1, 17.7], [97.6, 17.7], [97.6, 15.2], [89.9, 15.2]], // round all of it: to select it by, and for the ring of light on the ground
+  outline: [[87.6, -5.2], [104.2, -5.2], [104.2, -10.5], [125.95, -10.5], [125.95, 4.35], [124.05, 4.35], [124.05, 6.5], [119.05, 6.5], [119.05, 14.65], [109.1, 14.65], [109.1, 17.7], [95.3, 17.7], [95.3, 15.2], [87.6, 15.2]], // round all of it: to select it by, and for the ring of light on the ground
   // glass door at the back of the recess of dark steel beside the blue panel (corridor.js): its plane, sides, head
-  entry: { t: 17.83, s: [98.84, 100.76], head: 2.13 },
+  entry: { t: 17.83, s: [96.69, 98.61], head: 2.13 },
   office: {
     ceiling: 4.02,
     // the hall of desks; the place with the round tables; the way to the laboratory with the recess of its door
-    ring: [[89.9, -5.2], [104.2, -5.2], [104.2, 13], [115.4, 13], [115.4, 12.3], [118.1, 12.3], [118.1, 13], [119, 13], [119, 14.65], [108.1, 14.65], [108.1, 17.7], [97.6, 17.7], [97.6, 15.2], [89.9, 15.2]],
-    vinyl: [101, 108.1, 14.65, 17.7], // pale floor under the round tables [s0, s1, t0, t1]
-    columns: [[94.4, 95.85, 6.3, 7.7], [94.4, 95.85, -3.7, -2.3]], // s0, s1, t0, t1
-    exit: [91.2, 92.8, 2.15], // doors at the south end [s0, s1, head]
+    ring: [[87.6, -5.2], [102, -5.2], [102, 13], [115.4, 13], [115.4, 12.3], [118.1, 12.3], [118.1, 13], [119, 13], [119, 14.65], [109.1, 14.65], [109.1, 17.7], [95.3, 17.7], [95.3, 15.2], [87.6, 15.2]],
+    vinyl: [102.1, 109.1, 14.65, 17.7], // pale floor under the round tables [s0, s1, t0, t1]
+    columns: [[92.2, 93.55, 6.6, 7.95], [92.55, 93.5, -2.65, -1.7]], hose: [7, 7.62, 0.13, 1.88], // s0, s1, t0, t1; cabinet of a fire hose in the west face of the first one [t0, t1, z0, z1]
+    exit: [89.05, 90.6, 2.3], // doors at the south end [s0, s1, head]
     joint: 8.1, tile: 0.6, lamp: 1.8, // joint across the ceiling, its panels, length of the lamps
-    lamps: { t: [16.5, 13.7, 11.4, 9, 6.6, 4.2, 1.8, -0.6, -3], s: [91.2, 94, 97.2, 100.2, 102.8] }, // rows, and where the lamps in them have their middle
-    way: [106.4, 109.6, 112.4, 116.9], // those over the way to the laboratory
-    rows: [[12.05, 91.4, 102.9], [9.25, 91.4, 102.9], [6.45, 96.4, 102.9], [3.65, 91.4, 102.9], [0.85, 91.4, 102.9], [-1.95, 96.4, 102.9]], desk: [1.42, 0.7], // double rows of desks [t of the middle, s0, s1]; width and depth of a desk
-    low: [103.72, 104.17, -3.6, 6.2], // low cabinets along the west wall
-    boards: [[97.9, 14.05], [99.7, 14.1], [101.5, 14.2]], board: [1.72, 0.92, 2.02], // posters on wheels: left ends, width, foot of the posters, top
-    cups: [104.6, 108.3, 0.72, 2.3], // pegboard with cups and certificates on the wall of the meeting room [s0, s1, z0, z1]
-    round: [[105.75, 16.25], [102.95, 16.45]], // tables
+    // lamps: along s over the desks and the entry [s of the middle, t…]; across the way and the place with the round tables [t of the middle, length, s…]
+    lamps: [
+      [100.55, 17.1, 15.4, 13.65, 11.9, 10.15, 8.6, 6.25, 4.5, 2.7, 0.6, -1.35, -2.6, -4.4], [96.95, 17.1, 15.4, 13.65, 11.9, 10.1, 8.65, 5.2, 3.9, 2.1, 0.35, -1.35, -3.1, -4.75],
+      [93.4, 13.65, 11.9, 10, 8.4, 6.2, 4.5, 2.75, 1, -0.7, -4.2], [89.7, 13.65, 11.9, 10, 8.4, 5.4, 3.65, 2.2, 0.5, -1.15, -2.85, -4.6],
+    ],
+    cross: [[13.82, 1.2, 103.95, 105.75, 107.55, 109.15, 110.95, 112.75, 114.5], [16.9, 1.2, 103.95, 105.75, 107.55]], low: 117, // the last one: under the lower ceiling at the end of the way
+    // desks back to back in double rows: along s [t of the middle, s0, s1], along t [s of the middle, t0, t1, 1: people sit on its west side only]; width and depth of a desk
+    across: [[12.12, 96.4, 100.6]], along: [[99.35, -3.2, 9.4], [95.6, -3.9, 7.3], [92.25, 8.45, 12.65], [92.25, -0.65, 6.35], [88.6, -1.35, 12.65, 1]], desk: [1.4, 0.7],
+    // against the west wall, southwards: cabinets with drawers [s0, s1, t0, t1, height], cartons on the floor and on the second one [s0, s1, t0, t1, z0, z1], a bag of paper [s, t, height],
+    // green bags on them [s, t, z0, z1], a low cabinet with papers; over them a grey box for switches, a board full of sheets [t0, t1, z0, z1]; bell, sign of the way out [t, height]
+    chests: [[101.44, 101.9, 10.65, 11.08, 0.67], [101.42, 101.9, 7.93, 8.42, 0.7]], boxes: [[101.52, 101.92, 8.76, 9.22, 0, 0.81], [101.4, 101.8, 8.04, 8.4, 0.7, 0.96], [101.35, 101.93, 6.6, 7.1, 0, 0.67]],
+    sack: [101.85, 9.44, 0.64], bags: [[101.7, 8.97, 0.81, 0.96], [101.86, 8.5, 0.7, 1.11], [101.83, 6.98, 0.67, 1.2]], way: [9.97, 0.66], papers: [101.33, 101.93, -4.1, -3.1, 0.72], switches: [6.4, 7, 2.94, 3.84], sheets: [-1.4, 2.05, 1.2, 3.15], alarm: 4.35,
+    vase: [99.3, 7.95], plate: [100.2, 100.82, 12.13, 12.49], cables: [[100.57, 12.38], [100.84, 12.12]], // dried flowers on the desks; under the first ones a plate that belongs in the floor [s0, s1, t0, t1], and thick cables from the edge of the desk to the floor
+    boards: [95.61, 13.97, 4, 0.05], board: [1.28, 1.01, 1.92], // boards on wheels with posters, one beside the other: east end, t of the first, how many, how much further north each next one; width, foot of the posters, top
+    cups: [104.5, 109.08, 0.58, 2.12], // pegboard with cups and certificates on the wall of the meeting room [s0, s1, z0, z1]
+    small: [103.58, 1.88], // small picture in a blue frame [s, height] on the same wall
+    round: [[105.12, 15.92], [107.87, 15.91]], seats: [[104.77, 15.5, -35], [105.35, 16.5, 160], [107.66, 15.42, -20], [107.2, 16.3, -115]], // tables; chairs at them [s, t, bearing]
     portal: { s: 115.05, head: 3.12 }, end: { t: [13.1, 14.52], head: 2.18 }, // where the ceiling of the way gets lower; doors at its end, to the passage in the outer part of W1
-    riser: [113.3, 114.2, 2.1], closed: [112.4, 113.35, 2.13], // grey door of a shaft on the north side; door with a frosted pane on the south side
+    // doors that stay shut [s0, s1, head]: in the south wall of the way, in its north wall, and a grey one of two leaves with notices
+    closed: [112.35, 113.4, 2.25], north: [[111.05, 112.15, 2.25], [112.6, 113.75, 2.25]], riser: [116.1, 117.2, 2.1],
   },
   meeting: {
-    ring: [[104.35, 7.1], [111.9, 7.1], [111.9, 12.85], [104.35, 12.85]], door: [109.95, 111.05, 2.13],
+    ring: [[104.35, 7.1], [112.15, 7.1], [112.15, 12.85], [104.35, 12.85]], door: [110.8, 111.9, 2.25],
     band: [104.75, 109.3, 1.22, 2.98], out: [109.6, 110.7, 2.13], // glass towards the place under the net [s0, s1, sill, head]; door beside it
     table: [104.95, 108.05, 9.26, 10.7],
   },

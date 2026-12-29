@@ -20,7 +20,7 @@ const MAKE = {
     const seat = rounded(0.49, 0.47, 0.09); M.use(LAYER.FABRIC, '#1f2123').sweep(seat, [[-0.03, 0.425], [0, 0.445], [0, 0.475], [-0.035, 0.505]], { closed: true, smooth: true }).cap(rounded(0.42, 0.4, 0.06), [], 0.505);
     // the back: mesh in a frame, bent a little
     const N = 4, back = (k, side) => { const f = k / N; return [side * (0.235 - 0.03 * Math.abs(f - 0.45)), -0.21 - 0.055 * f - 0.035 * Math.sin(f * Math.PI), 0.56 + f * 0.46]; };
-    M.use(LAYER.SIEVE, mesh); at(); for (let k = 0; k < N; k++) { const [a, b, c, d] = [back(k, -1), back(k, 1), back(k + 1, 1), back(k + 1, -1)].map(([s, t, h]) => [s, h, t]); M.quad(a, b, c, d).quad(b, a, d, c); }
+    M.use(LAYER.SIEVE, mesh); at(); for (let k = 0; k < N; k++) { const [a, b, c, d] = [back(k, -1), back(k, 1), back(k + 1, 1), back(k + 1, -1)].map(([s, t, h]) => [s, h, t]); const fine = [[-0.8, k * 0.5], [0.8, k * 0.5], [0.8, k * 0.5 + 0.5], [-0.8, k * 0.5 + 0.5]]; M.quad(a, b, c, d, fine).quad(b, a, d, c, [fine[1], fine[0], fine[3], fine[2]]); }
     M.use(LAYER.POWDER, shell); for (const side of [-1, 1]) M.tube([0, 1, 2, 3, 4].map((k) => P(back(k, side))), 0.016, 5); for (const k of [0, N]) M.tube([-1, 1].map((side) => P(back(k, side))), 0.016, 5);
     M.tube([[0, -0.1, 0.415], [0, -0.27, 0.45], [0, -0.3, 0.72]].map(P), 0.022, 6);
     for (const side of [-1, 1]) { M.use(LAYER.POWDER, shell).tube([[side * 0.2, 0, 0.42], [side * 0.28, 0, 0.47], [side * 0.285, 0, 0.655]].map(P), 0.016, 5, { caps: false }); at().box(side * 0.285 - 0.028, side * 0.285 + 0.028, 0.65, 0.68, -0.13, 0.13, 0); }
@@ -41,6 +41,25 @@ const MAKE = {
     M.use(LAYER.BRUSHED, '#a9acad'); for (let i = 0; i < n; i++) { const z = z0 + ((h - z0) * (i + 0.62)) / n; M.box(-0.05, 0.05, z - 0.008, z + 0.008, d / 2, d / 2 + 0.02, BACK); }
     if (top) M.use(LAYER.PLASTER, top).box(-w / 2 - 0.01, w / 2 + 0.01, h, h + 0.03, -d / 2 - 0.01, d / 2 + 0.02, 0);
   },
+  /** Low shelf for a monitor: a dark board on a frame of wire. */
+  riser(M, { tone = '#4b362b' }) { M.use(LAYER.VENEER, tone).box(-0.2, 0.2, 0.112, 0.124, -0.12, 0.12, 0).use(LAYER.POWDER, BLACK).box(-0.2, 0.2, 0.012, 0.02, -0.12, 0.12, 0); for (const s of [-0.194, 0.194]) for (const t of [-0.114, 0.114]) M.box(s - 0.006, s + 0.006, 0, 0.112, t - 0.006, t + 0.006, TOP | BOTTOM); },
+  /** Case of a computer, its front towards +t. */
+  tower(M, { high: h = 0.42 }) { M.use(LAYER.POWDER, '#212426').box(-0.1, 0.1, 0, h, -0.21, 0.21, BOTTOM).use(LAYER.SIEVE, '#2d3134').rect(-0.085, 0.085, 0.04, h - 0.07, 0.2136).use(LAYER.STUCCO, '#8a9094').rect(-0.03, 0.03, h - 0.045, h - 0.035, 0.2136); },
+  /** Pot with a tuft of leaves. */
+  sprig(M, { tone = '#4f7340' }) {
+    M.use(LAYER.PLASTER, '#e4e1d8').cyl(0, 0, 0, 0.075, 0.036, 0.046, 10, { top: false }).use(LAYER.STUCCO, '#4a3d31').cyl(0, 0, 0.06, 0.066, 0.043, 0.043, 10).use(LAYER.PLASTER, tone).at(0, 0, 1, 0, 0);
+    for (let i = 0; i < 11; i++) { const a = i * 2.4, l = 0.05 + 0.007 * (i % 5), z = 0.13 + 0.013 * (i % 4), c = Math.cos(a), n = Math.sin(a), q = [[0.008 * n, 0.066, -0.008 * c], [c * l * 0.6 + 0.02 * n, z, n * l * 0.6 - 0.02 * c], [c * l * 1.25, z + 0.005, n * l * 1.25], [c * l * 0.6 - 0.02 * n, z, n * l * 0.6 + 0.02 * c]]; M.quad(...q).quad(...[...q].reverse()); }
+  },
+  /** Jacket hung over the back of a chair; goes with the chair at the same place and bearing. */
+  coat(M, { tone = '#23272d' }) {
+    const line = [[-0.335, 0.5], [-0.345, 0.72], [-0.33, 0.93], [-0.3, 1.045], [-0.262, 1.05], [-0.232, 0.98], [-0.215, 0.84], [-0.205, 0.7]], half = [0.2, 0.235, 0.26, 0.25, 0.24, 0.235, 0.21, 0.17], n = line.length - 1;
+    M.use(LAYER.FABRIC, tone).grid(12, n, (u, v) => { const k = Math.round(v * n), x = (u * 2 - 1) * half[k], [t, h] = line[k], fold = 0.012 * Math.sin(u * 17 + k * 0.7) * (k > 2 && k < 5 ? 0.2 : 1); return [x, -(t + (k < 4 ? -1 : 1) * (0.012 + fold) + 0.05 * Math.abs(u * 2 - 1) ** 3 * (k < 4 ? 1 : -0.4)), h - 0.05 * Math.abs(u * 2 - 1) ** 2]; });
+  },
+  /** Bag of cloth that hangs from the back of a chair. */
+  tote(M, { tone = '#d8d2c2' }) {
+    M.use(LAYER.FABRIC, tone).grid(16, 6, (u, v) => { const a = u * TAU, z = [0.5, 0.505, 0.56, 0.66, 0.76, 0.84, 0.845][Math.round(v * 6)], k = [0.02, 0.8, 1, 1.02, 0.94, 0.86, 0.8][Math.round(v * 6)]; return [k * 0.17 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6, 0.385 - k * 0.055 * Math.sin(a) + 0.006 * Math.sin(3 * a + v * 9), z]; });
+    for (const y of [0.355, 0.405]) M.tube([[-0.08, y, 0.84], [-0.07, y - 0.03, 0.98], [0, 0.33, 1.05], [0.07, y - 0.03, 0.98], [0.08, y, 0.84]], 0.008, 4, { caps: false });
+  },
 };
 
 /** The pieces for the room R in the frame of the wing w, whose finished floor lies at F0; `rnd`: numbers 0..1 that say what lies on which desk. */
@@ -59,29 +78,43 @@ export function office(R, w, F0, rnd) {
       return kit;
     },
     /** What lies about on a desk whose middle is at [s, t], h above the floor, in front of somebody who looks along `deg`; `on`: how many of the screens are lit. */
-    things(s, t, deg, h, { wide = 1.4, two = 0.45, lit = null, on = 0.16 } = {}) {
-      const F = () => frame(I, s, t, h, deg), n = rnd() < two ? 2 : 1, x0 = n > 1 ? -0.33 : (rnd() - 0.5) * 0.3;
-      for (let i = 0; i < n; i++) { const turn = n > 1 ? (i ? 12 : -12) : (rnd() - 0.5) * 16, p = of(s, t, deg, x0 + i * 0.66, 0.16); const low = pick([0.13, 0.17]); kit.put('monitor', ...p, deg + 180 + turn, { h, low }); if (lit && rnd() < on) lit(...p, deg + 180 + turn, h + low); }
+    things(s, t, deg, h, { wide = 1.4, two = 0.45, lit = null, on = 0.09 } = {}) {
+      const F = () => frame(I, s, t, h, deg), n = rnd() < two ? 2 : 1, x0 = n > 1 ? -0.33 : (rnd() - 0.5) * 0.3, side = x0 > 0 ? -1 : 1, e = wide / 2, some = (p) => rnd() < p, spot = (u, v) => w.pt(...of(s, t, deg, u, v));
+      const slab = (tone, u, v, z, a, b, k, turn, layer = LAYER.PLASTER) => { I.use(layer, tone); F().boxAt(u, v, z, z + k, a, b, turn, z > 0 ? 0 : BOTTOM); };
+      for (let i = 0; i < n; i++) { // monitors, some of them on a shelf
+        const turn = n > 1 ? (i ? 12 : -12) : (rnd() - 0.5) * 16, p = of(s, t, deg, x0 + i * 0.66, 0.16), up = some(0.18) ? 0.124 : 0, low = pick([0.1, 0.13, 0.17]); if (up) { kit.put('riser', ...p, deg + 180 + turn, { h, tone: pick(['#4b362b', '#2a2c2e', '#c8c2b4']) }); if (some(0.6)) slab(pick(['#2f5597', '#e9e4d6', '#8c3b33']), x0 + i * 0.66, 0.16, 0.02, 0.24, 0.17, 0.02 + 0.05 * rnd(), rnd() * 0.3); }
+        kit.put('monitor', ...p, deg + 180 + turn, { h: h + up, low }); if (lit && some(on)) lit(...p, deg + 180 + turn, h + up + low);
+      }
       I.use(LAYER.POWDER, pick([BLACK, BLACK, '#d8d8d4'])); F().box(x0 - 0.2, x0 + 0.22, 0, 0.018, -0.2, -0.07, BOTTOM); F().box(x0 - 0.34, x0 - 0.28, 0, 0.032, -0.19, -0.09, BOTTOM);
-      const side = x0 > 0 ? -1 : 1, e = wide / 2;
-      if (rnd() < 0.7) { const m = 0.01 + 0.07 * rnd(); I.use(LAYER.PLASTER, pick(['#f1efe9', '#e9e4d6', '#cfd9e4', '#5b7fa8', '#b9503f'])); F().boxAt(side * (e - 0.2), -0.12, 0, m, 0.21, 0.29, rnd() - 0.5); }
-      if (rnd() < 0.55) { const [x, y] = w.pt(...of(s, t, deg, -side * (e - 0.14 - 0.1 * rnd()), 0.05 - 0.2 * rnd())), tall = rnd() < 0.5; I.use(tall ? LAYER.GLOSS : LAYER.PLASTER, tall ? pick(['#8fb7c4', '#3f6f8f', '#6f9a4f', '#c9ced0']) : pick(['#efece4', '#3c6a86', '#c7573f', '#2c2f31', '#d9b04a'])).cyl(x, y, F0 + h, F0 + h + (tall ? 0.21 : 0.095), tall ? 0.033 : 0.041, tall ? 0.03 : 0.041, 9); }
-      if (rnd() < 0.2) { I.use(LAYER.PLASTER, '#c29a66'); F().boxAt(side * (e - 0.22), 0.17, 0, 0.12 + 0.1 * rnd(), 0.28, 0.2, rnd() - 0.5); }
+      if (some(0.72)) { // books and papers, one on the other
+        const u = side * (e - 0.2 - 0.04 * rnd()), v = -0.14 + 0.08 * rnd(), k = 1 + Math.floor(rnd() * 5); let z = 0; for (let i = 0; i < k; i++) { const m = 0.006 + 0.026 * rnd() ** 2; slab(pick(['#f1efe9', '#eeebe2', '#e9e4d6', '#cfd9e4', '#5b7fa8', '#24344f', '#b9503f', '#d9b86a', '#7d9a86']), u + 0.02 * rnd(), v + 0.02 * rnd(), z, 0.21 - 0.03 * rnd(), 0.29 - 0.04 * rnd(), m, (rnd() - 0.5) * 0.5); z += m; }
+      }
+      const tower = some(0.12), carton = some(0.1); // a computer, a box: where they stand there is no room for a mug
+      for (const [p, u, v] of [[tower ? 0 : 0.62, -side * (e - 0.14 - 0.1 * rnd()), 0.05 - 0.2 * rnd()], [carton ? 0 : 0.4, side * (e - 0.1 - 0.12 * rnd()), 0.18 + 0.08 * rnd()]]) if (some(p)) { // mugs, bottles, a jar
+        const [x, y] = spot(u, Math.abs(u - x0 - 0.01) < 0.27 || Math.abs(u - x0 + 0.31) < 0.1 ? Math.max(v, -0.02) : v), kind = rnd(), z = F0 + h, tube = (tone, z0, z1, a, b = a, layer = LAYER.GLOSS) => I.use(layer, tone).cyl(x, y, z + z0, z + z1, a, b, 10);
+        if (kind < 0.36) tube(pick(['#efece4', '#3c6a86', '#c7573f', '#2c2f31', '#d9b04a', '#d79aa6']), 0, 0.095, 0.041, 0.041, LAYER.PLASTER); else if (kind < 0.7) { tube(pick(['#a9c3cb', '#8fb7c4', '#c9d3d4']), 0, 0.17, 0.032); tube(pick(['#e8e8e4', '#3f78ad']), 0.17, 0.205, 0.015); } else if (kind < 0.9) { tube(pick(['#3f6f8f', '#6f8f5f', '#d3cdbd', '#2b2e30']), 0, 0.2, 0.036, 0.034, LAYER.POWDER); tube('#c9cccd', 0.2, 0.225, 0.03, 0.028, LAYER.BRUSHED); } else { tube('#e4ddcb', 0, 0.07, 0.07, 0.068, LAYER.PLASTER); tube('#b9a98a', 0.07, 0.19, 0.062, 0.058); tube('#e4ddcb', 0.19, 0.215, 0.05, 0.03, LAYER.PLASTER); }
+      }
+      if (tower) kit.put('tower', ...of(s, t, deg, -side * (e - 0.13), 0.1), deg + 180, { h }); else if (some(0.14)) slab(pick(['#cfe0dc', '#ead9d3', '#dfe3ea', '#e8dfb8']), -side * (e - 0.17), 0.2, 0, 0.23, 0.12, 0.085, rnd() - 0.5);
+      if (carton) slab(pick(['#b48a5e', '#d98a54', '#dcd6c6']), side * (e - 0.2), 0.2, 0, 0.18 + 0.06 * rnd(), 0.14, 0.08 + 0.08 * rnd(), rnd() - 0.5);
+      if (some(0.14)) kit.put('sprig', ...of(s, t, deg, -side * (e - 0.32), 0.27), 360 * rnd(), { h, tone: pick(['#4f7340', '#66854a', '#3f6440']) });
+      if (some(0.1)) for (let i = 0, m = 3 + Math.floor(3 * rnd()); i < m; i++) { const [x, y] = spot(side * (e - 0.12 - i * 0.055), 0.31), z = F0 + h, tone = pick(['#c8483a', '#e0b13c', '#7fae5a', '#d58fa0', '#5c86b5', '#ece7da']); I.use(LAYER.PLASTER, tone).cyl(x, y, z, z + 0.022, 0.014, 0.02, 7, { top: false }).cyl(x, y, z + 0.022, z + 0.045, 0.02, 0.01, 7); } // small figures in a row
+      if (some(0.22)) { const u = x0 + 0.33, g = [[u, 0.02], [u + 0.09, 0.09], [u - 0.02, 0.2], [u + 0.12, 0.27]].map(([a, b]) => [...spot(a, b), F0 + h + 0.006]); slab('#e6e6e2', u, -0.01, 0, 0.17, 0.05, 0.034, 0.4 * (rnd() - 0.5), LAYER.POWDER); I.use(LAYER.PLASTER, pick(['#1d1f21', '#dcdad2'])).tube(g, 0.0045, 4, { caps: false }); } // sockets, a cable
       return kit;
     },
     laptop(s, t, deg, h, tone = '#b9bcbd') { return kit.put('laptop', s, t, deg, { h, tone }); },
-    /** Desks in two rows back to back from s0 to s1, their common edge at t: white boards on black frames, a chair at most of them. */
-    rows(s0, s1, t, [wide, deep], { h = 0.74, chairs = true, lit = null } = {}) {
-      const n = Math.max(1, Math.round((s1 - s0) / wide)), W = (s1 - s0) / n, F = () => frame(I, 0, 0, 0, 0), box = (a, b, c, d, y0, y1, skip = 0) => F().box(a, b, y0, y1, c, d, skip);
+    /** Desks in two rows back to back from u0 to u1, their common edge at v: white boards on black frames, a chair at most of them. They run along s, or along t with `turn`; `seats`: the sides with chairs, 1 where v grows. */
+    rows(u0, u1, v0, [wide, deep], { h = 0.74, seats = [1, -1], lit = null, turn = false, two = 0.75 } = {}) {
+      const n = Math.max(1, Math.round((u1 - u0) / wide)), W = (u1 - u0) / n, F = () => frame(I, 0, 0, 0, 0), at = (u, v) => (turn ? [v, u] : [u, v]), other = (k) => (k & (TOP | BOTTOM)) | (k & (LEFT | RIGHT) ? FRONT | BACK : 0);
+      const box = (a, b, c, d, y0, y1, skip = 0) => (turn ? F().box(c, d, y0, y1, a, b, other(skip)) : F().box(a, b, y0, y1, c, d, skip));
       for (let i = 0; i < n; i++) for (const g of [1, -1]) {
-        const a = s0 + i * W, m = a + W / 2, v = t + g * deep * 0.5, look = g > 0 ? 180 : 0; I.use(LAYER.POWDER, '#eceae5'); box(a + 0.003, a + W - 0.003, Math.min(t + g * 0.004, t + g * deep), Math.max(t + g * 0.004, t + g * deep), h - 0.026, h);
-        kit.things(m, v, look, h, { wide: W, lit }); const seat = rnd();
-        if (chairs && seat < 0.94) kit.put('chair', m + (rnd() - 0.5) * 0.3, v + g * (0.5 + 0.22 * rnd()), look + (rnd() - 0.5) * 70, { rest: seat < 0.6 });
-        if (rnd() < 0.75) kit.put('drawers', a + (g > 0 ? 0.3 : W - 0.3), v + g * 0.06, look + 180); else if (rnd() < 0.7) { I.use(LAYER.POWDER, '#24272a'); box(a + W - 0.35, a + W - 0.15, v - 0.2, v + 0.2, 0, 0.42, BOTTOM); }
+        const a = u0 + i * W, m = a + W / 2, v = v0 + g * deep * 0.5, look = turn ? (g > 0 ? 90 : 270) : g > 0 ? 180 : 0, used = seats.includes(g); I.use(LAYER.POWDER, '#eceae5'); box(a + 0.003, a + W - 0.003, Math.min(v0 + g * 0.004, v0 + g * deep), Math.max(v0 + g * 0.004, v0 + g * deep), h - 0.026, h);
+        if (used) kit.things(...at(m, v), look, h, { wide: W, lit, two }); const seat = rnd();
+        if (used && seat < 0.94) { const p = at(m + g * (0.06 + 0.16 * rnd()), v + g * (0.53 + 0.22 * rnd())), a = look + (rnd() - 0.5) * 66, k = rnd(); /* beside the drawers, not in them */ kit.put('chair', ...p, a, { rest: seat < 0.6 }); if (k < 0.2) kit.put('coat', ...p, a, { tone: ['#23272d', '#1f2a3c', '#4a4f55', '#6d6a5f'][Math.floor(k * 20)] }); else if (k < 0.27) kit.put('tote', ...p, a, { tone: k < 0.24 ? '#d8d2c2' : '#2b2f33' }); }
+        if (!used) { if (rnd() < 0.7) { I.use(LAYER.PLASTER, pick(['#b48a5e', '#e6e3da', '#5b6f86'])); box(m - 0.18, m + 0.16, v - 0.13, v + 0.12, h, h + 0.14 + 0.16 * rnd(), BOTTOM); } } else if (rnd() < 0.75) kit.put('drawers', ...at(a + (g > 0 ? 0.3 : W - 0.3), v + g * 0.06), look + 180); else if (rnd() < 0.7) { I.use(LAYER.POWDER, '#24272a'); box(a + W - 0.35, a + W - 0.15, v - 0.2, v + 0.2, 0, 0.42, BOTTOM); }
       }
-      I.use(LAYER.POWDER, BLACK); for (let i = 0; i <= n; i++) { const m = Math.min(s1 - 0.03, Math.max(s0 + 0.03, s0 + i * W)); for (const g of [-1, 1]) box(m - 0.025, m + 0.025, t + g * (deep - 0.05) - 0.025, t + g * (deep - 0.05) + 0.025, 0, h - 0.026, TOP | BOTTOM); box(m - 0.02, m + 0.02, t - deep + 0.07, t + deep - 0.07, h - 0.076, h - 0.027, TOP); }
-      for (const g of [-1, 1]) box(s0 + 0.05, s1 - 0.05, t + g * (deep - 0.05) - 0.015, t + g * (deep - 0.05) + 0.015, h - 0.066, h - 0.028, TOP | LEFT | RIGHT); box(s0 + 0.05, s1 - 0.05, t - 0.09, t + 0.09, h - 0.19, h - 0.15, LEFT | RIGHT);
-      plan.block([[s0, t - deep], [s1, t - deep], [s1, t + deep], [s0, t + deep]].map((p) => w.pt(...p)), 0, h); return kit;
+      I.use(LAYER.POWDER, BLACK); for (let i = 0; i <= n; i++) { const m = Math.min(u1 - 0.03, Math.max(u0 + 0.03, u0 + i * W)); for (const g of [-1, 1]) box(m - 0.025, m + 0.025, v0 + g * (deep - 0.05) - 0.025, v0 + g * (deep - 0.05) + 0.025, 0, h - 0.026, TOP | BOTTOM); box(m - 0.02, m + 0.02, v0 - deep + 0.07, v0 + deep - 0.07, h - 0.076, h - 0.027, TOP); }
+      for (const g of [-1, 1]) box(u0 + 0.05, u1 - 0.05, v0 + g * (deep - 0.05) - 0.015, v0 + g * (deep - 0.05) + 0.015, h - 0.066, h - 0.028, TOP | LEFT | RIGHT); box(u0 + 0.05, u1 - 0.05, v0 - 0.09, v0 + 0.09, h - 0.19, h - 0.15, LEFT | RIGHT);
+      plan.block([[u0, v0 - deep], [u1, v0 - deep], [u1, v0 + deep], [u0, v0 + deep]].map((p) => w.pt(...at(...p))), 0, h); return kit;
     },
     T,
   };

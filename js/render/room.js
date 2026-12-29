@@ -260,9 +260,9 @@ export class RoomLight {
           const q = I[t] * 4, layer = S[q + 3] & 63; r = (S[q] / 255) ** 2; gr = (S[q + 1] / 255) ** 2; bl = (S[q + 2] / 255) ** 2;
           if (layer === LAYER.GLOW) { er = r * glow; eg = gr * glow; eb = bl * glow; }
         }
-        const broad = l > 0.5 * Math.max(...e), rows = Math.max(1, Math.ceil(Math.max(e[(s + 1) % 3], e[(s + 2) % 3]) / 0.6)), wide = e[s];
+        const broad = l > 0.5 * Math.max(...e), rows = Math.max(1, Math.ceil(Math.max(e[(s + 1) % 3], e[(s + 2) % 3]) / 0.6)), wide = e[s], slim = wide < 0.2 && Math.max(...e) > 4 * wide ? 0.4 : 1; // bars thinner than 4 cm, such as pulls, cover little of a voxel
         for (let i = 0; i < rows; i++) {
-          const f = (i + 0.5) / rows, k = Math.max(1, Math.ceil((wide * (1 - f)) / 0.6)), w = ((area * 2 * (1 - f)) / rows / k) * (area > 20 ? 4 : 1); // walls and floors count more, or they would have gaps where they pass a corner of a voxel
+          const f = (i + 0.5) / rows, k = Math.max(1, Math.ceil((wide * (1 - f)) / 0.6)), w = ((area * 2 * (1 - f)) / rows / k) * (area > 20 ? 4 : slim); // walls and floors count more, or they would have gaps where they pass a corner of a voxel
           for (let j = 0; j < k; j++) {
             const u = ((j + 0.5) / k) * (1 - f), v = 1 - f - u, at = (d) => A[d] * v + B[d] * u + C[d] * f, X = Math.floor(at(0) - mx), Y = Math.floor(at(1) - my), Z = Math.floor(at(2) - mz);
             if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue;
