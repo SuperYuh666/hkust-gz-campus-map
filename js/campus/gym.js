@@ -1,10 +1,11 @@
 // Sports hall: ribbon wall of rusty ribs with a canopy at its foot, a planted roof one can walk up from the southern
-// lane, cobbled paths and plank decks on it, and the oval hall on top. Lines, heights and the lean of the wall were
-// measured (data/sports-plan.js); the glazing in the shade of the canopy is a guess.
+// lane, paved paths with stairs, strips of pebbles, drifts of tall grass and plank decks on it, and the oval hall on top.
+// Lines, heights and the lean of the wall were measured (data/sports-plan.js); the glazing in the shade of the canopy is a guess.
 import * as THREE from 'three';
-import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along } from '../build/facade.js';
+import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along, railing } from '../build/facade.js';
 import { spline, ellipse, scatter, fbm, place } from '../build/shape.js';
-import { clipHalfPlane, pointInRing, ringArea } from '../geo-utils.js';
+import { grassTone } from './turf.js';
+import { bbox, clipHalfPlane, distToSegment, finder, pointInRing, ringArea, SpatialGrid } from '../geo-utils.js';
 import * as G from '../data/sports-plan.js';
 
 const D2R = Math.PI / 180, step01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -37,6 +38,24 @@ export function gymRoof(x, y) {
   const b = 0.1 + 0.46 * bank(x, y), k = Math.max(0, 1 - Math.abs(h - b) / 0.9); return Math.min(h, b) - k * k * 0.22; // rounded where the bank meets the slope
 }
 
+// what lies on the roof
+const LAID = 0.07, PLANK = 0.14, H0 = G.GYM_HALL, track = (d) => ellipse(H0.x, H0.y, H0.a + d, H0.b + d, H0.rot, 90), TRACK_IN = track(1.32), TRACK_OUT = track(2.78); // paving and planks above the meadow
+const BOX = bbox(G.GYM_PAVED[0]), paved = (x, y) => (x > BOX.minX && x < BOX.maxX && y > BOX.minY && y < BOX.maxY && pointInRing(x, y, G.GYM_PAVED[0]) && !pointInRing(x, y, G.GYM_PAVED[1])) || pointInRing(x, y, G.GYM_RAMP);
+const planks = (x, y) => G.GYM_DECKS.some(([o, ...q]) => pointInRing(x, y, o) && !q.some((h) => pointInRing(x, y, h)));
+/** Stairs in the paths: the edges of their steps from the top down, the level above the first one, the rise, the treads. */
+const STAIRS = G.GYM_STAIRS.map((N) => {
+  const h = ([a, b, c, d]) => gymRoof((a + c) / 2, (b + d) / 2) + LAID, top = h(N[0]), rise = (top - h(N[N.length - 1])) / N.length;
+  const beyond = (k, m, d) => { const [a, b, c, f] = N[k], [p, q, r, s] = N[m], vx = a + c - p - r, vy = b + f - q - s, l = Math.hypot(vx, vy); return [a + (vx / l) * d, b + (vy / l) * d, c + (vx / l) * d, f + (vy / l) * d]; }, over = beyond(0, 1, 0.9), under = beyond(N.length - 1, N.length - 2, 0.6), N2 = [over, ...N, under]; // with the landings at both ends
+  const wide = (d) => { // outline, d metres wider on all sides
+    const e = N2.map(([a, b, c, f], i) => { const p = N2[Math.max(0, i - 1)], q = N2[Math.min(N2.length - 1, i + 1)], l = Math.hypot(c - a, f - b), ux = ((c - a) / l) * d, uy = ((f - b) / l) * d, k = (i ? 0 : -1) + (i === N2.length - 1 ? 1 : 0), vx = q[0] + q[2] - p[0] - p[2], vy = q[1] + q[3] - p[1] - p[3], m = (k * d) / Math.hypot(vx, vy); return [[a - ux + vx * m, b - uy + vy * m], [c + ux + vx * m, f + uy + vy * m]]; });
+    return [...e.map((q) => q[0]), ...e.map((q) => q[1]).reverse()];
+  };
+  return { N, top, rise, over, under, wide, ring: wide(0), box: bbox(N.flatMap(([a, b, c, d]) => [[a, b], [c, d]])), treads: N.slice(1).map(([a, b, c, d], k) => ({ h: top - rise * (k + 1), ring: [[N[k][0], N[k][1]], [a, b], [c, d], [N[k][2], N[k][3]]] })) };
+});
+const tread = (x, y) => { for (const { box: b, treads } of STAIRS) if (x > b.minX && x < b.maxX && y > b.minY && y < b.maxY) for (const t of treads) if (pointInRing(x, y, t.ring)) return t.h; return null; };
+/** Where the feet stand. */
+const footing = (x, y) => tread(x, y) ?? gymRoof(x, y) + (paved(x, y) ? LAID : planks(x, y) ? PLANK : pointInRing(x, y, TRACK_OUT) && !pointInRing(x, y, TRACK_IN) ? 0.1 : 0);
+
 export function buildGym(C) {
   const key = 'GYM', P = C.part(key), M = P.M, roof = gymRoof;
   ribbon(C, P, key); canopy(C, P); planting(C, P); paths(C, P); vents(C, P); hall(C, P, key); lettering(C, key); foot(C); forecourt(C);
@@ -50,7 +69,7 @@ export function buildGym(C) {
   C.addBlocker(oval(0.1), 0, C.walkBlockers, [], { key, top: H.eaves });
   { const [x, y, a, b, r, top] = G.GYM_STAIR; C.addBlocker(ellipse(x, y, a, b, r, 20), 0, C.walkBlockers, [], { key, top }); }
   for (const [x, y] of G.GYM_VENTS) C.addBlocker(ellipse(x, y, 2.1, 2.1, 0, 12), 0, C.walkBlockers, [], { key, top: 14 });
-  C.interiors.push({ key, contains: (x, y) => x > 270 && x < 486 && y > -376 && y < -205 && pointInRing(x, y, INNER), land: roof, floorAt: (x, y, z) => { const h = roof(x, y); return Math.abs(h - z) < 0.9 ? Math.max(0, h) : null; } });
+  C.interiors.push({ key, contains: (x, y) => x > 270 && x < 486 && y > -376 && y < -205 && pointInRing(x, y, INNER), land: footing, floorAt: (x, y, z) => { const h = footing(x, y); return Math.abs(h - z) < 0.9 ? Math.max(0, h) : null; } });
   C.noTrees.insertBox(272, -380, 486, -204, { ring: GYM_RING });
   C.addFootprint(key, GYM_RING); C.anchors.set(key, { x: H.x, y: H.y, h: 21 });
 }
@@ -131,36 +150,81 @@ function canopy(C, P) {
 // ------------------------------------------------------------------ planted roof
 function planting(C, P) {
   const M = P.M, r = () => M.rand(), H = G.GYM_HALL, near = (x, y, d) => Math.hypot((x - H.x) / (H.a + d), (y - H.y) / (H.b + d)) < 1;
-  // straw in the open, deep green where the water runs, duller on the slope to the lane
-  M.use(LAYER.MEADOW, '#6c783f').terrain(INNER, 1.4, gymRoof, { tones: ['#8f8b5b', '#858650', '#717a42', '#5d6f34', '#4c632b'], tint: (x, y) => 0.12 + 0.66 * fbm(x / 21 + 3, y / 21) + 0.42 * Math.exp(-(((x - 428) / 24) ** 2) - ((y + 296) / 32) ** 2) - 0.1 * step01(-335, -360, y) });
-  const [px, py, pr] = G.GYM_ISLE, holes = G.GYM_PAVED.slice(1), paved = (x, y) => pointInRing(x, y, G.GYM_PAVED[0]) && !holes.some((h) => pointInRing(x, y, h)), planks = (x, y) => G.GYM_DECKS.some(([o, ...q]) => pointInRing(x, y, o) && !q.some((h) => pointInRing(x, y, h)));
-  const lime = [0.2, 0.22, 0.055], dry = [0.27, 0.24, 0.1], leaf = [0.09, 0.15, 0.035], tone = (c, k = 0.8 + 0.45 * r()) => ({ isColor: true, r: c[0] * k, g: c[1] * k, b: c[2] * k });
+  const drifts = finder(G.GYM_TALL, 8), tall = (x, y) => drifts(x, y).some((z) => pointInRing(x, y, z)), mown = (x, y) => pointInRing(x, y, G.GYM_MOWN);
+  // straw in the open, deep green where the water runs, duller on the slope to the lane; beside the stairs the net is finer, so that it can stop at their edges
+  const look = { tones: ['#8f8b5b', '#858650', '#717a42', '#5d6f34', '#4c632b'], tint: (x, y) => 0.12 + 0.66 * fbm(x / 21 + 3, y / 21) + 0.42 * Math.exp(-(((x - 428) / 24) ** 2) - ((y + 296) / 32) ** 2) - 0.1 * step01(-335, -360, y) };
+  M.use(LAYER.MEADOW, '#6c783f').terrain(INNER, 1.4, gymRoof, { holes: STAIRS.map((s) => dense(s.wide(1.7), 0.7)), ...look }); for (const s of STAIRS) M.terrain(dense(s.wide(2.1), 0.7), 0.35, gymRoof, { holes: [dense(s.ring, 0.35)], ...look });
+  // mown lawns, and the pale litter under the tall grass
+  M.use(LAYER.GRASS, '#788052').terrain(dense(G.GYM_MOWN, 0.7), 0.8, (x, y) => gymRoof(x, y) + 0.02);
+  for (const z of G.GYM_TALL) { const l = spline(z, { closed: true, step: 0.7 }), k = l.length; M.use(LAYER.GRASS, '#8f8e64').terrain(l.map(([x, y], i) => { const a = l[(i + k - 1) % k], b = l[(i + 1) % k], w = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = 1.1 * (fbm(x / 1.7, y / 1.7 + 3) - 0.5); return [x + ((b[1] - a[1]) / w) * d, y - ((b[0] - a[0]) / w) * d]; }), 0.7, (x, y) => gymRoof(x, y) + 0.034); }
+  const [px, py, pr] = G.GYM_ISLE, bare = [...G.GYM_GRAVEL.map(([w, l]) => [w / 2 + 0.12, l]), ...G.GYM_BANKS.map((l) => [0.42, l])], free = (x, y) => !paved(x, y) && !planks(x, y) && tread(x, y) === null && !bare.some(([d, l]) => l.some((q, i) => i && distToSegment(x, y, ...l[i - 1], ...q) < d));
+  const lime = [0.2, 0.22, 0.055], dry = [0.27, 0.24, 0.1], leaf = [0.09, 0.15, 0.035], tone = (c, k = 0.8 + 0.45 * r()) => ({ isColor: true, r: c[0] * k, g: c[1] * k, b: c[2] * k }), mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
+  for (const z of G.GYM_TALL) for (const [x, y] of scatter(z, 0.2, r, { gap: 0.34 })) if (free(x, y)) { // drifts of tall grass, in the tone measured there, a little paler
+    const f = fbm(x / 5 + 5, y / 5), k = 0.7 + 0.6 * fbm(x / 2.3, y / 2.3 + 9), g = grassTone(x, y); C.tufts.push([x, y, gymRoof(x, y) - 0.13, 0.7 + 0.3 * r(), 14, false, (0.42 + 0.24 * r()) * k, tone(mix(g ? [g.r * 1.5, g.g * 1.4, g.b * 1.2] : lime, [0.44, 0.39, 0.19], 0.3 + 0.4 * f), 0.85 + 0.35 * r())]);
+  }
   for (const [x, y] of scatter(INNER, 9, r, { gap: 1.2, margin: 1.2 })) { // weeds in drifts
     const f = fbm(x / 7 + 11, y / 7), low = y < -345;
-    if (f < (low ? 0.56 : 0.44) || near(x, y, 3) || paved(x, y) || planks(x, y)) continue;
+    if (f < (low ? 0.56 : 0.44) || near(x, y, 3) || mown(x, y) || tall(x, y) || !free(x, y)) continue;
     C.tufts.push([x, y, gymRoof(x, y) - 0.08, 0.32 + 0.4 * r() ** 2, r() < 0.45 ? 3 : 0, false, 0.3 + 0.5 * r() ** 2, tone(fbm(x / 13, y / 13 + 7) > 0.52 ? lime : r() < 0.4 ? dry : leaf)]);
   }
+  for (const [x, y] of scatter(INNER, 13, r, { gap: 1.3, margin: 1.5 })) if (!near(x, y, 4) && !(mown(x, y) && !tall(x, y)) && fbm(x / 11 + 21, y / 11) > 0.42 && free(x, y)) C.tufts.push([x, y, gymRoof(x, y) - 0.06, 0.22 + 0.2 * r() ** 2, 2, false, 0.4 + 0.4 * r() ** 2, tone([0.05, 0.085, 0.022], 0.8 + 0.5 * r())]); // single dark shrubs
   for (const [x, y] of scatter(ellipse(px, py, pr - 0.3, pr - 0.3, 0, 20), 0.8, r, { gap: 0.7 })) C.tufts.push([x, y, gymRoof(x, y), 0.55 + 0.45 * r(), r() < 0.25 ? 3 : 2, false, 0.6 + 0.6 * r(), tone(leaf, 0.7 + 0.4 * r())]); // planted ring round one vent
-  for (const [o] of G.GYM_DECKS) for (const p of along(o, 0.9, { closed: true })) { const t = 0.4 + 0.9 * r(), x = p[0] + p[3] * t, y = p[1] - p[2] * t; if (!paved(x, y) && !planks(x, y)) C.tufts.push([x, y, gymRoof(x, y) - 0.05, 0.4 + 0.35 * r(), r() < 0.5 ? 3 : 0, false, 0.45 + 0.4 * r(), tone(lime)]); }
+  for (const [o] of G.GYM_DECKS) for (const p of along(o, 0.9, { closed: true })) { const t = 0.4 + 0.9 * r(), x = p[0] + p[3] * t, y = p[1] - p[2] * t; if (free(x, y)) C.tufts.push([x, y, gymRoof(x, y) - 0.05, 0.4 + 0.35 * r(), r() < 0.5 ? 3 : 0, false, 0.45 + 0.4 * r(), tone(lime)]); }
   for (const p of along(ellipse(H.x, H.y, H.a + 0.85, H.b + 0.85, H.rot, 90), 0.55, { closed: true })) { const t = (r() - 0.5) * 0.7, x = p[0] + p[3] * t, y = p[1] - p[2] * t; if (r() < 0.86) C.tufts.push([x, y, gymRoof(x, y) - 0.05, 0.26 + 0.3 * r(), r() < 0.55 ? 3 : 0, false, 0.3 + 0.45 * r() ** 2, tone(r() < 0.5 ? lime : dry)]); } // strip between hall and track
 }
 
-// ------------------------------------------------------------------ paths, decks, kerbs
+// ------------------------------------------------------------------ paths, stairs, strips of pebbles, decks
 function paths(C, P) {
-  const M = P.M, z = (d) => (x, y) => gymRoof(x, y) + d, lift = (l, d = 0) => l.map(([x, y]) => [x, y, gymRoof(x, y) + d]);
-  const [outer, ...lawns] = G.GYM_PAVED.map((r) => dense(r, 0.9)), edges = [ccwRing(outer), ...lawns.map(cwRing)];
-  M.use(LAYER.SETTS, '#c2beb5').cap(outer, lawns, z(0.12));
-  for (const e of edges) {
-    M.use(LAYER.POUR, '#b9b4a6').sweep(lift(e), [[0.13, -0.3], [0.13, 0.13], [0, 0.13], [0, 0.09]], { closed: true, smooth: true });
-    for (const p of along(lift(e), 0.6, { closed: true })) { const q = 0.03 + 0.02 * M.rand(); M.at(p[0], p[1], p[2], p[3], p[5]).use(LAYER.POWDER, M.rand() < 0.5 ? '#e4e1d6' : '#d3cfc2').quad([-0.1, 0.12 + q, -0.08], [0.1, 0.12 + q, -0.08], [0.09, 0.12 + q, -0.24], [-0.09, 0.12 + q, -0.24]); } // white cobbles along the edges
+  const M = P.M, z = (d) => (x, y) => gymRoof(x, y) + d, lift = (l, d = 0) => l.map(([x, y]) => [x, y, gymRoof(x, y) + d]), quad = (a, b, c, d, uv) => M.at(0, 0, 1, 0, 0).quad(V(a), V(b), V(c), V(d), uv);
+  const [outer, ...lawns] = G.GYM_PAVED.map((r) => dense(r, 0.9)), ramp = dense(G.GYM_RAMP, 0.9), PAVE = '#c6bfbb', STEEL = '#6f6b64';
+  // one surface for the junctions; on it the courses that follow every path and lie across it. At the edges some slabs are much paler
+  M.use(LAYER.PAVERS, PAVE).terrain(outer, 0.8, z(LAID - 0.012), { ang: 0.6, holes: lawns }).terrain(ramp, 0.8, z(LAID - 0.012));
+  const rim = new SpatialGrid(4); for (const r of [outer, ramp, ...lawns]) r.forEach(([x, y], i) => { const [a, b] = r[(i + 1) % r.length]; rim.insertBox(Math.min(x, a) - 1.6, Math.min(y, b) - 1.6, Math.max(x, a) + 1.6, Math.max(y, b) + 1.6, [x, y, a - x, b - y]); });
+  for (const [w, l] of G.GYM_WAYS) {
+    const q = along(l, 0.5), n = q.length - 1, side = q.map((p, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(n, i + 1)], k = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / k, (a[0] - b[0]) / k]; });
+    /** From the middle of the path to its edge on one side; where another path joins there is none. */
+    const reach = [-1, 1].map((sg) => q.map(([x, y], i) => { const nx = side[i][0] * sg, ny = side[i][1] * sg; let d = w / 2 + 0.35; for (const [ax, ay, dx, dy] of rim.query(x, y)) { const c = nx * dy - ny * dx; if (Math.abs(c) < 1e-6) continue; const s = ((ax - x) * dy - (ay - y) * dx) / c, f = ((ax - x) * ny - (ay - y) * nx) / c; if (s > 0.2 && f >= 0 && f <= 1 && s < d) d = s; } return d < w / 2 + 0.34 ? d - 0.012 : w / 2; }));
+    const at = (i, t, d) => { const X = q[i][0] + side[i][0] * t, Y = q[i][1] + side[i][1] * t; return [X, Y, gymRoof(X, Y) + d]; };
+    M.use(LAYER.PAVERS, PAVE).grid(1, n, (u, v) => { const i = Math.round(v * n), t = u ? reach[1][i] : -reach[0][i]; return [...at(i, t, LAID), t, q[i][4]]; });
+    for (const sg of [-1, 1]) for (let s = 0.3 + 0.6 * M.rand(); s < q[n][4] - 0.6; s += 0.3 * (1 + Math.floor(6 * M.rand() ** 1.5))) {
+      if (M.rand() < 0.3) continue;
+      const i = Math.min(n - 1, Math.floor(s / (q[n][4] / n))), f = s / (q[n][4] / n) - i, R = Math.min(...[i, i + 1].map((k) => reach[(sg + 1) / 2][k])), t0 = sg * (R - 0.015), t1 = sg * (R - 0.3), g = 0.28 / (q[n][4] / n); if (f + g > 1) continue;
+      const on = (t, e) => { const a = at(i, t, LAID + 0.007), b = at(i + 1, t, LAID + 0.007); return a.map((c, k) => c + (b[k] - c) * e); }, c = [on(t0, f), on(t1, f), on(t1, f + g), on(t0, f + g)];
+      M.use(LAYER.STUCCO, ['#d9d4d0', '#e4e0dc', '#cfc9c5'][Math.floor(3 * M.rand())]); quad(...(sg < 0 ? c : c.reverse()));
+    }
   }
-  for (const [o, ...h] of G.GYM_DECKS) M.use(LAYER.TIMBER, '#94877f').terrain(o, 1.2, z(0.14), { holes: h }).use(LAYER.TIMBER, '#6d625c').sweep(lift(ccwRing(o)), [[0.03, -0.2], [0.03, 0.16], [-0.1, 0.16]], { closed: true, smooth: true });
-  for (const k of G.GYM_KERBS) M.use(LAYER.POUR, '#c7c2b4').sweep(lift(spline(k, { step: 1.5, straight: 99 })), [[0.15, -0.3], [0.15, 0.1], [-0.15, 0.1], [-0.15, -0.3]], { smooth: true, caps: true });
-  for (const k of G.GYM_BANKS) M.use(LAYER.STUCCO, '#d5d0c0').sweep(lift(spline(k, { step: 1.5, straight: 99 })), [[0.2, -0.4], [0.2, 0.46], [-0.2, 0.46], [-0.2, -0.4]], { smooth: true, caps: true });
-  for (const p of along(lift(G.GYM_STEPS), 0.62)) M.at(p[0], p[1], p[2], p[3], p[5]).use(LAYER.POUR, '#ddd8ca').box(-0.05, 0.05, 0.02, 0.18, -0.78, 0.78, BOTTOM);
+  const doors = STAIRS.map((s) => s.wide(0.1)), runs = (e) => { // the edge without the stretches where a stair begins
+    const q = dense(e, 0.25), n = q.length, shut = q.map(([x, y]) => doors.some((d) => pointInRing(x, y, d))), i0 = shut.indexOf(true), o = []; if (i0 < 0) return [[...q, q[0]]];
+    for (let i = 1, l = null; i <= n; i++) { const k = (i0 + i) % n; if (shut[k]) { if (l?.length > 1) o.push(l); l = null; } else (l ||= []).push(q[k]); } return o;
+  };
+  for (const e of [ccwRing(outer), ccwRing(ramp), ...lawns.map(cwRing)]) for (const l of runs(e)) M.use(LAYER.POWDER, STEEL).sweep(lift(l), [[0.03, -0.25], [0.03, LAID + 0.012], [-0.01, LAID + 0.012], [-0.01, LAID - 0.02]], { smooth: true });
+  // stairs: slabs between their edges, a landing at either end that closes the gap to the paving; a rail along the upper one
+  STAIRS.forEach(({ N, top, rise, over, under, treads }, j) => {
+    const L = (k) => N[k].slice(0, 2), R = (k) => N[k].slice(2), n = N.length, wide = Math.hypot(N[0][2] - N[0][0], N[0][3] - N[0][1]);
+    const end = top - rise * n, on = (x, y, e) => [x, y, gymRoof(x, y) + LAID + e];
+    M.use(LAYER.PAVERS, PAVE); quad(on(over[0], over[1], -0.02), [...L(0), top], [...R(0), top], on(over[2], over[3], -0.02), [[0, 0], [0, 0.9], [wide, 0.9], [wide, 0]]); quad([...L(n - 1), end], on(under[0], under[1], -0.006), on(under[2], under[3], -0.006), [...R(n - 1), end], [[0, 0], [0, 0.6], [wide, 0.6], [wide, 0]]);
+    treads.forEach(({ h }, k) => { const g = Math.hypot(N[k + 1][0] - N[k][0], N[k + 1][1] - N[k][1]), f = k * 0.3; M.use(LAYER.PAVERS, '#cdc6c2'); quad([...L(k), h], [...L(k + 1), h], [...R(k + 1), h], [...R(k), h], [[f, 0.02], [f, 0.02 + g], [f + wide, 0.02 + g], [f + wide, 0.02]]); });
+    for (let k = 0; k < n; k++) {
+      const u = top - rise * k, l = u - rise; M.use(LAYER.STUCCO, '#aaa49f'); quad([...L(k), l], [...R(k), l], [...R(k), u], [...L(k), u]);
+    }
+    for (const side of [L, R]) { // steel plates that hold the ground on both sides
+      const l = N.map((q, k) => [...side(k), Math.max(gymRoof(...side(k)), top - rise * (k + 0.5)) + 0.05]); M.use(LAYER.POWDER, STEEL).sweep(l, [[0.012, -0.5], [0.012, 0], [-0.012, 0], [-0.012, -0.5]], { smooth: true });
+    }
+    if (!j) railing(P, N.map((q, k) => { const l = Math.hypot(q[2] - q[0], q[3] - q[1]); return [q[0] - ((q[2] - q[0]) / l) * 0.07, q[1] - ((q[3] - q[1]) / l) * 0.07, top - rise * (k + 0.5)]; }), 0, { height: 0.92, post: 1.9, fill: '', color: '#4d5356' });
+  });
+  // pebbles between two steel edges; the slate round the tip of the lower lawn; low walls
+  for (const [w, l] of G.GYM_GRAVEL) {
+    const q = lift(spline(l, { step: 1.2, straight: 99 })), e = w / 2;
+    M.use(LAYER.GRAVEL, '#b3b5b8').sweep(q, [[e - 0.01, 0.055], [0.01 - e, 0.055]], { smooth: true }).use(LAYER.POWDER, STEEL).sweep(q, [[e, -0.2], [e, 0.08], [e - 0.025, 0.08], [e - 0.025, 0.03]], { smooth: true }).sweep(q, [[0.025 - e, 0.03], [0.025 - e, 0.08], [-e, 0.08], [-e, -0.2]], { smooth: true });
+  }
+  { const [kerb, fill] = G.GYM_TIP; M.use(LAYER.GRAVEL, '#b3b5b8').cap(fill, [], z(LAID + 0.02)).use(LAYER.STUCCO, '#7b7a82').sweep(lift(spline(kerb, { step: 0.3 })), [[0.15, -0.1], [0.15, 0.1], [-0.15, 0.1], [-0.15, -0.1]], { smooth: true, caps: true }); }
+  for (const l of G.GYM_BANKS) {
+    const q = lift(spline(l, { step: 1.5, straight: 99 })); M.use(LAYER.STUCCO, '#cdc8bb').sweep(q, [[0.18, -0.35], [0.18, 0.37], [0.15, 0.4], [-0.15, 0.4], [-0.18, 0.37], [-0.18, -0.35]], { smooth: true, caps: true });
+    for (let i = 1; i < q.length; i++) { const [a, b] = [q[i - 1], q[i]], k = 0.2 / Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) * k, ny = -(b[0] - a[0]) * k; C.addBlocker([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], 0, C.walkBlockers, [], { key: 'GYM', top: Math.max(a[2], b[2]) + 0.4 }); }
+  }
+  for (const [o, ...h] of G.GYM_DECKS) M.use(LAYER.TIMBER, '#94877f').terrain(o, 1.2, z(PLANK), { holes: h }).use(LAYER.TIMBER, '#6d625c').sweep(lift(ccwRing(o)), [[0.03, -0.2], [0.03, 0.16], [-0.1, 0.16]], { closed: true, smooth: true });
   for (const [w, l] of G.GYM_LINKS) M.use(LAYER.POUR, '#bdb9ac').sweep(lift(spline(l, { step: 1, straight: 99 })), [[w / 2, -0.2], [w / 2, 0.08], [-w / 2, 0.08], [-w / 2, -0.2]], { smooth: true, caps: true });
   { const [x, y, a] = G.GYM_ISLE, e = ellipse(x, y, a, a, 0, 40), w = lift(e); M.use(LAYER.SOIL, '#6d6048').cap(e, [], z(0.1)).use(LAYER.POUR, '#a9a497').sweep(w, [[0.12, -0.2], [0.12, 0.26], [-0.06, 0.26], [-0.06, 0]], { closed: true, smooth: true }); }
-  void C;
 }
 
 // ------------------------------------------------------------------ vents and the open stair

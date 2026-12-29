@@ -6,9 +6,9 @@ import * as THREE from 'three';
 import { SHARED, campusLit } from '../render/chunks.js';
 
 // BROAD, SMALL: a clump seen from outside the crown · TWIG, SPRAY: a twig growing up from the middle of the lower edge, with broad and with fine leaves
-// TRAIL: single shoots hanging from the upper edge · BRACT: papery bracts of bougainvillea in threes · CLIP: the close surface of a clipped hedge · STRIPED: arching blades of ginger
-export const LEAF = { BROAD: 0, SMALL: 1, SPRAY: 2, TWIG: 3, FROND: 4, STRAP: 5, BUSH: 6, HANG: 7, TRAIL: 8, BRACT: 9, CLIP: 10, STRIPED: 11 };
-const COLS = 4, ROWS = 3;
+// TRAIL: single shoots hanging from the upper edge · BRACT: papery bracts of bougainvillea in threes · CLIP: the close surface of a clipped hedge · STRIPED: arching blades of ginger · PLUME: tall grass with feathery ears
+export const LEAF = { BROAD: 0, SMALL: 1, SPRAY: 2, TWIG: 3, FROND: 4, STRAP: 5, BUSH: 6, HANG: 7, TRAIL: 8, BRACT: 9, CLIP: 10, STRIPED: 11, PLUME: 12 };
+const COLS = 4, ROWS = 4;
 /** Texture coordinates of a cell: [u0, v0, u1, v1]. */
 export const leafCell = (i) => { const c = i % COLS, r = Math.floor(i / COLS), e = 0.004; return [c / COLS + e, 1 - (r + 1) / ROWS + e, (c + 1) / COLS - e, 1 - r / ROWS - e]; };
 
@@ -135,6 +135,18 @@ function paint(S) {
       const line = (q) => { for (let t = 0; t <= 1.001; t += 0.1) g.lineTo(...on(t, q)); };
       for (const q of [1, -1]) { g.fillStyle = col(lum * (q > 0 ? 0.86 : 0.7), 96); g.beginPath(); line(q); g.lineTo(...on(0, 0)); line(0); g.fill(); }
       for (const q of [-0.86, -0.56, -0.24, 0.1, 0.42, 0.74]) { g.strokeStyle = col(lum * rnd(1.2, 1.5), 236); g.lineWidth = rnd(1.5, 3); g.beginPath(); for (let t = 0.24; t <= 0.96; t += 0.08) g.lineTo(...on(t, q)); g.stroke(); }
+    }
+  });
+  cell(LEAF.PLUME, () => { // a stand of tall grass as wide as the card, which is twice as wide as high: thin blades, stalks between them that carry pale ears
+    g.scale(0.5, 1);
+    const blade = (x, a, L, w, lum, hue) => { const nx = Math.sin(a), ny = -Math.cos(a), cx = x + nx * L * 0.35, cy = 254 + ny * L * 0.62, tx = x + nx * L * 1.25, ty = 254 + ny * L; g.fillStyle = col(lum, hue); g.beginPath(); g.moveTo(x - w / 2, 255); g.quadraticCurveTo(cx - w / 2, cy, tx, ty); g.quadraticCurveTo(cx + w / 2, cy, x + w / 2, 255); g.fill(); return [tx, ty, Math.atan2(ty - cy, tx - cx)]; };
+    for (let i = 0; i < 430; i++) {
+      const s = rnd(-1, 1), t = i / 430, x = 256 + s * 232, top = 1 - 0.38 * s * s; // sparser and lower towards both sides
+      if (R() < 0.45 * s * s) continue;
+      blade(x, s * 0.1 + rnd(-0.3, 0.3), rnd(96, 186) * top, rnd(2.6, 4.6), 58 + 86 * t + rnd(-22, 22), 128 + rnd(-30, 34));
+      if (i % 9 !== 8) continue;
+      const [ex, ey, d] = blade(x, s * 0.1 + rnd(-0.2, 0.2), rnd(170, 236) * top, 2.2, 112, 150), E = rnd(26, 42), hue = rnd(136, 166), lum = rnd(150, 196); // an ear: short hairs all round its axis
+      for (let q = 0; q < 34; q++) { const f = R(), o = Math.sin(Math.PI * Math.min(1, 0.16 + 0.84 * f)) * 2.2, side = R() < 0.5 ? 1 : -1, u = d + side * rnd(0.1, 0.4), hx = ex - Math.cos(d) * E * (1 - f) - Math.sin(d) * side * o * R(), hy = ey - Math.sin(d) * E * (1 - f) + Math.cos(d) * side * o * R(); g.strokeStyle = col(lum + rnd(-30, 26), hue); g.lineWidth = 1.4; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + Math.cos(u) * 6, hy + Math.sin(u) * 6); g.stroke(); }
     }
   });
   return { data: g.getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height };

@@ -206,7 +206,7 @@ export function buildUAC(C) {
 
   // ---- north end: white ribs over a recessed foyer; their feet sink towards the west
   const start = resample(cut(wallE, sl - 14, sl), 14).map((p) => [p[0], p[1], 5.6]), hd = [...start.slice(0, -1), ...head], flat = flatten(hd), top = 11.1, hem = (q) => q[5];
-  M.use(LAYER.POWDER, '#c9cac5'); drape(M, hd.map((p) => [p[0], p[1], p[2]]), (p) => Math.min(top - 0.5, p[2] + 1.15), () => top);
+  M.use(LAYER.POWDER, '#c9cac5'); drape(M, shift(hd.map((p) => [p[0], p[1], p[2]]), 0.015), (p) => Math.min(top - 0.5, p[2] + 1.15), () => top); // a coat's thickness before the wall that it covers
   M.use(LAYER.PANEL, WHITE).sweep(flat, [[-0.3, top], [0.42, top], [0.42, top + 0.12], [-0.3, top + 0.12]], { smooth: true });
   for (const q of along(hd, 0.68)) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.POWDER, WHITE).box(-0.11, 0.11, hem(q), top + 0.05, -0.04, 0.42, BACK | TOP);
   const inner = shift(flat, -3.2), pick = (p) => hd[near(hd, p)];

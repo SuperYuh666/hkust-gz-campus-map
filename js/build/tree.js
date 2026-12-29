@@ -345,4 +345,5 @@ export const TUFTS = [
   { make: () => clipped(97, 1, LEAF.BROAD, 1.3), close: () => clipped(97, 0, LEAF.BROAD, 1.3), far: () => clipped(97, 2, LEAF.BROAD, 1.2), tint: ['#7d9d38', '#9dbb48'], size: 1 }, // clipped shrubs with broad leaves
   { make: () => bush(101, LEAF.STRIPED, { cards: 4, aspect: 0.85, tilt: 0.4 }), tint: ['#8f9a48', '#b0b254'], size: 1.7 }, // striped ginger
   { make: () => bush(103, LEAF.STRAP, { cards: 3, aspect: 0.95, kind: FRESH }), tint: ['#729848', '#9bbb5e'], size: 1.7 }, // water plants with leaves like swords
+  { make: () => bush(107, LEAF.PLUME, { cards: 3, aspect: 0.8, tilt: 0.08 }), tint: ['#8a9150', '#a5a05e'], size: 1.5 }, // tall grass with ears
 ];
