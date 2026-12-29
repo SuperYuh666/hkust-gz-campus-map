@@ -86,7 +86,7 @@ export function planted(C, M, ring, z, { red = 0.3, high = 0.46 } = {}) {
   M.use(LAYER.SOIL, '#54463a').cap(ring, [], z - 0.04);
   for (const [x, y] of scatter(ring, 0.09, () => M.rand(), { gap: 0.33, margin: 0.13 })) {
     const s = 0.5 + (turn * ((x - o.cx) * o.ux + (y - o.cy) * o.uy)) / o.hl + 0.12 * (M.rand() - 0.5), q = M.rand(), k = 0.8 + 0.4 * M.rand();
-    if (s < red) C.tufts.push([x, y, z - 0.06, 0.27 + 0.08 * q, 4, false, high * k, COLEUS]);
+    if (red && s < red) C.tufts.push([x, y, z - 0.06, 0.27 + 0.08 * q, 4, false, high * k, COLEUS]);
     else if (q < 0.05) C.tufts.push([x, y, z - 0.06, 0.34, 0, false, high * 1.7 * k]);
     else C.tufts.push([x, y, z - 0.06, 0.48 + 0.14 * q, 5, false, high * k]);
   }

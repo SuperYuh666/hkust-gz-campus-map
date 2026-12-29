@@ -11,6 +11,12 @@ export const ADMIN_FOOT = [
   [[-67, -185.2], [-49.8, -194.6], [-50.4, -196.6], [-53.6, -205.2], [-66, -199.4], [-74.4, -195.2], [-75.4, -191.4], [-72.6, -187.4]],
 ];
 
+/**
+ * Between the drive of the plaza and the eastern half of the administration building: below its glass canopy, whose roof had been taken for a lawn and a
+ * tree from above, and on along the front, where two beds with clipped trees stand in the paving (PLAZA_BEDS, COURT_TREES).
+ */
+export const ADMIN_DOOR = [[-78.6, -134.7], [-75.6, -131.4], [-70.4, -136.6], [-66.2, -142.8], [-64.5, -148], [-62.7, -149.9], [-61.2, -156.8], [-60.8, -163.8], [-61.5, -170.8], [-63.2, -177.6], [-65.9, -184], [-67.2, -185.4], [-72.7, -187.6], [-75.4, -188], [-75.2, -184], [-74.8, -182], [-72.9, -176.2], [-71.1, -170.3], [-70.3, -164.2], [-70.6, -158.1], [-70.7, -153.3], [-69.4, -150], [-72, -144.4], [-74.6, -138.6]];
+
 /** Areas in which this plan replaces the classified paving and lawns. */
 export const ZONES = [
   [[216, -24], [262, -49], [346, -99.5], [376, -76], [410, -54], [442, -42], [446, -47], [500, -97], [514, -118], [506, -190], [498, -270], [488, -330], [474, -394], [430, -384], [345, -334], [300, -308], [236, -270], [160, -227], [104, -199], [140, -160], [185, -95], [212, -35]],
@@ -25,6 +31,7 @@ export const ZONES = [
   // garden between the activity centre and 笃学路
   [[-29.6, -183], [-22.5, -183], [-17, -194], [-10, -204], [-2.8, -213], [34.9, -243.4], [37, -247], [36.5, -254], [28.6, -254.5], [-8, -233.3], [-43, -212.3], [-40, -208], [-37, -202.5], [-34, -196.5], [-30.5, -188]],
   ...ADMIN_FOOT,
+  ADMIN_DOOR,
 ];
 
 /** Lanes of cast concrete: the two edges from start to end (joints run across), then where a yellow edge line is painted: [side, from, to] with side 0 / 1 and shares of the length. */

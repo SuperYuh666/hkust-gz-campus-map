@@ -19,13 +19,13 @@ import { grassTexture } from './turf.js';
 import { yards, onYard, onBed, YARD_ZONES } from './yards.js';
 import { RAMP_HOLE, besideRamp, underRamp } from './garage.js';
 import { rampHole } from './ramps.js';
-import { DRIVE } from '../data/yard-plan.js';
+import { DRIVE, ADMIN_DOOR } from '../data/yard-plan.js';
 import { BASE as COURTS, STREET } from '../data/court-plan.js';
 import { ROADS, OPEN, PALE_LANE } from '../data/boulevard-plan.js';
 import { GARDEN, STAIR_HOLES, channelRing } from './garden.js';
 import { PLAZA_ZONE, PLAZA_HOLE } from './plaza.js';
 import { SPORT_ZONES } from './sports.js';
-import { PLAZA } from '../data/south-plan.js';
+import { PLAZA, PASSAGE } from '../data/south-plan.js';
 import { WINGS, FORECOURTS, COURTS as TERRACES } from '../data/wing-plan.js';
 import { ZONE as BEND } from '../data/bend-plan.js';
 import { TERRACE } from './terrace.js';
@@ -484,7 +484,8 @@ export function* buildGround(C) {
     M.use(k[0], k[1]).cap(ccw(a.outer), (a.holes || []).map(cw), H.area);
   }
   const channel = cw(channelRing());
-  M.use(LAYER.STREWN, GROUND.court).cap(bite(CORE, PLAZA_HOLE), [channel, cw(RAMP_HOLE), ...STAIR_HOLES.filter(inCore).map(cw)], H.plaza, { ang: -0.47 });
+  M.use(LAYER.STREWN, GROUND.court).cap(ccw(ADMIN_DOOR), [], H.plaza + 0.0095, { ang: -0.47 }); C.paved.push({ ring: ccw(ADMIN_DOOR), holes: [] }); // the court goes on along the administration building
+  M.use(LAYER.STREWN, GROUND.court).cap(bite(CORE, PLAZA_HOLE), [channel, cw(RAMP_HOLE), ...STAIR_HOLES.filter(inCore).map(cw), cw(PASSAGE.pool)], H.plaza, { ang: -0.47 });
   M.use(LAYER.PAVERS, GROUND.paving).cap(COURTS, [cw(DESCENT_HOLE)], H.plaza, { ang: -0.52 });
   for (const part of [lawns, yard, meadow, worksGround, paving, roads, streets, forecourts, concreteRoads, yards, boulevard, publicMarkings]) { yield; part(C, M, H); }
   C.bays = []; // where cars may stand

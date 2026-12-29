@@ -213,20 +213,21 @@ export function glassMaterial({ side = THREE.FrontSide, f0 = 0.15, roughness = 0
 }
 
 /** Layer bytes of see-through metalwork drawn on single sheets by the clear glass material: rows of bars (see BARS_GLSL). */
-export const OPEN = { BARS: 240, GRATE: 241, MESH: 242, RODS: 243, SLATS: 244, LOUVRE: 245 };
+export const OPEN = { BARS: 240, GRATE: 241, MESH: 242, RODS: 243, SLATS: 244, LOUVRE: 245, FINS: 246 };
 
 // Bars far thinner than a pixel, without a triangle for any of them: a sheet through the middle of the railing asks how much of the
 // pixel its bars hide. Seen at a slant a flat bar shows its broad side, so it covers width + depth × slope; that stripe pattern is
 // integrated over the pixel exactly, which keeps it calm at every distance. Each kind has a row across u and one across v:
 // period, width and depth of the bars in metres.
 const BARS_GLSL = /* glsl */`
-const vec3 ROW[12] = vec3[12](
+const vec3 ROW[14] = vec3[14](
   vec3(0.11, 0.012, 0.05), vec3(0.0),                    // balustrade of upright flat bars
   vec3(0.10, 0.008, 0.012), vec3(0.05, 0.005, 0.03),     // grating
   vec3(0.06, 0.004, 0.004), vec3(0.06, 0.004, 0.004),    // wire mesh
   vec3(0.12, 0.018, 0.018), vec3(0.0),                   // round rods
   vec3(0.0), vec3(0.14, 0.02, 0.07),                     // level slats
-  vec3(0.0), vec3(0.15, 0.07, 0.025));                   // sun shade: broad blades lying in the sheet
+  vec3(0.0), vec3(0.15, 0.07, 0.025),                    // sun shade: broad blades lying in the sheet
+  vec3(0.12, 0.03, 0.05), vec3(0.0));                    // balustrade of stout white fins
 float rowOf(float x, float w, vec3 b, float slope) {
   if (b.x == 0.0) return 0.0;
   float L = min((b.y + b.z * slope) / b.x, 1.0);

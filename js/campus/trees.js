@@ -59,8 +59,8 @@ export function buildTrees(C) {
     const [cc, hh] = k.crown;
     C.crowns.push({ x, z: -y, foot: list[list.length - 1].z, y: (z || 0) + h * cc, r: r * 0.92, k: (h * hh) / (r * 0.92), density: kind === 'bare' ? 0.08 : kind === 'open' || kind === 'royal' ? 0.35 : 0.6 });
   };
-  [GATE_PALMS, PASSAGE_PALMS].forEach((l, i) => { for (const [x, y] of l) { add(x, y, 6.8 + 0.8 * hash(x, y), 3.3, 'date', null, -1, i ? null : GREY_PALM); taken.push([x, y]); } });
-  for (const [x, y] of COURT_TREES) { add(x, y, 4.5, 1.85, 'dense', null, -1, COURT_GREEN); taken.push([x, y]); }
+  [GATE_PALMS, PASSAGE_PALMS].forEach((l, i) => { for (const [x, y] of l) { add(x, y, (i ? 8 : 6.8) + 0.8 * hash(x, y), 3.3, 'date', null, -1, i ? null : GREY_PALM); taken.push([x, y]); } });
+  for (const [x, y] of COURT_TREES) { add(x, y, 4.4, 1.82, 'ball', null, -1, COURT_GREEN); taken.push([x, y]); }
   for (const [x, y, h, kind] of PALMS) { add(x, y, h, kind === 'date' ? 3.1 : 2.9, kind); taken.push([x, y]); }
   for (const [x, y, h] of BARE) { add(x, y, h, 1.5 + 0.075 * h, 'bare'); taken.push([x, y]); }
   for (const [x, y, h, r, kind, z, own, upper] of C.deckTrees) { add(x, y, h, r, kind, z, -1, own, !!upper); taken.push([x, y]); }

@@ -8,7 +8,7 @@ import { ccw } from './campus.js';
 import { shrubs } from './site.js';
 import { lawn } from './hub.js';
 import { PLAZA as Q, PLAZA_RELIEF as R, RED_BIRD, PLAZA_BEDS, PLAZA_WALKS, PLAZA_SHRUBS, CASCADE, PLAZA_TREES, PLAZA_COVER, GATE_LAWN, GATE_PITS, GATE_TREES, GATE_GROVES, GATE_SHRUBS, GATE_THICKET } from '../data/south-plan.js';
-import { ADMIN_FOOT } from '../data/yard-plan.js';
+import { ADMIN_FOOT, ADMIN_DOOR } from '../data/yard-plan.js';
 import { bbox } from '../geo-utils.js';
 import { PLAZA_DRIVE, run } from '../data/boulevard-plan.js';
 import { GROUND } from './tones.js';
@@ -69,7 +69,7 @@ const sector = (r0, r1, a0, a1) => [...arc(Q.x, Q.y, r1, a0, a1, 1.1), ...(r0 ? 
 
 export function buildPlaza(C) {
   const P = C.part('', 'plaza'), M = P.M; P.group = 'ground';
-  const A = (r, a0, a1) => arc(Q.x, Q.y, r, a0, a1, 1.1), full = (r, n = 90) => ellipse(Q.x, Q.y, r, r, 0, n);
+  const full = (r, n = 90) => ellipse(Q.x, Q.y, r, r, 0, n);
   const stop = (ring, top, wet = false) => C.addBlocker(ccw(ring), 0, C.walkBlockers, [], { top, wet });
   C.interiors.push({ key: 'plaza', contains: (x, y) => plazaFloor(x, y) !== null, floorAt: plazaFloor, land: plazaFloor });
 
@@ -132,7 +132,7 @@ export function buildPlaza(C) {
   for (const [x, y, q] of PLAZA_COVER) for (let i = 0, n = Math.round(9 * q); i < n; i++) { const d = q * Math.sqrt((i + 0.4) / n), a = i * 2.4; C.tufts.push([x + d * Math.cos(a), y + d * Math.sin(a), 0.08, 0.34, 2, false, 0.3, RED_LEAF]); }
   { // every tree here was traced one by one
     const free = (r) => { const b = bbox(r); C.noTrees.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring: r }); };
-    free(ellipse(Q.x, Q.y, 33, 33, 0, 40)); [...ADMIN_FOOT, ...GATE_GROVES, ...GATE_SHRUBS.map((q) => q[2])].forEach((r) => free(ccw(r)));
+    free(ellipse(Q.x, Q.y, 33, 33, 0, 40)); [...ADMIN_FOOT, ADMIN_DOOR, ...GATE_GROVES, ...GATE_SHRUBS.map((q) => q[2])].forEach((r) => free(ccw(r)));
     for (const [x, y, h, r, kind, tint] of [...PLAZA_TREES, ...GATE_TREES]) C.deckTrees.push([x, y, h, r, kind, plazaFloor(x, y), new THREE.Color(tint)]);
   }
   for (const [tint, h, o] of GATE_SHRUBS) shrubs(C, M, o, h, new THREE.Color(tint), () => M.rand(), 2.2);
@@ -147,7 +147,6 @@ export function buildPlaza(C) {
     });
     stop(r, 0.1, true);
   }
-  lawn(M, ccw([...A(39.2, -30, 13), ...A(37, 13, -30)]), 0, { tone: '#64773f', kerb: 0.14, rise: 0.1 }); // strip with the row of trees on the eastern side
 
   { // walkway, the drive round it and the one from the main gate: granite setts, up to a white kerb line
     const out = 34; M.use(LAYER.SETTS, DRIVE); // polar strips inside, so that the courses run round the centre

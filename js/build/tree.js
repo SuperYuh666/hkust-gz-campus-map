@@ -105,9 +105,10 @@ const CLUMPS = [1, 0.56, 0.24, 0.13], BIGGER = [1, 1.36, 2.1, 2.9]; // for every
  * Broadleaf tree: a trunk, limbs, and twigs that each end in a clump of leaves. The clumps fill the outline of the crown evenly, more of them
  * outside than in its heart. That the leaves sit on branches is what lets sky and sunlight through; ez-tree (D. Greenheck, MIT licence)
  * grows its trees like this, step by step, while here the outline comes first because it has been measured.
- * `form(f)`: share of the crown's radius `r` at height f between its foot (0) and the top `h` (1); `n`: clumps at close range; `size` of their cards.
+ * `form(f)`: share of the crown's radius `r` at height f between its foot (0) and the top `h` (1); `n`: clumps at close range; `size` of their cards;
+ * `wild`: how far the outline bulges.
  */
-function leafy(seed, { h, r, foot, form, n = 110, size = 0.85, disc = LEAF.BROAD, fan = LEAF.TWIG, trunk = 2, rt = 0.12, limbs = 6, lean = 0.12, hollow = 0.6, spread: wide = 0.6 }, lod = 0) {
+function leafy(seed, { h, r, foot, form, n = 110, size = 0.85, disc = LEAF.BROAD, fan = LEAF.TWIG, trunk = 2, rt = 0.12, limbs = 6, lean = 0.12, hollow = 0.6, spread: wide = 0.6, wild = 1 }, lod = 0) {
   const T = new Leafer(seed), high = h - foot, a0 = T.r(0, 6.28), top = V(Math.cos(a0) * lean, h * 0.94, Math.sin(a0) * lean), heart = V(top.x * 0.5, foot + high * 0.32, top.z * 0.5);
   // how many clumps belong to a height: as many as the outline is wide there
   const sum = [0]; for (let i = 1; i <= 32; i++) sum.push(sum[i - 1] + 0.12 + form((i - 0.5) / 32));
@@ -126,7 +127,7 @@ function leafy(seed, { h, r, foot, form, n = 110, size = 0.85, disc = LEAF.BROAD
   // the clumps
   const count = Math.max(5, Math.round(n * CLUMPS[lod])), s = size * BIGGER[lod], tuck = Math.min(0.45, (0.42 * s) / r);
   for (let i = 0; i < count; i++) {
-    const f = at(spread(i + 1, 2)), a = i * 2.39996 + a0 + T.r(-0.2, 0.2), deep = 1 - hollow * spread(i + 1, 3) ** 1.7, bulge = 1 + 0.13 * Math.sin(3 * a + 2.1 * seed + 5 * f) + 0.08 * Math.sin(5 * a - 9 * f + seed);
+    const f = at(spread(i + 1, 2)), a = i * 2.39996 + a0 + T.r(-0.2, 0.2), deep = 1 - hollow * spread(i + 1, 3) ** 1.7, bulge = 1 + wild * (0.13 * Math.sin(3 * a + 2.1 * seed + 5 * f) + 0.08 * Math.sin(5 * a - 9 * f + seed));
     const R = r * Math.max(0.12, form(f) * bulge - tuck) * deep, y = foot + high * (0.06 + 0.9 * f - 0.35 * tuck * f) * (1 - (1 - deep) * 0.25 * f), p = V(Math.cos(a) * R + top.x * f, y, Math.sin(a) * R + top.z * f), d = p.clone().sub(heart).normalize();
     // light reaches the outside and the top of the crown
     const ao = Math.min(1, 0.3 + 0.46 * deep ** 1.6 + 0.16 * (0.5 + 0.5 * d.y) + 0.2 * (f - 0.35)), h2 = p.clone().addScaledVector(d, -0.55 * s).lerp(heart, 0.45), o = { heart: h2, ao, bend: 0.25, keep: true };
@@ -300,6 +301,7 @@ const egg = (e, p = 0.55, q = 0.55) => (f) => (f < e ? (1 - (1 - f / e) ** 2) **
 export const KINDS = {
   round: { ref: [7.2, 3.1], crown: [0.66, 0.36], tint: ['#4f6a35', '#6c8743'], make: (l) => leafy(3, { h: 7.2, r: 3.1, foot: 2.1, form: egg(0.42), n: 78, size: 0.96, trunk: 2.3, rt: 0.115, limbs: 7 }, l) },
   dense: { ref: [6.4, 2.6], crown: [0.6, 0.42], tint: ['#435d30', '#5b773b'], make: (l) => leafy(11, { h: 6.4, r: 2.6, foot: 1.2, form: egg(0.4, 0.42, 0.5), n: 92, size: 0.88, trunk: 1.7, rt: 0.1, limbs: 7, hollow: 0.5 }, l) },
+  ball: { ref: [4.4, 1.8], crown: [0.6, 0.4], tint: ['#334a28', '#486334'], make: (l) => leafy(47, { h: 4.4, r: 1.8, foot: 0.9, form: egg(0.48, 0.5, 0.5), n: 150, size: 0.62, disc: LEAF.SMALL, trunk: 1.15, rt: 0.07, limbs: 6, lean: 0.02, hollow: 0.3, spread: 0.3, wild: 0.25 }, l) }, // clipped
   oval: { ref: [8.4, 2.3], crown: [0.6, 0.4], tint: ['#587339', '#76914a'], make: (l) => leafy(5, { h: 8.4, r: 2.3, foot: 1.7, form: egg(0.38, 0.5, 0.62), n: 78, size: 0.88, disc: LEAF.SMALL, trunk: 2.1, rt: 0.095, limbs: 8 }, l) },
   open: { ref: [6.6, 2.4], crown: [0.66, 0.32], tint: ['#6c8a42', '#8ea655'], make: (l) => leafy(8, { h: 6.6, r: 2.4, foot: 2.1, form: egg(0.36, 0.6, 0.75), n: 54, size: 0.82, disc: LEAF.SMALL, trunk: 2.1, rt: 0.07, limbs: 6, hollow: 0.75, spread: 0.8 }, l) },
   vase: { ref: [7.2, 2.15], crown: [0.66, 0.32], tint: ['#56653a', '#6f7d48'], make: (l) => vase(41, {}, l) }, // several slender stems on a clear trunk
