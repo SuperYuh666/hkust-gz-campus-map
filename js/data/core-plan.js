@@ -439,17 +439,21 @@ export const TIMBER_PATHS = [[[-36.65, -50.9], [-34.55, -48.85], [-19.4, -64.95]
 export const BARS = [[-7.7, 66.75, -4.55, 64.95, 1.25], [-7.11, 63.28, 0, 59.03, 1.25], [-54.9, -42.9, -53.8, -44.9, 1.5], [-20.5, 40.4, -23.4, 35, 1]];
 export const MUSHROOMS = [ // white canopies on posts, every one over a stair of the garage: [x, y, a, b, rot, height]
   [-67.55, -46.75, 4.3, 3, -30, 3.2], [-10.75, -60.5, 4.2, 2.95, 62, 3.2], [-36.1, -86.7, 5.3, 3.5, 60, 3.7], [-19.7, 36.2, 4.15, 2.9, 61, 3.2], [-2.3, 70, 4.1, 2.95, -30, 3.2], [-1.6, 63.2, 4.1, 3, -30, 3.2], [5.2, 85.3, 4.1, 2.95, 62, 3.2],
+  [-100.03, -71.05, 4.1, 2.9, 60.5, 3.2], [-25.36, -193.95, 4.1, 2.9, -75, 3.35], // beside the walkway to the administration building, and south-west of the activity centre
 ];
 /**
  * The stairs under them: [canopy, `at`: corner of the fence, `ang`: direction of its long side, from the closed end to the mouth]. One was filmed (LAKE.stair), its plan fits the others. The northern
  * one was laid into the published photograph from the north-east (EDGE; posts, fence and rim of the roof meet it to 1 to 3 pixels: 0.1 m across the line of sight, about 0.7 m along it),
  * the rest into cuts of the capture 0.3 m above the ground and into sections along their middle: posts, handrail and paving show where the mouth is (0.3 m). Under the largest canopy the six
- * posts are symmetrical about its middle, with a mouth at both ends and a line between them: two flights side by side in opposite directions, an inference (`half`).
+ * posts are symmetrical about its middle, with a mouth at both ends and a line between them: two flights side by side in opposite directions, an inference (`half`). The last two stand outside this
+ * garden's middle: place and outline from KPF's photograph N1370, taken straight down (2022; laid on the plan by 589 matched spots, 0.3 m), the direction from the posts in upright cuts of the capture;
+ * `z`: the ground beside the activity centre lies a little higher; `mouth`: length of the paving before the stair, where it has to reach the next paved place.
  */
 const HALF = { well: [0.16, 7.56, 0.16, 1.5], fence: [7.6, 0, 1.55], kerb: [8.1, 0], posts: [[1.66, -0.35], [6.06, -0.35], [8.46, 1.55]] };
 export const GARAGE_STAIRS = [
   [3, { at: [-19.5, 39.6], ang: 241 }], [1, { at: [-10.61, -57.04], ang: 242 }], [4, { at: [1.13, 69.75], ang: 150 }], [5, { at: [-5.03, 63.45], ang: -30 }], [6, { at: [5.33, 88.74], ang: 242 }],
   [2, { at: [-36.69, -90.82], ang: 60, ...HALF }], [2, { at: [-35.51, -82.58], ang: 240, ...HALF }],
+  [7, { at: [-100.25, -74.49], ang: 60.5, mouth: 3 }], [8, { at: [-27.61, -191.34], ang: -75, z: 0.15, mouth: 4 }],
 ];
 /**
  * Beside the northern canopy a flat white roof bent like a hook, over a ring of paving round a bed of brown-green shrubs, out of which a white lid looks. Read from the capture, moved by 0.3 m east and
@@ -464,8 +468,8 @@ export const HOOK = {
   bed: [[-16.4, 34.1], [-15.85, 33.86], [-15.04, 33.05], [-14.75, 31.95], [-15.04, 30.85], [-15.85, 30.04], [-16.95, 29.75], [-18.05, 30.04], [-18.75, 30.69], [-19.35, 31.35], [-20, 31.67], [-20.9, 32.12], [-22, 32.77], [-22.9, 33.62], [-23.55, 34.5], [-23.15, 34.6], [-22.5, 33.75], [-21.7, 33.15], [-20.8, 32.72], [-20.1, 32.45], [-19.65, 32.75], [-18.5, 34.85], [-18, 34.5], [-17.2, 34.2]],
   kerb: [[-23.75, 34.65], [-22.9, 33.62], [-22, 32.77], [-20.9, 32.12], [-20, 31.67], [-19.35, 31.35], [-18.75, 30.69], [-18.05, 30.04]], side: [[-16.5, 38.2], [-15.62, 37.72], [-15.8, 36.8], [-16.5, 35.85], [-17.2, 35.72], [-17.9, 35.85], [-17.2, 37.05]],
 };
-/** Openings of the garage: upright cylinders of white steel with a small roof light inside: x, y, radius, height (sections of the capture, 0.1 to 0.2 m; the first stands behind the fins of LAKE). */
-export const SKYLIGHTS = [[-76.4, -61.4, 2.5, 1.05], [-15, -66.3, 1.72, 2.1], [7.9, 83.65, 1.6, 2.1]];
+/** Openings of the garage: upright cylinders of white steel with a small roof light inside: x, y, radius, height (sections of the capture, 0.1 to 0.2 m; the first stands behind the fins of LAKE; the last two from the photograph and the cuts named at GARAGE_STAIRS). */
+export const SKYLIGHTS = [[-76.4, -61.4, 2.5, 1.05], [-15, -66.3, 1.72, 2.1], [7.9, 83.65, 1.6, 2.1], [-105.65, -81, 1.75, 2.1], [-27.95, -186.9, 1.75, 2.1]];
 /** Strips of low purple plants along the beds in front of W3, E3 and E4. */
 export const PURPLE = [[[-37.9, 54.9], [-35.2, 58.4]], [[46.4, 0.8], [48.3, 5.2]], [[60.8, 42.2], [62.1, 47]]];
 

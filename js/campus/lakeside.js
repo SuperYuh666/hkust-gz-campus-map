@@ -19,7 +19,7 @@ const facing = (path, q) => { const m = path.length >> 1, a = path[m - 1], b = p
 /** The stairs down to the garage; frame: s along the long side, n across it to the left. `hole`: opening in the paving, `apron`: paving round it, `clear`: ground without trees and bushes. */
 export const STAIRS = [[0, {}], ...GARAGE_STAIRS].map(([canopy, own], i, all) => {
   const S = { ...LAKE.stair, ...own }, u = [Math.cos(S.ang * D2R), Math.sin(S.ang * D2R)], onStair = (s, n) => [S.at[0] + u[0] * s - u[1] * n, S.at[1] + u[1] * s + u[0] * n], [a, b, c, d] = S.well, area = (s0, s1, n0, n1) => ccw([onStair(s0, n0), onStair(s1, n0), onStair(s1, n1), onStair(s0, n1)]);
-  return { S, SU: u, onStair, half: !S.kerb[1], high: MUSHROOMS[canopy][5], roof: all.findIndex((q) => q[0] === canopy) === i && MUSHROOMS[canopy], hole: area(a, b, c, d), apron: area(-0.35, b + 2, -0.6, d + 0.55), clear: area(-1.2, b + 2, -1.7, d + 1.3) };
+  return { S, SU: u, onStair, half: !S.kerb[1], high: MUSHROOMS[canopy][5] - (S.z || 0), roof: all.findIndex((q) => q[0] === canopy) === i && MUSHROOMS[canopy], hole: area(a, b, c, d), apron: area(-0.35, b + (S.mouth || 2), -0.6, d + 0.55), clear: area(-1.2, b + 2, -1.7, d + 1.3) };
 });
 
 /** Lawn level with the paving, a finger of dark earth at its edge. */
@@ -97,11 +97,11 @@ export const post = (F, s, t, h, w = 0.14) => F.use(LAYER.POWDER, STEEL).box(s -
 
 /** Stair to the garage: opening with plastered walls, kerb faced with odd stones, white fence of flat bars on three sides, rails, and the canopy on five posts. */
 function garageStair(C, P, { S, SU, onStair, roof, high, half, clear }) {
-  const M = P.M, [W0, W1, N0, N1] = S.well, wall = S.fence[2], F = () => M.at(S.at[0], S.at[1], SU[0], SU[1], 0), [ks, kn] = S.kerb, deep = -2.75, out = 0.28, top = S.top;
+  const M = P.M, [W0, W1, N0, N1] = S.well, wall = S.fence[2], z0 = S.z || 0, F = () => M.at(S.at[0], S.at[1], SU[0], SU[1], z0), [ks, kn] = S.kerb, deep = -2.75, out = 0.28, top = S.top;
   F().use(LAYER.PLASTER, '#b9bcbc').rect(W0, W1, deep, top, -N1); // northern wall; then the southern and the western one
   M.quad([W1, deep, -N0], [W0, deep, -N0], [W0, top, -N0], [W1, top, -N0]).quad([W0, deep, -N0], [W0, deep, -N1], [W0, top, -N1], [W0, top, -N0]);
   M.use(LAYER.SLABS, '#b4b2ad'); const rise = 0.165, run = 0.27, count = 16, door = Math.min(0.5, (N1 - N0 - 1) / 2);
-  for (let i = 0; i < count; i++) M.box(W1 - run * (i + 1), W1 - run * i + 0.02, PAVE - rise * (i + 1) - 0.2, PAVE - rise * (i + 1), -N1, -N0, FRONT | BACK | RIGHT | BOTTOM);
+  for (let i = -1; i < count; i++) M.box(W1 - run * (i + 1), W1 - run * i + 0.02, PAVE - rise * (i + 1) - 0.2, PAVE - rise * (i + 1), -N1, -N0, FRONT | BACK | RIGHT | BOTTOM | (i < 0 ? TOP : 0)); // the first only closes the edge of the paving
   M.box(W0, W1 - run * count + 0.02, deep, PAVE - rise * count, -N1, -N0, FRONT | BACK | LEFT | RIGHT | BOTTOM).use(LAYER.POWDER, '#3b4044').box(W0, W0 + 0.05, PAVE - rise * count, PAVE - rise * count + 2.1, -N1 + door, -N0 - door, LEFT | BOTTOM);
   M.use(LAYER.STONE, '#cfd2d3'); // kerb: south, north, west
   M.box(-out, ks, -0.08, top, -N0, 0.14, BACK | BOTTOM).box(-out, W0, -0.08, top, half ? -wall : -N1, -N0, FRONT | (half ? 0 : BACK) | RIGHT | BOTTOM); if (half) M.box(W0, W1, 0, top, -wall, -N1, FRONT | BACK | LEFT | BOTTOM); else M.box(-out, kn, -0.08, top, -N1 - 0.3, -N1, FRONT | BOTTOM); // between two flights a thin wall
@@ -115,12 +115,12 @@ function garageStair(C, P, { S, SU, onStair, roof, high, half, clear }) {
   for (const h of [top + 0.04, r]) { M.box(0, fs, h, h + 0.014, -0.024, 0.024, 0).box(-0.024, 0.024, h, h + 0.014, -wide, 0, 0); if (fn) M.box(0, fn, h, h + 0.014, -wide - 0.024, -wide + 0.024, 0); }
   for (const [s, n] of [[0, 0], [fs, 0], [0, wide], [fn, wide]].slice(0, fn ? 4 : 3)) M.box(s - 0.045, s + 0.045, top, r + 0.02, -n - 0.045, -n + 0.045, BOTTOM);
   for (const n of [N0 + 0.09, N1 - 0.09]) { // handrails down both walls
-    const at = (s, h) => [...onStair(s, n), h], k = rise / run, down = 1.06 - rise * count; M.use(LAYER.POWDER, '#4a4e52').tube([at(W1 + 0.3, 1.06), at(W1, 1.06), at(W1 - run * count, down), ...(half ? [at(W0 + 0.4, down)] : [])], 0.022, 6);
-    for (let s = W1; s > 1; s -= 1.35) { const q = onStair(s, n), h = PAVE - Math.min(k * (W1 - s), rise * count); M.cyl(q[0], q[1], h - 0.1, h + 1.08, 0.015, 0.015, 6, { top: false }); }
+    const at = (s, h) => [...onStair(s, n), h + z0], k = rise / run, down = 1.06 - rise * count; M.use(LAYER.POWDER, '#4a4e52').tube([at(W1 + 0.3, 1.06), at(W1, 1.06), at(W1 - run * count, down), ...(half ? [at(W0 + 0.4, down)] : [])], 0.022, 6);
+    for (let s = W1; s > 1; s -= 1.35) { const q = onStair(s, n), h = z0 + PAVE - Math.min(k * (W1 - s), rise * count); M.cyl(q[0], q[1], h - 0.1, h + 1.08, 0.015, 0.015, 6, { top: false }); }
   }
   for (const [s, n] of S.posts) { F(); if (n < 0 || n > N1) M.use(LAYER.STONE, '#c6cacc').box(s - 0.21, s + 0.21, -0.08, top, -n - 0.21, -n + 0.21, BOTTOM); post(M, s, -n, high); }
   if (roof) canopyRoof(C, M, roof);
-  C.addBlocker(ccw([onStair(-out, -0.2), onStair(ks, -0.2), onStair(ks, N1 + 0.35), onStair(-out, N1 + 0.35)]), 0, C.walkBlockers, [], { top: r });
+  C.addBlocker(ccw([onStair(-out, -0.2), onStair(ks, -0.2), onStair(ks, N1 + 0.35), onStair(-out, N1 + 0.35)]), 0, C.walkBlockers, [], { top: r + z0 });
   const [px, py] = onStair(...S.posts.at(-1)); C.addBlocker(ellipse(px, py, 0.2, 0.2, 0, 6), 0, C.walkBlockers, [], { top: 3 });
   const b = bbox(clear); C.noTrees.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring: clear });
 }

@@ -207,6 +207,20 @@ export function rectUnion(rects) {
   return rings;
 }
 
+/** The outline without what the convex outline q, which reaches over its edge once, cuts out of it; both counter-clockwise. */
+export function bite(ring, q) {
+  const n = ring.length, m = q.length, X = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    const a = ring[i], b = ring[(i + 1) % n], c = q[j], d = q[(j + 1) % m], ux = b[0] - a[0], uy = b[1] - a[1], vx = d[0] - c[0], vy = d[1] - c[1], k = ux * vy - uy * vx, wx = c[0] - a[0], wy = c[1] - a[1];
+    if (Math.abs(k) < 1e-9) continue;
+    const s = (wx * vy - wy * vx) / k, t = (wx * uy - wy * ux) / k; if (s >= 0 && s < 1 && t >= 0 && t < 1) X.push({ i, j, p: [a[0] + ux * s, a[1] + uy * s], into: k < 0 }); // k < 0: from the right of the side of q to its left
+  }
+  const from = X.find((e) => !e.into), to = X.find((e) => e.into); if (X.length !== 2 || !from || !to) return ring;
+  const out = [from.p]; for (let i = (from.i + 1) % n; ; i = (i + 1) % n) { out.push(ring[i]); if (i === to.i) break; }
+  out.push(to.p); for (let j = to.j; j !== from.j; j = (j + m - 1) % m) out.push(q[j]);
+  return out;
+}
+
 /** What the outlines `adds` cover and the outlines `subs` do not, as quadrilaterals between two parallels each, corners counter-clockwise. */
 export function difference(adds, subs = []) {
   const E = [...adds, ...subs].flatMap((r, id) => r.map((a, i) => ({ id, a, b: r[(i + 1) % r.length] }))), Y = new Set(E.map((e) => e.a[1])), out = [];

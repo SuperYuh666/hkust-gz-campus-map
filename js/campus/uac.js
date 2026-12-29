@@ -7,8 +7,10 @@
 import { LAYER, ROOM, FRONT, BACK, TOP, BOTTOM, Face, along, stairs, railing } from '../build/facade.js';
 import { spline, ellipse, shift, scatter, cut, pathLength, resample, place, meet } from '../build/shape.js';
 import { roomAttr } from '../materials/glass.js';
-import { ccw } from './campus.js';
-import { UAC_PLAN as U, UAC_PADS, UAC_CANOPY, UAC_PLANTER } from '../data/south-plan.js';
+import { ccw, cw } from './campus.js';
+import { STAIRS } from './lakeside.js';
+import { pointInRing } from '../geo-utils.js';
+import { UAC_PLAN as U, UAC_PADS } from '../data/south-plan.js';
 
 const WHITE = '#efede5', lerp = (a, b, f) => a + (b - a) * f;
 /** Linear interpolation in a table sorted from north to south (y falling). */
@@ -204,8 +206,8 @@ export function buildUAC(C) {
 
   // ---- garden between building and road
   for (const [tint, o] of UAC_PADS) { const r = spline(ccw(o), { closed: true, step: 0.7, straight: 9 }); M.use(LAYER.POUR, tint).cap(r, [], 0.125).use(LAYER.CONCRETE, '#d9d9d5').sweep(r, [[0.12, 0], [0.12, 0.14], [0, 0.14], [0, 0.11]], { closed: true, smooth: true }); C.paved.push({ ring: r, holes: [], park: true }); }
-  { const [x, y, a, b, rot, h] = UAC_CANOPY, el = ellipse(x, y, a, b, rot, 40); M.use(LAYER.POWDER, WHITE).sweep(el, [[-0.7, h - 0.24], [-0.15, h - 0.18], [0, h - 0.08], [0, h], [-0.2, h + 0.06]], { closed: true, smooth: true }).cap(shift(el, -0.2, { closed: true }), [], h + 0.06).cap(shift(el, -0.7, { closed: true }), [], h - 0.24, { up: false }); for (const [u, v] of [[0.6, 0.5], [-0.6, 0.5], [0.6, -0.5], [-0.6, -0.5]]) M.cyl(x + u * a, y + v * b, 0, h - 0.2, 0.07, 0.07, 10, { top: false }); }
-  { const [x, y, r] = UAC_PLANTER, el = ellipse(x, y, r, r, 0, 30); M.use(LAYER.CONCRETE, '#e2e4e2').sweep(el, [[0.12, 0], [0.12, 1.1], [-0.12, 1.1], [-0.12, 0.8]], { closed: true, smooth: true }); M.use(LAYER.SOIL, '#5c4f40').cap(el, [], 0.85); for (let i = 0; i < 9; i++) C.tufts.push([x + (M.rand() - 0.5) * 2.4, y + (M.rand() - 0.5) * 2.4, 0.85, 0.5 + 0.3 * M.rand(), i % 2 ? 3 : 0]); }
+  const { apron: q, hole } = STAIRS.at(-1), free = (a, b) => { const at = (k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; let k = 0; while (k < 1 && UAC_PADS.some(([, o]) => pointInRing(...at(k), o))) k += 0.01; return at(k); };
+  M.use(LAYER.POUR, UAC_PADS[0][0]).cap(q, [cw(hole)], 0.12).use(LAYER.CONCRETE, '#d9d9d5').sweep([free(q[2], q[3]), q[3], q[0], free(q[1], q[0])], [[0.12, 0], [0.12, 0.14], [0, 0.14], [0, 0.11]]); C.paved.push({ ring: q, holes: [hole], park: true }); // round the garage's stair, up to the first of them
 
   // ---- simplified volumes
   const slice = (y0, y1) => ccw([[xW(y0), y0], [xS(y0), y0], [xS(y1), y1], [xW(y1), y1]]);

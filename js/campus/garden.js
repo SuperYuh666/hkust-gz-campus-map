@@ -2,7 +2,7 @@
 // planted banks and timber steps along the water, white mushroom canopies, the small round amphitheatre. Traced: data/core-plan.js.
 import * as THREE from 'three';
 import { Face, LAYER, TONE, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, hedge } from '../build/facade.js';
-import { spline, ellipse, shift, scatter, resample, pathLength, place, cut } from '../build/shape.js';
+import { spline, ellipse, shift, scatter, resample, pathLength, place, cut, bite } from '../build/shape.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw } from './campus.js';
 import { pointInRing } from '../geo-utils.js';
@@ -81,7 +81,7 @@ export function buildGarden(C) {
   M.use(LAYER.SPRAY, '#e2e3df').sweep(ccw(spline(PLAN.LAWNS[0], { closed: true, step: 1.2 })), [[0.17, -0.04], [0.17, 0.035], [0, 0.035], [0, 0.01]], { closed: true });
   const beds = [];
   for (const [l, dense] of PLAN.BEDS) {
-    const r = ccw(spline(l, { closed: true, step: 1, straight: 14 }));
+    const r = STAIRS.reduce((o, f) => bite(o, f.apron), ccw(spline(l, { closed: true, step: 1, straight: 14 })));
     flushLawn(M, r, dense < 2 ? '#56663a' : '#6f7c42'); beds.push(r);
     if (dense) for (const [x, y] of scatter(r, dense, () => M.rand(), { gap: 0.7, margin: 0.3 })) C.tufts.push([x, y, 0, 0.3 + 0.4 * M.rand(), M.rand() < 0.35 ? 3 : 0]);
   }

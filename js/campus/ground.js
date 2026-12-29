@@ -414,8 +414,9 @@ const HATCH = [ // fire-access areas beside the wings and residences that the co
 
 const FINE = [[-640, -1040], [1010, -1040], [1010, 740], [-640, 740]]; // grass net with the river beds cut out of it
 
-// round the open ramps of the staff houses the land is drawn with a finer net
-const PITS = RAMPS.map((r) => { const hole = rampHole(r), b = bbox(hole); return { hole, patch: [[b.minX - 14, b.minY - 14], [b.maxX + 14, b.minY - 14], [b.maxX + 14, b.maxY + 14], [b.minX - 14, b.maxY + 14]] }; });
+// round the open ramps of the staff houses and the stair of the garage outside the paved court the land is drawn with a finer net
+const pit = (hole, m) => { const b = bbox(hole); return { hole, patch: [[b.minX - m, b.minY - m], [b.maxX + m, b.minY - m], [b.maxX + m, b.maxY + m], [b.minX - m, b.maxY + m]] }; }, inCore = (r) => pointInRing(...r[0], CORE);
+const PITS = [...RAMPS.map((r) => pit(rampHole(r), 14)), ...STAIR_HOLES.filter((r) => !inCore(r)).map((r) => pit(r, 17))];
 
 /** The meadow is not mown: no kerb, long grass, shrubs, and places where spoil was heaped or the grass has died. */
 function meadow(C, M) {
@@ -483,7 +484,7 @@ export function* buildGround(C) {
     M.use(k[0], k[1]).cap(ccw(a.outer), (a.holes || []).map(cw), H.area);
   }
   const channel = cw(channelRing());
-  M.use(LAYER.STREWN, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE), ...STAIR_HOLES.map(cw)], H.plaza, { ang: -0.47 });
+  M.use(LAYER.STREWN, GROUND.court).cap(CORE, [channel, cw(RAMP_HOLE), ...STAIR_HOLES.filter(inCore).map(cw)], H.plaza, { ang: -0.47 });
   M.use(LAYER.PAVERS, GROUND.paving).cap(COURTS, [cw(DESCENT_HOLE)], H.plaza, { ang: -0.52 });
   for (const part of [lawns, yard, meadow, worksGround, paving, roads, streets, forecourts, concreteRoads, yards, boulevard, publicMarkings]) { yield; part(C, M, H); }
   C.bays = []; // where cars may stand

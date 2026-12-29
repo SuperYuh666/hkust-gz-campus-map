@@ -9,7 +9,7 @@ import { roomAttr } from '../materials/glass.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw } from './campus.js';
 import { planted } from './site.js';
-import { ADMIN_PLAN as A, KIOSK, PASSAGE_BEDS } from '../data/south-plan.js';
+import { ADMIN_PLAN as A, PASSAGE_BEDS } from '../data/south-plan.js';
 import * as THREE from 'three';
 
 const [ox, oy] = A.o, { ri, ro, levels: Z, west, south, gap, box } = A, [b0, b1] = box.inner;
@@ -230,14 +230,5 @@ function pool(C, P) {
     M.use(LAYER.GRASS, '#5f7a3c').cap(q, [], 0.26);
     for (const [x, y] of scatter(q, 1.5, () => M.rand(), { gap: 0.8, margin: 0.4 })) C.tufts.push([x, y, 0.22, 0.4 + 0.4 * M.rand(), M.rand() < 0.4 ? 3 : 0]);
     C.addBlocker(q, 0.1, C.walkBlockers, [], { top: 0.4 });
-  }
-  { // kiosk
-    const [x, y, k] = KIOSK;
-    M.use(LAYER.PANEL, '#f4f5f4').cyl(x, y, 3.05, 3.2, k, k + 0.12, 40, { bottom: true }).cyl(x, y, 3.2, 3.32, k + 0.12, k - 0.3, 40);
-    for (let i = 0; i < 6; i++) { const t = (i / 6) * Math.PI * 2 + 0.3; M.cyl(x + Math.cos(t) * (k - 0.75), y + Math.sin(t) * (k - 0.75), 0, 3.05, 0.09, 0.09, 10, { top: false }); }
-    P.G.use(0, '#a9b8b8').roomType(roomAttr(ROOM.SHOP, 4, 3, 4, 5)).sweep(ellipse(x, y, k - 0.95, k - 0.95, 0, 24, 40, 320), [[0, 0.1], [0, 2.95]], { smooth: true });
-    M.use(LAYER.POWDER, '#e9ebea').sweep(ellipse(x, y, k - 0.9, k - 0.9, 0, 24, 40, 320), [[0.05, 0], [0.05, 1.05], [-0.1, 1.05], [-0.1, 0]], {});
-    C.addBlocker(ellipse(x, y, k - 0.8, k - 0.8, 0, 16), 0, C.walkBlockers, [], { top: 3 });
-    C.solid('ADMIN', ellipse(x, y, k, k, 0, 20), 2.9, 3.3, { walk: false, pick: false });
   }
 }

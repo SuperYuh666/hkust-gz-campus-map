@@ -9,6 +9,7 @@ import { boulder } from './site.js';
 import { H, ribbon, stretches } from './ground.js';
 import { arrow } from './avenues.js';
 import { buildGarage } from './garage.js';
+import { STAIRS } from './lakeside.js';
 import { UAC_PADS } from '../data/south-plan.js';
 import * as Y from '../data/yard-plan.js';
 import * as K from '../data/court-plan.js';
@@ -98,12 +99,13 @@ export function yards(C, M) {
 function planted(C, M) {
   for (const { kind, tint, ring, court } of soft) {
     const r = kind === 'earth' || kind === 'plot' ? ring : kind === 'scant' || kind === 'verge' ? fray(ring, 0.26, { scale: 0.8 }) : spline(ring, { closed: true, step: 0.9, straight: 7 }), t = new THREE.Color(tint), slim = Math.abs(area(r)) / pathLength(r);
-    C.addGrass(r, []);
+    const wells = STAIRS.map((f) => f.apron).filter((q) => q.every((p) => pointInRing(...p, r))).map(cw); // paving round a stair of the garage
+    C.addGrass(r, wells);
     if (kind === 'rough' || kind === 'scant' || kind === 'verge') {
       const bare = kind === 'scant', dry = (x, y) => 1.9 * fbm(x / 3.1 + 2, y / 3.1, 3) - 0.42;
-      const pad = (x, y) => UAC_PADS.some(([, o]) => pointInRing(x, y, o) || distToRing(x, y, o) < 0.8); // the ground stays below the paved places in it
-      M.use(LAYER.MEADOW, tint).terrain(r, 1, (x, y) => 0.05 + (pad(x, y) ? 0.01 : 0.16 * fbm(x / 1.9, y / 1.9, 2)), { tones: [tint, `#${t.clone().lerp(new THREE.Color('#8f8a55'), 0.35).getHexString()}`, ...(bare ? ['#a89a80', '#c0b29f'] : [])], tint: bare ? dry : (x, y) => 1.6 * fbm(x / 3.7, y / 3.7, 3) - 0.3 }).sweep(r, [[0.12, H.base], [0, 0.08]], { closed: true, smooth: true });
-      for (const [x, y] of scatter(r, 1.1, () => M.rand(), { gap: 0.55 })) if ((bare ? dry(x, y) < 0.45 : fbm(x / 2.6, y / 2.6, 2) > 0.42) && !pad(x, y)) C.tufts.push([x, y, 0.02, 0.3 + 0.35 * M.rand(), M.rand() < 0.7 ? 3 : 2, false, 0.25 + 0.4 * M.rand(), t]);
+      const pads = [...UAC_PADS.map((q) => q[1]), ...wells], pad = (x, y) => pads.some((o) => pointInRing(x, y, o) || distToRing(x, y, o) < 0.8); // the ground stays below the paved places in it
+      M.use(LAYER.MEADOW, tint).terrain(r, 1, (x, y) => 0.05 + (pad(x, y) ? 0.01 : 0.16 * fbm(x / 1.9, y / 1.9, 2)), { holes: wells, tones: [tint, `#${t.clone().lerp(new THREE.Color('#8f8a55'), 0.35).getHexString()}`, ...(bare ? ['#a89a80', '#c0b29f'] : [])], tint: bare ? dry : (x, y) => 1.6 * fbm(x / 3.7, y / 3.7, 3) - 0.3 }).sweep(r, [[0.12, H.base], [0, 0.08]], { closed: true, smooth: true });
+      for (const [x, y] of scatter(r, 1.1, () => M.rand(), { gap: 0.55, holes: wells })) if ((bare ? dry(x, y) < 0.45 : fbm(x / 2.6, y / 2.6, 2) > 0.42) && !pad(x, y)) C.tufts.push([x, y, 0.02, 0.3 + 0.35 * M.rand(), M.rand() < 0.7 ? 3 : 2, false, 0.25 + 0.4 * M.rand(), t]);
       continue;
     }
     const e = court ? 0.07 : 0.12;
