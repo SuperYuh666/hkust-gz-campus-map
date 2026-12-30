@@ -134,6 +134,36 @@ vec3 thrownBack(vec3 p, vec3 n) {
   vec3 c = textureLod(uBounceVol, vec3(uv, z + 0.5), 0.0).rgb;
   return mix(open, c * max(1.0 + dot(a.xyz, n) / max(a.w, 0.0001), 0.0), inside) * uGroundE;
 }
+// What reaches a face from the sky and from what stands around it, diffuse; 'sky': what the open sky would send it.
+#ifdef CAMPUS_LIT
+vec4 cVis; // the sky as that place sees it
+vec3 daylight(vec3 P, vec3 N, vec3 sky) {
+  // a soffit is lit by the ground it hangs over: what counts is how open that ground is, so look half way down to it
+  vec3 cQ = P + N * CAMPUS_VIS_OFFSET - vec3(0.0, max(-N.y - 0.3, 0.0) * clamp(P.y * 0.7, 0.0, 6.0), 0.0);
+  // the shade under a thin roof high up does not belong on top of it: there only the layers above it count
+  float cL = visLayer(P.y + 0.15);
+  cVis = skyVisibility(cQ, max(visLayer(cQ.y), (floor(cL) + smoothstep(0.0, 0.1, fract(cL))) * smoothstep(0.55, 0.8, N.y) * step(8.5, P.y)));
+  // diffuse: share of the unoccluded sky light that reaches this normal
+  float cUp = 0.5 + 0.5 * N.y;
+  float cE = max(0.5 * cVis.w + dot(cVis.xyz, N), 0.0) / max(cUp, 0.08);
+  float cOcc = mix(cVis.w * (1.7 - 0.8 * cVis.w), clamp(cE, 0.0, 1.0), smoothstep(0.05, 0.4, cUp));
+  vec3 light = sky;
+  if (uBounceOn < 1.0) { // no volume of the light thrown back (small devices), or not yet: an estimate of it
+    light *= mix(0.07, 1.0, cOcc);
+    // from the sunlit walls and paving around: strongest in half-open courts
+    light += uSunLit * vec3(1.0, 0.96, 0.88) * (max(uSunDirW.y, 0.1) * 0.32 * cVis.w * (1.0 - cVis.w));
+    // from the ground: strongest on faces that look down or sideways
+    float cGround = clamp(cVis.w * 1.25 - 0.1, 0.0, 1.0) * max(uSunDirW.y, 0.0);
+    light += uSunLit * vec3(1.0, 0.95, 0.86) * (uBounce * cGround * (1.0 - cUp) * (1.0 - 0.6 * smoothstep(0.0, 45.0, P.y)));
+  }
+  if (uBounceOn > 0.0) light = mix(light, max(sky - uGroundE * (1.0 - cUp), 0.0) * mix(0.03, 1.0, cOcc) + thrownBack(P + N * max(CAMPUS_VIS_OFFSET, 2.2), N), uBounceOn);
+  return light;
+}
+vec3 lampLight(vec3 P, vec3 N) {
+  vec3 cL = texture2D(uLampMap, (P.xz - uLampRect.xy) * uLampRect.zw).rgb;
+  return cL * cL * uLamps * 8.0 * (0.42 + 0.58 * abs(N.y)) * exp(-max(P.y - 0.4, 0.0) * 0.21);
+}
+#endif
 `;
 
 // What a mirrored ray meets on the campus. P: start, R: direction (world), eye: distance from the camera.
@@ -297,25 +327,7 @@ const LIGHT_END = /* glsl */`
     polish = uSplit * step(0.97, campusWorldDir(normalize(vNormal)).y) * step(material.roughness, 0.34) * step(metalnessFactor, 0.5);
   #endif
   #else
-  // a soffit is lit by the ground it hangs over: what counts is how open that ground is, so look half way down to it
-  vec3 cQ = cwP + cwN * CAMPUS_VIS_OFFSET - vec3(0.0, max(-cwN.y - 0.3, 0.0) * clamp(cwP.y * 0.7, 0.0, 6.0), 0.0);
-  // the shade under a thin roof high up does not belong on top of it: there only the layers above it count
-  float cL = visLayer(cwP.y + 0.15);
-  vec4 cVis = skyVisibility(cQ, max(visLayer(cQ.y), (floor(cL) + smoothstep(0.0, 0.1, fract(cL))) * smoothstep(0.55, 0.8, cwN.y) * step(8.5, cwP.y)));
-  // diffuse: share of the unoccluded sky irradiance that reaches this normal
-  float cUp = 0.5 + 0.5 * cwN.y;
-  float cE = max(0.5 * cVis.w + dot(cVis.xyz, cwN), 0.0) / max(cUp, 0.08);
-  float cOcc = mix(cVis.w * (1.7 - 0.8 * cVis.w), clamp(cE, 0.0, 1.0), smoothstep(0.05, 0.4, cUp));
-  vec3 cSky = irradiance;
-  if (uBounceOn < 1.0) { // no volume of the light thrown back (small devices), or not yet: an estimate of it
-    irradiance *= mix(0.07, 1.0, cOcc);
-    // from the sunlit walls and paving around: strongest in half-open courts
-    irradiance += uSunLit * vec3(1.0, 0.96, 0.88) * (max(uSunDirW.y, 0.1) * 0.32 * cVis.w * (1.0 - cVis.w));
-    // from the ground: strongest on faces that look down or sideways
-    float cGround = clamp(cVis.w * 1.25 - 0.1, 0.0, 1.0) * max(uSunDirW.y, 0.0);
-    irradiance += uSunLit * vec3(1.0, 0.95, 0.86) * (uBounce * cGround * (1.0 - cUp) * (1.0 - 0.6 * smoothstep(0.0, 45.0, cwP.y)));
-  }
-  if (uBounceOn > 0.0) irradiance = mix(irradiance, max(cSky - uGroundE * (1.0 - cUp), 0.0) * mix(0.03, 1.0, cOcc) + thrownBack(cwP + cwN * max(CAMPUS_VIS_OFFSET, 2.2), cwN), uBounceOn);
+  irradiance = daylight(cwP, cwN, irradiance);
   // reflections: the sky is only visible inside a cone around the mean open direction
   #if defined( RE_IndirectSpecular )
     vec3 cR = campusWorldDir(reflect(-geometryViewDir, geometryNormal));
@@ -347,10 +359,7 @@ const LIGHT_END = /* glsl */`
   }
   #endif
   #ifdef USE_LAMPS
-  if (uLamps > 0.0) {
-    vec3 cL = texture2D(uLampMap, (cwP.xz - uLampRect.xy) * uLampRect.zw).rgb;
-    irradiance += cL * cL * uLamps * 8.0 * (0.42 + 0.58 * abs(cwN.y)) * exp(-max(cwP.y - 0.4, 0.0) * 0.21);
-  }
+  if (uLamps > 0.0) irradiance += lampLight(cwP, cwN);
   #endif
   #endif
 }
@@ -488,6 +497,8 @@ function thinVaryings(C) {
 }
 
 const SHARED_KEYS = ['uSplit', 'uSkyGain', 'uSkyVis', 'uSkyVisRect', 'uSkyVisOn', 'uLampMap', 'uLampRect', 'uLamps', 'uSunDirW', 'uSunLit', 'uSunRow', 'uSunBox', 'uSunMap', 'uBounce', 'uGroundE', 'uBounceVol', 'uBounceOn', 'uFold', 'uHazeAll', 'uHazeSun', 'uHazeGlow', 'uHazeDir'];
+/** The values of the campus lighting for a shader of its own. */
+export const lightUniforms = () => Object.fromEntries(SHARED_KEYS.map((k) => [k, SHARED[k]]));
 const ROOM_KEYS = ['uRoom', 'uRoomSoft', 'uRoomSoftK', 'uRoomGlow', 'uRoomGlowK', 'uRoomOn', 'uRoomLamps'];
 /** What a room hands to its materials: the same kinds of values as in SHARED, one set for each room that has its own light (room.js). */
 export const roomUniforms = () => ({ uRoom: { value: new THREE.Matrix4() }, uRoomSoft: { value: null }, uRoomSoftK: { value: new THREE.Vector4() }, uRoomGlow: { value: null }, uRoomGlowK: { value: new THREE.Vector4() }, uRoomOn: { value: 0 }, uRoomLamps: { value: 1 } });

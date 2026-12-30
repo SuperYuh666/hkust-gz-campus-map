@@ -4,11 +4,14 @@
 // tone. Tiles of single blades are then set on it, dense close to the eye, fewer and wider ones further out, none
 // beyond RANGE, where the painted grass of the ground takes over. Because the picture comes from the ground itself,
 // blades grow wherever grass is the topmost surface and nowhere else: not on paths, kerbs, covers or under pots.
+// A second, coarser picture holds the light that this ground gets from the sky; with it the blades are lit at their
+// corners instead of pixel by pixel.
 import * as THREE from 'three';
 import { LAYER, probeMaterial } from '../materials/surfaces.js';
-import { SHARED, campusLit } from './chunks.js';
+import { SHARED, CASCADES, COMMON_GLSL, OUT_DECL, campusLit, lightUniforms } from './chunks.js';
+import { drawPass, fullscreen } from './bake.js';
 
-const RANGE = 30, TILE = 1.25, WINDOW = 76, SIZE = 760; // metres, metres, metres, pixels
+const RANGE = 30, TILE = 1.25, WINDOW = 76, SIZE = 760, SOFT = 152; // metres, metres, metres, pixels of that picture, pixels of the one of the light that lies on it
 const PROBE = 7; // layer of the meshes that take part in the picture of the ground
 const DENSE = 5200, THIN = [[1.6, 1], [4, 0.48], [9, 0.19], [16, 0.077], [RANGE, 0.031]]; // blades per m² close to the eye; the share of them that stands at each distance
 const BENT = 2.6; // up to this distance a blade is drawn with a bend, further out it is one triangle
@@ -57,9 +60,27 @@ attribute vec3 aTile;
 uniform sampler2D uGround;
 uniform vec3 uGroundAt;
 uniform sampler2D uNoise;
-varying vec3 vGrass;
-varying vec3 vBladeN;
-varying float vUp;
+uniform sampler2D uGroundSky;
+uniform vec3 uSunDirW;
+uniform vec3 uSunLit;
+uniform vec3 uSunRow[3];
+uniform vec4 uSunBox[${CASCADES}];
+uniform vec4 uSunMap[${CASCADES}];
+#if defined( USE_SHADOWMAP ) && NUM_SUN_LIGHT_SHADOWS > 0
+uniform highp sampler2DShadow sunShadowMap[ NUM_SUN_LIGHT_SHADOWS ];
+#endif
+varying vec3 vSunny;
+varying vec3 vShady;
+float sunAt(vec3 P) { // the finest map of the sun's shadows that holds the place (chunks.js)
+  #if defined( USE_SHADOWMAP ) && NUM_SUN_LIGHT_SHADOWS > 0
+  vec3 L = vec3(dot(uSunRow[0], P), dot(uSunRow[1], P), dot(uSunRow[2], P));
+  for (int i = 0; i < ${CASCADES}; i++) {
+    vec2 q = (L.xy + uSunBox[i].xy) * uSunBox[i].z; vec4 M = uSunMap[i];
+    if (max(abs(q.x), abs(q.y)) < 0.95) return texture(sunShadowMap[0], vec3(q.x * M.x + M.y, q.y * M.x * ${CASCADES}.0 + 0.5, clamp(M.z - L.z * M.w, 0.0, 1.0)));
+  }
+  #endif
+  return 1.0;
+}
 vec4 groundAt(vec2 p) { return texelFetch(uGround, ivec2((vec2(p.x - uGroundAt.x, uGroundAt.y - p.y) * uGroundAt.z + 0.5) * ${SIZE.toFixed(1)}), 0); }
 float groundZ(vec2 p) { return mod(groundAt(p).a, 100.0) - 20.0; }
 `;
@@ -74,8 +95,9 @@ const GROW = /* glsl */`
   vec3 bEye = cameraPosition - vec3(bRoot.x, bZ, bRoot.y);
   float bD = length(bEye), bV = position.y, bA = aBlade.z * 6.2832, bB = fract(aBlade.z * 7.31 + aBlade.w * 3.7), bC = fract(aBlade.w * 5.3);
   float bKeep = ${THIN.slice(1).map(([d, k], i) => `bD < ${d.toFixed(1)} ? mix(${THIN[i][1].toFixed(3)}, ${k.toFixed(3)}, max(bD - ${THIN[i][0].toFixed(1)}, 0.0) / ${(d - THIN[i][0]).toFixed(1)}) : `).join('')}${THIN.at(-1)[1].toFixed(3)}, bOut = 1.0 - smoothstep(${(RANGE * 0.7).toFixed(1)}, ${RANGE.toFixed(1)}, bD), bFar = max(1.0, 0.27 * bD);
+  if (bK < 0.5 || aBlade.y >= bKeep || bOut <= 0.0) { gl_Position = vec4(2.0, 2.0, 0.5, 1.0); return; } // none stands here: out of the picture with it, before the rest is worked out (a tile's blades come in the order of aBlade.y, so whole groups end here)
   vec2 bAcross = vec2(cos(bA), sin(bA));
-  vec3 bPos, objectNormal;
+  vec3 bPos, objectNormal, vGrass; float vUp;
   if (bK > 3.5) { // leaves lying on the outline of a shrub, also down its steep sides
     vec4 bS = vec4(groundZ(bRoot + vec2(0.13, 0.0)), groundZ(bRoot - vec2(0.13, 0.0)), groundZ(bRoot + vec2(0.0, 0.13)), groundZ(bRoot - vec2(0.0, 0.13)));
     vec2 bDown = vec2(bS.x < bS.y ? 1.0 : -1.0, bS.z < bS.w ? 1.0 : -1.0) * step(vec2(0.15), vec2(bZ - min(bS.x, bS.y), bZ - min(bS.z, bS.w)));
@@ -108,18 +130,42 @@ const GROW = /* glsl */`
     vGrass = bTone * mix(1.16, 0.84, smoothstep(2.0, 18.0, bD)) * (0.79 + 0.42 * bC) * mix(vec3(1.0), vec3(1.5, 1.3, 1.18), bDry) * (bWild ? 1.0 + 0.6 * bT : 1.0);
     objectNormal = normalize(vec3(0.0, 1.0, 0.0) + 0.5 * vec3(bLean.x, 0.0, bLean.y) + 0.30 * aBlade.x * vec3(bAcross.x, 0.0, bAcross.y));
   }
+  // Blades are so narrow that several share a pixel, and the graphics card shades a block of two by two pixels for each of them. So their light is worked out here, at their corners.
+  {
+    vec3 lV = normalize(bEye), lH = normalize(lV + uSunDirW), lC = vGrass * mix(0.85, 1.32, vUp), lSky = texture2D(uGroundSky, vec2(bRoot.x - uGroundAt.x, uGroundAt.y - bRoot.y) * uGroundAt.z + 0.5).rgb * (0.62 + 0.38 * objectNormal.y);
+    float nl = dot(objectNormal, uSunDirW), nv = abs(dot(objectNormal, lV)), up = smoothstep(0.0, 0.8, vUp), lA = mix(0.36, 0.8, smoothstep(2.0, 7.0, bD)); lA *= lA;
+    float thr = 0.45 * pow(saturate(-dot(lV, uSunDirW)), 2.0) * up; // light through the blades, looking towards the sun
+    float lit = saturate(nl), lD = pow2(dot(objectNormal, lH)) * (lA - 1.0) + 1.0, lG = 0.04 * lA * 0.5 / (PI * lD * lD * (lit * sqrt(lA + (1.0 - lA) * nv * nv) + nv * sqrt(lA + (1.0 - lA) * lit * lit) + 1e-4)); // GGX
+    vSunny = uSunLit * sunAt(bPos + objectNormal * 0.02) * (RECIPROCAL_PI * lC * (saturate((nl + 0.2) / 1.2) * mix(0.5, 1.12, up) + vec3(1.12, 1.18, 0.5) * thr) + lit * lG * 0.5 * up) + lSky * (0.014 * vUp);
+    vShady = RECIPROCAL_PI * lC * lSky * mix(1.5, 2.3, vUp); // screen-space occlusion takes this away again between the blades
+  }
 `;
-const LIGHT = /* glsl */`
-void RE_Direct_Blade( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
-  float nl = dot(geometryNormal, directLight.direction), up = smoothstep(0.0, 0.8, vUp);
-  float thr = 0.45 * pow(saturate(-dot(geometryViewDir, directLight.direction)), 2.0) * up; // light through the blades, looking towards the sun
-  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * material.diffuseContribution * (saturate((nl + 0.2) / 1.2) * mix(0.5, 1.12, up) + vec3(1.12, 1.18, 0.5) * thr);
-  reflectedLight.directSpecular += directLight.color * saturate(nl) * BRDF_GGX(directLight.direction, geometryViewDir, geometryNormal, material) * 0.5 * up;
+/** What reaches the ground of that picture from the sky and from all around: it changes so slowly that few pixels do. */
+const SKY_FRAG = /* glsl */`
+#include <common>
+uniform sampler2D uGround;
+uniform vec3 uGroundAt;
+uniform samplerCube uSky;
+uniform float uSkyPower;
+varying vec2 vUv;
+${COMMON_GLSL}
+void main() {
+  float h = texture2D(uGround, vUv).a; vec3 P = vec3(uGroundAt.x + (vUv.x - 0.5) / uGroundAt.z, h > 0.0 ? mod(h, 100.0) - 20.0 : 0.0, uGroundAt.y - (vUv.y - 0.5) / uGroundAt.z), N = vec3(0.0, 1.0, 0.0);
+  gl_FragColor = vec4(daylight(P, N, PI * uSkyPower * textureLod(uSky, N, 16.0).rgb) + (uLamps > 0.0 ? lampLight(P, N) : vec3(0.0)), 1.0);
 }
-#undef RE_Direct
-#define RE_Direct RE_Direct_Blade
 `;
-
+const BLADE_FRAG = /* glsl */`
+uniform float uSplit;
+varying vec3 vSunny;
+varying vec3 vShady;
+${OUT_DECL}
+void main() {
+  gl_FragColor = vec4(vSunny + vShady * (1.0 - uSplit), 1.0);
+  gAmbient = vec4(vShady * uSplit, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
 function bladeMaterial(ground) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0 });
   campusLit(m, {
@@ -129,13 +175,8 @@ function bladeMaterial(ground) {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${VERT}`)
         .replace('#include <beginnormal_vertex>', GROW)
-        .replace('#include <begin_vertex>', 'vec3 transformed = bPos;\n  vBladeN = normalMatrix * objectNormal;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;\nvarying vec3 vBladeN;\nvarying float vUp;')
-        .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${LIGHT}`)
-        .replace('#include <color_fragment>', 'diffuseColor.rgb = vGrass * mix(0.85, 1.32, vUp);')
-        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vBladeN);')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.5, 2.3, vUp); /* screen-space occlusion takes this away again between the blades */ reflectedLight.indirectSpecular *= vUp;');
+        .replace('#include <begin_vertex>', 'vec3 transformed = bPos;');
+      shader.fragmentShader = BLADE_FRAG;
     },
   });
   return m;
@@ -151,9 +192,14 @@ export class Blades {
     this.probe = probeMaterial();
     this.cam = new THREE.OrthographicCamera(-WINDOW / 2, WINDOW / 2, WINDOW / 2, -WINDOW / 2, 0, 16);
     this.cam.up.set(0, 0, -1); this.cam.layers.set(PROBE);
+    this.soft = new THREE.WebGLRenderTarget(SOFT, SOFT, { type: THREE.HalfFloatType, depthBuffer: false });
     this.ground = { uGround: { value: this.target.texture }, uGroundAt: { value: new THREE.Vector3(0, 0, 1 / WINDOW) } };
+    this.sky = new THREE.ShaderMaterial({
+      vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SKY_FRAG,
+      defines: { CAMPUS_LIT: 1, CAMPUS_VIS_OFFSET: '1.20' }, uniforms: { ...lightUniforms(), ...this.ground, uSky: { value: null }, uSkyPower: { value: 1 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
+    });
     this.group = new THREE.Group(); this.group.visible = false; this.group.name = 'blades';
-    const bent = tile(DENSE, 3), plain = tile(DENSE, 2), mat = bladeMaterial(this.ground);
+    const bent = tile(DENSE, 3), plain = tile(DENSE, 2), mat = bladeMaterial({ ...this.ground, uGroundSky: { value: this.soft.texture } });
     this.rings = [...BENDS.map((k) => [bent, k, 60]), ...SHARES.map((k) => [plain, k, 600])].map(([t, share, most]) => {
       const m = new THREE.Mesh(ring(t, most), mat); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData = { t, share, most };
       this.group.add(m); return m;
@@ -161,6 +207,26 @@ export class Blades {
     scene.add(this.group);
     this.at = null; this.share = 1;
     this.frustum = new THREE.Frustum(); this.box = new THREE.Box3();
+  }
+
+  /** Order the shaders of both pictures, or the first step onto the campus has to wait for them. */
+  compile() {
+    if (!this.ok) return;
+    const { renderer: R, scene } = this, q = fullscreen();
+    R.setRenderTarget(this.target); R.compile(new THREE.Mesh(q.mesh.geometry, this.probe), this.cam, scene);
+    q.mesh.material = this.sky; R.setRenderTarget(this.soft); R.compile(q.scene, q.cam);
+    R.setRenderTarget(null);
+  }
+
+  /**
+   * Called while a still view is being refined: does one after the other what the first step onto the campus would have to wait for. The driver finishes
+   * the shader when the first tile is drawn; no picture of the ground having been taken, nothing grows on it and nobody sees it.
+   */
+  rehearse() {
+    if (!this.ok || this.heights) return;
+    const first = !this.group.visible && !this.known, { geometry } = this.rings[0];
+    this.group.visible = this.rings[0].visible = first; geometry.instanceCount = first ? 1 : 0;
+    if (first) this.known = true; else this.heights = this.reach();
   }
 
   /** Share of the blades that are drawn: slow devices get fewer. */
@@ -176,7 +242,15 @@ export class Blades {
     R.setRenderTarget(this.target); R.setClearColor(0x000000, 0); R.clear(); R.render(scene, cam);
     scene.overrideMaterial = old.over; R.setRenderTarget(old.target); R.setClearColor(old.color, old.alpha); R.shadowMap.needsUpdate = old.shadow;
     this.ground.uGroundAt.value.set(x, z, 1 / WINDOW);
-    this.at = { x, y: e.y, z };
+    this.at = { x, y: e.y, z }; this.lit = null;
+  }
+
+  /** The light of the sky on that ground: once for every picture of it, and again whenever the light changes. */
+  light() {
+    const { renderer: R, scene } = this, env = scene.environment, now = [env, SHARED.uSkyVisOn.value, SHARED.uBounceOn.value, SHARED.uLamps.value]; if (!env || this.lit?.every((v, i) => v === now[i])) return;
+    const target = R.getRenderTarget(), auto = R.autoClear, u = this.sky.uniforms; this.lit = now;
+    u.uSky.value = env; u.uSkyPower.value = scene.environmentIntensity; R.autoClear = false;
+    drawPass(R, this.sky, this.soft); R.setRenderTarget(target); R.autoClear = auto;
   }
 
   /** Where anything grows, tile by tile, and how low and how high the planted faces reach in each square of tiles: beds, hedges, slopes. */
@@ -214,6 +288,7 @@ export class Blades {
     this.group.visible = on; SHARED.uBlades.value.set(e.x, e.y, e.z, on ? RANGE * 0.8 : 0);
     if (!on) { this.at = null; return; }
     if (!A || Math.max(Math.abs(e.x - A.x), Math.abs(e.z - A.z)) > WINDOW / 2 - RANGE - 0.5 || Math.abs(e.y - A.y) > 1) this.survey(e);
+    this.light();
     const H = (this.heights ||= this.reach());
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
     const n = this.rings.map(() => 0), i0 = Math.floor((e.x - RANGE) / TILE), i1 = Math.floor((e.x + RANGE) / TILE), j0 = Math.floor((e.z - RANGE) / TILE), j1 = Math.floor((e.z + RANGE) / TILE);

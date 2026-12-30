@@ -12,7 +12,7 @@ import { WalkControls } from './walk.js';
 import { Bodies } from './bodies.js';
 import { walkSpot } from './walk-spot.js';
 import { BODY } from './build/indoor.js';
-import { drawParts } from './build/divide.js';
+import { drawParts, Parted } from './build/divide.js';
 import { pointInPolygon, pointInRing, distToRing } from './geo-utils.js';
 import { GroundHalo } from './effects.js';
 import { SHARED, installChunks } from './render/chunks.js';
@@ -62,6 +62,9 @@ class CampusApp {
     installChunks(); // before the first material compiles
     const early = window.campusCanvas; window.campusCanvas = null; // index.html has asked for the context meanwhile, unless everything was here at once
     const renderer = new THREE.WebGLRenderer({ ...(early && { canvas: early }), antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true }); // the pipeline smooths the edges itself
+    // What holds for a whole triangle, such as the number of its material, is taken from its last corner unless one says otherwise. Metal and Direct3D only know
+    // the first: the browser would have to write every index anew before it is drawn, or send every triangle through one more stage.
+    const corner = renderer.getContext().getExtension('WEBGL_provoking_vertex'); corner?.provokingVertexWEBGL(corner.FIRST_VERTEX_CONVENTION_WEBGL);
     renderer.initTexture(leafAtlas()); // twenty megabytes: now, before the driver has shaders to compile, or the page would have to wait for them
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -189,7 +192,7 @@ class CampusApp {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.invalidate(300); });
 
     this.prepareView();
-    this.pipe.compile(this.scene, this.camera); // marks and blades of grass
+    this.pipe.compile(this.scene, this.camera); this.blades?.compile(); // marks and blades of grass
     while (!warm && this.renderer.info.programs.some((p) => !p.isReady())) await pause();
     progress(1, '准备就绪');
 
@@ -806,6 +809,7 @@ class CampusApp {
     this.lighting.follow(cam);
     this.lightWindows(walking);
     this.blades?.update(cam, cam.position.y < 16);
+    Parted.low = cam.position.y < 20;
     this.builder.thin(this.fine, cam, (this.fine && !walking ? this.pipe.moving?.h : this.pipe.h) || this.host.clientHeight);
     this.builder.updateTrees(cam, this.quality);
     this.drawShadows(cam);
@@ -897,6 +901,7 @@ class CampusApp {
     if (this.relief && this.reliefDirty) { if (now - this.lastRelief >= 300) this.invalidate(); return; }
     if (!this.pipe.count) { this.fine = this.walk.enabled ? FINE : 0; this.prepareView(); this.labels.place(this.host.clientWidth, this.host.clientHeight, true); } // from here on everything is drawn; to a walker, who stops every few steps, nothing may come and go
     if (this.lighting.update(now)) this.pipe.restart();
+    if (this.pipe.count > 3) this.blades?.rehearse();
     const n = this.pipe.maxSamples, disc = this.sun.shadow.disc;
     this.pipe.render(this.scene, this.camera, {
       still: true,

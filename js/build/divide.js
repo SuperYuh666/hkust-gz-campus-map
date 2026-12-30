@@ -11,18 +11,26 @@
 // a small fraction of a pixel wide, and a cell leaves them out (`thinOut`). It is the width of a whole element that counts (Mesher.mark), not that
 // of its triangles: a finely modelled column or sculpture stays. What has a simpler version for the distance (Mesher.close, Mesher.away) goes with
 // the thinnest; its stand-in lies in front of the broad ones and is drawn only without them.
+//
+// What lies in front should be drawn first: a graphics card that draws as it is told colours every surface that is not hidden yet, and most of the
+// time of a picture goes into colouring. Sorting for every view would break the ranges up, so within a cell and tier the faces go from its outside to
+// its inside, which is nearly right from everywhere (after P. Sander, D. Nehab, J. Barczak, "Fast Triangle Reordering for Vertex Locality and Reduced
+// Overdraw", SIGGRAPH 2007): the further the plane of a face lies out towards the side it looks to, the earlier. Paving, roads and lawns lie a few
+// centimetres above each other and go from the top down; the bare land beneath them comes last of all. And while the eye is close to the ground
+// (`Parted.low`), the cells around it are drawn before those further off.
 import * as THREE from 'three';
 
 const MAX = 5000; // triangles in a cell
 const SMALL = 20; // a cell is not halved below this size (metres)
 const WIDE = 70; // longer triangles (fields, long straight roads) go into a cell of their own, or they would blow up the others
 const LIMITS = [0.2, 0.12, 0.07, 0.035]; // metres: elements narrower than this are drawn apart from the broader ones
-const TIERS = LIMITS.length + 2, LAST = TIERS - 1; // 0: stand-ins, 1: broad elements … LAST: the thinnest, and what has a stand-in
+const LAST = LIMITS.length + 1, UNDER = LAST + 1, TIERS = UNDER + 1; // 0: stand-ins, 1: broad elements … LAST: the thinnest, and what has a stand-in, UNDER: the bare land beneath paving, roads and lawns
 const BRIDGE = 1500; // so many triangles out of view are drawn along rather than beginning a new range
+const SHELLS = 32; // steps from the outside of a cell to its inside
 
 /** Where a writer's triangles belong: cells [{ box, sphere, tris: numbers of vertices sorted by tier, counted from `base`, n: how many of them in each }]. */
-function divide({ pos, idx: all, ni, nm, mEnd, mWide, mAt }, base) {
-  const idx = all.subarray(0, ni), n = ni / 3, X = new Float32Array(n), Z = new Float32Array(n), kind = new Uint8Array(n), order = new Uint32Array(n), spare = new Uint32Array(n);
+function divide({ pos, nor, idx: all, ni, nm, mEnd, mWide, mAt }, base) {
+  const idx = all.subarray(0, ni), n = ni / 3, X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n), kind = new Uint8Array(n), order = new Uint32Array(n), spare = new Uint32Array(n);
   let wide = 0, k = n, m = 0, end = 0, own = 0, at = null, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, X0 = Infinity, X1 = -Infinity, Z0 = Infinity, Z1 = -Infinity; // the last eight: how far all of them reach, and all but the wide ones
   for (let i = 0; i < n; i++) {
     const a = idx[i * 3] * 3, b = idx[i * 3 + 1] * 3, c = idx[i * 3 + 2] * 3, ax = pos[a], az = pos[a + 2], bx = pos[b], bz = pos[b + 2], cx = pos[c], cz = pos[c + 2];
@@ -31,7 +39,7 @@ function divide({ pos, idx: all, ni, nm, mEnd, mWide, mAt }, base) {
       const w = m < nm ? mWide[m] : 1e3; end = m < nm ? mEnd[m] : Infinity; at = mAt.get(m) || null;
       own = w < 0 ? 0 : 1; if (own) while (own < LAST && w < LIMITS[own - 1]) own++;
     }
-    X[i] = (ax + bx + cx) / 3; Z[i] = (az + bz + cz) / 3; kind[i] = own;
+    X[i] = (ax + bx + cx) / 3; Y[i] = pos[a + 1]; Z[i] = (az + bz + cz) / 3; kind[i] = own;
     if (at) { const [x, z, s] = at; X[i] = s ? x + (Math.floor((X[i] - x) / s) + 0.5) * s : x; Z[i] = s ? z + (Math.floor((Z[i] - z) / s) + 0.5) * s : z; } // both versions of a thing go into the same cell
     const x = X[i], z = Z[i];
     if (Math.max(ax, bx, cx) - Math.min(ax, bx, cx) > WIDE || Math.max(az, bz, cz) - Math.min(az, bz, cz) > WIDE) { order[wide++] = i; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } else { order[--k] = i; if (x < X0) X0 = x; if (x > X1) X1 = x; if (z < Z0) Z0 = z; if (z > Z1) Z1 = z; }
@@ -54,14 +62,23 @@ function divide({ pos, idx: all, ni, nm, mEnd, mWide, mAt }, base) {
   }
   const sorted = new Uint32Array(ni);
   return leaves.map(([from, to]) => {
-    const count = new Uint32Array(TIERS), put = new Uint32Array(TIERS), tris = sorted.subarray(from * 3, to * 3);
-    for (let i = from; i < to; i++) count[kind[order[i]]] += 3;
-    for (let c = 1; c < TIERS; c++) put[c] = put[c - 1] + count[c - 1];
+    const count = new Uint32Array(TIERS), tally = new Uint32Array(TIERS * SHELLS), put = new Uint32Array(TIERS * SHELLS), tris = sorted.subarray(from * 3, to * 3);
+    { // the outer faces of a cell before its inner ones
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (let i = from; i < to; i++) { const t = order[i], x = X[t], y = Y[t], z = Z[t]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      const X0 = (x0 + x1) / 2, Y0 = (y0 + y1) / 2, Z0 = (z0 + z1) / 2, hx = (x1 - x0) / 2, hy = (y1 - y0) / 2, hz = (z1 - z0) / 2;
+      for (let i = from; i < to; i++) {
+        const t = order[i], q = idx[t * 3], v = q * 3, w = q * 4, a = nor[w], b = nor[w + 1], c = nor[w + 2], out = ((pos[v] - X0) * a + (pos[v + 1] - Y0) * b + (pos[v + 2] - Z0) * c) / (Math.abs(a) * hx + Math.abs(b) * hy + Math.abs(c) * hz + 1e-6);
+        const flat = b > 100, y = pos[v + 1], k = flat && y < -0.05 && y > -0.35 && kind[t] === 1 ? UNDER : kind[t], s = flat && y < 0.25 && y > -0.35 ? Math.max(0, Math.min(SHELLS - 1, Math.round(12 - y * 100))) : out > 1 ? 0 : out < -1 ? SHELLS - 1 : Math.min(SHELLS - 1, ((1 - out) * SHELLS / 2) | 0);
+        kind[t] = k * SHELLS + s; count[k] += 3; tally[k * SHELLS + s] += 3;
+      }
+    }
+    for (let c = 1; c < TIERS * SHELLS; c++) put[c] = put[c - 1] + tally[c - 1];
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let i = from; i < to; i++) {
       const o = order[i], t = o * 3, c = kind[o]; let p = put[c]; put[c] = p + 3;
-      for (let j = t; j < t + 3; j++) {
-        const q = idx[j], v = q * 3, x = pos[v], y = pos[v + 1], z = pos[v + 2]; tris[p++] = q + base;
+      for (let j = 0; j < 3; j++) { // the last corner first: where the material changes from corner to corner, the first one decides (main.js)
+        const q = idx[t + (j + 2) % 3], v = q * 3, x = pos[v], y = pos[v + 1], z = pos[v + 2]; tris[p++] = q + base;
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
       }
     }
@@ -90,6 +107,8 @@ export function drawParts(renderer) {
 
 /** A mesh in cells (its vertices are in world coordinates), of which only those are drawn that the camera, or the shadow map, can see. `own`: the cells of one share, drawn on their own. */
 export class Parted extends THREE.Mesh {
+  static low = false; // the eye is close to the ground: what stands near hides most of the rest
+
   constructor(geometry, material, cells, own = false) {
     super(geometry, material);
     this.cells = cells; this.own = own; this.matrixAutoUpdate = false;
@@ -98,15 +117,15 @@ export class Parted extends THREE.Mesh {
 
   /** three.js asks this before it draws an object: for the maps of the sun (`casters`, sun.js) just before, for a picture before the maps are drawn. */
   intersectsFrustum(f) {
-    const { cells, own } = this, q = this.seen[f.casters ? 1 : 0], { starts, counts } = q, most = own ? 0 : BRIDGE * 3; let n = 0, all = 0, from = 0, end = 0, cut = false; // the range being drawn, and whether something lies behind it that must not be drawn
+    const { cells, own } = this, q = this.seen[f.casters ? 1 : 0], { starts, counts } = q, most = own ? 0 : BRIDGE * 3, rings = Parted.low && !f.casters && !this.renderOrder ? 3 : 1; let n = 0, all = 0, from = 0, end = 0, cut = false; // the range being drawn, and whether something lies behind it that must not be drawn
     for (const c of cells) c.on = (own || !c.out) && f.intersectsSphere(c.sphere);
     const add = (at, m) => { if (n && !cut && at >= end && at - end <= most) all += at - end; else { starts[n++] = at * 4; from = at; } end = at + m; counts[n - 1] = end - from; all += m; cut = false; };
     if (this.material.transparent && !own) { // sheets of glass one behind the other: the far ones in any order, those near by from the back to the front
       const near = []; for (const c of cells) if (c.on) { if (c.far < 150) near.push(c); else add(c.at[1], c.all); } else cut ||= c.out;
       for (const c of near.sort((a, b) => b.far - a.far)) { cut = true; add(c.at[1], c.all); }
-    } else for (let t = 0; t < TIERS; t++) for (const c of cells) {
+    } else for (let ring = rings - 1; ring >= 0; ring--) for (let t = 0; t < TIERS; t++) for (const c of cells) {
       const m = c.n[t]; if (!m) continue;
-      if (c.on && (t ? t <= c.last : c.last < LAST)) add(c.at[t], m);
+      if (c.on && (t === UNDER || (t ? t <= c.last : c.last < LAST))) { if (rings === 1 || ring === (c.far < 8 ? 2 : c.far < 70 ? 1 : 0)) add(c.at[t], m); }
       else if (c.out || (c.on && (t === 0 || t === LAST))) cut = true; // never both versions of a thing
     }
     q.n = n; q.all = all;

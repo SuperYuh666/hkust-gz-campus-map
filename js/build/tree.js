@@ -83,7 +83,16 @@ class Leafer {
     });
   }
 
+  /** The outer leaves before the inner ones: what they cover need not be coloured any more. */
+  outward() {
+    const { i, p } = this, n = i.length / 6, at = new Float32Array(n * 3), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; if (i.length % 6) return;
+    for (let q = 0; q < n; q++) for (let k = 0; k < 3; k++) { const v = (at[q * 3 + k] = (p[i[q * 6] * 3 + k] + p[i[q * 6 + 2] * 3 + k]) / 2); lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }
+    const far = (q) => { let d = 0; for (let k = 0; k < 3; k++) d += ((2 * at[q * 3 + k] - lo[k] - hi[k]) / (hi[k] - lo[k] || 1)) ** 2; return d; };
+    this.i = Array.from({ length: n }, (_, q) => [far(q), q]).sort((a, b) => b[0] - a[0]).flatMap(([, q]) => i.slice(q * 6, q * 6 + 6));
+  }
+
   geometry() {
+    this.outward();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.n), 4, true));

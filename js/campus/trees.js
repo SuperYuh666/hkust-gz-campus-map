@@ -185,10 +185,12 @@ class Stand {
    */
   fill(eye, planes, limits, step) {
     const { foot, b, ids, meshes, reach, sparse } = this, count = meshes.map(() => 0), last = meshes.length - 1, from = limits.map((s) => s * (1 - BAND) - step), to = limits.map((s) => s * (1 + BAND) + step), M = meshes.map((im) => im.geometry.attributes.aPlant.array);
-    for (const p of this.plots) {
+    const seen = []; for (const p of this.plots) {
       let whole = true, gone = false; for (const [A, B, C, D] of planes) { const s = A * p.x + B * p.y + C * p.z + D; if (s < -p.r) { gone = true; break; } if (s < p.r) whole = false; }
-      if (gone) continue;
-      const way = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z), far = way + p.r, near = way - p.r; let l0 = 0, l1 = last; // the levels that occur among them
+      if (!gone) { p.whole = whole; p.way = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z); seen.push(p); }
+    }
+    for (const p of seen.sort((a, b) => a.way - b.way)) { // the nearest first: what they hide need not be coloured
+      const { way, whole } = p, far = way + p.r, near = way - p.r; let l0 = 0, l1 = last; // the levels that occur among them
       while (l0 < last && near > to[l0]) l0++; while (l1 && far < from[l1 - 1]) l1--;
       if (whole && l0 === l1 && p.thin >= sparse * far) { M[l0].set(ids.subarray(p.from * 2, p.to * 2), count[l0] * 2); count[l0] += p.to - p.from; continue; }
       for (let i = p.from; i < p.to; i++) {
