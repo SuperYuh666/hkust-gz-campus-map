@@ -127,8 +127,9 @@ function canopy(C, P) {
   for (let i = CG; i < C1; i += 1) { const a = rim(tip)(i), b = part(0)(i), u = [N[i][1] * -0.018, N[i][0] * 0.018]; M.at(0, 0, 1, 0, 0).use(LAYER.POWDER, '#cfd5d6').quad(V([a[0] - u[0], a[1] - u[1], a[2] + 0.012]), V([a[0] + u[0], a[1] + u[1], a[2] + 0.012]), V([b[0] + u[0], b[1] + u[1], b[2] + 0.012]), V([b[0] - u[0], b[1] - u[1], b[2] + 0.012])); }
   M.use(LAYER.POWDER, '#e2e6e7'); band(M, C0, C1, rim(low), rim(tip));
   M.use(LAYER.POWDER, '#c9ced0'); band(M, C0, C1, rim(low), wall(0.35, deep), { flip: true }); band(M, C0, C1, wall(0.35, deep), wall(RECESS, deep), { flip: true });
-  for (const [i, k] of [[C0, 1], [C1, -1]]) { // cut ends
-    const q = [wall(RECESS, deep)(i), wall(0.35, deep)(i), rim(low)(i), rim(tip)(i), wall(FACE, top)(i), wall(RECESS, top)(i)], T = M.at(0, 0, 1, 0, 0).use(LAYER.POWDER, '#dfe3e4');
+  for (const [i, k] of [[C0, 1], [C1, -1]]) { // cut ends, a little in front of the pier that comes down there
+    const e = wall(FACE, 0)(i), g = wall(FACE, 0)(i + k), n = 0.012 / Math.hypot(e[0] - g[0], e[1] - g[1]), out1 = (p) => [p[0] + (e[0] - g[0]) * n, p[1] + (e[1] - g[1]) * n, p[2]];
+    const q = [wall(RECESS, deep)(i), wall(0.35, deep)(i), rim(low)(i), rim(tip)(i), wall(FACE, top)(i), wall(RECESS, top)(i)].map(out1), T = M.at(0, 0, 1, 0, 0).use(LAYER.POWDER, '#dfe3e4');
     for (const [a, b, c, e] of [[0, 1, 4, 5], [1, 2, 3, 4]]) { const v = [q[a], q[b], q[c], q[e]].map(V); T.quad(...(k > 0 ? v : v.reverse())); }
   }
   // narrow strip that carries on along the western wall

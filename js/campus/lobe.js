@@ -140,7 +140,7 @@ function panels(M, path, { h = 4.35, gap = 0.1 } = {}) {
   for (let i = 1; i < q.length; i++) {
     const a = q[i - 1], b = q[i], w = Math.hypot(b[0] - a[0], b[1] - a[1]), e = w - 0.012, o = 0.045; M.at(a[0], a[1], (b[0] - a[0]) / w, (b[1] - a[1]) / w, 0);
     M.use(LAYER.GRC, BEIGE, 0.02).quad([0, gap, 0], [e, gap, o], [e, h, o], [0, h, 0], [[0.02, gap], [e + 0.02, gap], [e + 0.02, h], [0.02, h]]).quad([e, gap, o], [e, gap, -0.02], [e, h, -0.02], [e, h, o]);
-    M.use(LAYER.STUCCO, '#3b3a37').rect(0, w, PAVE - 0.05, gap + 0.02, -0.02);
+    M.use(LAYER.STUCCO, '#3b3a37').rect(0, w, PAVE - 0.05, gap + 0.02, -0.02).rect(e - 0.03, w + 0.03, gap, h, -0.02);
   }
 }
 /** Plain white door in the row of panels. */

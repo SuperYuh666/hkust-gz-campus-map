@@ -7,7 +7,7 @@ import { LAYER, ROOM, FRONT, BACK, TOP, BOTTOM, LEFT, RIGHT } from '../build/fac
 export const WHITE = '#eceeed', OLIVE = '#979489', LEDGE = '#b5b2a7', RUST = '#80574c', INK = '#3a4045', BEIGE = '#c4bcb0', BAND = '#dcd4c8';
 const SLATE = '#54606b', CLAD = '#7b7876', SPANDREL = '#8e8d8e', PALE = '#a5a19b', BEAM = '#adb1b2', SHELL = '#5a595b', LIGHT = '#aaa396', RAIL = '#8f9698', DEEP = '#2c3034';
 export const hash = (a, b = 0, c = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return s - Math.floor(s); };
-const G = 0.008, W = 0.45, D = 0.62; // half the joint between two frames (together they read as one white band 0.9 m wide), width and depth of a frame
+export const W = 0.45; const G = 0.008, D = 0.62; // half the joint between two frames (together they read as one white band 0.9 m wide), width and depth of a frame
 
 /**
  * Strips along a wall of length L: [kind, from, to]. spec: 'r2.4 w1.1 o6.3 …', letters and widths in metres; a last one
@@ -55,10 +55,30 @@ export function strip(F, kind, a, b, z0, z1, { sh, open = false, low = false, se
     for (let s = a + 1.4; s < b - 0.4; s += 1.4) M.box(s - 0.03, s + 0.03, z0, z1, -2.4, -2.32, BACK | TOP | BOTTOM);
   } else if (kind === 'o') loggia(F, a, b, z0, z1, sh, seed);
   else if (kind === 'O') for (let i = 0; i <= n; i++) { // edges and rails of the decks behind the frames
-    const z = z0 + i * sh; M.use(LAYER.SPRAY, i % 2 ? BEAM : SHELL).box(a, b, i ? z - 0.42 : z, i < n ? z + 0.06 : z1 - 0.03, -0.62, -0.36, LEFT | RIGHT);
+    const z = z0 + i * sh; M.use(LAYER.SPRAY, i % 2 ? BEAM : SHELL).box(a, b, i ? z - 0.42 : z, i < n ? z + 0.06 : z1 - 0.03, -0.6, -0.36, LEFT | RIGHT);
     if (i < n) balustrade(F, a, b, z, -0.44);
   }
 }
+
+/**
+ * The strips stand back behind their frames. Where another wall or a balcony stack cuts a wall off, or where it turns inwards, one would look
+ * between the two into the building: a plain sheet at depth t runs on there. `before`, `after`: the walls it meets; `views`: [from, to, low, high]
+ * of what shows of it; `free`: places that have to stay open; `hidden(place, low, high)`: heights at which another block stands there. A corner
+ * whose other wall is hidden in that way gets a cheek, and the wall runs on into that block, as far as it lies `inside` it.
+ */
+export function seal(F, before, after, views, { t = -0.5, reach = 0.65, tuck = 0, hidden = () => [], inside = () => true, free = () => false } = {}) {
+  const M = F.M.use(LAYER.SPRAY, SHELL);
+  for (const [p, q, z0, z1] of views) for (const [x, m, cut, c, next] of [[p, -1, p > 0.01, turn(before, F), before.pt(before.len - 0.2, 0.7)], [q, 1, q < F.len - 0.01, turn(F, after), after.pt(0.2, 0.7)]]) {
+    if (free(x + m * 0.3, z0)) continue;
+    const sheet = (from, to, h0, h1) => M.rect(Math.min(x + m * from, x + m * to), Math.max(x + m * from, x + m * to), h0, h1, t), own = cut ? reach : c > -0.02 ? 0 : c < -0.3 ? reach : 0.05 - 1.1 * reach * c;
+    if (own) sheet(-0.04, own, z0, z1);
+    const run = (t, max, h0, h1) => { let d = 0, at = 0; for (; d < max; d += 0.1) if (inside(F.pt(x + m * (d + 0.12), t + 0.12), h0, h1)) at = d + 0.1; else if (at || d > 0.5) break; return Math.min(at, max); }; // across a gap of up to half a metre
+    if (own < reach) for (const [h0, h1] of hidden(next, z0, z1)) if (c < 0.3) { const d = run(t, reach + 0.5, h0, h1); if (d > own) sheet(own || -0.04, d, h0, h1); } else {
+      const d = run(-0.03, 0.85, h0, h1); sheet(-tuck - 0.04, 0, h0, h1); M.box(Math.min(x, x - m * 0.02), Math.max(x, x - m * 0.02), h0, h1, t - 0.04, -0.012, BACK | TOP | BOTTOM | (m > 0 ? RIGHT : LEFT)); if (d > 0.05) M.rect(Math.min(x, x + m * d), Math.max(x, x + m * d), h0, h1, -0.03);
+    }
+  }
+}
+const turn = (p, q) => p.ux * q.uy - p.uy * q.ux; // > 0: outwards
 
 /** Small windows, one above the other between grey spandrels with a light sill: glass on one side, a pale vented panel on the other. */
 function windows(F, a, b, z0, z1, n, sh, seed, [sill, head], tone) {
@@ -109,9 +129,9 @@ export function guard(F, a, b, z) {
 /**
  * One storey of an open gallery: a light band at the edge of the slab, dark doors and walls far behind, thin posts. deep:
  * metres to the wall, out: how far the slab stands in front of it, wall: windows in a wall right behind the edge, posts:
- * [place, width] each.
+ * [place, width] each, shut: how far from each end a side wall closes it, null: open.
  */
-export function gallery(F, a, b, z0, z1, { deep = 1.5, out = 0.06, wall = false, edge = LEDGE, tone = OLIVE, posts = [], seed = 0, top = false }) {
+export function gallery(F, a, b, z0, z1, { deep = 1.5, out = 0.06, wall = false, edge = LEDGE, tone = OLIVE, posts = [], seed = 0, top = false, shut = [null, null] }) {
   const M = F.M, t = wall ? -0.42 : -deep, L = b - a, n = Math.max(1, Math.round(L / 3.3)), u = L / n;
   M.use(LAYER.SPRAY, edge).box(a, b, z1 - 0.34, z1 + 0.2, top ? t : -0.16, out, top ? BACK : 0).box(a, b, z1 - 0.3, z1 + 0.04, t, -0.16, BACK | FRONT);
   if (wall) F.glass(a, b, z0, z1 - 0.3, t, { room: ROOM.DORM, w: u, sh: z1 - z0, base: z0, d: 5, tint: '#6f797e', seed: Math.floor(seed * 50) });
@@ -124,10 +144,12 @@ export function gallery(F, a, b, z0, z1, { deep = 1.5, out = 0.06, wall = false,
     M.use(LAYER.POWDER, INK).box(s + u * 0.5 - 0.03, s + u * 0.5 + 0.03, z0, z1 - 0.3, t, t + 0.08, BACK | TOP | BOTTOM);
   }
   for (const [p, w] of posts) if (p > a + w && p < b - w) M.use(LAYER.SPRAY, tone).box(p - w / 2, p + w / 2, z0, z1 - 0.3, out - (w > 0.3 ? 0.6 : 0.32), out - 0.1, BACK | TOP | BOTTOM);
-  if (!wall) balustrade(F, a, b, z0, out - 0.14);
+  if (wall) return;
+  balustrade(F, a, b, z0, out - 0.14);
+  M.use(LAYER.SPRAY, edge); for (const [on, s, side] of [[shut[0], a + (shut[0] || 0), LEFT], [shut[1], b - 0.06 - (shut[1] || 0), RIGHT]]) if (on !== null) M.box(s, s + 0.06, z0, z1 - 0.3, t, -0.03, BACK | TOP | BOTTOM | (on ? 0 : side));
 }
 /** Broad pier of the olive blocks from the first floor to the edge of the roof. */
-export const pier = (F, a, b, z0, z1) => F.M.use(LAYER.SPRAY, OLIVE).box(a, b, z0, z1, -1.5, 0.1, BACK | TOP | BOTTOM);
+export const pier = (F, a, b, z0, z1) => F.M.use(LAYER.SPRAY, OLIVE).box(a, b, z0, z1, -1.5, 0.1, BACK | TOP);
 
 /** Thin posts of the crown of the olive blocks, a light beam on them. */
 export function crown(F, a, b, z0, z1, seed) {
@@ -141,7 +163,7 @@ export function crown(F, a, b, z0, z1, seed) {
 export function stack(F, { s: [s0, s1], d, top, base, flip }, row) {
   const M = F.M, w = 0.62, sh = row / 2, x = (s) => (flip ? s0 + s1 - s : s), box = (a, b, ...r) => M.box(Math.min(x(a), x(b)), Math.max(x(a), x(b)), ...r);
   const a = s0 + w, m = a + 1.9, e = s1 - w, n = Math.round((top - 0.6 - base) / sh);
-  M.use(LAYER.SPRAY, OLIVE); box(s0, a, base - 1.1, top, 0, d, TOP | BOTTOM); box(e, s1, base - 1.1, top, 0, d, TOP | BOTTOM); M.use(LAYER.SPRAY, LEDGE); box(a, e, top - 0.62, top, d - 0.55, d, LEFT | RIGHT); box(s0, a, top, top + 0.05, 0, d, BOTTOM); box(e, s1, top, top + 0.05, 0, d, BOTTOM); box(a, e, top - 0.5, top - 0.03, d - 2.95, d - 2.55, LEFT | RIGHT); box(m + 0.3, m + 0.72, top - 0.5, top - 0.05, 0, d - 0.5, BACK | FRONT); M.use(LAYER.SPRAY, OLIVE); box(s0, s1, base - 1.15, base, 0, d, 0); box(m, m + 1.05, base, top - 0.6, d - 1.6, d - 0.35, TOP | BOTTOM);
+  M.use(LAYER.SPRAY, OLIVE); for (const [p, q] of [[s0, a], [e, s1]]) { box(p, q, base - 1.1, top, 0, d, TOP | BOTTOM); box(p + 0.02, q - 0.02, base - 1.1, top - 0.05, -0.6, 0, FRONT | BACK | TOP | BOTTOM); } M.use(LAYER.SPRAY, LEDGE); box(a, e, top - 0.62, top, d - 0.55, d, LEFT | RIGHT); box(s0, a, top, top + 0.05, 0, d, BOTTOM); box(e, s1, top, top + 0.05, 0, d, BOTTOM); box(a, e, top - 0.5, top - 0.03, d - 2.95, d - 2.55, LEFT | RIGHT); box(m + 0.3, m + 0.72, top - 0.5, top - 0.05, 0, d - 0.5, BACK | FRONT); M.use(LAYER.SPRAY, OLIVE); box(s0, s1, base - 1.15, base, 0, d, 0); box(m, m + 1.05, base, top - 0.6, d - 1.6, d - 0.35, TOP | BOTTOM); // the side walls go a little way into the building
   const g = (p, q, h0, h1, t, o) => F.glass(Math.min(x(p), x(q)), Math.max(x(p), x(q)), h0, h1, t, o);
   M.use(LAYER.POWDER, '#47494a').rect(s0 + w, e, base, top - 0.6, 0.12); M.use(LAYER.SCREED, '#8f8983'); box(a, m + 1.05, top - 3.6, top - 3.4, 0.1, d - 0.4, 0);
   g(a, m, base, top - 3.4, d - 1.3, { room: ROOM.STAIR, w: 1.9, sh, base, d: 3, tint: '#566065' });

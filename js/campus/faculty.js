@@ -7,7 +7,7 @@ import { LAYER, ROOM, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, parapet } from '../b
 import { scatter } from '../build/shape.js';
 import { ccw } from './campus.js';
 import { cabinet, ventPipe } from './plant.js';
-import { WHITE, LEDGE, INK, BEIGE, BAND, hash, strips, strip, rails, post, guard, gallery, pier, crown, stack, plinth, apron } from './faculty-fronts.js';
+import { WHITE, LEDGE, INK, BEIGE, BAND, W, hash, strips, strip, seal, rails, post, guard, gallery, pier, crown, stack, plinth, apron } from './faculty-fronts.js';
 import { obb, offsetRing, pointInRing, ringArea, clipHalfPlane } from '../geo-utils.js';
 import { buildVillas } from './villas.js';
 import { FACULTY, FRONTS, ROOFS } from '../data/faculty-plan.js';
@@ -81,10 +81,19 @@ function apartment(C, B) {
     for (let c; z < z1 && (c = covers.find((q) => q.id !== id && z >= q.a && z < (sky ? q.top : q.b) && pointInRing(p[0], p[1], q.ring))); ) z = sky ? c.top : c.b;
     return z < z1 - 0.15;
   };
-  /** Parts of an edge that show between two heights. */
+  /** Heights at which another block stands at a place. */
+  const hidden = (p, z0, z1, id) => covers.filter((q) => q.id !== id && q.a < z1 - 0.1 && q.b > z0 + 0.1 && pointInRing(p[0], p[1], q.ring)).map((q) => [Math.max(z0, q.a), Math.min(z1, q.b)]).sort((p, q) => p[0] - q[0]).reduce((o, v) => { const l = o[o.length - 1]; if (l && v[0] < l[1] + 0.05) l[1] = Math.max(l[1], v[1]); else o.push(v); return o; }, []);
+  /** How a wall of block b is sealed against the blocks beside it, see `seal`. */
+  const joints = (b, F) => ({ tuck: TUCK, hidden: (p, h0, h1) => hidden(p, h0, h1, b.id), inside: (p, h0, h1) => pointInRing(p[0], p[1], b.ring) || hidden(p, h0, h1, b.id).some(([q0, q1]) => q0 < h0 + 0.05 && q1 > h1 - 0.05), free: (x, z) => B.passage && z < B.passage.h && pointInRing(...F.pt(x, -0.4), B.passage.ring) });
+  /** Parts of an edge that show between two heights. They end a hair inside the wall that hides the rest. */
   const open = (F, z0, z1, id, sky = false) => {
-    const n = Math.max(1, Math.round(F.len / 0.4)), out = []; let a = null;
-    for (let i = 0; i <= n; i++) { const on = i < n && seen(F.pt((F.len * (i + 0.5)) / n, 0.7), z0, z1, id, sky); if (on && a === null) a = (F.len * i) / n; if (!on && a !== null) { out.push([a, (F.len * i) / n]); a = null; } }
+    const n = Math.max(1, Math.round(F.len / 0.4)), u = F.len / n, out = [], sees = (x, t) => seen(F.pt(x, t), z0, z1, id, sky); let a = null;
+    const edge = (x, side) => { // place near x, on that side of which the wall shows
+      if (x < 0.01 || x > F.len - 0.01) return x;
+      for (const t of [0.03, 0.7]) { let on = x + side * u, off = x - side * (t < 0.1 ? 2 : 1) * u; if (!sees(on, t) || sees(off, t)) continue; for (let k = 0; k < 7; k++) { const m = (on + off) / 2; if (sees(m, t)) on = m; else off = m; } return Math.min(F.len, Math.max(0, off - side * 0.012)); }
+      return x;
+    };
+    for (let i = 0; i <= n; i++) { const on = i < n && sees(u * (i + 0.5), 0.7); if (on && a === null) a = edge(u * i, 1); if (!on && a !== null) { out.push([a, edge(u * i, -1)]); a = null; } }
     return out;
   };
   const aside = (r, b) => { // what is left of an outline beside the passage
@@ -97,24 +106,29 @@ function apartment(C, B) {
   for (const b of blocks) {
     const edges = b.ring.map((p, i) => Face.between(P, p, b.ring[(i + 1) % b.ring.length])), zt = b.sky ? b.terr : b.H, tall = b.sky ? Math.max(1, Math.ceil(b.open || 1)) : 0;
     const rows = Array.from({ length: b.top - b.from }, (_, i) => b.from + i).map((k) => ({ k, z0: B.base + B.row * k, z1: Math.min(b.H, B.base + B.row * (k + 1)) })).filter((r) => r.z1 > r.z0 + 0.5);
-    for (const wall of walls(edges)) {
-      const front = FRONTS[`${B.key}.${b.id}`]?.[wall.first], q0 = wall.parts[0].F.pt(1, 0), seed = hash(q0[0], q0[1]);
-      const list = strips(front?.[0] ?? (b.tower || wall.len < 2.6 ? 'C' : B.olive ? 'W' : null), wall.len, seed), sites = uprights(B, wall.len, front?.[1]), ends = front?.[2] || [];
+    const plans = walls(edges).map((wall) => { const front = FRONTS[`${B.key}.${b.id}`]?.[wall.first], q0 = wall.parts[0].F.pt(1, 0), seed = hash(q0[0], q0[1]); return { wall, front, seed, list: strips(front?.[0] ?? (b.tower || wall.len < 2.6 ? 'C' : B.olive ? 'W' : null), wall.len, seed) }; });
+    for (const [at, { wall, front, seed, list }] of plans.entries()) {
+      const sites = uprights(B, wall.len, front?.[1]), ends = front?.[2] || [];
       const framed = !b.tower && !B.olive ? list.reduce((o, [k, a, e]) => { if ('GCD'.includes(k)) return o; const l = o[o.length - 1]; if (l && Math.abs(l[1] - a) < 0.01) l[1] = e; else o.push([a, e]); return o; }, []) : [];
-      const m = edges.length, end = wall.parts[wall.parts.length - 1], tuck = [outward(edges[(wall.first + m - 1) % m], edges[wall.first]) ? TUCK : 0, outward(end.F, edges[(end.i + 1) % m]) ? TUCK : 0];
+      const m = edges.length, end = wall.parts[wall.parts.length - 1];
       for (const { F, s, i } of wall.parts) {
-        const last = i === end.i, view = rows.map((r) => ({ low: open(F, r.z0, Math.min(r.z1, zt), b.id), high: b.sky && r.z1 > zt + 0.3 ? open(F, Math.max(r.z0, zt), r.z1, b.id, true) : [] })), meets = (v, a, e) => v.some(([p, q]) => Math.min(q, e) - Math.max(p, a) > 0.15);
+        const last = i === end.i, view = rows.map((r) => ({ low: open(F, r.z0, Math.min(r.z1, zt), b.id), high: b.sky && r.z1 > zt + 0.3 ? open(F, Math.max(r.z0, zt), r.z1, b.id, true) : [] })), meets = (v, a, e) => v.some(([p, q]) => Math.min(q, e) - Math.max(p, a) > Math.min(0.15, (e - a) / 2));
         if (B.olive && b.crown) for (const [p, q] of open(F, b.terr, b.crown, b.id, true)) crown(F, p, q, b.terr, b.crown, seed);
         list.forEach(([kind, a0, e0], n) => {
-          const flat = B.olive || (b.tower && kind === 'C'), a = Math.max(s || flat ? 0 : tuck[0], a0 - s), e = Math.min(last && !flat ? F.len - tuck[1] : F.len, e0 - s), h = hash(seed, n); if (e - a < 0.05) return;
+          const flat = B.olive || (b.tower && kind === 'C'), h = hash(seed, n); let a = Math.max(s || flat ? 0 : TUCK, a0 - s), e = Math.min(last && !flat ? F.len - TUCK : F.len, e0 - s); if (e - a < 0.05) return;
+          if (kind === 'f') { if (a === TUCK) a = -TUCK; if (e === F.len - TUCK) e = F.len + TUCK; } // a frame reaches round the corner
+          if (Math.abs(e - a - W) < 0.03) { if (a < 0.02) e += 0.03; else if (e > F.len - 0.02) a -= 0.03; } // as wide as the post in front of it: their sides would lie in one plane
           let run = null; const flush = () => { if (run) wallPart(F, kind, a, e, run[0], run[1], h); run = null; };
           rows.forEach((r, j) => {
             const z1 = Math.min(r.z1, j === rows.length - 1 - tall && b.open === 1 ? zt : r.z1, zt);
-            if (z1 > r.z0 + 0.4 && meets(view[j].low, a, e)) { if (run) run[1] = z1; else run = [r.z0, z1]; } else flush();
+            if (z1 > r.z0 + 0.4 && meets(view[j].low, a, e)) { if (run) run[1] = z1; else run = [r.z0, z1]; } else { if (run && z1 > r.z0) run[1] = z1; flush(); } // a terrace a little above a floor line belongs to the storey below
             if (meets(view[j].high, a, e)) strip(F, kind, a, e, Math.max(r.z0, zt), r.z1, { sh, open: true });
           });
           flush();
         });
+        const sides = [edges[(i + m - 1) % m], edges[(i + 1) % m]], shows = []; // what shows of this edge: the same stretch of one storey after the other in one piece
+        rows.forEach((r, j) => { for (const [p, q] of view[j].low) { const o = shows.find((e) => e[0] === p && e[1] === q && Math.abs(e[3] - r.z0) < 0.01); if (o) o[3] = Math.min(r.z1, zt); else shows.push([p, q, r.z0, Math.min(r.z1, zt)]); } });
+        seal(F, ...sides, shows, joints(b, F));
         // white frames
         rows.forEach((r, j) => {
           const sky = view[j].high.length > 0, v = view[j].low.length ? view[j].low : view[j].high, near = (x) => v.some(([p, q]) => x > p - 0.35 && x < q + 0.35);
@@ -135,13 +149,17 @@ function apartment(C, B) {
             if (sky) { F.M.use(LAYER.GRC, WHITE).box(a, e, r.z1 - 0.44, r.z1 - 0.1, -0.95, 0, LEFT | RIGHT); if (e - a > 5) post(F, (a + e) / 2, Math.max(r.z0, zt), r.z1 - 0.3, 0, true); }
           }
         });
-        groundFloor(b, wall, F, s, list, sites, seed);
+        groundFloor(b, wall, F, s, list, sites, seed, sides);
       }
       function wallPart(F, kind, a, e, z0, z1, h) {
         const n = Math.max(1, Math.round((z1 - z0) / sh)), g = (z1 - z0) / n, m = Math.max(1, Math.round((e - a) / (kind === 'W' ? 1.75 : 3.3))), own = wall.parts.find((q) => q.F === F).s;
         // posts of the olive blocks stand at irregular distances, over each other on all floors, a few are missing
         const wide = kind === 'W' ? 0.34 : 0.24, posts = kind === 'D' || b.bare || b.tower ? [] : !B.olive ? [[(a + e) / 2, 0.4]] : front?.[1] ? sites(0).map((x) => [x - own, wide]) : Array.from({ length: m }, (_, i) => [a + ((e - a) * (i + (kind === 'W' ? 0.4 + 0.3 * hash(h, i, 2) : 0.12 + 0.76 * hash(h, i, 2)))) / m, wide]);
         const look = B.olive ? {} : { edge: b.tower ? '#c6c6c0' : EDGE, out: 0.02, tone: '#d3d6d9' };
+        // side walls of a gallery: none where it goes on round an outer corner or where the wall only bends, behind the strips of a wall next to it
+        const { i, s: s0 } = wall.parts.find((q) => q.F === F), was = edges[(i + edges.length - 1) % edges.length], next = edges[(i + 1) % edges.length];
+        const alone = (p) => hidden(p, z0, z1, b.id).reduce((l, [p, q]) => l + q - p, 0) > (z1 - z0) / 2, side = (inner, end, turned, place, k) => (inner ? 0 : !end ? null : !turned || alone(place) ? 0 : 'GDO'.includes(k) ? null : k === 'W' ? 0.44 : k === 'C' && b.tower ? 0.02 : 0.58);
+        look.shut = [side(a > 0.05, !s0, outward(was, F), was.pt(was.len - 0.2, 0.7), plans[(at + plans.length - 1) % plans.length].list.at(-1)?.[0] || 'c'), side(e < F.len - 0.05, s0 + F.len > wall.len - 0.01, outward(F, next), next.pt(0.2, 0.7), plans[(at + 1) % plans.length].list[0]?.[0] || 'c')];
         if (kind === 'D') gallery(F, a, e, z0, z0 + 2 * g, { ...look, deep: 2.6, seed: h });
         if ('GWD'.includes(kind)) for (let f = kind === 'D' ? 2 : 0; f < n; f++) gallery(F, a, e, z0 + f * g, z0 + (f + 1) * g, { ...look, wall: kind === 'W', seed: hash(h, f), top: f === n - 1, posts: B.olive ? posts.filter((_, i) => hash(h + f, i, 3) > 0.14) : posts });
         else if (kind === 'P') pier(F, a, e, z0, z1);
@@ -191,7 +209,7 @@ function apartment(C, B) {
   }
 
   /** Ground floor along a stretch of wall: columns under the uprights, or closed: the strips go on to the ground, or concrete. */
-  function groundFloor(b, wall, F, s, list, sites, seed) {
+  function groundFloor(b, wall, F, s, list, sites, seed, sides) {
     if (b.from || b.hang || B.olive) return;
     const v = open(F, 0.3, B.base - 0.6, b.id), M = F.M, low = b.low?.[wall.first]; if (!v.length) return;
     if (b.shop === wall.first) { // shop under a blue fascia (its lettering is left out)
@@ -204,6 +222,7 @@ function apartment(C, B) {
     } else if (b.stone) for (const [p, q] of v) { M.use(LAYER.STONE, '#a3a4a1').rect(p, q, 0, B.base, 0); if (q - p > 4 && seed < 0.6) { F.glass(p + 0.9, q - 0.9, 0.7, 2.5, 0.03, { room: ROOM.LOBBY, w: 3, sh: 3, base: 0, d: 5, tint: '#8c979b' }); F.M.use(LAYER.POWDER, INK).box(p + 0.8, q - 0.8, 2.5, 2.6, 0, 0.1, BACK); } }
     else if (low) {
       const back = new Face(P, ...F.pt(0, -0.35), F.ux, F.uy, F.len), top = B.base - 0.4, cut = (x) => Math.min(Math.max(x - s, 0), F.len);
+      seal(F, ...sides, v.map(([p, q]) => [p, q, 0, top]), { t: -0.86, reach: 1.1, ...joints(b, F) });
       list.forEach(([kind, a0, e0], n) => { const a = cut(Math.max(a0, low[0])), e = cut(Math.min(e0, low[1])); if (e - a > 0.05 && v.some(([p, q]) => Math.min(q, e) - Math.max(p, a) > 0.15)) strip(back, kind === 'C' ? 'c' : kind, a, e, 0, top, { sh: top, low: true, seed: hash(seed, n) }); });
       for (const [a0, e0] of [[0, Math.min(low[0], wall.len)], [low[1], wall.len]]) {
         const a = cut(a0), e = cut(e0); if (e - a < 0.1) continue;

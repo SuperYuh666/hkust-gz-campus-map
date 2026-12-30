@@ -31,16 +31,17 @@ function bar(C, P, key, B0, b, d, slots) {
   SIDES.forEach((side, i) => {
     if (!b[side]) return;
     const ends = [/[qV]/.test(words(i - 1).pop()[0]), /[qV]/.test(words(i + 1)[0][0])];
-    const list = front(wall(P, B, r, side), b[side], h, { bands: b.bands, flush: d.flush, step: d.step, portal: b.portal?.[side], ends });
+    const at = (k) => (b.cut || []).some(([a0, , b0]) => `${Math.abs(a0 - s0) < 0.1},${Math.abs(b0 - t0) < 0.1}` === ['true,true', 'false,true', 'false,false', 'true,false'][k % 4]); // is this corner (SW, SE, NE, NW) taken out?
+    const list = front(wall(P, B, r, side), b[side], h, { bands: b.bands, flush: d.flush, step: d.step, portal: b.portal?.[side], ends, cut: [at(i), at(i + 1)] });
     for (const { k, a, b: e } of list) if (DEPTH[k]) { // recesses: open to the sky (x) or only towards the front
       const z = DEPTH[k], q = { S: [s0 + a, s0 + e, t0, t0 + z], E: [s1 - z, s1, t0 + a, t0 + e], N: [s1 - e, s1 - a, t1 - z, t1], W: [s0, s0 + z, t1 - e, t1 - a] }[side];
       notch.push(q); if (k === 'x') slots.push(q); else if (k === 'B') slots.push({ S: [q[0], q[1], t0, t0 + 1.7], E: [s1 - 1.7, s1, q[2], q[3]], N: [q[0], q[1], t1 - 1.7, t1], W: [s0, s0 + 1.7, q[2], q[3]] }[side]);
     }
   });
   for (const [a0, a1, b0, b1, kw = 'T', kt = 'T'] of b.cut || []) { // the two walls of a corner taken out of the box
-    const west = Math.abs(a0 - s0) < 0.1, south = Math.abs(b0 - t0) < 0.1, q = (p, e, k) => front(Face.between(P, B.pt(...p), B.pt(...e)), k, h);
-    if (west) q([a1, b1], [a1, b0], kw); else q([a0, b0], [a0, b1], kw);
-    if (south) q([a0, b1], [a1, b1], kt); else q([a1, b0], [a0, b0], kt);
+    const west = Math.abs(a0 - s0) < 0.1, south = Math.abs(b0 - t0) < 0.1, q = (p, e, k, last) => front(Face.between(P, B.pt(...p), B.pt(...e)), k, h, { inner: [!last, last] }); // `last`: they meet at the end of this one
+    if (west) q([a1, b1], [a1, b0], kw, !south); else q([a0, b0], [a0, b1], kw, south);
+    if (south) q([a0, b1], [a1, b1], kt, west); else q([a1, b0], [a0, b0], kt, !west);
     slots.push([a0, a1, b0, b1]);
   }
   for (const ring of b.rot ? [ringOf(B, r)] : outline(B, [r], notch)) C.solid(key, ring, 0, h);

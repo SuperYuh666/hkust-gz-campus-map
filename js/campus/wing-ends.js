@@ -127,7 +127,7 @@ export function gardenEnd(C, w, up, low) {
   const [a, b] = front.odd, run = (f, p, q) => { const n = Math.max(1, Math.ceil((q - p) / 1.6)), o = []; for (let i = 0; i <= n; i++) { const t = p + ((q - p) * i) / n; o.push(w.pt(f(t), t)); } return o; };
   const edge = run((t) => w.edgeAt(t), a - 0.35, b + 0.35), back = (sg) => (hub && hub.side === sg ? front.s[0] + 7.2 : (w.link[0] === sg ? w.link : w.link2)[1] + 0.4);
   const line = [w.pt(back(-1), a - 0.35), ...edge, w.pt(back(1), b + 0.35)];
-  up.M.use(LAYER.PANEL, TONE.white).sweep(line, [[0, WALL], [0, SLAB - 0.1]]).use(LAYER.POWDER, TONE.slab).sweep(line, [[0, SLAB - 0.1], [0.05, SLAB - 0.1], [0.05, SLAB], [-0.2, SLAB], [-0.2, Z[0] - 0.3]]);
+  up.M.use(LAYER.PANEL, TONE.white).sweep(line, [[0, WALL], [0, SLAB - 0.1]]).use(LAYER.POWDER, TONE.slab).sweep(line, [[0, SLAB - 0.1], [0.05, SLAB - 0.1], [0.05, SLAB - 0.008], [-0.2, SLAB - 0.008], [-0.2, Z[0] - 0.3]]); // a hair below the paving of the hub's terrace
   for (const p of along(edge, 1.55)) up.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#c5cacc').box(-0.012, 0.012, WALL, SLAB - 0.1, 0, 0.012, BACK | TOP | BOTTOM | LEFT | RIGHT);
   const slabRing = [...line, w.pt(front.s[0] + 7.2, b - 1), w.pt(front.s[0] + 7.2, a + 1)];
   up.M.use(LAYER.PANEL, UNDERSIDE).cap(ccw(slabRing), [], WALL, { up: false }).use(LAYER.SCREED, TONE.deck).cap(ccw(slabRing), [], Z[0] - 0.12);

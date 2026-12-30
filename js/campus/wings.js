@@ -225,7 +225,7 @@ function link(C, key, [q0, q1, o = {}]) {
   if (ENTRANCES[key]) entrance(C, key, A, B, [a0, b0]);
   if (!own) {
     G.glass(0, g, Z1, WALL - 0.3, -1.6, { room: ROOM.LOBBY, w: 5, sh: 4.4, d: 9, base: Z1, tint: '#a9b8b8', seed: 8 });
-    G.M.use(LAYER.PANEL, TONE.white).box(0, g, 4.4, Z1, -2, 0.06, BACK);
+    G.M.use(LAYER.PANEL, TONE.white).box(0, g, 4.4, Z1, -2.65, 0.06, BACK);
     G.glass(0, g, 0.05, 4.4, -2.6, { room: ROOM.LOBBY, w: 5, sh: 5, d: 11, base: 0, tint: '#a9b8b8', seed: 4 });
     fins(G.M.use(LAYER.POWDER, TONE.frame), 0, g, 0, 4.4, -2.6, -2.44, { step: 1.5, w: 0.06 });
   }

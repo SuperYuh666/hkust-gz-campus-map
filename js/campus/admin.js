@@ -8,6 +8,7 @@ import { arc, cut, ellipse, pathLength, resample, scatter, shift, spline, strip 
 import { roomAttr } from '../materials/glass.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw } from './campus.js';
+import { offsetRing } from '../geo-utils.js';
 import { planted, shrubs } from './site.js';
 import { ADMIN_PLAN as A, PASSAGE as W } from '../data/south-plan.js';
 import { WALKWAYS } from '../data/walk-plan.js';
@@ -37,7 +38,7 @@ export function buildAdmin(C) {
     const z = Z[k], roof = k === 7, [q, deep] = rim(k);
     M.use(LAYER.GRC, WHITE).sweep(r, [[0.68, z - 0.72], [0.68, z - 0.68], ...(roof ? [[0.28, z - 0.58], [0.22, z + 0.04], [0.46, z + 0.12], [0.46, z + 0.17], [0.02, z + 0.24], [0, z + A.roof.parapet], [-0.24, z + A.roof.parapet], [-0.24, z + A.roof.low]] : [[0.38, z - 0.6], [0.34, z + 0.02], [0.52, z + 0.09], [0.52, z + 0.15], [0.46, z + 0.2], [-0.2, z + 0.2]])], { closed: true });
     M.use(LAYER.PANEL, roof ? BRONZE : RIM).sweep(r, [[q - 0.02, z - deep - 0.006], [0.68, z - 0.72]], { closed: true });
-    M.use(LAYER.PLAIN, BRONZE, 0.02).cap(shift(r, q, { closed: true }), [], z - deep, { up: false });
+    M.use(LAYER.PLAIN, BRONZE, 0.02).cap(q ? offsetRing(r, q, 2) : r, [], z - deep, { up: false });
     if (!roof) M.use(LAYER.SLABS, '#a8a59d').cap(r, [], z);
   }
   // the soffits are large smooth sheets of bronze colour: a fine pale joint across every 2.8 m, one along the middle

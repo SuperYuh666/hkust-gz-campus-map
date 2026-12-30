@@ -17,6 +17,7 @@ const BASE = 5, FLOOR = 3.3, DEEP = 1.25;
 const SIDES = BACK | TOP | BOTTOM;
 export const DROP = 0.45; // roof surface below the edge of the roof
 const TUCK = 0.01; // where two surfaces would lie in one plane, one of them stands back this far: in one plane they would flicker
+const INTO = 0.04; // how far a wall runs on into the volume that hides the rest of it
 
 /** Storeys of a volume of height h: number, height, and the level of the first floor above the ground floor. */
 export const storeys = (h) => { const n = Math.max(1, Math.round((h - 0.4 - BASE) / FLOOR)); return { n, fh: (h - 0.4 - BASE) / n, base: BASE }; };
@@ -51,7 +52,7 @@ export function panels(M, p, q, L, h0, h1, t0, t1, tone = RUST) {
 
 /** Box of fine upright slats, a palm apart, on a smooth brown carcass; a thin pale lip at every storey. */
 function slatted(M, p, q, L, y0, y1, t0, t1) {
-  M.use(LAYER.POWDER, RUST).box(p, q, y0, y1, t0, t1 - 0.03, BACK | FRONT | TOP | BOTTOM);
+  M.use(LAYER.POWDER, RUST).box(p, q, y0, y1, t0, t1, BACK | FRONT | TOP | BOTTOM);
   M.use(LAYER.LOUVER, SLAT, 0.05).quad([p, y0, t1], [q, y0, t1], [q, y1, t1], [p, y1, t1], [[y0 * 1.5, p * 1.5], [y0 * 1.5, q * 1.5], [y1 * 1.5, q * 1.5], [y1 * 1.5, p * 1.5]]);
   M.use(LAYER.POWDER, '#a58d78').box(p - 0.02, q + 0.02, y0, y0 + 0.05, t0, t1 + 0.03, BACK).box(p - 0.02, q + 0.02, y1 - 0.05, y1, t0, t1 + 0.03, BACK);
   for (let k = 0; k <= L.n; k++) { const y = level(L, k); if (y > y0 + 0.6 && y < y1 - 0.6) M.box(p - 0.01, q + 0.01, y - 0.02, y + 0.02, t0, t1 + 0.03, BACK); }
@@ -113,7 +114,11 @@ function balconies(F, a, b, L, top, { line = 'b', rail = '#d3d8da', lip = ['#a4a
 function louvres(F, parts, L, h, bands, [e0, e1], out = 0.6) {
   const M = F.M, top = h - 0.62, a = parts[0][1], b = parts[parts.length - 1][2], lip = '#cbbdb1', cuts = [L.base, ...bands.flatMap((k) => [level(L, k) - 0.24, level(L, k) + 0.12]), top];
   for (const [kind, p, q] of parts) {
-    if (kind === 'r') { for (let i = 0; i < cuts.length; i += 2) slatted(M, p, q, L, cuts[i], cuts[i + 1], -DEEP, out); continue; }
+    if (kind === 'r') {
+      for (let i = 0; i < cuts.length; i += 2) slatted(M, p, q, L, cuts[i], cuts[i + 1], -DEEP, out);
+      M.use(LAYER.POWDER, RUST); for (let i = 1; i < cuts.length - 1; i += 2) M.box(p, q, cuts[i], cuts[i + 1], -DEEP, -0.3, SIDES); // the wall goes on behind the band
+      continue;
+    }
     const w = q - p;
     rooms(F, p, q, L.base, top, -DEEP, L, { seed: 2, tint: '#646a6e', deep: 190 });
     for (let k = 0; k < L.n; k++) {
@@ -122,7 +127,7 @@ function louvres(F, parts, L, h, bands, [e0, e1], out = 0.6) {
       if (w > 1.3 && M.rand() < 0.55) M.use(LAYER.POWDER, '#7f868a', 0.12).box(c - 0.42, c + 0.42, y + 0.12, y + 0.74, -0.7, -0.34, BACK | BOTTOM).use(LAYER.POWDER, '#3c4247').rect(c - 0.32, c + 0.1, y + 0.22, y + 0.64, -0.335);
     }
   }
-  for (const k of bands) M.use(LAYER.SPRAY, WHITE).box(a, b, level(L, k) - e0, level(L, k) + e1, -0.5, 0.02, BACK | LEFT | RIGHT);
+  for (const k of bands) M.use(LAYER.SPRAY, WHITE).box(a, b, level(L, k) - e0, level(L, k) + e1, -0.5, 0.02, LEFT | RIGHT);
   M.use(LAYER.POWDER, lip).box(a - 0.03, b + 0.03, top, top + 0.07, -0.1, out + 0.05, BACK).use(LAYER.SPRAY, lip).box(a - 0.05, b + 0.05, L.base - 0.3, L.base, -0.1, out + 0.07, BACK);
 }
 
@@ -130,7 +135,7 @@ function louvres(F, parts, L, h, bands, [e0, e1], out = 0.6) {
 function slats(F, a, b, z, h) {
   const M = F.M, e = h - 0.09;
   M.use(LAYER.POWDER, '#d2c6b7').box(a, b, z - 0.2, z, -0.1, 0.04, 0).box(a + 0.1, a + 0.2, z - 0.2, z, -1.7, -0.1, 0).box(b - 0.2, b - 0.1, z - 0.2, z, -1.7, -0.1, 0);
-  M.use(LAYER.SPRAY, '#c9c6c1').box(a, b, z - 0.43, e, -1.95, -1.7, BACK | LEFT | RIGHT).box(a, a + 0.1, z - 0.43, e, -1.7, -0.1, BACK | LEFT).box(b - 0.1, b, z - 0.43, e, -1.7, -0.1, BACK | RIGHT);
+  M.use(LAYER.SPRAY, '#c9c6c1').box(a, b, z - 0.43, e, -1.95, -1.69, BACK | LEFT | RIGHT).box(a, a + 0.1, z - 0.43, e, -1.7, -0.1, BACK | LEFT).box(b - 0.1, b, z - 0.43, e, -1.7, -0.1, BACK | RIGHT);
   M.use(LAYER.POWDER, '#4a3f39'); for (let t = -1.62; t < -0.14; t += 0.15) M.box(a + 0.2, b - 0.2, z - 0.16, z - 0.04, t, t + 0.08, BACK | LEFT | RIGHT);
 }
 
@@ -152,7 +157,7 @@ function stack(F, a, b, L, top, d = 1.7) {
 /** Open balconies at a corner: slabs with light lips, clear glass under a thin rail. `ends`: sides that are open too. */
 function open(F, a, b, L, h, [ea, eb]) {
   const M = F.M, d = Math.min(2, (b - a) * 0.8), skip = BACK | (ea ? 0 : LEFT) | (eb ? 0 : RIGHT), z = h - 1.05;
-  rooms(F, ea ? a + d : a, eb ? b - d : b, L.base, z, -d, L, { tint: '#6f7a82', seed: 7, deep: 160 });
+  rooms(F, ea ? a + d - 0.02 : a, eb ? b - d + 0.02 : b, L.base, z, -d, L, { tint: '#6f7a82', seed: 7, deep: 160 });
   for (let k = 0; k <= L.n; k++) {
     const y = k < L.n ? level(L, k) : h - 0.12;
     if (k === L.n) { crown(M.use(LAYER.SPRAY, '#dde0e2'), a, b, z, h, -d, 0.05, skip); continue; }
@@ -160,6 +165,7 @@ function open(F, a, b, L, h, [ea, eb]) {
     M.use(LAYER.POWDER, '#8b9296').box(a, b, y + 1.13, y + 1.17, -0.08, -0.03, BACK | LEFT | RIGHT); F.T.use(0, '#8f9ca2').rect(a, b, y + 0.16, y + 1.13, -0.06);
   }
   for (const [e, s] of [[ea, a + TUCK], [eb, b - 0.3 - TUCK]]) if (e) M.use(LAYER.SPRAY, WHITE).box(s, s + 0.3, 0, z, -0.3, 0, TOP | BOTTOM);
+  for (const [e, s, side] of [[ea, a, LEFT], [eb, b - 0.04, RIGHT]]) if (!e) M.use(LAYER.SPRAY, '#c9ccce').box(s, s + 0.04, 0, z, -d, -0.03, SIDES | side); // the wall it ends at is not as deep
 }
 
 /**
@@ -169,7 +175,7 @@ function open(F, a, b, L, h, [ea, eb]) {
 function portal(F, a, b, L, h, { out = 1.5, back = 1.9, top = h, color = '#c99a62', jamb = 'b', lid = 1.9 } = {}) {
   const M = F.M, w = 0.75, d = 1.9, foot = L.base - 0.55, over = top > h + 0.5, left = jamb === 'a', p = left ? a + w : a, q = left ? b : b - w, j = left ? a : b - w, e = left ? b - 0.12 : a;
   rooms(F, p, q, L.base, Math.min(top, h) - (over ? 0 : 1.1), -d, L, { w: 3.6, tint: '#6f7a82', seed: 9, deep: 175 });
-  M.use(LAYER.POWDER, color).box(j, j + w, foot, top, -d, out, BACK | BOTTOM).box(a, b, top - 0.8, top - 0.004, -Math.min(back, lid), out, BACK | LEFT | RIGHT);
+  M.use(LAYER.POWDER, color).box(j, j + w, foot, top, -d, out, BACK).box(a, b, top - 0.8, top - 0.004, -Math.min(back, lid), out, BACK | LEFT | RIGHT);
   M.use(LAYER.POWDER, '#565a5e').box(e, e + 0.12, foot, top - 0.8, out - 0.55, out - 0.4, TOP | BOTTOM).use(LAYER.SPRAY, '#7b7f82').box(left ? e : e + 2 * TUCK, left ? e + 0.12 - 2 * TUCK : e + 0.12, 0, top - 0.8, -d, -0.4, SIDES);
   M.use(LAYER.SPRAY, '#b9b3ac').box(p, q, foot, L.base + 0.05, -d, out - 0.3, BACK);
   for (let k = 1; k <= L.n; k++) {
@@ -185,10 +191,10 @@ function portal(F, a, b, L, h, { out = 1.5, back = 1.9, top = h, color = '#c99a6
   M.use(LAYER.SPRAY, '#8d9294').box(p, q, h - 0.5, top - 0.75, -d - 0.1, -d + 0.02, SIDES | LEFT | RIGHT);
 }
 
-/** Dark shaft between two walls: upright fins, brown pipes, a thin line at every storey. The stair towers have them too (dorm-roofs.js). */
-export function shaft(F, a, b, L, h0, h1, { deep = 0.85, face = 0 } = {}) {
+/** Dark shaft between two walls: upright fins, brown pipes, a thin line at every storey. The stair towers have them too (dorm-roofs.js). `lap`: how far its sides reach behind the walls beside it. */
+export function shaft(F, a, b, L, h0, h1, { deep = 0.85, face = 0, lap = 0.05 } = {}) {
   const M = F.M, w = b - a, z = face - deep, n = Math.max(1, Math.round(w / 0.44));
-  M.use(LAYER.SPRAY, '#3b3d41').rect(a, b, h0, h1, z).use(LAYER.SPRAY, '#5a5d61').box(a - 0.05, a + 0.02, h0, h1, z, face - 0.02, SIDES | LEFT).box(b - 0.02, b + 0.05, h0, h1, z, face - 0.02, SIDES | RIGHT);
+  M.use(LAYER.SPRAY, '#3b3d41').rect(a, b, h0, h1, z).use(LAYER.SPRAY, '#5a5d61').box(a - lap, a + 0.02, h0, h1, z, face - 0.02, SIDES | LEFT).box(b - 0.02, b + lap, h0, h1, z, face - 0.02, SIDES | RIGHT);
   for (let i = 1; i < n; i++) { const s = a + (w * i) / n; M.use(LAYER.POWDER, i % 2 ? '#5b5552' : '#4b4e53').box(s - 0.03, s + 0.03, h0, h1, z, face - 0.22, SIDES); }
   M.use(LAYER.POWDER, '#5f6165'); for (let k = -1; k <= L.n + 2; k++) { const y = level(L, k); if (y > h0 + 0.5 && y < h1 - 0.5) M.box(a, b, y - 0.06, y + 0.06, z, z + 0.3, BACK | LEFT | RIGHT); }
   if (w > 1.2) { M.use(LAYER.POWDER, '#71594a'); for (const f of w > 2 ? [0.3, 0.42, 0.72] : [0.35, 0.65]) M.box(a + w * f - 0.062, a + w * f + 0.062, h0, h1, face - 0.34, face - 0.2, SIDES); }
@@ -200,7 +206,7 @@ function slot(F, a, b, L, h) {
   const M = F.M.use(LAYER.SPRAY, '#7d8285'), z = -SLOT;
   M.box(a - 0.25, a - TUCK, 0, h, z, 0, SIDES | LEFT | FRONT).box(b + TUCK, b + 0.25, 0, h, z, 0, SIDES | RIGHT | FRONT);
   const m = (a + b) / 2, w = Math.min(1.5, (b - a) * 0.4);
-  M.box(a - TUCK, m - w / 2, 0, h, z, z + 0.05, SIDES | LEFT | RIGHT).box(m + w / 2, b + TUCK, 0, h, z, z + 0.05, SIDES | LEFT | RIGHT);
+  M.box(a - TUCK, m - w / 2, 0, h, z, z + 0.05, SIDES | LEFT).box(m + w / 2, b + TUCK, 0, h, z, z + 0.05, SIDES | RIGHT);
   F.glass(m - w / 2, m + w / 2, 0, h, z + 0.02, { room: ROOM.STAIR, w, sh: L.fh, base: L.base, tint: '#6b757d' });
   for (let k = 0; k <= L.n; k++) M.use(LAYER.POWDER, '#7e8487').box(a, b, level(L, k) - 0.14, level(L, k) + 0.08, z, z + 0.2, BACK | LEFT | RIGHT);
   M.use(LAYER.POWDER, '#6f777c').box(a + 0.12, a + 0.24, 0, h - 0.3, z + 0.1, z + 0.2, SIDES);
@@ -232,10 +238,10 @@ function closed(F, p, L, h) {
 }
 
 /** Upright pier; down the middle of the broad white ones runs a joint. */
-function pier(M, a, b, h0, h1, t0, t1, groove) {
-  if (!groove) { M.box(a, b, h0, h1, t0, t1, SIDES); return; }
+function pier(M, a, b, h0, h1, t0, t1, groove, skip = SIDES) {
+  if (!groove) { M.box(a, b, h0, h1, t0, t1, skip); return; }
   const c = a + (b - a) * 0.54, w = 0.03;
-  M.box(a, c - w, h0, h1, t0, t1, SIDES).box(c + w, b, h0, h1, t0, t1, SIDES).use(LAYER.POWDER, '#a9adb0').rect(c - w, c + w, h0, h1, t1 - 0.05);
+  M.box(a, c - w, h0, h1, t0, t1, skip).box(c + w, b, h0, h1, t0, t1, skip).use(LAYER.POWDER, '#a9adb0').rect(c - w, c + w, h0, h1, t1 - 0.05);
 }
 
 /** Ground floor: piers standing under the piers above, shop fronts in the shade between them. `posts`: [from, to] of every pier. */
@@ -301,7 +307,7 @@ function grid(F, run, L, h, { bands, flush }) {
     const p = run[i];
     if (PIER[p.k]) {
       const [layer, tone, t, groove] = PIER[p.k];
-      M.use(layer, tone); pier(M, p.a, p.b, L.base, top, -DEEP, t, groove && p.b - p.a > 1);
+      M.use(layer, tone); pier(M, p.a, p.b, L.base, top, -DEEP, t, groove && p.b - p.a > 1, BACK | TOP); // it stands out over the beam below it
       posts.push([p.a, p.b]);
     } else if ('rdn'.includes(p.k)) {
       const parts = []; let j = i;
@@ -326,11 +332,16 @@ function expand({ k, a, b }, step) {
 
 /**
  * One wall. `spec`: its pieces; bands: storeys with a white band; flush: bays of the younger blocks; step: bay of the
- * low wings; portal: measures of the gold frames; ends: which of its two ends continue as open balconies round the corner.
+ * low wings; portal: measures of the gold frames; ends: which of its two ends continue as open balconies round the corner;
+ * cut: at which end a corner is taken out of the building; inner: which end lies in the inner corner of such a place.
  */
-export function front(F, spec, h, { bands = [], flush = false, step = 4.55, portal: frame = null, ends = [false, false] } = {}) {
+export function front(F, spec, h, { bands = [], flush = false, step = 4.55, portal: frame = null, ends = [false, false], cut = [false, false], inner = [false, false] } = {}) {
   const L = storeys(h), list = pieces(spec, F.len).flatMap((p) => (p.k === 'L' || p.k === 'S' ? expand(p, step) : p)), found = list.map((p) => ({ ...p }));
-  found.forEach(({ k }, i) => { if (k === '-') return; if (!i || found[i - 1].k === '-') list[i].a += TUCK / 2; if (i === found.length - 1 || found[i + 1].k === '-') list[i].b -= TUCK / 2; }); // the sides of a pier stand back behind the wall round the corner
+  found.forEach(({ k }, i) => { // at a corner the side of a pier stands back behind the wall round it; where another volume stands in front, the wall runs on into that
+    if (k === '-') return;
+    if (!i || found[i - 1].k === '-') list[i].a += !i && inner[0] ? -0.4 : !i || (i === 1 && cut[0]) ? TUCK / 2 : -INTO;
+    if (i === found.length - 1 || found[i + 1].k === '-') list[i].b -= i === found.length - 1 && inner[1] ? -0.4 : i === found.length - 1 || (i === found.length - 2 && cut[1]) ? TUCK / 2 : -INTO;
+  });
   for (let i = 0; i < list.length; i++) {
     const p = list[i];
     const set = [FRAME, LEDGE].find((q) => q.includes(p.k));
@@ -341,7 +352,10 @@ export function front(F, spec, h, { bands = [], flush = false, step = 4.55, port
     else if (p.k === 'G') { portal(F, a, b, L, h, frame || {}); foot(F, a, b, end); }
     else if (p.k === 'x') slot(F, a, b, L, h);
     else if (p.k === 'V') waves(F, a, b, L, h);
-    else if (p.k !== '-') closed(F, p, L, h);
+    else if (p.k !== '-') {
+      closed(F, p, L, h);
+      if (flush || h < 25) for (const [q, s, side] of [[list[i - 1], a, RIGHT], [list[i + 1], b - 0.05, LEFT]]) if (q && 'biok'.includes(q.k)) F.M.use(LAYER.SPRAY, GREY).box(s, s + 0.05, L.base, h - DROP, -DEEP, -0.4, SIDES | FRONT | side); // the balconies beside it are deeper than it is thick
+    }
   }
   return found;
 }

@@ -114,7 +114,7 @@ function canopy(C, P, [kind, h, tone, outline, posts]) {
   const r = ccw(outline), len = (i) => Math.hypot(r[(i + 1) % 4][0] - r[i][0], r[(i + 1) % 4][1] - r[i][1]);
   while (len(0) < len(1)) r.push(r.shift());
   const M = P.M, at = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], n = Math.max(2, Math.round(len(0) / 1.5)), steel = '#4a4f52';
-  M.use(LAYER.POWDER, kind === 'roof' ? tone : steel).sweep(r, [[0.05, h - 0.16], [0.05, h + 0.06], [-0.07, h + 0.06], [-0.07, h - 0.16], [0.05, h - 0.16]], { closed: true });
+  M.use(LAYER.POWDER, kind === 'roof' ? tone : steel).sweep(r, [[0.05, h - 0.168], [0.05, h + 0.06], [-0.07, h + 0.06], [-0.07, h - 0.168], [0.05, h - 0.168]], { closed: true });
   if (kind === 'glass') P.T.use(0, tone).cap(r, [], h + 0.02);
   if (kind === 'roof') M.use(LAYER.SEAM, tone).cap(r, [], h + 0.03, { ang: Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]) }).use(LAYER.POWDER, '#d9d7d3').cap(r, [], h - 0.1, { up: false });
   if (kind !== 'roof') for (let i = 1; i < n; i++) { const F = Face.between(P, at(r[0], r[1], i / n), at(r[3], r[2], i / n)); F.M.use(LAYER.POWDER, steel).box(0, F.len, h - 0.14, h + 0.01, -0.035, 0.035, 0); }

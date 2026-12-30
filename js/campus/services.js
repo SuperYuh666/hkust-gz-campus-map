@@ -61,7 +61,7 @@ function grille(P, path, h, H) {
 /** Raised walk: pieces [corner, corner, corner, corner, height or four heights], counter-clockwise from above, with their outer faces. */
 function walkway(L, pieces) {
   for (const [p, q, r, s, h] of pieces) {
-    const c = [p, q, r, s].map(([a, b], i) => [a, Array.isArray(h) ? h[i] : h, -b]), M = L.F.M;
+    const c = [p, q, r, s].map(([a, b], i) => [a, (Array.isArray(h) ? h[i] : h) - 0.008, -b]), M = L.F.M;
     M.use(LAYER.POUR, '#c4c2be').quad(...c).use(LAYER.STUCCO, '#dcdedd');
     for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; M.quad([a[0], 0, a[2]], [b[0], 0, b[2]], b, a); }
   }
@@ -137,7 +137,7 @@ function dataCentre(C) {
   const bronze = { frame: BRONZE, tint: '#4b4433' }, box1 = (W, s, h, k = 0.62) => win(W, s - k, s + k, h - k, h + k, { nu: 1 });
   win(south, 10.5, 17.6, 8.95, 12.85, { ...bronze, nu: 4, nv: 2 }); panel(south, 0.9, 4, 5.2, 6.6, '#b98d72', LAYER.LOUVER); win(south, 19.95, 23.5, 14.9, 17.2, { nu: 2 }); panel(south, 19.95, 24.9, 18.2, 18.4, '#8e979c');
   canopy(south, 16.3, 31.6, 5.2, 2.4); for (let s = 16.7; s < 31.5; s += 2.95) M.tube([[...south.pt(s, 0.02), 6.8], [...south.pt(s, 2.2), 5.25]], 0.025, 5);
-  win(south, 22, 26.5, 1.8, 4.7, { nu: 3, room: ROOM.LOBBY }); ramp(south, 0.4, 21.5, 1.8, 2.2);
+  win(south, 22, 26.5, 1.84, 4.7, { nu: 3, room: ROOM.LOBBY }); ramp(south, 0.4, 21.5, 1.8, 2.2);
   south.M.use(LAYER.STUCCO, '#dfe1df').box(21.5, 32.4, 0, 1.8, 0, 2.2, BACK | TOP | BOTTOM).use(LAYER.CONCRETE, '#c6c5bf').box(21.5, 32.4, 1.78, 1.8, 0, 2.2, BACK | FRONT | LEFT | RIGHT | BOTTOM); railing(P, [south.pt(21.5, 2.1), south.pt(32.4, 2.1)], 1.8, { height: 1.05, fill: 'rails', color: RAIL, post: 1.5 }); stairs(south.M.use(LAYER.CONCRETE, '#c6c5bf'), 35.4, 32.4, 0.1, 2.2, 0, 1.8);
   // east and north: raised walk to the orange doors, louvred units on the wall
   for (const h of [17.3, 11.2, 5]) { box1(east, 1.77, h); box1(east, 56.3, h === 5 ? 4.75 : h, 0.66); }

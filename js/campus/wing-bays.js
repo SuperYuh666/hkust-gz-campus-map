@@ -9,6 +9,9 @@ import { LEVEL } from '../data/wing-plan.js';
 
 const S = LEVEL.storey, Z1 = LEVEL.first, WALL = LEVEL.soffit, PANE = '#b9c5cb';
 
+/** Underside of the wall over a window: from below one would look past the pane into the wall. */
+const lintel = (F, a, b, h, t0, t1, tone = TONE.panel) => F.M.use(LAYER.POWDER, tone).box(a, b, h, h + 0.04, t0, t1, FRONT | BACK | LEFT | RIGHT | TOP);
+
 /** Roof edge: inner face of the parapet and a pale coping. */
 export function cope(F, a, b, w, t, { th = 0.42 } = {}) {
   F.M.use(LAYER.STUCCO, '#dfe2e2').box(a, b, w.roof - 0.1, w.top - 0.1, t - th - 0.02, t - th + 0.02, FRONT | LEFT | RIGHT | TOP | BOTTOM);
@@ -27,7 +30,7 @@ export function wide(F, a, b, w, { t = 0, blade = 0.92, seed = 0 } = {}) {
     F.M.use(LAYER.POWDER, TONE.slab).box(x0, x1, zs - 0.05, zs, f - 0.14, f + 0.05, BACK | LEFT | RIGHT);
     F.glass(x0, x1, zs, zh, f - 0.1, { w: 4.02, sh: S, base: zs - 1.1, tint: PANE, seed: seed + i * 3 });
     F.M.use(LAYER.ALU, TONE.alu).box(x0, x1, zh - 0.42, zh - 0.37, f - 0.1, f - 0.05, BACK | LEFT | RIGHT);
-    h = zh;
+    lintel(F, x0, x1, zh, f - 0.12, f); h = zh;
   });
   F.M.use(LAYER.POWDER, TONE.panel).rect(x0, x1, h, w.top - 0.1, f);
   const M = F.M.use(LAYER.POWDER, TONE.pier);
@@ -48,7 +51,7 @@ export function narrow(F, a, b, w, { t = 0, r = 1.95, out = 0.8, seed = 0 } = {}
     const m = zs - 0.86; box(h, m); wall(m, zs);
     F.glass(x0, x1, zs, zh, f - 0.1, { w: (b - a) / 2, sh: S, base: zs - 1.1, tint: PANE, seed: seed + i * 5 + 1 });
     fins(F.M.use(LAYER.POWDER, TONE.frame), x0, x1, zs, zh, f - 0.1, f - 0.02, { step: 1.5, w: 0.06, ends: true });
-    h = zh;
+    lintel(F, x0, x1, zh, f - 0.12, f); h = zh;
   });
   box(h, h + 1.65); wall(h + 1.65, w.top - 0.1); cope(F, x0, x1, w, f);
 }
@@ -100,7 +103,7 @@ export function sideB(F, a, b, w, { flip = false, line = 0.3 } = {}) {
         if (!ribbed) fins(F.M.use(LAYER.ALU, TONE.alu), x, y, zs, zh, -0.42, -0.26, { step: 1.45, w: 0.06 });
         h = zh;
       });
-      F.M.use(layer, tone).box(x, y, h, w.top - 0.1, -0.45, -0.06, BACK | LEFT | RIGHT | TOP | BOTTOM);
+      F.M.use(layer, tone).box(x, y, h, w.top - 0.1, -0.45, -0.06, BACK | LEFT | RIGHT | TOP);
       if (ribbed) fins(F.M.use(LAYER.POWDER, TONE.pier), x, y, WALL, w.top - 0.12, -0.42, 0.1, { step: 0.97, w: 0.075 });
       cope(F, x, y, w, 0);
     }
@@ -124,7 +127,7 @@ export function sideC(F, a, b, w, cuts) {
       const M = F.M.use(LAYER.PANEL, TONE.panel); for (let k = 0; k <= n; k++) M.box(Math.max(x, x + k * d - 0.2), Math.min(y, x + k * d + 0.2), zs, zh, f - 0.22, f, BACK | TOP | BOTTOM);
       h = zh;
     });
-    F.M.use(LAYER.PANEL, TONE.panel).rect(x, y, h, w.top - 0.1, f);
+    F.M.use(LAYER.PANEL, TONE.panel).rect(x, y, h, w.top - 0.1, f); lintel(F, x, y, h, f - 0.22, f);
     if (Math.abs(y - x - 12.8) < 0.5) fins(F.M.use(LAYER.POWDER, TONE.pier), x, y, WALL, w.top - 0.12, f, f + 0.14, { step: d, w: 0.08 });
     cope(F, x, y, w, 0);
   });
@@ -243,7 +246,7 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
       F.glass(s, e, 0.1, OPEN, -0.7, { room: ROOM.OFFICE, w: 4, sh: Z1, d: 8, base: 0, tint: '#8f9b9d', seed: 5 });
       fins(F.M.use(LAYER.POWDER, TONE.pier), s, e, 0.1, OPEN, -0.35, 0.02, { step: more?.step || 0.62, w: more?.w || 0.13, ends: true });
       F.M.use(LAYER.CONCRETE, '#c9c8c4').box(s, e, 0, 0.12, -0.75, 0, BACK | LEFT | RIGHT | BOTTOM);
-      F.M.use(LAYER.POWDER, TONE.white).box(s, e, OPEN - 0.02, OPEN, -0.75, -0.35, FRONT | BACK | TOP | LEFT | RIGHT);
+      F.M.use(LAYER.POWDER, TONE.white).box(s, e, OPEN - 0.02, OPEN, -0.75, -0.34, BACK | TOP | LEFT | RIGHT).box(s - 0.02, s, 0, OPEN, -0.72, -0.01, LEFT | BACK | FRONT | TOP | BOTTOM).box(e, e + 0.02, 0, OPEN, -0.72, -0.01, RIGHT | BACK | FRONT | TOP | BOTTOM);
     } else if (kind === 'niche') { // between two smooth white piers, steel doors in its back wall
       const D = 1.25, n = more?.doors || 1, W = F.M.use(LAYER.PANEL, TONE.white); for (const [p, q] of [[s - 1, s], [e, e + 1]]) W.box(p, q, 0, OPEN, 0, 0.1, BACK | BOTTOM | TOP);
       F.M.use(LAYER.STUCCO, '#e2e3e0').rect(s, e, 0, OPEN, -D).box(s - 0.03, s, 0, OPEN, -D, 0, LEFT | TOP | BOTTOM | BACK | FRONT).box(e, e + 0.03, 0, OPEN, -D, 0, RIGHT | TOP | BOTTOM | BACK | FRONT); F.M.use(LAYER.POWDER, '#dfe2e1').box(s, e, OPEN - 0.02, OPEN, -D, 0, BACK | TOP | LEFT | RIGHT);
@@ -270,8 +273,8 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
       const l = F.pt((s + e) / 2, 1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.5, r: 7, color: '#ffe2b8', power: 0.8 });
     } else if (kind === 'bay') { // open bay, in front of glass that stands further back (highbay.js, foyer.js) or of a wall. `floor`: false where the ground of the court goes on into it; `wall`: ribbed sides; `back`: [from, to] of windows in a wall at its back
       const { depth: D = 4.7, floor = true, wall = false, back = null } = more || {}, side = () => (wall ? M.use(LAYER.RIB, TONE.rib) : M.use(LAYER.STUCCO, '#c9cccb'));
-      side(); F.M.box(s - 0.03, s - 0.01, 0, OPEN, -D, 0, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, OPEN, -D, 0, RIGHT | TOP | BOTTOM | BACK);
-      M.use(LAYER.POWDER, '#dfe2e1').box(s, e, OPEN - 0.02, OPEN, -D, -0.3, BACK | TOP | LEFT | RIGHT); if (!back) M.use(LAYER.PANEL, '#e6e7e5').rect(s, e, 3.6, OPEN, 0.08 - D); if (floor) M.use(LAYER.SLABS, '#c9c6bf').box(s, e, 0, 0.06, -D, -0.1, BOTTOM | BACK);
+      side(); F.M.box(s - 0.03, s - 0.01, 0, OPEN, -D, -0.01, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, OPEN, -D, -0.01, RIGHT | TOP | BOTTOM | BACK);
+      M.use(LAYER.POWDER, '#dfe2e1').box(s - 0.02, e + 0.02, OPEN - 0.02, OPEN, -D, -0.3, BACK | TOP | LEFT | RIGHT); if (!back) M.use(LAYER.PANEL, '#e6e7e5').rect(s, e, 3.6, OPEN, 0.08 - D); if (floor) M.use(LAYER.SLABS, '#c9c6bf').box(s, e, 0, 0.06, -D, -0.1, BOTTOM | BACK);
       if (back) { // windows from the height of a sill to a head in a ribbed wall
         const [p, q] = back, z0 = 0.9, z1 = 3.1, t = -D; M.use(LAYER.RIB, TONE.rib).rect(s, p, 0, OPEN, t).rect(q, e, 0, OPEN, t).rect(p, q, 0, z0, t).rect(p, q, z1, OPEN, t);
         F.glass(p, q, z0, z1, t - 0.12, { room: ROOM.OFFICE, w: 3.6, sh: 4.4, d: 7, base: 0, tint: '#7f8f92', seed: 6 }); F.M.use(LAYER.POWDER, TONE.white).box(p, q, z0 - 0.04, z0, t - 0.12, t + 0.05, BACK).box(p, q, z1, z1 + 0.05, t - 0.12, t + 0.02, BACK); fins(F.M, p, q, z0, z1, t - 0.12, t + 0.02, { step: 1.3, w: 0.07, ends: true });
@@ -279,9 +282,9 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
       for (let i = 0, n = Math.max(1, Math.round(L / 9)); i < n; i++) { const l = F.pt(s + (L * (i + 0.5)) / n, -D / 2 - 0.05); C.lampSpots.push({ x: l[0], y: l[1], h: 3.5, r: 8, color: '#ffe9c8', power: 0.9 }); }
     } else { // garage or passage: a deep opening
       const way = kind === 'passage', D = way ? 6.9 : 4.6, H1 = way ? HEAD : OPEN; // the outer stair stands in the passage (wing-ends.js)
-      M.use(LAYER.STUCCO, '#7d8385').box(s, e, 0, H1, -D - 0.1, -D, BACK | LEFT | RIGHT | TOP | BOTTOM);
-      F.M.use(LAYER.STUCCO, '#b4b9ba').box(s - 0.03, s - 0.01, 0, H1, -D, 0, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, H1, -D, 0, RIGHT | TOP | BOTTOM | BACK);
-      F.M.use(LAYER.POWDER, '#c6cbcc').box(s, e, H1 - 0.02, H1, -D, -0.3, BACK | TOP | LEFT | RIGHT);
+      M.use(LAYER.STUCCO, '#7d8385').box(s - 0.02, e + 0.02, 0, H1, -D - 0.1, -D, BACK | LEFT | RIGHT | TOP | BOTTOM);
+      F.M.use(LAYER.STUCCO, '#b4b9ba').box(s - 0.03, s - 0.01, 0, H1, -D, -0.01, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, H1, -D, -0.01, RIGHT | TOP | BOTTOM | BACK);
+      F.M.use(LAYER.POWDER, '#c6cbcc').box(s - 0.02, e + 0.02, H1 - 0.02, H1, -D, -0.3, BACK | TOP | LEFT | RIGHT);
       if (!way) F.M.use(LAYER.LOUVER, '#7c868b').box(s + 0.6, e - 0.6, 0.1, 3, -D, -D + 0.08, BACK | BOTTOM);
       if (L > 9) for (let x = s + L / 3; x < e - 1; x += L / 3) F.M.use(LAYER.STUCCO, '#cfd3d4').box(x - 0.3, x + 0.3, 0, OPEN, -1.5, -0.9, TOP | BOTTOM);
       const l = F.pt((s + e) / 2, -1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.6, r: 6, color: '#ffe9c8', power: 0.7 });

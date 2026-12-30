@@ -101,7 +101,7 @@ export function core(C, P, key, B, [s0, s1, t0, t1, top, sides = {}, green], low
     }
     for (const { k, a, b } of list) {
       if (k === 'R') panels(F.M, a, b, L, 0, low - 0.35, 0, 0.14);
-      if (k === 'f') { shaft(F, a, b, L, 0, z); F.M.use(LAYER.STUCCO, color).box(a, b, z, top - 0.3, -0.85, 0, BACK | TOP | LEFT | RIGHT); }
+      if (k === 'f') { shaft(F, a, b, L, 0, z, { lap: 0.4 }); F.M.use(LAYER.STUCCO, color).box(a, b, z, top - 0.3, -0.85, 0, BACK | TOP | LEFT | RIGHT); }
       if (k !== 's') continue;
       const w = b - a, h = top - 1.6;
       F.M.use(LAYER.POWDER, '#2b3034').box(a, b, 0.2, h, 0.01, 0.04, BACK | BOTTOM);
