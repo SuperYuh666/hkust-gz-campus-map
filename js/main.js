@@ -799,7 +799,7 @@ class CampusApp {
     cam.updateMatrixWorld();
     this.lighting.follow(cam);
     this.lightWindows(walking);
-    this.blades?.update(cam, cam.position.y < 16, walking ? cam.position.y - this.walk.eye : 0);
+    this.blades?.update(cam, cam.position.y < 16);
     this.builder.thin(this.fine, cam, (this.fine && !walking ? this.pipe.moving?.h : this.pipe.h) || this.host.clientHeight);
     this.builder.updateTrees(cam, this.quality);
     this.drawShadows(cam);

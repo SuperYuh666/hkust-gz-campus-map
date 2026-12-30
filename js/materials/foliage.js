@@ -201,6 +201,47 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
 #undef RE_Direct
 #define RE_Direct RE_Direct_Leaf
 `;
+/**
+ * All plants of the campus stand in one table, written once: where, how they are turned and stretched, in which tone. What is drawn is told by numbers
+ * alone, so that it costs next to nothing to say it anew when the view turns. aPlant: number of the plant; radius over distance below which plants of its
+ * kind give way one after another (Stand.fill), those that stay growing by as much as is missing.
+ */
+export const PLANTS = { value: null };
+const ROW = 256; // plants in a row of the table
+export const FEWEST = 0.4; // share of the bushes that is always left
+export class PlantTable {
+  constructor() { this.v = []; this.n = 0; }
+  /** @param l plants { m: matrix, turned about the upright only, tint, b: bounding sphere } @returns the number of the first */
+  add(l) {
+    const from = this.n, tone = (x) => Math.round(Math.min(1, Math.max(0, x)) * 4095);
+    for (const { m: { elements: e }, tint, b } of l) this.v.push(e[12], e[13], e[14], e[5], e[0], e[8], tone(tint.r) * 4096 + tone(tint.g), Math.round(Math.min(40, b[3]) * 100) * 4096 + tone(tint.b));
+    this.n += l.length; return from;
+  }
+  close() {
+    const h = Math.max(1, Math.ceil(this.n / ROW)), d = new Float32Array(ROW * 2 * h * 4); d.set(this.v); this.v = null;
+    const t = (PLANTS.value = new THREE.DataTexture(d, ROW * 2, h, THREE.RGBAFormat, THREE.FloatType)); t.needsUpdate = true; return t;
+  }
+}
+const PLANT = /* glsl */`
+#ifdef USE_INSTANCING
+uniform highp sampler2D uPlants;
+attribute vec2 aPlant;
+mat4 plantAt;
+vec3 plantTint;
+#define instanceMatrix plantAt
+void findPlant() {
+  int k = int(aPlant.x + 0.5); ivec2 p = ivec2((k % ${ROW}) * 2, k / ${ROW});
+  vec4 a = texelFetch(uPlants, p, 0), b = texelFetch(uPlants, p + ivec2(1, 0), 0);
+  vec3 s = vec3(b.xy, a.w);
+  #ifdef CAMPUS_LIT
+  if (aPlant.y > 0.0) s /= sqrt(clamp(floor(b.w / 4096.0) * 0.01 / (aPlant.y * distance(cameraPosition, a.xyz)), ${FEWEST}, 1.0));
+  #endif
+  plantAt = mat4(vec4(s.x, 0.0, -s.y, 0.0), vec4(0.0, s.z, 0.0, 0.0), vec4(s.y, 0.0, s.x, 0.0), vec4(a.xyz, 1.0));
+  plantTint = vec3(floor(b.z / 4096.0), mod(b.z, 4096.0), mod(b.w, 4096.0)) / 4095.0;
+}
+#endif
+`;
+const FIND = '#ifdef USE_INSTANCING\n  findPlant();\n  #endif\n  #include <uv_vertex>';
 // Trees are stretched to their measured height and width. Leaves and trunks are not: every corner knows its way from the middle of its card (aOff, tree.js).
 const KEEP = /* glsl */`
   #ifdef USE_INSTANCING
@@ -268,11 +309,11 @@ export function foliageMaterial() {
   campusLit(m, {
     key: 'foliage', visOffset: 1.2, thin: true, sink: 'vLeaf.w',
     patch(shader) {
-      Object.assign(shader.uniforms, { uLeaf, uSteps, uNoise: SHARED.uNoise, uGrain: SHARED.uGrain });
+      Object.assign(shader.uniforms, { uLeaf, uSteps, uPlants: PLANTS, uNoise: SHARED.uNoise, uGrain: SHARED.uGrain });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nattribute vec4 aOff;\nuniform vec3 uSteps[2];\nflat varying vec2 vPass;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;')
+        .replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nattribute vec4 aOff;\nuniform vec3 uSteps[2];\nflat varying vec2 vPass;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;' + PLANT)
         .replace('#include <begin_vertex>', `#include <begin_vertex>${KEEP}${PASS}`)
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vLuv = uv; vLeaf = aLeaf; vTint = vec3(1.0);\n  #ifdef USE_INSTANCING_COLOR\n    vTint = instanceColor.rgb;\n  #endif');
+        .replace('#include <uv_vertex>', `${FIND}\n  vLuv = uv; vLeaf = aLeaf; vTint = vec3(1.0);\n  #ifdef USE_INSTANCING\n    vTint = plantTint;\n  #endif`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\nuniform sampler2D uLeaf;\nuniform sampler2D uNoise;\nuniform vec2 uGrain;\nflat varying vec2 vPass;\nvarying vec2 vLuv;\nvarying vec4 vLeaf;\nvarying vec3 vTint;${CUT}`)
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${LEAF_RE}`)
@@ -317,8 +358,8 @@ export function foliageDepthMaterial() {
   const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   const uLeaf = { value: leafAtlas() };
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uLeaf = uLeaf; shader.uniforms.uGrain = SHARED.uGrain;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nattribute vec4 aOff;\nvarying vec2 vLuv;\nvarying float vBark;')
+    shader.uniforms.uLeaf = uLeaf; shader.uniforms.uGrain = SHARED.uGrain; shader.uniforms.uPlants = PLANTS;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLeaf;\nattribute vec4 aOff;\nvarying vec2 vLuv;\nvarying float vBark;' + PLANT).replace('#include <uv_vertex>', FIND)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vLuv = uv; vBark = aLeaf.y;${KEEP}`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uLeaf;\nuniform vec2 uGrain;\nvarying vec2 vLuv;\nvarying float vBark;${CUT}`)
       .replace('#include <map_fragment>', 'if (vBark < 0.5 && gap(texture2D(uLeaf, vLuv), 1.0)) discard;');

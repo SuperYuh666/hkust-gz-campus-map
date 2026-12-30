@@ -8,12 +8,12 @@ import * as THREE from 'three';
 import { LAYER, probeMaterial } from '../materials/surfaces.js';
 import { SHARED, campusLit } from './chunks.js';
 
-const RANGE = 30, TILE = 2.5, WINDOW = 76, SIZE = 760; // metres, metres, metres, pixels
+const RANGE = 30, TILE = 1.25, WINDOW = 76, SIZE = 760; // metres, metres, metres, pixels
 const PROBE = 7; // layer of the meshes that take part in the picture of the ground
 const DENSE = 5200, THIN = [[1.6, 1], [4, 0.48], [9, 0.19], [16, 0.077], [RANGE, 0.031]]; // blades per m² close to the eye; the share of them that stands at each distance
 const BENT = 2.6; // up to this distance a blade is drawn with a bend, further out it is one triangle
-const SHARES = [1, 0.8, 0.62, 0.48, 0.34, 0.24, 0.17, 0.12, 0.077, 0.05]; // a tile is drawn with the smallest of these that is enough for it
-const FIELD = 640; // tiles along each side of the ground whose heights are known
+const BENDS = [1, 0.8], SHARES = [0.8, 0.62, 0.48, 0.34, 0.24, 0.17, 0.12, 0.077, 0.05]; // a tile is drawn with the smallest of these that is enough for it
+const FIELD = 1280, PATCH = 2; // tiles along each side of the ground of which it is known whether anything grows on them; the heights are kept for squares of so many tiles
 const shareAt = (d) => { let i = 1; while (i < THIN.length - 1 && d > THIN[i][0]) i++; const [a, x] = THIN[i - 1], [b, y] = THIN[i]; return x + (y - x) * Math.min(1, Math.max(0, (d - a) / (b - a))); };
 
 /** Place number i (0 … 1, 0 … 1) of a row of places every beginning of which is spread evenly and yet shows no pattern: B. Burley, "Practical Hash-based Owen Scrambling", JCGT 2020. */
@@ -64,9 +64,10 @@ vec4 groundAt(vec2 p) { return texelFetch(uGround, ivec2((vec2(p.x - uGroundAt.x
 float groundZ(vec2 p) { return mod(groundAt(p).a, 100.0) - 20.0; }
 `;
 const GROW = /* glsl */`
-  vec2 bQ = position.xz - ${(TILE / 2).toFixed(2)}; // neighbouring tiles are turned by quarters
-  if (mod(aTile.z, 2.0) > 0.5) bQ = vec2(-bQ.y, bQ.x);
-  if (aTile.z > 1.5) bQ = -bQ;
+  float bI = floor(aTile.z / 4.0), bJ = aTile.z - 4.0 * bI; // in no two tiles side by side do the blades stand alike: they are shifted, those at the edge come in on the other side, and turned by quarters
+  vec2 bQ = (fract(position.xz / ${TILE.toFixed(2)} + vec2(mod(bI, 4.0), floor(bI / 4.0)) / 4.0) - 0.5) * ${TILE.toFixed(2)};
+  if (mod(bJ, 2.0) > 0.5) bQ = vec2(-bQ.y, bQ.x);
+  if (bJ > 1.5) bQ = -bQ;
   vec2 bRoot = aTile.xy + bQ;
   vec4 bG = groundAt(bRoot);
   float bK = floor(bG.a / 1000.0), bT = floor(mod(bG.a, 1000.0) / 100.0) / 9.0, bZ = mod(bG.a, 100.0) - 20.0; // kind, tussock, height of the ground
@@ -153,8 +154,8 @@ export class Blades {
     this.ground = { uGround: { value: this.target.texture }, uGroundAt: { value: new THREE.Vector3(0, 0, 1 / WINDOW) } };
     this.group = new THREE.Group(); this.group.visible = false; this.group.name = 'blades';
     const bent = tile(DENSE, 3), plain = tile(DENSE, 2), mat = bladeMaterial(this.ground);
-    this.rings = [bent, ...SHARES.map(() => plain)].map((t, i) => {
-      const m = new THREE.Mesh(ring(t, i ? 500 : 40), mat); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData = { t, share: i ? SHARES[i - 1] : 1, most: i ? 500 : 40 };
+    this.rings = [...BENDS.map((k) => [bent, k, 60]), ...SHARES.map((k) => [plain, k, 600])].map(([t, share, most]) => {
+      const m = new THREE.Mesh(ring(t, most), mat); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData = { t, share, most };
       this.group.add(m); return m;
     });
     scene.add(this.group);
@@ -178,22 +179,36 @@ export class Blades {
     this.at = { x, y: e.y, z };
   }
 
-  /** How low and how high everything planted reaches in each tile, where it has corners of its own: beds, hedges, slopes. */
+  /** Where anything grows, tile by tile, and how low and how high the planted faces reach in each square of tiles: beds, hedges, slopes. */
   reach() {
-    const low = new Float32Array(FIELD * FIELD).fill(Infinity), high = new Float32Array(FIELD * FIELD).fill(-Infinity), grown = new Uint8Array(256);
-    for (const l of [LAYER.GRASS, LAYER.MEADOW, LAYER.TURF, LAYER.SHRUB]) grown[l] = 1;
+    const W = FIELD / PATCH, low = new Float32Array(W * W).fill(Infinity), high = new Float32Array(W * W).fill(-Infinity), grows = new Uint8Array(FIELD * FIELD), planted = new Float32Array(64); // how tall it gets
+    for (const [l, tall] of [[LAYER.GRASS, 0.12], [LAYER.TURF, 0.12], [LAYER.SHRUB, 0.12], [LAYER.MEADOW, 0.45]]) planted[l] = tall;
+    const u = [0, 0, 0], v = [0, 0, 0];
     this.scene.traverse((o) => {
-      const a = o.isMesh && !o.isInstancedMesh && o.geometry.attributes, S = a?.aSurf?.array, P = a?.position?.array; if (!S || !P) return;
-      for (let i = 0, n = P.length / 3; i < n; i++) if (grown[S[i * 4 + 3] & 63]) {
-        const u = Math.floor(P[i * 3] / TILE) + FIELD / 2, v = Math.floor(P[i * 3 + 2] / TILE) + FIELD / 2, y = P[i * 3 + 1]; if (u < 0 || v < 0 || u >= FIELD || v >= FIELD) continue;
-        const k = v * FIELD + u; if (y < low[k]) low[k] = y; if (y > high[k]) high[k] = y;
+      const g = o.isMesh && !o.isInstancedMesh && o.geometry, S = g && g.attributes.aSurf?.array, P = g && g.attributes.position?.array, I = g && g.index?.array; if (!S || !P || !I) return;
+      for (let i = 0; i < I.length; i += 3) {
+        const tall = planted[S[I[i] * 4 + 3] & 63]; if (!tall) continue;
+        let y0 = Infinity, y1 = -Infinity;
+        for (let k = 0; k < 3; k++) { const p = I[i + k] * 3, y = P[p + 1]; u[k] = P[p] / TILE + FIELD / 2; v[k] = P[p + 2] / TILE + FIELD / 2; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        const r0 = Math.max(0, Math.floor(Math.min(v[0], v[1], v[2]))), r1 = Math.min(FIELD - 1, Math.floor(Math.max(v[0], v[1], v[2])));
+        for (let r = r0; r <= r1; r++) { // from where to where the face reaches in this row of tiles
+          let from = Infinity, to = -Infinity;
+          for (let k = 0; k < 3; k++) {
+            const j = (k + 1) % 3, lo = Math.max(r, Math.min(v[k], v[j])), hi = Math.min(r + 1, Math.max(v[k], v[j])); if (hi < lo) continue;
+            const s = v[j] - v[k], p = s ? u[k] + ((u[j] - u[k]) * (lo - v[k])) / s : u[k], q = s ? u[k] + ((u[j] - u[k]) * (hi - v[k])) / s : u[j];
+            from = Math.min(from, p, q); to = Math.max(to, p, q);
+          }
+          for (let c = Math.max(0, Math.floor(from)), e = Math.min(FIELD - 1, Math.floor(to)); c <= e; c++) {
+            const q = Math.floor(r / PATCH) * W + Math.floor(c / PATCH); grows[r * FIELD + c] = 1; if (y0 < low[q]) low[q] = y0; if (y1 + tall > high[q]) high[q] = y1 + tall;
+          }
+        }
       }
     });
-    return { low, high };
+    return { low, high, grows };
   }
 
-  /** Set the tiles around the camera, or put the blades away. `floor`: height of the ground under the eye. */
-  update(cam, on, floor = 0) {
+  /** Set the tiles around the camera, or put the blades away. */
+  update(cam, on) {
     if (!this.ok) return;
     const e = cam.position, A = this.at;
     this.group.visible = on; SHARED.uBlades.value.set(e.x, e.y, e.z, on ? RANGE * 0.8 : 0);
@@ -203,14 +218,14 @@ export class Blades {
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
     const n = this.rings.map(() => 0), i0 = Math.floor((e.x - RANGE) / TILE), i1 = Math.floor((e.x + RANGE) / TILE), j0 = Math.floor((e.z - RANGE) / TILE), j1 = Math.floor((e.z + RANGE) / TILE);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const x = (i + 0.5) * TILE, z = (j + 0.5) * TILE, d = Math.hypot(Math.max(0, Math.abs(x - e.x) - TILE / 2), Math.max(0, Math.abs(z - e.z) - TILE / 2), Math.max(0, e.y - floor - 0.4));
-      if (d > RANGE) continue;
-      const c = (j + FIELD / 2) * FIELD + i + FIELD / 2, high = Math.min(Math.max(H.high[c] ?? floor, floor), floor + 2); // (a bed can be higher, but not one at the foot of which the eye sees its top)
-      this.box.min.set(x - TILE * 0.52, Math.min(H.low[c] ?? floor, floor - 0.5), z - TILE * 0.52); this.box.max.set(x + TILE * 0.52, high + 0.3, z + TILE * 0.52); if (!this.frustum.intersectsBox(this.box)) continue;
-      const need = shareAt(d); let r = 0; if (d > BENT) { r = SHARES.length; while (SHARES[r - 1] < need) r--; }
+      const u = i + FIELD / 2, v = j + FIELD / 2; if (!H.grows[v * FIELD + u]) continue;
+      const q = Math.floor(v / PATCH) * (FIELD / PATCH) + Math.floor(u / PATCH), low = H.low[q], high = Math.min(H.high[q], e.y + 0.5); if (low > high) continue; // it only grows further up, on a deck
+      const x = (i + 0.5) * TILE, z = (j + 0.5) * TILE, d = Math.hypot(Math.max(0, Math.abs(x - e.x) - TILE / 2), Math.max(0, Math.abs(z - e.z) - TILE / 2), Math.max(0, e.y - high)); if (d > RANGE) continue; // (from the tips)
+      this.box.min.set(x - TILE * 0.52, low - 0.05, z - TILE * 0.52); this.box.max.set(x + TILE * 0.52, high, z + TILE * 0.52); if (!this.frustum.intersectsBox(this.box)) continue;
+      const need = shareAt(d), bends = BENDS.length; let r; if (d > BENT) { r = SHARES.length - 1; while (r && SHARES[r] < need) r--; r += bends; } else { r = bends - 1; while (r && BENDS[r] < need) r--; }
       if (n[r] >= this.rings[r].userData.most) continue;
       const a = this.rings[r].geometry.attributes.aTile, k = n[r]++;
-      a.array[k * 3] = x; a.array[k * 3 + 1] = z; a.array[k * 3 + 2] = (i * 7 + j * 13) & 3;
+      a.array[k * 3] = x; a.array[k * 3 + 1] = z; a.array[k * 3 + 2] = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 5 & 63;
     }
     this.rings.forEach((m, r) => { m.geometry.instanceCount = n[r]; m.visible = n[r] > 0; m.geometry.attributes.aTile.needsUpdate = true; });
   }

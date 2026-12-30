@@ -40,8 +40,7 @@ export class WarmUp {
     for (const m of [...own.slice(0, 5), mats.clear]) put(new THREE.Mesh(plain, m)).castShadow = m === mats.surface;
     put(new THREE.Mesh(pane, mats.glass)).castShadow = true;
     put(new Shine({ cap: 8 }).pool([0, 0, 0], EPS, '#ffffff', 1).mesh(own[5], { cast: false }));
-    const green = put(new THREE.InstancedMesh(plant, foliageMaterial(), 1)), bare = put(new THREE.InstancedMesh(plant, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 1));
-    green.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+    put(new THREE.InstancedMesh(plant, foliageMaterial(), 1)); const bare = put(new THREE.InstancedMesh(plant, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 1));
     bare.customDepthMaterial = foliageDepthMaterial(); bare.castShadow = true; bare.layers.set(CASTERS);
     for (const o of sky) put(o.clone());
 
