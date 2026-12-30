@@ -18,8 +18,12 @@ import { Lettering } from '../build/letters.js';
 
 export const ccw = (r) => (ringArea(r) < 0 ? r.slice().reverse() : r);
 export const cw = (r) => (ringArea(r) > 0 ? r.slice().reverse() : r);
-/** Let the page show itself; but do not wait for it while the graphics driver is busy (render/warm.js). */
-const nextFrame = () => new Promise((r) => { const late = setTimeout(r, 24); requestAnimationFrame(() => { clearTimeout(late); setTimeout(r, 0); }); });
+/** Let the page show itself, if the screen is due for a new picture; do not wait for the next one. */
+const bell = new MessageChannel(), waiting = []; bell.port1.onmessage = () => waiting.shift()?.();
+const nextFrame = () => new Promise((r) => { waiting.push(r); bell.port2.postMessage(0); });
+
+/** Corners that the largest parts will have, roughly: with that much room from the start they need not move house again and again. */
+const ROOM = { '|ground': 13e5, '|cars': 65e4, 'HUB|': 35e4, '|works': 28e4, '|boulevard': 2e5, '|garden': 2e5, 'ADMIN|': 15e4, '|props': 15e4 };
 
 export class Campus {
   constructor(scene, GEO, FEATURES, CATEGORIES, { detail = 1 } = {}) {
@@ -76,7 +80,7 @@ export class Campus {
     const id = `${key}|${slot}`;
     let p = this.parts.get(id);
     if (!p) {
-      p = { key, slot, M: new Mesher({ walls: true }), G: new Mesher({ rooms: true }), T: new Mesher({ cap: 256 }), group: 'buildings', meshes: [] };
+      p = { key, slot, M: new Mesher({ walls: true, cap: ROOM[id] }), G: new Mesher({ rooms: true }), T: new Mesher({ cap: 256 }), group: 'buildings', meshes: [] };
       p.M.onLawn = (ring, holes) => this.addGrass(ring, holes);
       this.parts.set(id, p);
     }

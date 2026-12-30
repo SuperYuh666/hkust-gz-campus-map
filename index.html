@@ -12,20 +12,20 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "./vendor/three/build/three.module.js",
+        "three": "./vendor/three/build/three.min.js",
         "three/addons/": "./vendor/three/addons/"
       }
     }
   </script>
   <!-- every module of the map, written by tools/preload.mjs -->
   <link rel="modulepreload" href="js/main.js">
-  <link rel="modulepreload" href="vendor/three/build/three.module.js">
+  <link rel="modulepreload" href="vendor/three/build/three.min.js">
   <link rel="modulepreload" href="vendor/three/addons/controls/OrbitControls.js">
   <link rel="modulepreload" href="js/data/campus-geo.js">
   <link rel="modulepreload" href="js/data/campus-info.js">
   <link rel="modulepreload" href="js/campus/campus.js">
-  <link rel="modulepreload" href="js/campus/index.js">
   <link rel="modulepreload" href="js/materials/surfaces.js">
+  <link rel="modulepreload" href="js/materials/foliage.js">
   <link rel="modulepreload" href="js/labels.js">
   <link rel="modulepreload" href="js/ui.js">
   <link rel="modulepreload" href="js/walk.js">
@@ -48,105 +48,104 @@
   <link rel="modulepreload" href="js/render/sun.js">
   <link rel="modulepreload" href="js/render/warm.js">
   <link rel="modulepreload" href="js/render/context.js">
-  <link rel="modulepreload" href="vendor/three/build/three.core.js">
   <link rel="modulepreload" href="js/build/mesher.js">
   <link rel="modulepreload" href="js/materials/glass.js">
   <link rel="modulepreload" href="js/materials/shine.js">
   <link rel="modulepreload" href="js/build/letters.js">
-  <link rel="modulepreload" href="js/campus/ground.js">
-  <link rel="modulepreload" href="js/campus/water.js">
-  <link rel="modulepreload" href="js/campus/site.js">
-  <link rel="modulepreload" href="js/campus/works.js">
-  <link rel="modulepreload" href="js/campus/yards.js">
-  <link rel="modulepreload" href="js/campus/wings.js">
-  <link rel="modulepreload" href="js/campus/highbay.js">
-  <link rel="modulepreload" href="js/campus/lobby.js">
-  <link rel="modulepreload" href="js/campus/corridor.js">
-  <link rel="modulepreload" href="js/campus/iadc.js">
-  <link rel="modulepreload" href="js/campus/foyer.js">
-  <link rel="modulepreload" href="js/campus/hub.js">
-  <link rel="modulepreload" href="js/campus/inside.js">
-  <link rel="modulepreload" href="js/campus/garden.js">
-  <link rel="modulepreload" href="js/campus/library.js">
-  <link rel="modulepreload" href="js/campus/bridges.js">
-  <link rel="modulepreload" href="js/campus/admin.js">
-  <link rel="modulepreload" href="js/campus/uac.js">
-  <link rel="modulepreload" href="js/campus/plaza.js">
-  <link rel="modulepreload" href="js/campus/dorms.js">
-  <link rel="modulepreload" href="js/campus/street.js">
-  <link rel="modulepreload" href="js/campus/boulevard.js">
-  <link rel="modulepreload" href="js/campus/east.js">
-  <link rel="modulepreload" href="js/campus/bend.js">
-  <link rel="modulepreload" href="js/campus/west.js">
-  <link rel="modulepreload" href="js/campus/play.js">
-  <link rel="modulepreload" href="js/campus/sports.js">
-  <link rel="modulepreload" href="js/campus/faculty.js">
-  <link rel="modulepreload" href="js/campus/services.js">
-  <link rel="modulepreload" href="js/campus/surroundings.js">
-  <link rel="modulepreload" href="js/campus/props.js">
-  <link rel="modulepreload" href="js/campus/trees.js">
   <link rel="modulepreload" href="js/build/facade.js">
   <link rel="modulepreload" href="js/build/pictures.js">
   <link rel="modulepreload" href="js/materials/water.js">
   <link rel="modulepreload" href="vendor/three/addons/lights/SunLight.js">
   <link rel="modulepreload" href="vendor/three/addons/lights/SunLightShadow.js">
-  <link rel="modulepreload" href="js/materials/foliage.js">
   <link rel="modulepreload" href="js/build/shape.js">
-  <link rel="modulepreload" href="js/campus/asphalt.js">
-  <link rel="modulepreload" href="js/data/landscape.js">
-  <link rel="modulepreload" href="js/data/park-plan.js">
-  <link rel="modulepreload" href="js/data/site-plan.js">
-  <link rel="modulepreload" href="js/campus/tones.js">
-  <link rel="modulepreload" href="js/campus/avenues.js">
-  <link rel="modulepreload" href="js/campus/turf.js">
-  <link rel="modulepreload" href="js/campus/garage.js">
-  <link rel="modulepreload" href="js/campus/ramps.js">
-  <link rel="modulepreload" href="js/data/yard-plan.js">
-  <link rel="modulepreload" href="js/data/court-plan.js">
-  <link rel="modulepreload" href="js/data/boulevard-plan.js">
-  <link rel="modulepreload" href="js/data/south-plan.js">
-  <link rel="modulepreload" href="js/data/wing-plan.js">
-  <link rel="modulepreload" href="js/data/bend-plan.js">
-  <link rel="modulepreload" href="js/campus/terrace.js">
-  <link rel="modulepreload" href="js/data/east-plan.js">
-  <link rel="modulepreload" href="js/data/river-plan.js">
-  <link rel="modulepreload" href="js/data/west-plan.js">
-  <link rel="modulepreload" href="js/data/sports-plan.js">
-  <link rel="modulepreload" href="js/data/soil-map.js">
-  <link rel="modulepreload" href="js/data/track-map.js">
-  <link rel="modulepreload" href="js/data/works-plan.js">
-  <link rel="modulepreload" href="js/campus/vehicles.js">
-  <link rel="modulepreload" href="js/campus/lakeside.js">
-  <link rel="modulepreload" href="js/campus/wing-bays.js">
-  <link rel="modulepreload" href="js/campus/wing-ends.js">
-  <link rel="modulepreload" href="js/campus/wing-roofs.js">
-  <link rel="modulepreload" href="js/campus/courts.js">
-  <link rel="modulepreload" href="js/campus/entrances.js">
-  <link rel="modulepreload" href="js/data/highbay-plan.js">
-  <link rel="modulepreload" href="js/build/office.js">
-  <link rel="modulepreload" href="js/data/iadc-plan.js">
-  <link rel="modulepreload" href="js/data/core-plan.js">
-  <link rel="modulepreload" href="js/campus/lobe.js">
-  <link rel="modulepreload" href="js/campus/cafe.js">
-  <link rel="modulepreload" href="js/campus/forecourt.js">
-  <link rel="modulepreload" href="js/data/walk-plan.js">
-  <link rel="modulepreload" href="js/campus/dorm-fronts.js">
-  <link rel="modulepreload" href="js/campus/dorm-roofs.js">
-  <link rel="modulepreload" href="js/data/dorm-plan.js">
-  <link rel="modulepreload" href="js/data/street-plan.js">
-  <link rel="modulepreload" href="js/data/play-plan.js">
-  <link rel="modulepreload" href="js/campus/gym.js">
-  <link rel="modulepreload" href="js/campus/plant.js">
-  <link rel="modulepreload" href="js/campus/faculty-fronts.js">
-  <link rel="modulepreload" href="js/campus/villas.js">
-  <link rel="modulepreload" href="js/data/faculty-plan.js">
-  <link rel="modulepreload" href="js/data/lamp-plan.js">
-  <link rel="modulepreload" href="js/build/tree.js">
-  <link rel="modulepreload" href="js/data/road-tones.js">
-  <link rel="modulepreload" href="js/data/grass-map.js">
-  <link rel="modulepreload" href="js/campus/stair-court.js">
-  <link rel="modulepreload" href="js/build/gear.js">
-  <link rel="modulepreload" href="js/data/villa-plan.js">
+  <link rel="modulepreload" href="js/campus/index.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/ground.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/water.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/site.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/works.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/yards.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/wings.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/highbay.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/lobby.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/corridor.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/iadc.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/foyer.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/hub.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/inside.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/garden.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/library.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/bridges.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/admin.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/uac.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/plaza.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/dorms.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/street.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/boulevard.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/east.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/bend.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/west.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/play.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/sports.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/faculty.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/services.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/surroundings.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/props.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/trees.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/asphalt.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/landscape.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/park-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/site-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/tones.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/avenues.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/turf.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/garage.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/ramps.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/yard-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/court-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/boulevard-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/south-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/wing-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/bend-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/terrace.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/east-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/river-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/west-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/sports-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/soil-map.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/track-map.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/works-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/vehicles.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/lakeside.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/wing-bays.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/wing-ends.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/wing-roofs.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/courts.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/entrances.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/highbay-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/build/office.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/iadc-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/core-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/lobe.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/cafe.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/forecourt.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/walk-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/dorm-fronts.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/dorm-roofs.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/dorm-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/street-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/play-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/gym.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/plant.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/faculty-fronts.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/villas.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/faculty-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/lamp-plan.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/build/tree.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/road-tones.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/grass-map.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/campus/stair-court.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/build/gear.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/data/villa-plan.js" fetchpriority="low">
   <!-- /modules -->
 </head>
 <body class="loading">
@@ -407,6 +406,20 @@
       }, 8000);
       if (window.matchMedia && window.matchMedia('(max-width: 820px)').matches) document.body.classList.add('sidebar-collapsed');
     })();
+  </script>
+  <script>
+    // How much of the campus has arrived: more than a hundred small files.
+    window.campusArrivals = setInterval(function () {
+      var all = document.querySelectorAll('link[rel="modulepreload"]').length, here = performance.getEntriesByType('resource').filter(function (r) { return /\.js$/.test(r.name); }).length;
+      document.getElementById('load-fill').style.transform = 'translateX(' + (26 * Math.min(1, here / all) - 96) + '%)';
+      document.getElementById('load-stage').textContent = '加载资源 ' + here + ' / ' + all + '…';
+    }, 150);
+    // The graphics context takes a while to come up: ask for it as soon as this page is on the screen, while the modules are still on their way (js/main.js).
+    requestAnimationFrame(function () { setTimeout(function () {
+      if (window.campusCanvas !== undefined) return;
+      var c = document.createElement('canvas');
+      window.campusCanvas = c.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: false, powerPreference: 'high-performance' }) ? c : null;
+    }); });
   </script>
   <script type="module" src="js/main.js"></script>
 </body>

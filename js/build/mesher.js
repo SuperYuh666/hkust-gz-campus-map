@@ -43,6 +43,13 @@ export const FRONT = 1, BACK = 2, LEFT = 4, RIGHT = 8, TOP = 16, BOTTOM = 32; //
 // a fin, on its left side, on top of a ledge. A box without a BACK, less deep than REACH, is taken for such a thing.
 const ON_RIGHT = 64, ON_LEFT = 128, ON_TOP = 192, REACH = 0.7;
 
+// Two million corners are written while a visitor waits. The writers that see most of them pass on no numbers as arguments (every one would be
+// an object of its own) but leave them here: four corners, for each s, h, t, the normal (s, h, t), u, v.
+const Q = new Float64Array(32);
+const MORE = 3; // times as much room when it has run out: pages nobody has written to cost nothing, copying does
+// Corners of a box as its faces use them, in the order of the constants above: bit 0 s1 instead of s0, bit 1 h1, bit 2 t1.
+const CORNERS = new Uint8Array([4, 5, 7, 6, 1, 0, 2, 3, 0, 4, 6, 2, 5, 1, 3, 7, 6, 7, 3, 2, 0, 1, 5, 4]);
+
 export class Mesher {
   /** `walls`: written for the façades of buildings, whose fins and ledges are to know the wall behind them. */
   constructor({ rooms = false, walls = false, cap = 2048 } = {}) {
@@ -52,7 +59,7 @@ export class Mesher {
     this.surf = new Uint8Array(cap * 4); this.room = rooms ? new Uint8Array(cap * 4) : null; this.open = rooms ? new Uint8Array(cap * 4) : null;
     this.idx = new Uint32Array(cap * 2);
     this.nm = 0; this.mEnd = new Uint32Array(64); this.mWide = new Float32Array(64); // every element written: where its triangles end and how wide it is
-    this.strip = null;
+    this.strip = false; this.S = new Float64Array(7); // quads that touch: whether there are any, what they span and their area
     this.tier = 0; this.spot = this.last = null; this.mAt = new Map(); // two versions of one thing: which is being written (1 close, -1 away), and where the thing stands
     this.cr = 255; this.cg = 255; this.cb = 255; this.cl = 0;
     this.rm = [50, 84, 70, 0]; this.out = 0; this.sides = this.head = true;
@@ -67,12 +74,12 @@ export class Mesher {
 
   grow(v, i) {
     if (this.nv + v > this.pos.length / 3) {
-      const n = Math.max(this.nv + v, Math.ceil((this.pos.length / 3) * 1.8));
+      const n = Math.max(this.nv + v, Math.ceil((this.pos.length / 3) * MORE));
       const g = (A, a, k) => { const b = new A(n * k); b.set(a); return b; };
       this.pos = g(Float32Array, this.pos, 3); this.nor = g(Int8Array, this.nor, 4); this.uv = g(Float32Array, this.uv, 2); this.surf = g(Uint8Array, this.surf, 4);
       if (this.rooms) { this.room = g(Uint8Array, this.room, 4); this.open = g(Uint8Array, this.open, 4); }
     }
-    if (this.ni + i > this.idx.length) { const b = new Uint32Array(Math.max(this.ni + i, Math.ceil(this.idx.length * 1.8))); b.set(this.idx); this.idx = b; }
+    if (this.ni + i > this.idx.length) { const b = new Uint32Array(Math.max(this.ni + i, Math.ceil(this.idx.length * MORE))); b.set(this.idx); this.idx = b; }
   }
 
   /**
@@ -80,7 +87,7 @@ export class Mesher {
    * left out when they are a small fraction of a pixel wide (divide.js).
    */
   mark(width) {
-    this.strip = null; width = this.tier < 0 ? -1 : Math.fround(this.tier ? 0 : width);
+    this.strip = false; width = this.tier < 0 ? -1 : Math.fround(this.tier ? 0 : width);
     if (this.nm && this.mWide[this.nm - 1] === width && this.last === this.spot) { this.mEnd[this.nm - 1] = this.ni; return this; }
     if (this.nm === this.mEnd.length) { const e = new Uint32Array(this.nm * 2), w = new Float32Array(this.nm * 2); e.set(this.mEnd); w.set(this.mWide); this.mEnd = e; this.mWide = w; }
     if (this.spot) this.mAt.set(this.nm, this.spot); else if (this.mAt.size) this.mAt.delete(this.nm); this.last = this.spot;
@@ -93,22 +100,22 @@ export class Mesher {
    * after `away` is drawn only then, in its place; `always` ends it. `at`: where the thing stands, [x, z] in the world, or [x, z, size] for the
    * squares of a net: both versions have to be told the same place, or one half of a thing could be drawn close and the other away.
    */
-  close(at = null, tier = 1) { this.strip = null; this.tier = tier; this.spot = at; return this; }
+  close(at = null, tier = 1) { this.strip = false; this.tier = tier; this.spot = at; return this; }
   away(at = null) { return this.close(at, -1); }
   always() { return this.close(null, 0); }
 
   /** The quad that starts at vertex `i`. Quads that touch belong together: tents, hulls, sculptures. */
   markQuad(i, area) {
-    const p = this.pos, S = this.strip, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-    for (let q = i; q < i + 4; q++) for (let k = 0; k < 3; k++) { const v = p[q * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
-    let touch = !!S;
-    if (S) for (let k = 0; k < 3; k++) if (lo[k] > S.hi[k] + 0.01 || hi[k] < S.lo[k] - 0.01) touch = false;
-    if (touch) { for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], S.lo[k]); hi[k] = Math.max(hi[k], S.hi[k]); } area += S.area; this.nm--; }
-    const a = hi[0] - lo[0], b = hi[1] - lo[1], c = hi[2] - lo[2], wide = Math.min(area / (Math.hypot(a, b, c) || 1), a + b + c - Math.min(a, b, c) - Math.max(a, b, c));
+    const p = this.pos, S = this.S; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let q = i * 3, end = q + 12; q < end; q += 3) { const x = p[q], y = p[q + 1], z = p[q + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    if (this.strip && !(x0 > S[3] + 0.01 || x1 < S[0] - 0.01 || y0 > S[4] + 0.01 || y1 < S[1] - 0.01 || z0 > S[5] + 0.01 || z1 < S[2] - 0.01)) {
+      x0 = Math.min(x0, S[0]); y0 = Math.min(y0, S[1]); z0 = Math.min(z0, S[2]); x1 = Math.max(x1, S[3]); y1 = Math.max(y1, S[4]); z1 = Math.max(z1, S[5]); area += S[6]; this.nm--;
+    }
+    const a = x1 - x0, b = y1 - y0, c = z1 - z0, wide = Math.min(area / (Math.hypot(a, b, c) || 1), a + b + c - Math.min(a, b, c) - Math.max(a, b, c));
     // a mark of its own even beside one of the same width: it may still grow
     const last = this.nm ? this.mWide[this.nm - 1] : 0; if (this.nm) this.mWide[this.nm - 1] = NaN;
     this.mark(wide); if (this.nm > 1) this.mWide[this.nm - 2] = last;
-    this.strip = { lo, hi, area };
+    this.strip = true; S[0] = x0; S[1] = y0; S[2] = z0; S[3] = x1; S[4] = y1; S[5] = z1; S[6] = area;
   }
 
   /** Current surface: layer and tint; `vary` changes the brightness of this element by up to ± that share. */
@@ -160,6 +167,24 @@ export class Mesher {
     return i;
   }
 
+  /** Write the four corners in Q and the two triangles between them; the number of the first. */
+  four() {
+    const { pos, nor, uv, surf, idx, ox, oy, oz, ax, az, nx, nz, nv, cl } = this, r = this.cr | 0, g = this.cg | 0, b = this.cb | 0;
+    for (let k = 0, p = nv * 3, q = nv * 4, w = nv * 2; k < 32; k += 8, p += 3, q += 4, w += 2) {
+      const s = Q[k], t = Q[k + 2], ns = Q[k + 3], nt = Q[k + 5];
+      pos[p] = ox + s * ax + t * nx; pos[p + 1] = oy + Q[k + 1]; pos[p + 2] = oz + s * az + t * nz;
+      nor[q] = (ns * ax + nt * nx) * 127; nor[q + 1] = Q[k + 4] * 127; nor[q + 2] = (ns * az + nt * nz) * 127;
+      uv[w] = Q[k + 6]; uv[w + 1] = Q[k + 7];
+      surf[q] = r; surf[q + 1] = g; surf[q + 2] = b; surf[q + 3] = cl;
+    }
+    if (this.rooms) this.plainRoom(nv, 4);
+    const k = this.ni; idx[k] = nv; idx[k + 1] = nv + 1; idx[k + 2] = nv + 2; idx[k + 3] = nv; idx[k + 4] = nv + 2; idx[k + 5] = nv + 3; this.ni = k + 6; this.nv = nv + 4;
+    return nv;
+  }
+
+  /** Glass: the kind of room behind `n` corners from number `i` on; no opening round them. */
+  plainRoom(i, n) { const { rm, room, open } = this; for (let q = i * 4, end = q + n * 4; q < end; q += 4) { room[q] = rm[0]; room[q + 1] = rm[1]; room[q + 2] = rm[2]; room[q + 3] = rm[3]; open[q] = 255; open[q + 1] = 0; open[q + 2] = 255; open[q + 3] = 255; } }
+
   quadIdx(a) { const k = this.ni; this.idx[k] = a; this.idx[k + 1] = a + 1; this.idx[k + 2] = a + 2; this.idx[k + 3] = a; this.idx[k + 4] = a + 2; this.idx[k + 5] = a + 3; this.ni += 6; }
 
   /** Rectangle facing +t at depth t. */
@@ -185,13 +210,10 @@ export class Mesher {
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     this.grow(4, 6);
     const lu = Math.hypot(x1, y1, z1), lv = Math.hypot(x2, y2, z2);
-    const w = uvs || [[0, 0], [lu, 0], [lu, lv], [0, lv]];
-    const i = this.vert(a[0], a[1], a[2], nx, ny, nz, w[0][0], w[0][1]);
-    this.vert(b[0], b[1], b[2], nx, ny, nz, w[1][0], w[1][1]);
-    this.vert(c[0], c[1], c[2], nx, ny, nz, w[2][0], w[2][1]);
-    this.vert(d[0], d[1], d[2], nx, ny, nz, w[3][0], w[3][1]);
-    if (nz > 0.99) this.opening(i, lu, lv, this.out - a[2]);
-    this.quadIdx(i);
+    Q[0] = a[0]; Q[1] = a[1]; Q[2] = a[2]; Q[8] = b[0]; Q[9] = b[1]; Q[10] = b[2]; Q[16] = c[0]; Q[17] = c[1]; Q[18] = c[2]; Q[24] = d[0]; Q[25] = d[1]; Q[26] = d[2];
+    for (let k = 3; k < 32; k += 8) { Q[k] = nx; Q[k + 1] = ny; Q[k + 2] = nz; }
+    if (uvs) for (let k = 0; k < 4; k++) { const [u, v] = uvs[k]; Q[k * 8 + 6] = u; Q[k * 8 + 7] = v; } else { Q[6] = Q[7] = Q[15] = Q[30] = 0; Q[14] = Q[22] = lu; Q[23] = Q[31] = lv; }
+    const i = this.four(); if (nz > 0.99) this.opening(i, lu, lv, this.out - a[2]);
     const x3 = c[0] - a[0], y3 = c[1] - a[1], z3 = c[2] - a[2];
     this.markQuad(i, (Math.hypot(y1 * z3 - z1 * y3, z1 * x3 - x1 * z3, x1 * y3 - y1 * x3) + Math.hypot(y3 * z2 - z3 * y2, z3 * x2 - x3 * z2, x3 * y2 - y3 * x2)) / 2);
     return this;
@@ -200,18 +222,22 @@ export class Mesher {
   /** Axis-aligned box in the façade frame. `skip` leaves out faces nobody can see. */
   box(s0, s1, h0, h1, t0, t1, skip = 0) {
     this.grow(24, 36);
-    const V = (s, h, t, a, b, c, u, v) => this.vert(s, h, t, a, b, c, u, v), layer = this.cl, wall = this.walled && skip & BACK && Math.abs(t1 - t0) < REACH;
-    let a;
-    if (!(skip & FRONT)) { a = V(s0, h0, t1, 0, 0, 1, s0, h0); V(s1, h0, t1, 0, 0, 1, s1, h0); V(s1, h1, t1, 0, 0, 1, s1, h1); V(s0, h1, t1, 0, 0, 1, s0, h1); this.quadIdx(a); }
-    if (!(skip & BACK)) { a = V(s1, h0, t0, 0, 0, -1, -s1, h0); V(s0, h0, t0, 0, 0, -1, -s0, h0); V(s0, h1, t0, 0, 0, -1, -s0, h1); V(s1, h1, t0, 0, 0, -1, -s1, h1); this.quadIdx(a); }
-    if (wall) this.cl = layer + ON_LEFT;
-    if (!(skip & LEFT)) { a = V(s0, h0, t0, -1, 0, 0, t0, h0); V(s0, h0, t1, -1, 0, 0, t1, h0); V(s0, h1, t1, -1, 0, 0, t1, h1); V(s0, h1, t0, -1, 0, 0, t0, h1); this.quadIdx(a); }
-    if (wall) this.cl = layer + ON_RIGHT;
-    if (!(skip & RIGHT)) { a = V(s1, h0, t1, 1, 0, 0, -t1, h0); V(s1, h0, t0, 1, 0, 0, -t0, h0); V(s1, h1, t0, 1, 0, 0, -t0, h1); V(s1, h1, t1, 1, 0, 0, -t1, h1); this.quadIdx(a); }
-    if (wall) this.cl = layer + ON_TOP;
-    if (!(skip & TOP)) { a = V(s0, h1, t1, 0, 1, 0, s0, -t1); V(s1, h1, t1, 0, 1, 0, s1, -t1); V(s1, h1, t0, 0, 1, 0, s1, -t0); V(s0, h1, t0, 0, 1, 0, s0, -t0); this.quadIdx(a); }
-    this.cl = layer;
-    if (!(skip & BOTTOM)) { a = V(s0, h0, t0, 0, -1, 0, s0, t0); V(s1, h0, t0, 0, -1, 0, s1, t0); V(s1, h0, t1, 0, -1, 0, s1, t1); V(s0, h0, t1, 0, -1, 0, s0, t1); this.quadIdx(a); }
+    const { pos, nor, uv, surf, idx, ox, oy, oz, ax, az, nx, nz, cl } = this, wall = this.walled && skip & BACK && Math.abs(t1 - t0) < REACH, r = this.cr | 0, g = this.cg | 0, b = this.cb | 0, from = this.nv;
+    let i = from, k = this.ni;
+    for (let f = 0; f < 6; f++) {
+      if ((skip >> f) & 1) continue;
+      const ns = f === 2 ? -1 : f === 3 ? 1 : 0, nh = f === 4 ? 127 : f === 5 ? -127 : 0, nt = f === 0 ? 1 : f === 1 ? -1 : 0, X = ((ns * ax + nt * nx) * 127) | 0, Z = ((ns * az + nt * nz) * 127) | 0;
+      const layer = !wall || f < 2 || f > 4 ? cl : cl + (f === 2 ? ON_LEFT : f === 3 ? ON_RIGHT : ON_TOP);
+      idx[k] = i; idx[k + 1] = i + 1; idx[k + 2] = i + 2; idx[k + 3] = i; idx[k + 4] = i + 2; idx[k + 5] = i + 3; k += 6;
+      for (let j = f * 4, end = j + 4; j < end; j++, i++) {
+        const c = CORNERS[j], s = c & 1 ? s1 : s0, h = c & 2 ? h1 : h0, t = c & 4 ? t1 : t0, p = i * 3, q = i * 4;
+        pos[p] = ox + s * ax + t * nx; pos[p + 1] = oy + h; pos[p + 2] = oz + s * az + t * nz;
+        nor[q] = X; nor[q + 1] = nh; nor[q + 2] = Z;
+        uv[i * 2] = f === 1 ? -s : f === 2 ? t : f === 3 ? -t : s; uv[i * 2 + 1] = f < 4 ? h : f === 4 ? -t : t;
+        surf[q] = r; surf[q + 1] = g; surf[q + 2] = b; surf[q + 3] = layer;
+      }
+    }
+    this.nv = i; this.ni = k; if (this.rooms) this.plainRoom(from, i - from);
     const l = Math.abs(s1 - s0), h = Math.abs(h1 - h0), d = Math.abs(t1 - t0);
     return this.mark(l + h + d - Math.min(l, h, d) - Math.max(l, h, d));
   }
@@ -315,15 +341,15 @@ export class Mesher {
       if (l < 1e-6) continue;
       const nt = dh / l, nh = -dt / l, lo = round ? turn(j, j - 1) : [nt, nh], hi = round ? turn(j, j + 1) : lo; // normal of this strip in the (t, h) plane
       this.cl = this.walled && nh > 0.95 && l < REACH && t1 < 0.06 && t1 > -0.35 && h1 > 0.5 ? layer + ON_TOP : layer;
+      const [lt, lh] = lo, [ht, hh] = hi, v1 = v + l * sv; this.grow(4 * P.length, 6 * P.length);
       for (let i = 0; i < P.length - 1; i++) {
         const p = P[i], q = P[i + 1];
         const n0x = smooth ? p.sx : p.bx, n0y = smooth ? p.sy : p.by, n1x = smooth ? q.sx : p.bx, n1y = smooth ? q.sy : p.by;
-        this.grow(4, 6);
-        const w = (r, t, h, nx, ny, [nt, nh], uu, vv) => this.vert(r.x + r.mx * t, r.h + h, -(r.y + r.my * t), nx * nt, nh, -ny * nt, uu, vv);
-        const a = w(p, t0, h0, n0x, n0y, lo, p.u, v);
-        w(q, t0, h0, n1x, n1y, lo, q.u, v); w(q, t1, h1, n1x, n1y, hi, q.u, v + l * sv); w(p, t1, h1, n0x, n0y, hi, p.u, v + l * sv);
-        if (dt === 0 && dh > 0) this.opening(a, 99, dh, this.out - t0);
-        this.quadIdx(a);
+        Q[0] = p.x + p.mx * t0; Q[1] = p.h + h0; Q[2] = -(p.y + p.my * t0); Q[3] = n0x * lt; Q[4] = lh; Q[5] = -n0y * lt; Q[6] = p.u; Q[7] = v;
+        Q[8] = q.x + q.mx * t0; Q[9] = q.h + h0; Q[10] = -(q.y + q.my * t0); Q[11] = n1x * lt; Q[12] = lh; Q[13] = -n1y * lt; Q[14] = q.u; Q[15] = v;
+        Q[16] = q.x + q.mx * t1; Q[17] = q.h + h1; Q[18] = -(q.y + q.my * t1); Q[19] = n1x * ht; Q[20] = hh; Q[21] = -n1y * ht; Q[22] = q.u; Q[23] = v1;
+        Q[24] = p.x + p.mx * t1; Q[25] = p.h + h1; Q[26] = -(p.y + p.my * t1); Q[27] = n0x * ht; Q[28] = hh; Q[29] = -n0y * ht; Q[30] = p.u; Q[31] = v1;
+        const a = this.four(); if (dt === 0 && dh > 0) this.opening(a, 99, dh, this.out - t0);
       }
       v += l * sv;
     }

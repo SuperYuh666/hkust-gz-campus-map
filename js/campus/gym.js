@@ -30,7 +30,7 @@ export const GYM_RING = [...W.map(([x, y]) => [x, y]), ...G.GYM_MOUND];
 const INNER = [...W.map((p, i) => [p[0] - N[i][0] * FACE, p[1] - N[i][1] * FACE]), ...G.GYM_MOUND];
 
 /** Height of the planted roof: a table by y, a dip towards the north-eastern wall, a low hump, and the bank at the southern lane. */
-const bank = (x, y) => { let b = 1e9; const E = G.GYM_MOUND; for (let i = 1; i < E.length; i++) { const [ax, ay] = E[i - 1], dx = E[i][0] - ax, dy = E[i][1] - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); b = Math.min(b, Math.hypot(ax + dx * t - x, ay + dy * t - y)); } return b; };
+const FOOTING = Float64Array.from(G.GYM_MOUND.flat()), bank = (x, y) => { let b = 1e18; const E = FOOTING; for (let i = 2; i < E.length; i += 2) { const ax = E[i - 2], ay = E[i - 1], dx = E[i] - ax, dy = E[i + 1] - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), u = ax + dx * t - x, v = ay + dy * t - y, d = u * u + v * v; if (d < b) b = d; } return Math.sqrt(b); };
 export function gymRoof(x, y) {
   const e = x - (480.7 - (y + 354.4) * 0.518) + 22, lee = Math.max(0, e) * 0.05 * step01(-250, -300, y);
   const h = table(G.GYM_ROOF, y) - lee - 0.35 * step01(384, 366, x) + (0.75 * Math.exp(-(((x - 425) / 17) ** 2) - ((y + 292) / 24) ** 2) + 0.3 * (fbm(x / 15, y / 15) - 0.5)) * step01(-372, -350, y);
@@ -158,7 +158,8 @@ function planting(C, P) {
   // mown lawns, and the pale litter under the tall grass
   M.use(LAYER.GRASS, '#788052').terrain(dense(G.GYM_MOWN, 0.7), 0.8, (x, y) => gymRoof(x, y) + 0.02);
   for (const z of G.GYM_TALL) { const l = spline(z, { closed: true, step: 0.7 }), k = l.length; M.use(LAYER.GRASS, '#8f8e64').terrain(l.map(([x, y], i) => { const a = l[(i + k - 1) % k], b = l[(i + 1) % k], w = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = 1.1 * (fbm(x / 1.7, y / 1.7 + 3) - 0.5); return [x + ((b[1] - a[1]) / w) * d, y - ((b[0] - a[0]) / w) * d]; }), 0.7, (x, y) => gymRoof(x, y) + 0.034); }
-  const [px, py, pr] = G.GYM_ISLE, bare = [...G.GYM_GRAVEL.map(([w, l]) => [w / 2 + 0.12, l]), ...G.GYM_BANKS.map((l) => [0.42, l])], free = (x, y) => !paved(x, y) && !planks(x, y) && tread(x, y) === null && !bare.some(([d, l]) => l.some((q, i) => i && distToSegment(x, y, ...l[i - 1], ...q) < d));
+  const [px, py, pr] = G.GYM_ISLE, bare = new SpatialGrid(4), free = (x, y) => !paved(x, y) && !planks(x, y) && tread(x, y) === null && !bare.query(x, y).some((e) => distToSegment(x, y, e[0], e[1], e[2], e[3]) < e[4]);
+  for (const [d, l] of [...G.GYM_GRAVEL.map(([w, l]) => [w / 2 + 0.12, l]), ...G.GYM_BANKS.map((l) => [0.42, l])]) for (let i = 1; i < l.length; i++) { const [ax, ay] = l[i - 1], [bx, by] = l[i]; bare.insertBox(Math.min(ax, bx) - d, Math.min(ay, by) - d, Math.max(ax, bx) + d, Math.max(ay, by) + d, [ax, ay, bx, by, d]); }
   const lime = [0.2, 0.22, 0.055], dry = [0.27, 0.24, 0.1], leaf = [0.09, 0.15, 0.035], tone = (c, k = 0.8 + 0.45 * r()) => ({ isColor: true, r: c[0] * k, g: c[1] * k, b: c[2] * k }), mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
   for (const z of G.GYM_TALL) for (const [x, y] of scatter(z, 0.2, r, { gap: 0.34 })) if (free(x, y)) { // drifts of tall grass, in the tone measured there, a little paler
     const f = fbm(x / 5 + 5, y / 5), k = 0.7 + 0.6 * fbm(x / 2.3, y / 2.3 + 9), g = grassTone(x, y); C.tufts.push([x, y, gymRoof(x, y) - 0.13, 0.7 + 0.3 * r(), 14, false, (0.42 + 0.24 * r()) * k, tone(mix(g ? [g.r * 1.5, g.g * 1.4, g.b * 1.2] : lime, [0.44, 0.39, 0.19], 0.3 + 0.4 * f), 0.85 + 0.35 * r())]);

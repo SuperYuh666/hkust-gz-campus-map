@@ -53,9 +53,9 @@ export class UI {
   static loadingProgress(f, text) {
     const pct = Math.round(Math.max(0.04, Math.min(1, f)) * 100);
     const fill = $('#load-fill');
-    if (fill) fill.style.width = `${pct}%`;
+    if (fill) fill.style.transform = `translateX(${pct - 100}%)`;
     $('.load-bar')?.setAttribute('aria-valuenow', String(pct));
-    if (text) { const s = $('#load-stage'); if (s) s.textContent = `${text}…`; }
+    if (text) { const s = $('#load-stage'); if (s) s.textContent = text.replace(/…?$/, '…'); }
   }
 
   static loadingFailed(err) {

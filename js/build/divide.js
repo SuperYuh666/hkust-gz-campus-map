@@ -20,11 +20,10 @@ const LIMITS = [0.2, 0.12, 0.07, 0.035]; // metres: elements narrower than this 
 const TIERS = LIMITS.length + 2, LAST = TIERS - 1; // 0: stand-ins, 1: broad elements … LAST: the thinnest, and what has a stand-in
 const BRIDGE = 1500; // so many triangles out of view are drawn along rather than beginning a new range
 
-/** Where a writer's triangles belong: cells [{ box, sphere, tris: numbers of vertices sorted by tier, n: how many of them in each }]. */
-function divide({ pos, idx: all, ni, nm, mEnd, mWide, mAt }) {
+/** Where a writer's triangles belong: cells [{ box, sphere, tris: numbers of vertices sorted by tier, counted from `base`, n: how many of them in each }]. */
+function divide({ pos, idx: all, ni, nm, mEnd, mWide, mAt }, base) {
   const idx = all.subarray(0, ni), n = ni / 3, X = new Float32Array(n), Z = new Float32Array(n), kind = new Uint8Array(n), order = new Uint32Array(n), spare = new Uint32Array(n);
-  let wide = 0, k = n, m = 0, end = 0, own = 0, at = null, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  const measure = (from, to) => { x0 = z0 = Infinity; x1 = z1 = -Infinity; for (let i = from; i < to; i++) { const t = order[i]; if (X[t] < x0) x0 = X[t]; if (X[t] > x1) x1 = X[t]; if (Z[t] < z0) z0 = Z[t]; if (Z[t] > z1) z1 = Z[t]; } };
+  let wide = 0, k = n, m = 0, end = 0, own = 0, at = null, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, X0 = Infinity, X1 = -Infinity, Z0 = Infinity, Z1 = -Infinity; // the last eight: how far all of them reach, and all but the wide ones
   for (let i = 0; i < n; i++) {
     const a = idx[i * 3] * 3, b = idx[i * 3 + 1] * 3, c = idx[i * 3 + 2] * 3, ax = pos[a], az = pos[a + 2], bx = pos[b], bz = pos[b + 2], cx = pos[c], cz = pos[c + 2];
     if (i * 3 >= end) {
@@ -34,33 +33,39 @@ function divide({ pos, idx: all, ni, nm, mEnd, mWide, mAt }) {
     }
     X[i] = (ax + bx + cx) / 3; Z[i] = (az + bz + cz) / 3; kind[i] = own;
     if (at) { const [x, z, s] = at; X[i] = s ? x + (Math.floor((X[i] - x) / s) + 0.5) * s : x; Z[i] = s ? z + (Math.floor((Z[i] - z) / s) + 0.5) * s : z; } // both versions of a thing go into the same cell
-    if (Math.max(ax, bx, cx) - Math.min(ax, bx, cx) > WIDE || Math.max(az, bz, cz) - Math.min(az, bz, cz) > WIDE) order[wide++] = i; else order[--k] = i;
+    const x = X[i], z = Z[i];
+    if (Math.max(ax, bx, cx) - Math.min(ax, bx, cx) > WIDE || Math.max(az, bz, cz) - Math.min(az, bz, cz) > WIDE) { order[wide++] = i; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } else { order[--k] = i; if (x < X0) X0 = x; if (x > X1) X1 = x; if (z < Z0) Z0 = z; if (z > Z1) Z1 = z; }
   }
   order.subarray(wide).reverse(); // as written
-  measure(0, n);
-  const leaves = [], todo = [[wide, n]];
+  x0 = Math.min(x0, X0); x1 = Math.max(x1, X1); z0 = Math.min(z0, Z0); z1 = Math.max(z1, Z1);
+  const leaves = [], todo = [[wide, n, X0, X1, Z0, Z1]];
   if (n <= MAX * 1.4 || Math.max(x1 - x0, z1 - z0) < SMALL * 1.5) { leaves.push([0, n]); todo.pop(); } else if (wide) leaves.push([0, wide]);
   while (todo.length) {
-    const [from, to] = todo.pop(); measure(from, to);
-    const along = x1 - x0 > z1 - z0, size = along ? x1 - x0 : z1 - z0;
+    const [from, to, x0, x1, z0, z1] = todo.pop(), along = x1 - x0 > z1 - z0, size = along ? x1 - x0 : z1 - z0;
     if (to - from <= MAX || size < SMALL) { if (to > from) leaves.push([from, to]); continue; }
-    const V = along ? X : Z, mid = along ? (x0 + x1) / 2 : (z0 + z1) / 2;
-    let a = from, b = 0;
-    for (let i = from; i < to; i++) { const t = order[i]; if (V[t] < mid) order[a++] = t; else spare[b++] = t; }
+    const mid = along ? (x0 + x1) / 2 : (z0 + z1) / 2;
+    let a = from, b = 0, a0 = Infinity, a1 = -Infinity, a2 = Infinity, a3 = -Infinity, b0 = Infinity, b1 = -Infinity, b2 = Infinity, b3 = -Infinity; // how far both halves reach
+    for (let i = from; i < to; i++) {
+      const t = order[i], x = X[t], z = Z[t];
+      if ((along ? x : z) < mid) { order[a++] = t; if (x < a0) a0 = x; if (x > a1) a1 = x; if (z < a2) a2 = z; if (z > a3) a3 = z; } else { spare[b++] = t; if (x < b0) b0 = x; if (x > b1) b1 = x; if (z < b2) b2 = z; if (z > b3) b3 = z; }
+    }
     order.set(spare.subarray(0, b), a);
-    todo.push([a, to], [from, a]);
+    todo.push([a, to, b0, b1, b2, b3], [from, a, a0, a1, a2, a3]);
   }
+  const sorted = new Uint32Array(ni);
   return leaves.map(([from, to]) => {
-    const box = new THREE.Box3(), lo = box.min, hi = box.max, count = new Uint32Array(TIERS), put = new Uint32Array(TIERS), tris = new Uint32Array((to - from) * 3);
+    const count = new Uint32Array(TIERS), put = new Uint32Array(TIERS), tris = sorted.subarray(from * 3, to * 3);
     for (let i = from; i < to; i++) count[kind[order[i]]] += 3;
     for (let c = 1; c < TIERS; c++) put[c] = put[c - 1] + count[c - 1];
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let i = from; i < to; i++) {
-      const t = order[i] * 3, c = kind[order[i]];
-      for (let j = 0; j < 3; j++) {
-        const v = (tris[put[c]++] = idx[t + j]) * 3, x = pos[v], y = pos[v + 1], z = pos[v + 2];
-        if (x < lo.x) lo.x = x; if (x > hi.x) hi.x = x; if (y < lo.y) lo.y = y; if (y > hi.y) hi.y = y; if (z < lo.z) lo.z = z; if (z > hi.z) hi.z = z;
+      const o = order[i], t = o * 3, c = kind[o]; let p = put[c]; put[c] = p + 3;
+      for (let j = t; j < t + 3; j++) {
+        const q = idx[j], v = q * 3, x = pos[v], y = pos[v + 1], z = pos[v + 2]; tris[p++] = q + base;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
       }
     }
+    const box = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
     return { box, sphere: box.getBoundingSphere(new THREE.Sphere()), tris, n: count, all: tris.length - count[0], at: new Uint32Array(TIERS), last: LAST, far: 0, out: false, on: false };
   });
 }
@@ -149,8 +154,7 @@ export class Bundle {
 
   /** Take over what a writer has written. */
   add(w, name) {
-    const cells = divide(w), base = this.nv, n = w.nv, cut = (a, k) => a.slice(0, n * k);
-    if (base) for (const { tris } of cells) for (let i = 0; i < tris.length; i++) tris[i] += base;
+    const base = this.nv, cells = divide(w, base), n = w.nv, cut = (a, k) => a.subarray(0, n * k);
     this.chunks.push({ at: base, position: cut(w.pos, 3), normal: cut(w.nor, 4), uv: cut(w.uv, 2), aSurf: cut(w.surf, 4), ...(w.rooms && { aRoom: cut(w.room, 4), aOpen: cut(w.open, 4) }) });
     this.nv += n; for (const c of cells) this.cells.push(c);
     return new Share(this, name, cells);

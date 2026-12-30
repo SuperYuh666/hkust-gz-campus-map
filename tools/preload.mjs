@@ -19,10 +19,14 @@ function resolve(spec, from) {
   return path.posix.normalize(names[key] + spec.slice(key.length));
 }
 
-const list = ['js/main.js'];
-for (const file of list) for (const [, spec] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(IMPORT)) { const f = resolve(spec, file); if (!list.includes(f)) list.push(f); }
+const list = ['js/main.js'], later = []; // later: what is asked for by import('…'), the builders of the campus; the renderer, which starts its work without them, goes before
+const follow = (all) => { for (const file of all) for (const [, spec] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(IMPORT)) { const f = resolve(spec, file); if (!list.includes(f) && !later.includes(f)) all.push(f); } };
+follow(list);
+for (const file of list) for (const [, spec] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(/\bimport\('([^']+)'\)/g)) later.push(resolve(spec, file));
+follow(later);
 
-const block = `<!-- every module of the map, written by tools/preload.mjs -->\n${list.map((f) => `  <link rel="modulepreload" href="${f}">\n`).join('')}  <!-- /modules -->`;
+const link = (more) => (f) => `  <link rel="modulepreload" href="${f}"${more}>\n`;
+const block = `<!-- every module of the map, written by tools/preload.mjs -->\n${list.map(link('')).join('')}${later.map(link(' fetchpriority="low"')).join('')}  <!-- /modules -->`;
 const next = html.replace(/<!-- every module of the map[\s\S]*?<!-- \/modules -->/, () => block);
-if (next === html) console.log(html.includes(block) ? `index.html is up to date (${list.length} modules)` : 'index.html has no place for the list');
-else if (process.argv.includes('--check')) { console.log('index.html is out of date: run node tools/preload.mjs'); process.exitCode = 1; } else { fs.writeFileSync(page, next); console.log(`index.html now names ${list.length} modules`); }
+if (next === html) console.log(html.includes(block) ? `index.html is up to date (${list.length + later.length} modules)` : 'index.html has no place for the list');
+else if (process.argv.includes('--check')) { console.log('index.html is out of date: run node tools/preload.mjs'); process.exitCode = 1; } else { fs.writeFileSync(page, next); console.log(`index.html now names ${list.length + later.length} modules`); }

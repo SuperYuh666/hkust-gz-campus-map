@@ -4,8 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GEO } from './data/campus-geo.js';
 import { FEATURES, CATEGORIES } from './data/campus-info.js';
 import { Campus } from './campus/campus.js';
-import { STAGES } from './campus/index.js';
 import { bakeSurfaces } from './materials/surfaces.js';
+import { leafAtlas } from './materials/foliage.js';
 import { LabelManager } from './labels.js';
 import { UI } from './ui.js';
 import { WalkControls } from './walk.js';
@@ -60,7 +60,9 @@ class CampusApp {
     this.kept = keptView();
     this.quality = QUALITY[want] || (COARSE || this.kept.simple ? QUALITY.low : QUALITY.high);
     installChunks(); // before the first material compiles
-    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true }); // the pipeline smooths the edges itself
+    const early = window.campusCanvas; window.campusCanvas = null; // index.html has asked for the context meanwhile, unless everything was here at once
+    const renderer = new THREE.WebGLRenderer({ ...(early && { canvas: early }), antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true }); // the pipeline smooths the edges itself
+    renderer.initTexture(leafAtlas()); // twenty megabytes: now, before the driver has shaders to compile, or the page would have to wait for them
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false; // static scene: shadows re-render only when the sun or the shadow frustum moves
@@ -112,6 +114,7 @@ class CampusApp {
   }
 
   async init(progress) {
+    let plans = null; import('./campus/index.js').then((m) => { plans = m.STAGES; }, (err) => { plans = err; }); // the builders and what was measured: two thirds of all that has to be fetched. Meanwhile the driver gets its shaders
     this.builder = new Campus(this.scene, GEO, FEATURES, CATEGORIES, { detail: this.quality.detail });
     this.skyVis = new SkyVisibility(this.renderer, SKY_RECT, this.quality.detail ? { cell: 2, dirs: 96 } : { cell: 2.6, dirs: 64, depthSize: 1024 });
     const full = this.pipe instanceof Pipeline;
@@ -123,13 +126,16 @@ class CampusApp {
       passes: [...this.pipe.passes, ...this.skyVis.passes, ...(this.relief?.passes || []), ...(this.bounce?.passes || []), ...lampPasses()],
     });
     const light = () => this.lighting.update(performance.now(), true), warmed = () => !warm || warm.tick(light, (set) => this.rehearse(set));
-    await this.builder.build(STAGES, (f, text) => progress(0.06 + f * 0.8, text), warmed);
+    while (!plans) { warmed(); await pause(); }
+    if (!Array.isArray(plans)) throw plans;
+    clearInterval(window.campusArrivals); // index.html
+    await this.builder.build(plans, (f, text) => { if (!warm?.busy) progress(0.3 + f * 0.6, text); }, warmed);
     const t0 = performance.now();
     this.builder.flushAll();
     this.bodies = new Bodies(this.builder.pieces);
     this.occluders = this.builder.occluder.geometry();
     this.buildMs = Math.round(this.builder.computeMs + performance.now() - t0); // pure generation time, without progress frames
-    progress(0.9, '编译着色器');
+    progress(0.92, '编译着色器');
     while (!warmed()) await pause();
     bakeWaiting(this.renderer); light(); // if there was nothing to warm up
     this.pipe.compile(this.scene, this.camera); // what the stand-ins did not cover: little of it is seen at once

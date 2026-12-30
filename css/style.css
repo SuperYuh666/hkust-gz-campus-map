@@ -438,6 +438,7 @@ body.walking #toast { bottom: calc(var(--bottom) + 80px); } /* above the hint */
 .err { color: #b3261e; font-size: 12px; }
 
 /* ------------------------------------------------------------------ loading */
+/* What moves here moves by transform and opacity alone: the browser does that beside the page, which is busy building the campus. */
 #loading {
   position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; text-align: center;
   background:
@@ -460,13 +461,14 @@ body.loading > :not(#loading) { visibility: hidden; }
 .load-mark i:nth-child(1) { left: 12px; height: 21px; }
 .load-mark i:nth-child(2) { left: 26.5px; height: 34px; animation-delay: 0.12s; }
 .load-mark i:nth-child(3) { left: 41px; height: 26px; opacity: 0.85; animation-delay: 0.24s; }
-.load-mark b { position: absolute; left: 41.5px; top: 8.5px; width: 11px; height: 11px; border-radius: 50%; background: #f0b54a; animation: glow 1.6s ease-in-out infinite; }
+.load-mark b { position: absolute; left: 41.5px; top: 8.5px; width: 11px; height: 11px; border-radius: 50%; background: #f0b54a; }
+.load-mark b::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 14px 4px rgba(240, 181, 74, 0.7); opacity: 0; animation: glow 1.6s ease-in-out infinite; }
 @keyframes rise { 0% { transform: scaleY(0.25); } 45%, 100% { transform: scaleY(1); } }
-@keyframes glow { 50% { box-shadow: 0 0 14px 4px rgba(240, 181, 74, 0.7); } }
+@keyframes glow { 50% { opacity: 1; } }
 .load-card h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.04em; color: #12263a; }
 .load-sub { margin: 6px 0 22px; font-size: 13px; color: #4a5f72; letter-spacing: 0.02em; }
 .load-bar { height: 4px; border-radius: 4px; background: rgba(18, 38, 58, 0.12); overflow: hidden; margin: 0 auto; width: 240px; }
-.load-bar i { display: block; height: 100%; width: 4%; border-radius: 4px; background: linear-gradient(90deg, #2a6fb8, #4f9ae0); transition: width 0.35s var(--ease); position: relative; }
+.load-bar i { display: block; height: 100%; transform: translateX(-96%); border-radius: 4px; background: linear-gradient(90deg, #2a6fb8, #4f9ae0); transition: transform 0.35s var(--ease); position: relative; }
 .load-bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent); animation: shimmer 1.2s linear infinite; }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 #load-stage { margin: 12px 0 0; font-size: 12px; color: #5b6f80; min-height: 1.5em; }

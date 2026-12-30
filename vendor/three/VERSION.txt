@@ -7,3 +7,6 @@ Files copied unmodified:
   examples/jsm/lights/SunLight.js             -> addons/lights/
   examples/jsm/lights/SunLightShadow.js       -> addons/lights/
   examples/jsm/utils/BufferGeometryUtils.js   -> addons/utils/
+Made from them:
+  build/three.min.js      build/three.module.js and build/three.core.js joined and minified with esbuild 0.28.2,
+                          nothing left out (node tools/vendor.mjs; --check compares). The page loads this one.

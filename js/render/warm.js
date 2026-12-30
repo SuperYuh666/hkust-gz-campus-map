@@ -68,6 +68,14 @@ export class WarmUp {
     const { set, sun, scene } = this;
     set.environment = scene.environment;
     set.add(sun); draw(set); scene.add(sun);
+    const gl = this.renderer.getContext(); this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
     return true;
+  }
+
+  /** While the driver finishes the programs for that first drawing (half a second), it does nothing else: a page that wanted to be painted now would have to wait for it. */
+  get busy() {
+    if (!this.fence) return false;
+    const gl = this.renderer.getContext(); if (gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost()) return true;
+    gl.deleteSync(this.fence); this.fence = null; return false;
   }
 }

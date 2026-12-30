@@ -254,15 +254,16 @@ function instance(C, list) {
       const s = new Stand(`tree:${kind}`, own, (levels ||= Array.from({ length: LEVELS }, (_, l) => K.make(l))), o); s.kind = K; trees.push(s); if (up) apart(s);
     }
   }
-  const a = new THREE.Color(), b = new THREE.Color(), leaf = (c, tone) => (tone ? c.lerp(tone, 0.6) : c); // takes on the tone measured around it
+  const leaf = (c, tone) => (tone ? c.lerp(tone, 0.6) : c); // takes on the tone measured around it
+  const sorts = TUFTS.map((K) => ({ size: K.size, from: new THREE.Color(K.tint[0]), to: new THREE.Color(K.tint[1]), own: [[], []] })); // the second list: plants on storeys that the cutaway view takes away
+  for (const t of C.tufts) {
+    const x = t[0], y = t[1], h = t[2], upper = t[5], high = t[6], { size, from, to, own } = sorts[t[4]];
+    if (h < 0 && (C.onDeck?.(x, y) || C.onRoad(x, y))) continue; // nothing grows through the decks of the bridges
+    const s = t[3] * size;
+    own[upper === true || upper?.cut ? 1 : 0].push(plant(x, y, h, t[8] ?? hash(y, x) * 6.283, s, high ? high / 0.86 : s * (0.8 + 0.4 * hash(x, y)), leaf(from.clone().lerp(to, hash(x * 2.1, y * 1.3)), t[7]), s * 1.2));
+  }
   TUFTS.forEach((K, kind) => {
-    const own = [[], []]; // the second list: plants on storeys that the cutaway view takes away
-    for (const [x, y, h, size, k, upper, high, tone, turn] of C.tufts) {
-      if (k !== kind || (h < 0 && (C.onDeck?.(x, y) || C.onRoad(x, y)))) continue; // nothing grows through the decks of the bridges
-      const s = size * K.size;
-      own[upper === true || upper?.cut ? 1 : 0].push(plant(x, y, h, turn ?? hash(y, x) * 6.283, s, high ? high / 0.86 : s * (0.8 + 0.4 * hash(x, y)), leaf(a.set(K.tint[0]).lerp(b.set(K.tint[1]), hash(x * 2.1, y * 1.3)).clone(), tone), s * 1.2));
-    }
-    own.forEach((q, i) => {
+    sorts[kind].own.forEach((q, i) => {
       if (!q.length) return;
       const st = new Stand(`tuft:${kind}`, q, K.far ? [K.close(), K.make(), K.far()] : [K.make()], { ...o, shade: K.far ? [0.04, 0.35] : [0.35], first: 5, sparse: SPARSE });
       bushes.push(st);
