@@ -6,7 +6,6 @@
 // Texture coordinates are metres, so patterns keep their real size on everything (materials/surfaces.js).
 import * as THREE from 'three';
 import { LAYER } from '../materials/surfaces.js';
-import { divide } from './divide.js';
 import { SpatialGrid } from '../geo-utils.js';
 
 const tmpColor = new THREE.Color();
@@ -54,6 +53,7 @@ export class Mesher {
     this.idx = new Uint32Array(cap * 2);
     this.nm = 0; this.mEnd = new Uint32Array(64); this.mWide = new Float32Array(64); // every element written: where its triangles end and how wide it is
     this.strip = null;
+    this.tier = 0; this.spot = this.last = null; this.mAt = new Map(); // two versions of one thing: which is being written (1 close, -1 away), and where the thing stands
     this.cr = 255; this.cg = 255; this.cb = 255; this.cl = 0;
     this.rm = [50, 84, 70, 0]; this.out = 0; this.sides = this.head = true;
     this.seed = 7919;
@@ -80,12 +80,22 @@ export class Mesher {
    * left out when they are a small fraction of a pixel wide (divide.js).
    */
   mark(width) {
-    this.strip = null;
-    if (this.nm && this.mWide[this.nm - 1] === width) { this.mEnd[this.nm - 1] = this.ni; return this; }
+    this.strip = null; width = this.tier < 0 ? -1 : Math.fround(this.tier ? 0 : width);
+    if (this.nm && this.mWide[this.nm - 1] === width && this.last === this.spot) { this.mEnd[this.nm - 1] = this.ni; return this; }
     if (this.nm === this.mEnd.length) { const e = new Uint32Array(this.nm * 2), w = new Float32Array(this.nm * 2); e.set(this.mEnd); w.set(this.mWide); this.mEnd = e; this.mWide = w; }
+    if (this.spot) this.mAt.set(this.nm, this.spot); else if (this.mAt.size) this.mAt.delete(this.nm); this.last = this.spot;
     this.mEnd[this.nm] = this.ni; this.mWide[this.nm++] = width;
     return this;
   }
+
+  /**
+   * Two versions of one thing. What is written after `close` is left out from far away, together with the thinnest elements (divide.js); what is written
+   * after `away` is drawn only then, in its place; `always` ends it. `at`: where the thing stands, [x, z] in the world, or [x, z, size] for the
+   * squares of a net: both versions have to be told the same place, or one half of a thing could be drawn close and the other away.
+   */
+  close(at = null, tier = 1) { this.strip = null; this.tier = tier; this.spot = at; return this; }
+  away(at = null) { return this.close(at, -1); }
+  always() { return this.close(null, 0); }
 
   /** The quad that starts at vertex `i`. Quads that touch belong together: tents, hulls, sculptures. */
   markQuad(i, area) {
@@ -96,7 +106,7 @@ export class Mesher {
     if (touch) { for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], S.lo[k]); hi[k] = Math.max(hi[k], S.hi[k]); } area += S.area; this.nm--; }
     const a = hi[0] - lo[0], b = hi[1] - lo[1], c = hi[2] - lo[2], wide = Math.min(area / (Math.hypot(a, b, c) || 1), a + b + c - Math.min(a, b, c) - Math.max(a, b, c));
     // a mark of its own even beside one of the same width: it may still grow
-    const last = this.nm ? this.mWide[this.nm - 1] : 0; if (this.nm) this.mWide[this.nm - 1] = -1;
+    const last = this.nm ? this.mWide[this.nm - 1] : 0; if (this.nm) this.mWide[this.nm - 1] = NaN;
     this.mark(wide); if (this.nm > 1) this.mWide[this.nm - 2] = last;
     this.strip = { lo, hi, area };
   }
@@ -230,8 +240,9 @@ export class Mesher {
     return this.mark(Math.min(x1 - x0, y1 - y0, area / (Math.hypot(x1 - x0, y1 - y0) || 1)));
   }
 
-  /** Level area like `cap`, cut along a net of `step` metres, with a colour for every corner: paint(x, y) -> [r, g, b, layer], see encodeColor. */
-  tiles(ring, holes, h, step, paint) {
+  /** Level area like `cap`, cut along a net of `step` metres, with a colour for every corner: paint(x, y) -> [r, g, b, layer], see encodeColor. `far`: from far away in squares twice as wide. */
+  tiles(ring, holes, h, step, paint, far = false) {
+    if (far) { const at = [0, 0, 2 * step]; return this.close(at).tiles(ring, holes, h, step, paint).away(at).tiles(ring, holes, h, 2 * step, paint).always(); }
     this.at(0, 0, 1, 0, 0);
     const pts = ring.map((p) => new THREE.Vector2(p[0], p[1])), hs = holes.map((r) => r.map((p) => new THREE.Vector2(p[0], p[1])));
     if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
@@ -415,9 +426,9 @@ export class Mesher {
   /**
    * Landscape inside an outline (map coordinates): a square net whose border points are pulled onto the outline.
    * h(x, y) gives the height, tint(x, y) a position 0..1 between the colours `tones`, or paint(x, y) the encoded colour
-   * and the layer of every point.
+   * and the layer of every point. `far`: from far away every second point of the net is left out, but for the squares along the outline.
    */
-  terrain(ring, step, h, { tones = null, tint = null, paint = null, holes = [], ang = 0 } = {}) {
+  terrain(ring, step, h, { tones = null, tint = null, paint = null, holes = [], ang = 0, far = false } = {}) {
     this.at(0, 0, 1, 0, 0);
     const X = ring.map((p) => p[0]), Y = ring.map((p) => p[1]), x0 = Math.min(...X) - step * 0.51, y0 = Math.min(...Y) - step * 0.51;
     const nx = Math.ceil((Math.max(...X) - x0) / step) + 1, ny = Math.ceil((Math.max(...Y) - y0) / step) + 1, id = new Int32Array(nx * ny).fill(-1), inside = new Uint8Array(nx * ny);
@@ -450,15 +461,22 @@ export class Mesher {
       return (id[k] = this.vert(x, z, -y, -gx * l, l, gy * l, x * tc - y * ts, x * ts + y * tc)); // at(): t axis is -y
     };
     const area = (a, b, c) => { const p = this.pos, A = a * 3, B = b * 3, C = c * 3; return (p[B] - p[A]) * (p[C + 2] - p[A + 2]) - (p[B + 2] - p[A + 2]) * (p[C] - p[A]); };
-    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-      const k = j * nx + i;
-      if (!(inside[k] || inside[k + 1] || inside[k + nx] || inside[k + nx + 1])) continue;
-      const c = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)];
-      if (c.some((v) => v < 0)) continue;
-      for (const [a, b, d] of (i + j) & 1 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) if (area(c[a], c[b], c[d]) < -1e-4) { const q = this.ni; this.idx[q] = c[a]; this.idx[q + 1] = c[b]; this.idx[q + 2] = c[d]; this.ni += 3; }
+    const square = (i, j, s) => {
+      const c = [node(i, j), node(i + s, j), node(i + s, j + s), node(i, j + s)];
+      if (c.some((v) => v < 0)) return;
+      for (const [a, b, d] of (i / s + j / s) & 1 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) if (area(c[a], c[b], c[d]) < -1e-4) { const q = this.ni; this.idx[q] = c[a]; this.idx[q + 1] = c[b]; this.idx[q + 2] = c[d]; this.ni += 3; }
+    };
+    const full = (i, j) => { if (i + 2 >= nx || j + 2 >= ny) return false; for (let q = j; q < j + 3; q++) for (let p = i; p < i + 3; p++) if (!inside[q * nx + p]) return false; return true; }; // four squares with nothing of the outline in them
+    const each = (which) => { for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i; if ((inside[k] || inside[k + 1] || inside[k + nx] || inside[k + nx + 1]) && (!far || full(i & -2, j & -2) === which)) square(i, j, 1); } };
+    each(false); this.mark(1e3);
+    if (far) {
+      const at = [x0, -y0, 2 * step];
+      this.close(at); each(true); this.mark(1e3);
+      this.away(at); this.grow(0, nx * ny * 2); for (let j = 0; j + 2 < ny; j += 2) for (let i = 0; i + 2 < nx; i += 2) if (full(i, j)) square(i, j, 2);
+      this.mark(1e3).always();
     }
     [this.cr, this.cg, this.cb, this.cl] = base;
-    return this.mark(1e3);
+    return this;
   }
 
   /** Copy another mesher (written in façade coordinates around the origin with `at(0,0,1,0)`) to the current frame. */
@@ -477,14 +495,22 @@ export class Mesher {
     if (this.rooms && o.rooms) { this.room.set(o.room.subarray(0, o.nv * 4), base * 4); this.open.set(o.open.subarray(0, o.nv * 4), base * 4); }
     if (mirror) for (let i = 0; i < o.ni; i += 3) { this.idx[this.ni + i] = o.idx[i] + base; this.idx[this.ni + i + 1] = o.idx[i + 2] + base; this.idx[this.ni + i + 2] = o.idx[i + 1] + base; }
     else for (let i = 0; i < o.ni; i++) this.idx[this.ni + i] = o.idx[i] + base;
-    const from = this.ni;
+    const from = this.ni, own = !this.spot && o.mWide.subarray(0, o.nm).some((w) => w < 0); // with a simpler version for the distance: both belong here
+    if (own) this.spot = [ox, oz];
     for (let k = 0; k < o.nm; k++) { this.ni = from + o.mEnd[k]; this.mark(o.mWide[k]); }
-    this.ni = from + o.ni;
+    this.ni = from + o.ni; if (own) this.spot = null;
     return this;
   }
 
+  /** Leave out what is only drawn far away: for things that do not go into a bundle. */
+  plain() {
+    if (!this.mWide.subarray(0, this.nm).some((w) => w < 0)) return this;
+    let to = 0; for (let k = 0, from = 0; k < this.nm; from = this.mEnd[k++]) if (this.mWide[k] >= 0) { this.idx.copyWithin(to, from, this.mEnd[k]); to += this.mEnd[k] - from; }
+    this.ni = to; this.nm = 0; return this;
+  }
+
   geometry() {
-    const g = new THREE.BufferGeometry(), n = this.nv;
+    const g = new THREE.BufferGeometry(), n = this.plain().nv;
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.nor.slice(0, n * 4), 4, true));
     g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2));
@@ -503,8 +529,6 @@ export class Mesher {
     return m;
   }
 
-  /** The same, a large mesh in several pieces (divide.js). */
-  meshes(material, options) { return divide(this.geometry(), this).map((geometry) => this.mesh(material, { ...options, geometry })); }
 }
 
 export { LAYER };

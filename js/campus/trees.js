@@ -169,17 +169,21 @@ class Stand {
     for (const im of this.meshes) im.visible = !on && im.count > 0;
   }
 
-  /** Copy every plant inside the planes into the mesh for its distance from the eye, or into two where it is on its way from one to the other before the eye has moved by `step`. */
-  fill(eye, planes, limits, step) {
+  /**
+   * Copy every plant inside the planes into the mesh for its distance from the eye, or into two where it is on its way from one to the other before the eye has moved by `step`.
+   * `sparse`: what looks smaller than this (radius over distance) gives way, one after the other, and those that stay grow by as much as is missing.
+   */
+  fill(eye, planes, limits, step, sparse = 0) {
     const { n, m, c, b, meshes } = this, count = meshes.map(() => 0), last = meshes.length - 1, [A, B, C, D] = planes, from = limits.map((s) => s * (1 - BAND) - step), to = limits.map((s) => s * (1 + BAND) + step);
     for (let i = 0; i < n; i++) {
       const x = b[i * 4], y = b[i * 4 + 1], z = b[i * 4 + 2], r = -b[i * 4 + 3];
       if (A[0] * x + A[1] * y + A[2] * z + A[3] < r || B[0] * x + B[1] * y + B[2] * z + B[3] < r || C[0] * x + C[1] * y + C[2] * z + C[3] < r || D[0] * x + D[1] * y + D[2] * z + D[3] < r) continue;
       const dx = m[i * 16 + 12] - eye.x, dy = m[i * 16 + 13] - eye.y, dz = m[i * 16 + 14] - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const share = -r < sparse * d ? Math.max(0.4, -r / (sparse * d)) : 1, grown = share < 1 ? 1 / Math.sqrt(share) : 1; if (share < 1 && (i * 0.618034) % 1 > share) continue;
       for (let l = 0; l <= last && !(l && d < from[l - 1]); l++) {
         if (l < last && d > to[l]) continue;
         const M = meshes[l].instanceMatrix.array, K = meshes[l].instanceColor.array, k = count[l]++;
-        for (let q = 0; q < 16; q++) M[k * 16 + q] = m[i * 16 + q];
+        for (let q = 0; q < 16; q++) M[k * 16 + q] = q < 12 ? m[i * 16 + q] * grown : m[i * 16 + q];
         K[k * 3] = c[i * 3]; K[k * 3 + 1] = c[i * 3 + 1]; K[k * 3 + 2] = c[i * 3 + 2];
       }
     }
@@ -266,6 +270,6 @@ function instance(C, list) {
     });
     o.mat.userData.steps[0].fromArray(limits); o.mat.userData.steps[1].set(...low, 1e9);
     for (const s of trees) s.fill(e, planes, limits, step);
-    for (const s of bushes) s.fill(e, planes, low, step);
+    for (const s of bushes) s.fill(e, planes, low, step, 0.0016); // three pixels
   };
 }

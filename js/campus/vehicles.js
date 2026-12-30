@@ -2,8 +2,9 @@
 //
 // A body is a net of outlines that lie one over the other: sill, flank, shoulder, bonnet, foot of the windows, roof. All outlines have the
 // same stations, so wheel arches, windows and lamps are nothing but patches of the net with a colour of their own, and light runs over it
-// without a break. Every model is written once and stamped wherever one stands, its paint filled in on the way.
-import { LAYER, TOP } from '../build/facade.js';
+// without a break. Every model is written once and stamped wherever one stands, its paint filled in on the way. From far away a plainer one takes its
+// place (Mesher.away), made of a few of the same points: a thirteenth of the triangles.
+import { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM } from '../build/facade.js';
 import { Mesher, encodeColor } from '../build/mesher.js';
 
 const PAINT = [LAYER.GLOSS, '#ff00ff'], GLASS = [LAYER.GLOSS, '#12171a'], BLACK = [LAYER.PLAIN, '#17191b'], TRIM = [LAYER.POWDER, '#202326'], TYRE = [LAYER.PLAIN, '#1b1c1e'], LAMP = [LAYER.GLOSS, '#7c878d'], RED = [LAYER.GLOSS, '#8c1512'], RIM = [LAYER.POWDER, '#989da0'];
@@ -13,9 +14,10 @@ const along = (list) => (s) => { let i = 1; while (i < list.length - 1 && s > li
 
 /**
  * Net over rows of points [s, h, t], smooth in both directions; a row that is listed twice makes an edge. A row runs so that the next one lies to
- * its left, seen from outside. paint(k, i): layer and colour of the patch between rows k, k + 1 and points i, i + 1, or null for a hole.
+ * its left, seen from outside. paint(k, i): layer and colour of the patch between rows k, k + 1 and points i, i + 1, or null for a hole. `far`: the pairs of rows
+ * [[k, l], …] and the points `cols` that are enough for the plainer version, with its own `paint`.
  */
-function net(M, rows, paint, { closed = true, width = 1 } = {}) {
+function net(M, rows, paint, { closed = true, width = 1, far = null } = {}) {
   const K = rows.length, N = rows[0].length, seen = new Map(), E = (a, b) => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const at = (k, i) => rows[k][closed ? (i + N) % N : Math.min(N - 1, Math.max(0, i))];
   const vertex = (k, i, [layer, colour]) => {
@@ -29,7 +31,18 @@ function net(M, rows, paint, { closed = true, width = 1 } = {}) {
     M.use(...c); const a = vertex(k, i, c), b = vertex(k, i + 1, c), d = vertex(k + 1, i + 1, c), e = vertex(k + 1, i, c);
     M.grow(0, 6); M.idx.set([a, b, d, a, d, e], M.ni); M.ni += 6;
   }
-  return M.mark(width);
+  M.mark(width); if (!far) return M;
+  M.away();
+  for (const [k, l] of far.pairs) far.cols.forEach((i, q) => { const j = far.cols[q + 1] ?? N + far.cols[0], c = far.paint(k, (i + j) >> 1); M.use(...c); const a = vertex(k, i, c), b = vertex(k, j, c), d = vertex(l, j, c), e = vertex(l, i, c); M.grow(0, 6); M.idx.set([a, b, d, a, d, e], M.ni); M.ni += 6; });
+  return M.mark(width).close();
+}
+
+/** Plain disc for a wheel far away. */
+function disc(M, s, h, t, side, r, [layer, colour], n = 8) {
+  M.use(layer, colour).grow(n, (n - 2) * 3); const b = M.nv;
+  for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * Math.PI * 2; M.vert(s + r * Math.cos(a), h + r * Math.sin(a), t, 0, 0, side, r * Math.cos(a), r * Math.sin(a)); }
+  for (let k = 1; k + 1 < n; k++) { M.idx.set(side > 0 ? [b, b + k, b + k + 1] : [b, b + k + 1, b + k], M.ni); M.ni += 3; }
+  return M.mark(2 * r);
 }
 
 /** Body of rotation about an axle across the car: profile [radius, how far out], from the middle to the rim and back inwards; `side` 1 right, -1 left. */
@@ -77,7 +90,7 @@ const SHAPES = {
 
 
 function model(type, { grille = true, rim = RIM, rails = false, dark = false } = {}) {
-  const S = SHAPES[type], k = S.bent || 4.2, bow = (v) => (1 - Math.min(1, Math.abs(v)) ** k) ** (1 / k), M = new Mesher({ cap: 1600 }), // k: how square the plan is
+  const S = SHAPES[type], k = S.bent || 4.2, bow = (v) => (1 - Math.min(1, Math.abs(v)) ** k) ** (1 / k), M = new Mesher({ cap: 1600 }).close(), // k: how square the plan is
     L = S.l / 2, W = S.w / 2, open = S.r + 0.035, [rear, front] = S.axles;
   // stations: along the right side from the rear, across the front, back along the left side, across the rear
   const arch = [-0.96, -0.92, -0.6, 0, 0.6, 0.92, 0.96].map((q) => q * open), span = front - rear, mids = [0.12, 0.29, 0.325, 0.5, 0.68].map((q) => rear + open + q * (span - 2 * open));
@@ -99,8 +112,9 @@ function model(type, { grille = true, rim = RIM, rails = false, dark = false } =
   const g0 = cabin(S.foot, foot), g2 = cabin(S.head, head), g1 = g0.map((p, i) => { const q = g2[i], f = 0.52, d = Math.hypot(p[0], p[2] * 2) || 1; return [mix(p[0], q[0], f) + (0.045 * p[0]) / d, mix(p[1], q[1], f) + 0.012, mix(p[2], q[2], f) + (0.07 * p[2]) / d]; });
   const bonnet = r5.map((p, i) => { const q = g0[i]; return [mix(p[0], q[0], 0.5), mix(p[1], q[1], 0.5) + (Math.abs(stations[i].v ?? 1) < 0.8 && stations[i].q > 0 ? 0.025 : 0.004), mix(p[2], q[2], 0.5)]; });
   const g3 = g2.map(([s, h, t]) => [mix(s, -0.45, 0.14), h + S.roof * 0.7, t * 0.7]), g4 = g2.map(([s, h]) => [mix(s, -0.45, 0.35), h + S.roof, 0]);
-  const rows = [r0, r1, r2, rl, r3, r4, r5, bonnet, g0, g0, g1, g2, g3, g4], skirt = S.skirt ? BLACK : PAINT, count = stations.length;
+  const rows = [r0, r1, r2, rl, r3, r4, r5, bonnet, g0, g0, g1, g2, g3, g4], skirt = S.skirt ? BLACK : PAINT, count = stations.length, plate = grille ? '#2a5ca8' : '#7fc79b';
   const place = (i) => (i < n - 1 ? ['side', i] : i < n + 4 ? (i === n - 1 ? ['front', 5] : ['front', Math.abs(i - n - 1.5)]) : i === n + 4 ? ['front', 5] : i < 2 * n + 4 ? ['side', 2 * n + 3 - i] : i === 2 * n + 4 || i === count - 1 ? ['rear', 5] : ['rear', Math.abs(i - 2 * n - 6.5)]);
+  const corner = (i) => { const [where, j] = place(i); return where !== 'side' && j === 5; };
   net(M, rows, (k, i) => {
     const [where, j] = place(i);
     if (k > 8 && k < 11) return where !== 'side' ? (j === 5 && !S.bent ? PAINT : GLASS) : j === 9 || (type !== 'sedan' && j === 4) ? BLACK : S.glass(j) ? GLASS : PAINT; // pillars between the windows
@@ -114,8 +128,13 @@ function model(type, { grille = true, rim = RIM, rails = false, dark = false } =
     if (where === 'rear') return k === 0 ? BLACK : k === 3 && (j > 1 || !grille) ? RED : PAINT;
     if (k === 3 && j === n - 2 && !S.bent) return LAMP; if (k === 3 && j === 0) return RED;
     return k === 0 ? skirt : PAINT;
-  }, { width: 1.4 });
+  }, { width: 1.4, far: { pairs: [...(S.skirt ? [[0, 1], [1, 2]] : [[0, 2]]), [2, 5], [5, 8], [9, 11], [11, 13]], cols: [0, 8, 10, 12, n - 1, n, n + 2, n + 4, n + 5, n + 13, n + 15, n + 17, 2 * n + 4, 2 * n + 5, 2 * n + 7, 2 * n + 9], paint: (k, i) => (k === 9 ? (corner(i) && !S.bent ? PAINT : GLASS) : k > 9 && dark ? GLASS : k ? PAINT : skirt) } });
   M.at(0, 0, 1, 0, 0);
+  M.away().use(...BLACK).box(0.35 - L, L - 0.35, S.sill, S.sill + 0.1, 0.1 - W, W - 0.1, FRONT | BACK | LEFT | RIGHT | TOP); // (without a floor the light would fall through)
+  for (const [c, l] of [[LAMP, [n - 1, n, n + 3, n + 4]], [RED, [2 * n + 4, 2 * n + 5, 2 * n + 8, 2 * n + 9]]]) { M.use(...c); for (const i of l) { const j = (i + 1) % count; M.quad(rows[3][i], rows[3][j], rows[4][j], rows[4][i]); } } // a hand's breadth before the plain flank
+  M.use(LAYER.GLOSS, plate).box(L - 0.02, L + 0.012, flank(L) - 0.03, flank(L) + 0.1, -0.22, 0.22, FRONT | BACK | LEFT | TOP | BOTTOM).box(-L - 0.012, -L + 0.02, widest(-L) - 0.02, widest(-L) + 0.11, -0.22, 0.22, FRONT | BACK | RIGHT | TOP | BOTTOM);
+  for (const t of [1, -1]) for (const a of S.axles) disc(M, a, S.r, t * (W * bow(a / L) + 0.01), t, S.r * 0.97, TYRE);
+  M.close();
   for (const t of [1, -1]) {
     for (const a of S.axles) { // wheel and its housing
       const lip = r0.slice(a === rear ? 1 : n - 8, a === rear ? 8 : n - 1).map(([s, h, z]) => [s, h, z * t]), deep = lip.map(([s, h, z]) => [s, h, z - 0.3 * t]), z = deep[3][2], wall = [[a - open, 0.16, z], [a + open, 0.16, z], [a + open, S.r + open, z], [a - open, S.r + open, z]];
@@ -138,9 +157,8 @@ function model(type, { grille = true, rim = RIM, rails = false, dark = false } =
   }
   M.use(...BLACK).box(-L + 0.5, L - 0.55, 0.15, S.sill + 0.12, -W + 0.32, W - 0.32, TOP);
   // number plates, left blank
-  const plate = grille ? '#2a5ca8' : '#7fc79b';
   M.use(LAYER.GLOSS, plate).box(L - 0.02, L + 0.012, flank(L) - 0.03, flank(L) + 0.1, -0.22, 0.22, 0).box(-L - 0.012, -L + 0.02, widest(-L) - 0.02, widest(-L) + 0.11, -0.22, 0.22, 0);
-  return pack(M);
+  return pack(M.always());
 }
 
 /** Note which vertices wear the paint of the single car. */
@@ -196,14 +214,19 @@ function guard(M, s, h, r, a, b, w, c) {
 }
 
 function rider({ box = false, lean = 0, steer = 0 } = {}) {
-  const M = new Mesher({ cap: 900 }), R = 0.225, back = -0.6, fore = 0.63;
-  M.at(0, 0, 1, 0, 0);
+  const M = new Mesher({ cap: 900 }), R = 0.225, back = -0.6, fore = 0.63, SEAT = [LAYER.PLAIN, '#1a1b1c'];
+  M.at(0, 0, 1, 0, 0).away(); // as it is seen from far away
+  skin(M, [[-0.86, 0.52, 0.78, 0.07], [-0.55, 0.42, 0.83, 0.15], [-0.04, 0.27, 0.75, 0.15], [0.03, 0.23, 0.33, 0.15], [0.4, 0.23, 0.32, 0.14]], (k, i) => (i === 0 || i === 5 ? (k < 2 ? SEAT : TRIM) : PAINT), { n: 6 });
+  M.use(...PAINT).box(0.34, 0.5, 0.28, 0.62, -0.17, 0.17, TOP).box(0.28, 0.42, 0.6, 1, -0.15, 0.15, 0).use(...TRIM).box(0.24, 0.3, 0.98, 1.03, -0.34, 0.34, 0);
+  for (const s of [back, fore]) for (const t of [1, -1]) disc(M, s, R, t * 0.05, t, R, TYRE, 6);
+  if (box) M.use(LAYER.POWDER, '#232628').box(-1.09, -0.76, 0.84, 1.14, -0.17, 0.17, 0);
+  M.close();
   const tyre = [[0.12, -0.01], [0.17, 0], [R, -0.025], [R, -0.065], [0.17, -0.09], [0.12, -0.08]];
   for (const s of [back, fore]) { turned(M, s, R, 0.045, 1, tyre, 12, TYRE); for (const t of [1, -1]) turned(M, s, R, t * 0.045, t, [[0, 0.005], [0.075, -0.004], [0.123, -0.012]], 12, s === back ? [LAYER.POWDER, '#3c4043'] : RIM); }
   // carcass, running board, tail, seat
   M.use(...TRIM).box(-0.62, 0.02, 0.21, 0.34, -0.055, 0.055, TOP).box(-0.08, 0.42, 0.25, 0.3, -0.155, 0.155, 0);
   skin(M, [[-0.83, 0.6, 0.66, 0.03], [-0.77, 0.52, 0.735, 0.1], [-0.56, 0.45, 0.76, 0.145], [-0.3, 0.35, 0.73, 0.165], [-0.1, 0.29, 0.69, 0.155], [0.0, 0.29, 0.62, 0.12]], (k, i) => (i > 3 && i < 6 && k < 2 ? TRIM : PAINT));
-  skin(M, [[-0.76, 0.75, 0.78, 0.05], [-0.68, 0.735, 0.845, 0.115], [-0.42, 0.72, 0.825, 0.15], [-0.14, 0.685, 0.775, 0.145], [0.03, 0.66, 0.72, 0.06]], () => [LAYER.PLAIN, '#1a1b1c'], { flat: 3 });
+  skin(M, [[-0.76, 0.75, 0.78, 0.05], [-0.68, 0.735, 0.845, 0.115], [-0.42, 0.72, 0.825, 0.15], [-0.14, 0.685, 0.775, 0.145], [0.03, 0.66, 0.72, 0.06]], () => SEAT, { flat: 3 });
   M.use(...RED).box(-0.835, -0.8, 0.6, 0.66, -0.07, 0.07, 0).use(LAYER.GLOSS, '#e6ebe7').box(-0.88, -0.87, 0.4, 0.54, -0.09, 0.09, 0).use(...TRIM).box(-0.87, -0.72, 0.5, 0.52, -0.03, 0.03, 0);
   M.use(LAYER.POWDER, '#5b6064'); for (const t of [-0.09, 0.09]) M.box(-0.93, -0.6, 0.775, 0.79, t - 0.008, t + 0.008, 0); M.box(-0.94, -0.925, 0.775, 0.79, -0.098, 0.098, 0);
   if (box) skin(M, [[-1.1, 0.88, 1.08, 0.13], [-1.07, 0.83, 1.14, 0.175], [-0.78, 0.83, 1.16, 0.185], [-0.74, 0.87, 1.11, 0.14]], () => [LAYER.POWDER, '#232628'], { flat: 5, shut: true });
@@ -225,7 +248,7 @@ function rider({ box = false, lean = 0, steer = 0 } = {}) {
   }
   turn(M, from, steer, 0.31, 1);
   turn(M, 0, lean, 0, 0);
-  return pack(M);
+  return pack(M.always());
 }
 /** Turn everything written since vertex `from`: about an upright axis at s, or about the line the wheels stand on. */
 function turn(M, from, a, s, upright) {

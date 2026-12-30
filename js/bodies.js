@@ -6,20 +6,21 @@
 // by less than a centimetre, so it slides along a wall as if it were plain. (Buildings and beds have outlines besides, which know how high they
 // are and where a door stands open: Campus.addBlocker. Rooms have a plan of their own: build/indoor.js.)
 import { LAYER } from './materials/surfaces.js';
+import { whole } from './build/divide.js';
 
 const LOW = 0.5, HIGH = 1.55; // metres over the ground
 const APART = 0.12, SQUARE = 0.5, NEAR = 60;
 const SOFT = new Set(['GRASS', 'MEADOW', 'SHRUB', 'SOIL', 'TURF', 'FIELD'].map((k) => LAYER[k])); // one wades through a bed of shrubs
 
 export class Bodies {
-  /** `pieces`: the meshes of the campus, whose vertices are in its own coordinates. */
+  /** `pieces`: the meshes of the campus in their cells (build/divide.js); their vertices are in its own coordinates. */
   constructor(pieces) {
     this.squares = new Map(); // points [x, y, x, y, …] of each square
-    this.waiting = pieces.filter(({ geometry: g }) => g.index && g.boundingBox.max.y > LOW && g.boundingBox.min.y < HIGH);
+    this.waiting = pieces.flatMap(({ geometry, cells }) => cells.filter(({ box }) => box.max.y > LOW && box.min.y < HIGH).map((c) => ({ geometry, box: c.box, runs: whole(c) })));
   }
 
   /** Metres from a place to the box round a piece. */
-  away({ geometry: { boundingBox: { min, max } } }, x, y) { return Math.max(min.x - x, x - max.x, -max.z - y, y + min.z, 0); }
+  away({ box: { min, max } }, x, y) { return Math.max(min.x - x, x - max.x, -max.z - y, y + min.z, 0); }
 
   /** Is something closer to (x, y) than r? */
   touch(x, y, r) {
@@ -42,9 +43,9 @@ export class Bodies {
     }
   }
 
-  read({ geometry: g }) {
-    const pos = g.attributes.position.array, idx = g.index.array, surf = g.attributes.aSurf?.array, from = g.drawRange.start, to = from + (g.userData.upTo ? g.userData.upTo[g.userData.upTo.length - 1] : idx.length - from), P = new Float64Array(16), Q = new Float64Array(16);
-    for (let i = from; i < to; i += 3) {
+  read({ geometry: g, runs }) {
+    const pos = g.attributes.position.array, idx = g.index.array, surf = g.attributes.aSurf?.array, P = new Float64Array(16), Q = new Float64Array(16);
+    for (const [from, to] of runs) for (let i = from; i < to; i += 3) {
       const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ha = pos[a + 1], hb = pos[b + 1], hc = pos[c + 1];
       if ((ha <= LOW && hb <= LOW && hc <= LOW) || (ha >= HIGH && hb >= HIGH && hc >= HIGH) || (surf && SOFT.has(surf[idx[i] * 4 + 3]))) continue;
       // the part of it between the two heights: corners [x, y, h]

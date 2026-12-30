@@ -8,7 +8,7 @@
 //                          label occlusion and the sky-visibility bake all use these prisms, never the detailed meshes
 import * as THREE from 'three';
 import { Mesher } from '../build/mesher.js';
-import { thinOut } from '../build/divide.js';
+import { Bundle, thinOut } from '../build/divide.js';
 import { surfaceMaterial } from '../materials/surfaces.js';
 import { glassMaterial, clearMaterial } from '../materials/glass.js';
 import { Shine, shineMaterial } from '../materials/shine.js';
@@ -63,7 +63,8 @@ export class Campus {
     this.occluder = new Mesher();
     this.solids = []; // the same as rings and heights: { ring, holes, h0, h1 }
     this.parts = new Map();
-    this.pieces = []; // every mesh made from them
+    this.bundles = new Map(); // what they write, gathered by material (build/divide.js)
+    this.pieces = []; // the meshes made from that
     this.groups = {};
     for (const g of ['ground', 'buildings', 'water', 'trees', 'details', 'lamps']) { this.groups[g] = new THREE.Group(); this.groups[g].matrixAutoUpdate = false; scene.add(this.groups[g]); }
     this.pickMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -86,17 +87,16 @@ export class Campus {
   /** Writer for the light that lamps throw on walls and floors after dark. */
   get shine() { return (this._shine ||= new Shine({ cap: 4096 })); }
 
-  /** Turn the writers of a part into meshes and add them to the scene. */
+  /** A part is written: hand it over. What `meshes` holds of it afterwards are its shares in the bundles. */
   flush(p) {
     const { mats } = this;
     for (const [w, mat] of [[p.M, mats.surface], [p.G, mats.glass], [p.T, mats.clear]]) {
       if (w.empty) continue;
-      for (const m of w.meshes(mat, { cast: w !== p.T && p.cast !== false, name: `${p.key || 'site'}${p.slot ? `:${p.slot}` : ''}` })) {
-        this.groups[p.group].add(m);
-        if (p.group === 'ground') m.renderOrder = 1; // after what stands on it: hidden ground costs nothing
-        p.meshes.push(m); this.pieces.push(m);
-        if (p.key) this.register(p.key, m, { bounds: p.bounds !== false });
-      }
+      const ground = p.group === 'ground', cast = w !== p.T && p.cast !== false, id = `${mat.uuid} ${p.group} ${cast}`;
+      let b = this.bundles.get(id); if (!b) this.bundles.set(id, (b = new Bundle(mat, { name: `campus:${p.group}`, group: p.group, cast, renderOrder: ground ? 1 : 0 }))); // (after what stands on it: hidden ground costs nothing)
+      const m = b.add(w, `${p.key || 'site'}${p.slot ? `:${p.slot}` : ''}`);
+      p.meshes.push(m);
+      if (p.key) this.register(p.key, m, { bounds: p.bounds !== false });
     }
     p.M = null; p.G = null; p.T = null;
     p.onMeshes?.(p.meshes);
@@ -105,6 +105,7 @@ export class Campus {
 
   flushAll() {
     for (const p of this.parts.values()) if (p.M) this.flush(p);
+    for (const b of this.bundles.values()) { const m = b.close(); this.groups[b.group].add(m); this.pieces.push(m); }
     this.lettering?.build();
     if (this._shine) {
       const m = this._shine.mesh(shineMaterial(), { cast: false, receive: false, name: 'shine' });
@@ -119,7 +120,10 @@ export class Campus {
    */
   thin(share, cam = null, px = 1) {
     const k = cam ? (share * 2 * Math.tan((cam.fov * Math.PI) / 360)) / px : 0;
-    for (const { geometry: g } of this.pieces) thinOut(g, cam ? k * Math.max(0, g.boundingSphere.center.distanceTo(cam.position) - g.boundingSphere.radius) : share);
+    for (const { cells } of this.pieces) for (const c of cells) {
+      if (cam) c.far = Math.max(0, c.sphere.center.distanceTo(cam.position) - c.sphere.radius);
+      thinOut(c, cam ? k * c.far : share);
+    }
   }
 
   // ------------------------------------------------------------------ registry
@@ -128,6 +132,7 @@ export class Campus {
     if (!this.featureObjects.has(key)) this.featureObjects.set(key, []);
     this.featureObjects.get(key).push(obj);
     obj.userData.key = key;
+    if (bounds && obj.box) this.growBounds(key, obj.box);
     if (!bounds || !obj.geometry) return;
     obj.updateWorldMatrix(true, false);
     if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();

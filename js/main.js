@@ -12,6 +12,7 @@ import { WalkControls } from './walk.js';
 import { Bodies } from './bodies.js';
 import { walkSpot } from './walk-spot.js';
 import { BODY } from './build/indoor.js';
+import { drawParts } from './build/divide.js';
 import { pointInPolygon, pointInRing, distToRing } from './geo-utils.js';
 import { GroundHalo } from './effects.js';
 import { SHARED, installChunks } from './render/chunks.js';
@@ -64,6 +65,7 @@ class CampusApp {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false; // static scene: shadows re-render only when the sun or the shadow frustum moves
     host.appendChild(renderer.domElement);
+    drawParts(renderer);
     this.renderer = renderer;
     const float = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
     const q = this.quality;

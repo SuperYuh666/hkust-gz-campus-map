@@ -119,7 +119,6 @@ export function buildWater(C) {
   }
   bridges(C, P, R);
   C.flush(P);
-  for (const m of P.meshes) m.castShadow = m.name.includes('banks');
   C.anchors.set('SILONG', { x: 545, y: -250, h: 6 }); C.anchors.set('ZHANTIAN', { x: -350, y: -60, h: 6 }); C.anchors.set('SHAWAN', { x: 200, y: 1000, h: 14 });
 }
 

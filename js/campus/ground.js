@@ -209,7 +209,7 @@ function roads(C, M) {
     return runs.filter((q) => q.k !== 1 && q.l.length > 1);
   };
   const outline = (ring, holes, tint, kerb, traced = true) => {
-    if (traced) M.use(LAYER.ASPHALT, tint).tiles(ring, holes, H.road, 3, asphalt(tint)); else M.use(LAYER.ASPHALT, tint).cap(ring, holes, H.road);
+    if (traced) M.use(LAYER.ASPHALT, tint).tiles(ring, holes, H.road, 3, asphalt(tint), true); else M.use(LAYER.ASPHALT, tint).cap(ring, holes, H.road);
     M.use(LAYER.CONCRETE, kerb);
     const edge = [[0.16, H.base], [0.16, H.kerb], [0, H.kerb], [0, H.road - 0.01]], flush = edge.map(([t, h]) => [t, Math.min(h, H.road + 0.006)]);
     for (const r of [ring, ...holes]) { const runs = kerbs(r); if (runs) for (const q of runs) M.sweep(q.l, q.k ? flush : edge, { caps: true, tol: 0.008 }); else M.sweep(r, edge, { closed: true, tol: 0.008 }); }
@@ -365,7 +365,7 @@ const drive = () => { const r = ccw(DRIVE.ring); return { ring: r, b: bbox(r), c
 /** Drives that join the ring roads, with rounded kerbs and crossings; forecourts of the wings: lawns with stepping slabs, bollards. */
 function forecourts(C, M) {
   for (const m of C.mouths) {
-    if (!m.laid) M.use(LAYER.ASPHALT, GROUND.asphalt).tiles(ccw(m.ring), [], H.road + 0.006, 3, asphalt(GROUND.asphalt));
+    if (!m.laid) M.use(LAYER.ASPHALT, GROUND.asphalt).tiles(ccw(m.ring), [], H.road + 0.006, 3, asphalt(GROUND.asphalt), true);
     M.use(LAYER.CONCRETE, '#d2d0c9');
     m.sides.forEach((l) => M.sweep(l, [[0.08, H.base], [0.08, H.kerb], [-0.08, H.kerb], [-0.08, H.base]], { caps: true, smooth: true }));
     // the cycle lane of the ring road runs on across the drive, unless there is a crossing
@@ -450,7 +450,7 @@ function greenness(C, x, y) {
 
 export function* buildGround(C) {
   const P = C.part('', 'ground'), M = P.M, R = riverGround(C);
-  P.group = 'ground';
+  P.group = 'ground'; P.cast = false;
   grassTexture();
   // what is paved outside the two paved zones: outlines and strips along a line
   C.paved = [];
@@ -463,7 +463,7 @@ export function* buildGround(C) {
   M.use(LAYER.MEADOW, GROUND.grassFar).cap([[-far, -far], [far, -far], [far, far], [-far, far]], [cw(FINE)], H.land); // seen only at a distance
   M.sweep(FINE, [[2, H.land], [0, H.base]], { closed: true });
   M.use(LAYER.MEADOW, GROUND.grass[2]).terrain(FINE, 10, (x, y) => (underRamp(x, y) ? -6.5 : H.base), { holes: [...R.list.map((r) => r.hole), bite(offsetRing(besideRamp(CORE), -7), offsetRing(PLAZA_HOLE, 1.5)), offsetRing(COURTS, -7), offsetRing(PLAZA_HOLE, 1.5), ...PITS.map((q) => offsetRing(q.patch, -7))], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
-  for (const { hole, patch } of PITS) M.terrain(patch, 0.8, () => H.base + 0.003, { holes: [cw(hole)], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
+  for (const { hole, patch } of PITS) M.terrain(patch, 0.8, () => H.base + 0.003, { far: true, holes: [cw(hole)], tones: GROUND.grass, tint: (x, y) => greenness(C, x, y) });
   { // the bend of the river: bank and land in one, with the deck and its steps cut out
     const pal = GROUND.grass.map(encodeColor), low = encodeColor(GROUND.bank), mix = (a, b, w) => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * w);
     const paint = (x, y) => { const f = Math.min(0.999, Math.max(0, greenness(C, x, y))) * (pal.length - 1), i = Math.floor(f), d = C.shore(x, y) ?? 9; return [...mix(low, mix(pal[i], pal[i + 1], f - i), Math.min(1, Math.max(0, (d - 5) / 2))), LAYER.MEADOW]; };
@@ -492,5 +492,4 @@ export function* buildGround(C) {
   for (const b of BAYS) { bays(M, spline(b.line, { step: 3, straight: 99 }), b.d, b.w, '#e8e8e2', b.both); C.bays.push({ line: shiftLine(b.line, b.d / 2), w: b.d }); }
   { const own = YARD_ZONES.map(zone); for (const r of [...LANDSCAPE.hatching.map(([q]) => decodeRing(q)), ...HATCH]) if (!covered(r, own, 0.4)) hatching(M, r); }
   C.flush(P);
-  for (const m of P.meshes) m.castShadow = false;
 }

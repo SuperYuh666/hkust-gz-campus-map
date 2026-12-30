@@ -30,7 +30,7 @@ function openLand(C) {
 }
 
 function fields(C) {
-  const P = C.part('', 'fields'), M = P.M, free = openLand(C); P.group = 'ground';
+  const P = C.part('', 'fields'), M = P.M, free = openLand(C); P.group = 'ground'; P.cast = false;
   const CROPS = [LAYER.FIELD, LAYER.FIELD, LAYER.FIELD, LAYER.FIELD, LAYER.MEADOW, LAYER.SOIL, LAYER.FIELD, LAYER.FIELD].map((l, i) => [l, GROUND.fields[i]]);
   const cell = 520;
   for (let I = -5; I < 6; I++) for (let J = -5; J < 6; J++) { // blocks of fields, each with its own direction
@@ -53,7 +53,6 @@ function fields(C) {
     }
   }
   C.flush(P);
-  for (const m of P.meshes) m.castShadow = false;
 }
 
 /** Street trees along the public roads where the capture does not reach, and clumps along the creeks. */

@@ -24,6 +24,7 @@ class SlabShadow extends SunLightShadow {
     this.light = light;
     while (this._cameras.length < CASCADES) { this._cameras.push(new THREE.OrthographicCamera()); this._matrices.push(new THREE.Matrix4()); this._frustums.push(new THREE.Frustum()); this._cascadeData.push(new THREE.Vector4()); }
     while (this._viewports.length < CASCADES) this._viewports.push(new THREE.Vector4());
+    for (const f of this._frustums) f.casters = true; // for build/divide.js
     this._viewportCount = CASCADES; this._frameExtents.set(CASCADES, 1);
     this.camera.layers.enable(CASTERS); // three.js asks the layers of this camera which objects cast
     this.slab = { y0: -6, y1: 62, minX: -900, maxX: 1300, minZ: -900, maxZ: 1200 }; // casters and receivers live here
