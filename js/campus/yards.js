@@ -45,7 +45,7 @@ const across = (r) => { const q = LINES.find(([k, w, , [a, b]]) => k === 'inlay'
   for (const [k, kind, tint, ...rows] of S.BANDS) hard.push({ kind, tint, ring: ccw([...S.run(k, rows.map(([s, a]) => [s, a]), 3), ...S.run(k, rows.map(([s, , b]) => [s, b]), 3).reverse()]), holes: [], ang: -0.52 }); // beside the boulevard
   for (const [plan, court] of [[Y, false], [K, true], [S, true], [E, false], [W, false]]) {
     for (const [kind, tint, o, ...hs] of plan.AREAS) (SOFT.has(kind) ? soft : hard).push({ kind, tint, ring: ccw(o), holes: hs.map(cw), court: court && RAISED[kind] !== undefined, ang: kind === 'fleck' ? across(o) : LAID.has(kind) ? grain(o) : -0.52 });
-    for (const [kind, tint, w, pts] of plan.WALKS || []) { const l = spline(pts, { step: 1.2 }); hard.push({ kind, tint, ring: ccw([...shift(l, w / 2), ...shift(l, -w / 2).reverse()]), holes: [], court, park: plan === W }); }
+    for (const [kind, tint, w, pts] of plan.WALKS || []) { const l = spline(pts, { step: 1.2 }); hard.push({ kind, tint, ring: ccw([...shift(l, w / 2), ...shift(l, -w / 2).reverse()]), holes: [], court, park: plan === W, way: court }); }
   }
   for (const q of [...hard, ...soft]) q.b = bbox(q.ring);
 }
@@ -79,7 +79,7 @@ export function yards(C, M) {
     for (const o of hard.slice(0, i).filter((o) => o.z > q.z - COAT && o.z < z0 + 4 * COAT && meets(o, q)).sort((a, b) => a.z - b.z)) if (near(o.z)) q.z = o.z + COAT;
     const { z } = q;
     M.use(q.kind === 'patch' && new THREE.Color(q.tint).r < 0.12 ? LAYER.ASPHALT : layer, q.tint).cap(q.ring, q.holes, z, { ang: q.ang ?? -0.52 });
-    if (q.kind !== 'patch') C.paved.push({ ring: q.ring, holes: q.holes, b: q.b, park: q.park, open: q.park }); // no crown covers these paths
+    if (q.kind !== 'patch') C.paved.push({ ring: q.ring, holes: q.holes, b: q.b, park: q.park || q.way, open: q.park }); // no crown covers the open paths; trees stand beside the ways of the courts
     if (!edge) continue;
     M.use(LAYER.CONCRETE, edge);
     for (const r of [q.ring, ...q.holes]) for (const s of stretches([...r, r[0]], (p) => inside(p[0] + p[3] * 0.4, p[1] - p[2] * 0.4, q) || C.nearRoad(p[0], p[1], 0.3) || S.BARE_EDGES.some((r) => pointInRing(p[0], p[1], r)) || ((!!q.court || !!kerb) && onBed(p[0] + p[3] * 0.3, p[1] - p[2] * 0.3)), 0.7)) if (!s.k && s.line.length > 1) M.sweep(s.line, [[0.15, H.base - 0.01], [0.15, kerb || z + 0.018], [0, kerb || z + 0.018], [0, z - 0.01]], { caps: true, tol: 0.008 });

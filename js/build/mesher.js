@@ -142,6 +142,12 @@ export class Mesher {
     return this;
   }
 
+  /** Write something in between, in a frame and a surface of its own; what was set before goes on afterwards. */
+  aside(fn) {
+    const { ox, oy, oz, ax, az, nx, nz, cr, cg, cb, cl, out, sides, head } = this;
+    fn(this); Object.assign(this, { ox, oy, oz, ax, az, nx, nz, cr, cg, cb, cl, out, sides, head });
+  }
+
   vert(s, h, t, ns, nh, nt, u, v) {
     const i = this.nv++, p = i * 3, q = i * 4;
     this.pos[p] = this.ox + s * this.ax + t * this.nx;

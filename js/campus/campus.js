@@ -84,8 +84,9 @@ export class Campus {
   }
 
 
-  /** Writer for the light that lamps throw on walls and floors after dark. */
+  /** Writers for the light that lamps throw on walls and floors after dark; the second: on storeys that the cutaway view takes away. */
   get shine() { return (this._shine ||= new Shine({ cap: 4096 })); }
+  get shineAbove() { return (this._shineAbove ||= new Shine({ cap: 64 })); }
 
   /** A part is written: hand it over. What `meshes` holds of it afterwards are its shares in the bundles. */
   flush(p) {
@@ -107,11 +108,14 @@ export class Campus {
     for (const p of this.parts.values()) if (p.M) this.flush(p);
     for (const b of this.bundles.values()) { const m = b.close(); this.groups[b.group].add(m); this.pieces.push(m); }
     this.lettering?.build();
-    if (this._shine) {
-      const m = this._shine.mesh(shineMaterial(), { cast: false, receive: false, name: 'shine' });
-      m.visible = false; this._shine = null; this.groups.buildings.add(m);
+    const light = shineMaterial();
+    for (const w of [this._shine, this._shineAbove]) if (w) {
+      const m = w.mesh(light, { cast: false, receive: false, name: 'shine' }), g = new THREE.Group();
+      m.visible = false; g.matrixAutoUpdate = false; this.groups.buildings.add(g.add(m));
+      if (w === this._shineAbove) this.cutaway.push(g);
       this.nightHooks.push((windows, lamps) => { m.visible = lamps > 0.01; });
     }
+    this._shine = this._shineAbove = null;
   }
 
   /**

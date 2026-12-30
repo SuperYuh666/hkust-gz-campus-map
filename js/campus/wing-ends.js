@@ -344,7 +344,7 @@ function openStair(C, w, P, [s0, s1, t0, t1], last, core, z0 = LEVEL.first) {
   const flip = w.sides.find((q) => q.kind === 'A' || q.side > 0).side > 0; // the long landing lies towards the balconies
   const X = (x) => (flip ? L - x : x), lo = 1.15, hi = L * 0.52; // short landing 0..lo, flight, long landing hi..L
   F.M.use(LAYER.STUCCO, '#77797b').rect(0, L, z0, z0 ? Math.min(last + 1, core) : last, -D + 0.06);
-  if (z0) { const at = (h) => [[...F.pt(0, 0.1 - D), h], [...F.pt(L, 0.1 - D), h]]; C.shine.pane(at(z0), at(last), ...(w.key === 'E2' ? ['#ff9c45', 0.7] : ['#ffeed2', 0.4])); } // lit after dark
+  if (z0) { const at = (h) => [[...F.pt(0, 0.1 - D), h], [...F.pt(L, 0.1 - D), h]]; (/^W[12]$/.test(w.key) ? C.shineAbove : C.shine).pane(at(z0), at(last), ...(w.key === 'E2' ? ['#ff9c45', 0.7] : ['#ffeed2', 0.4])); } // lit after dark
   { const [x, y] = F.pt(X(hi + 0.3), mid); P.M.use(LAYER.STUCCO, '#e3e5e5').cyl(x, y, z0, last, 0.3, 0.3, 14, { top: false }); }
   const slab = (M, a, za, b, zb, u0, u1, th) => { // sloping plate between two points, seen from above, below and the front
     const [l, zl, q, zq] = X(a) < X(b) ? [X(a), za, X(b), zb] : [X(b), zb, X(a), za];

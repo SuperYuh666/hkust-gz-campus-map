@@ -2,8 +2,10 @@
 import { ccw } from '../campus/campus.js';
 import { pointInRing, distToSegment, SpatialGrid } from '../geo-utils.js';
 
-/** Smooth line through the points (centripetal Catmull-Rom, no loops). Stretches longer than `straight` stay straight. */
-export function spline(pts, { step = 1, closed = false, straight = 9 } = {}) {
+/** Smooth line through the points (centripetal Catmull-Rom, no loops). Stretches longer than `straight` stay straight up to
+    a few metres before a gentle bend (less than 50°), which is then rounded; sharp corners stay sharp. */
+export function spline(points, { step = 1, closed = false, straight = 9 } = {}) {
+  const [pts, long] = eased(points, straight, closed);
   const n = pts.length, out = [], P = (i) => (closed ? pts[(i + n) % n] : pts[Math.min(n - 1, Math.max(0, i))]);
   const D = (a, b) => Math.sqrt(Math.max(1e-4, Math.hypot(b[0] - a[0], b[1] - a[1])));
   for (let i = 0; i < (closed ? n : n - 1); i++) {
@@ -11,7 +13,7 @@ export function spline(pts, { step = 1, closed = false, straight = 9 } = {}) {
     let p0 = P(i - 1), p3 = P(i + 2);
     if (!closed && i === 0) p0 = p1.map((v, c) => 2 * v - p2[c]);
     if (!closed && i === n - 2) p3 = p2.map((v, c) => 2 * v - p1[c]);
-    const m = l > straight ? 1 : Math.max(1, Math.round(l / step));
+    const m = long[i] ? 1 : Math.max(1, Math.round(l / step));
     const t1 = D(p0, p1), t2 = t1 + D(p1, p2), t3 = t2 + D(p2, p3);
     for (let k = 0; k < m; k++) {
       const t = t1 + ((t2 - t1) * k) / m, q = [];
@@ -25,6 +27,19 @@ export function spline(pts, { step = 1, closed = false, straight = 9 } = {}) {
   }
   if (!closed) out.push(pts[n - 1].slice());
   return out;
+}
+
+/** The points of a line with one more on each long stretch where it nears a gentle bend, and which stretches are straight. */
+function eased(pts, straight, closed) {
+  const n = pts.length, at = (i) => (closed ? pts[(i + n) % n] : pts[i]), out = [], long = [];
+  const bend = (a, b, c) => { if (!a || !c) return false; const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], t = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])); return t > 0.03 && t < 0.87; };
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = at(i + 1), l = q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 0; out.push(p);
+    if (!(l > straight)) { long.push(false); continue; }
+    const e = Math.min(straight * 0.45, l / 3) / l, on = (k) => p.map((v, c) => v + (q[c] - v) * k), [a, b] = [bend(at(i - 1), p, q), bend(p, q, at(i + 2))];
+    if (a) { out.push(on(e)); long.push(false); } long.push(true); if (b) { out.push(on(1 - e)); long.push(false); }
+  }
+  return [out, long];
 }
 
 /** Ellipse (or the arc between two angles in degrees, measured in its own axes), counter-clockwise. */

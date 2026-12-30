@@ -34,9 +34,11 @@ export class Face {
   /** The same wall written into another part. */
   into(P) { const f = new Face(P, this.x, this.y, this.ux, this.uy, this.len); f.u0 = this.u0; return f; }
 
-  /** Glazing with rooms behind it. `base` is the floor the rooms stand on, `sh` the storey height, `over` how far a box hangs out over it, `niche` how far the walls beside it reach out. */
+  /** Glazing with rooms behind it. `base` is the floor the rooms stand on, `sh` the storey height, `over` how far a box hangs out over it, `niche` how far the walls beside it reach out.
+      A pane just above the ground gets a dark sill: under it one would see the sunlit ground beneath the building. */
   glass(s0, s1, h0, h1, t, { room = ROOM.OFFICE, w = 4.2, sh = null, d = 7, base = h0, tint = TONE.glass, seed = 0, deep = 0, over = 0, niche = 0 } = {}) {
     this.G.use(deep, tint).under(over || niche, { sides: !over, head: !niche }).roomType(roomAttr(room, w, sh ?? h1 - base, d, seed)).rect(s0, s1, h0, h1, t, this.u0 * w, -base);
+    if (h0 > 0.005 && h0 < 0.4) this.P.M.aside((M) => M.at(this.x, this.y, this.ux, this.uy, 0).use(LAYER.POWDER, '#3a4045').rect(s0, s1, -0.06, h0, t - 0.004));
     return this;
   }
 }
