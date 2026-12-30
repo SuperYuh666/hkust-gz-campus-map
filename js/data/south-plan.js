@@ -8,7 +8,8 @@
 /** Administration building: an arc round `o`. Angles in degrees from east, counter-clockwise. */
 export const ADMIN_PLAN = {
   o: [-105.5, -163], ri: 44.6, ro: 62.9,
-  levels: [0, 6.8, 11.2, 15.6, 20.1, 24.6, 28.9, 35.45],
+  // levels: middle of every slab edge in upright elevations of the capture, set by the decks of the walkways that meet the building
+  levels: [0, 6.2, 10.7, 15.1, 19.6, 24.1, 28.55, 34.95],
   // last angle of every slab edge at the west (stepped terraces) and the south end, on the garden side and on the plaza side: the ends are not
   // quite radial. Index = level. Then the end walls of the storeys, index = storey from the ground floor. From level cuts just over every slab
   west: [[142.4, 143.2], [142.4, 143.2], [137.2, 138.4], [137.2, 138.4], [126.5, 127.4], [126.5, 127.4], [109, 110.4], [109, 110.4]],
@@ -47,12 +48,17 @@ export const ADMIN_PLAN = {
   // Radii on the plaza side and the garden side, from vertical sections of the capture: the roof reaches 2 m further than the slab
   // under the glass, and that one a little further than the glass
   box: { from: 32.7, to: 81.4, inner: [27.6, 72], roof: [39, 67.5], slab: [40.9, 65.6], glass: [41.15, 65.4] },
-  plant: [[74.6, 102.3, 50, 57, 39.8], [5.5, 40.4, 50, 57, 39.8], [-0.9, 5.5, 50.2, 57.4, 41.4]], // roof boxes: angles, radii, top
+  plant: [[74.6, 102.3, 50, 57, 39.3], [5.5, 40.4, 50, 57, 39.3], [-0.9, 5.5, 50.2, 57.4, 40.9]], // roof boxes: angles, radii, top
   shaft: [25.2, 29.4, 49.9, 53.1], // opening in the second of them
   // The roof between the boxes and over the projecting storey lies higher than the troughs in which the boxes stand; outline [radius, angle], levels
   // over the top slab: high part, troughs, kerb between them, top of the parapet and of the balustrade on it (from elevations of the capture)
   roof: { high: [[67.2, 32.9], [67.2, 81.2], [61.4, 81.2], [61.4, 76.4], [44.9, 76.6], [44.9, 71.8], [39.3, 71.8], [39.3, 27.8], [45.3, 27.8], [45.3, 44], [61.4, 43.3], [61.4, 32.9]], up: -0.25, low: -0.7, kerb: 0.1, parapet: 0.93, rail: 2.15 },
   canopies: [[72.4, 141.6, 39.2], [22.9, 46.9, 39.5]], // glass canopies on the plaza side: angles, outer radius
+  // garden side, west and east of the passage: elevations and cuts of the capture, and the architects' photograph N1503 (its camera solved from 81 places of the building).
+  // over: strip of roof that carries the second floor's slab on to the roof of the walkway; porch: the same on the level of the first floor, over the doors; `R` their
+  // outer radius. climb: centre line of the escalators, foot and head of the slope. landing: angle where it begins beside the escalator, its two columns; from the
+  // building to the radius of its edge
+  garden: { over: [73.6, 45.85], overR: 67.45, porch: [[73.3, 80.4], [39.6, 46.4]], porchR: 67.25, climb: [[77.5, 87], [42.2, 32.7]], climbR: 65.6, landing: [[87.4, 88.6, 90.9], [32.3, 31.1, 28.8]], landingR: 67.85 },
   doors: [91.7, 29.85], // entrances below them: wide openings between two piers, the doors themselves are assumed
   // raised beds on the terraces: at the south end, then on the three western ones from the lowest up
   beds: {
@@ -215,17 +221,22 @@ export const COURT_TREES = [[-68.2, -154.2], [-67, -160.1], [-67.4, -166.4], [-6
  */
 export const UAC_PLAN = {
   // round north end from the east side over the north to the walkway of the administration building; third value: how low its ribs hang
-  head: [[-14, -117.2, 5.6], [-20.3, -109, 5.6], [-21.4, -108, 5.6], [-23.8, -106.3, 5.6], [-26.6, -105.2, 5.6], [-29.5, -104.8, 5.6], [-32.5, -105.1, 5.55], [-34, -105.5, 5.5], [-35.4, -106.2, 5.4], [-37.7, -108.1, 4.95], [-39.4, -110.6, 4.5], [-40.4, -113.4, 4.05],
+  head: [[-14, -117.2, 5.8], [-20.3, -109, 5.8], [-21.4, -108, 5.8], [-23.8, -106.3, 5.8], [-26.6, -105.2, 5.8], [-29.5, -104.8, 5.8], [-32.5, -105.1, 5.72], [-34, -105.5, 5.62], [-35.4, -106.2, 5.45], [-37.7, -108.1, 4.95], [-39.4, -110.6, 4.5], [-40.4, -113.4, 4.05],
     [-40.8, -116.3, 3.45], [-40.5, -119.2, 2.9], [-39.6, -122, 2.3], [-37.4, -125.8, 1.5], [-34.5, -131.1, 0.7]],
+  // its ribs: distance and width counted in the architects' photograph N1503; heights of the short struts between them, gap by gap from the east; the columns behind
+  // them, each where the rays of three or more views cross (0.3 m)
+  ribs: { step: 0.535, w: 0.17, struts: [9.45, 8.5, 6.7, 10.4, 9.45, 7.65, 10.4, 8.5, 6.7, 10.4, 9.45, 7.65, 0, 10.4, 8.5, 6.7, 9.45, 7.65] },
+  columns: [[-24.6, -109.1], [-29.9, -107.8], [-37, -112.3], [-37.6, -117.5]],
   east: [[56.35, -208.3], [-14, -117.2]],
   se: [[37.95, -244.1], [38.5, -241.95], [41.4, -231.65], [43.75, -226.15], [47.1, -219.3], [47.95, -218], [51.75, -213.2], [55.55, -208.4]],
   // edge of the blade above the lawn
   split: [[-33.3, -130.1], [-29.2, -132], [-22.5, -135.5], [-17.5, -138.7], [-12.7, -142.3], [-7.3, -147.4], [-0.7, -155.6], [1.8, -159.3], [6.2, -167.1], [8.6, -172.5], [10.7, -178.1], [17.4, -198], [22, -210.8], [24.8, -217.7], [26.7, -221.8], [29.9, -228.6], [32.5, -234.1], [35.75, -240.75], [37.95, -244.1]],
-  // round white rim in the west: line and height of the dark notch between its two rolls, 0.25 m above it
+  // round white rim in the west: line, and height 0.25 m above the dark groove below its upper lip
   west: [[-33.9, -130.7, 12.4], [-28.5, -142.7, 12.4], [-25.3, -155, 12.45], [-23.7, -167, 12.75], [-22.5, -177.5, 13.1], [-19.5, -187, 13.35], [-15.1, -195.9, 13.3], [-8.6, -205.1, 12.5], [-1.1, -213.4, 11.1], [7.35, -220.8, 9.05], [14, -226.05, 6.95], [20.5, -231.15, 4.65],
     [26.5, -235.95, 2.45], [31.5, -239.75, 0.65], [35.1, -242.6, -0.5]],
-  // how far the walls stand behind these lines: below the round rim, below the blade towards the lawn, on the east side and in the south-east from the tip to the corner
-  behind: { west: 0.8, lawn: 0.95, east: 1.35, se: [1, 1.55] },
+  // how far the walls stand behind these lines: below the round rim, below the blade towards the lawn, on the east side and in the south-east from the tip to the corner;
+  // from level cuts through the capture at 4 to 14 m (0.2 m). The architects' photograph N1244 shows the same deep soffit in front of the glass
+  behind: { west: 0.95, lawn: 2.1, east: 1.35, se: [1.65, 1.55] },
   // height of the paved blade by the distance from its south-east corner along the east side; and of the lawn along the split line, by y
   blade: [[140, 12.25], [116, 12.3], [103, 12.36], [93, 12.52], [87, 12.78], [80, 12.98], [74, 13.3], [70, 13.6], [64, 14], [57, 14.48], [51, 14.8], [47, 15.02], [41, 15.28], [34, 15.52], [24, 15.8], [11, 15.92], [0, 16.02], [-10, 16.08], [-30, 16.15]],
   lawn: [[-130, 12], [-145, 12.4], [-160, 13.4], [-170, 14], [-182, 14.1], [-193, 13.5], [-204, 12.2], [-211, 10.8], [-216, 9.35], [-220, 8], [-223.5, 6.8], [-229, 4.95], [-233, 3.7], [-236.5, 2.3], [-238.3, 1.2], [-240.5, 0.4], [-243, 0.1]],

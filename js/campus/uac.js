@@ -1,15 +1,16 @@
-// University activity centre: a leaf-shaped roof. One half is a lawn that comes down to the ground at the tip, held by a round white rim of two
-// rolls, the other a paved blade that rises above it to a sharp point. The walls stand back below: metal sections in the colours of bamboo, painted
+// University activity centre: a leaf-shaped roof. One half is a lawn that comes down to the ground at the tip, held by a round white rim,
+// the other a paved blade that rises above it to a sharp point; both edges are the same smooth band between two thin lips. The walls stand back below: metal sections in the colours of bamboo, painted
 // in several tones, with tall bays of glass between them. The round north end hangs over a glazed foyer behind white ribs that reach lower
 // towards the west; a stair under a sloping canopy leads down from the walkway along the east side. Outlines, heights, doors, paths and windows
 // are measured (data/south-plan.js); the bays of the long glass wall follow the architects' photographs.
-import { LAYER, ROOM, FRONT, BACK, TOP, BOTTOM, Face, along, stairs, railing } from '../build/facade.js';
+import { LAYER, ROOM, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, Face, along, stairs, railing } from '../build/facade.js';
 import { spline, ellipse, shift, scatter, cut, pathLength, resample, place, meet } from '../build/shape.js';
 import { roomAttr } from '../materials/glass.js';
 import { ccw, cw } from './campus.js';
 import { STAIRS } from './lakeside.js';
 import { pointInRing } from '../geo-utils.js';
 import { UAC_PLAN as U, UAC_PADS } from '../data/south-plan.js';
+import { WALKWAYS } from '../data/walk-plan.js';
 
 const WHITE = '#efede5', lerp = (a, b, f) => a + (b - a) * f;
 /** Linear interpolation in a table sorted from north to south (y falling). */
@@ -18,7 +19,7 @@ const table = (T, y, i = 1, j = 0) => { if (y >= T[0][j]) return T[0][i]; for (l
 const [SE, NE] = U.east, UL = Math.hypot(NE[0] - SE[0], NE[1] - SE[1]), UX = (NE[0] - SE[0]) / UL, UY = (NE[1] - SE[1]) / UL;
 const bladeH = (x, y) => { const dx = x - SE[0], dy = y - SE[1]; return table(U.blade, dx * UX + dy * UY - 0.17 * (dy * UX - dx * UY)); }, lift = (p) => [p[0], p[1], bladeH(p[0], p[1])];
 /** The blade's edge: LIP above the paving, UNDER below it; the paving ends RIM within the outline, hidden by the lip. */
-const RIM = 0.72, LIP = 0.6, UNDER = 1.15, inwards = (path) => shift(path, -RIM);
+const RIM = 0.72, LIP = 0.56, UNDER = 1.1, inwards = (path) => shift(path, -RIM);
 /** Line behind an outline, on its left; the distance goes over from d0 to d1. */
 function behind(path, d0, d1 = d0) {
   const L = pathLength(path); let s = 0;
@@ -34,19 +35,9 @@ function cross(a, b) {
   a.splice(a.findIndex((p) => p[1] <= y), Infinity, [x, y]); b.splice(0, b.findIndex((p) => p[1] > y), [x, y]); return [x, y];
 }
 
-/** Upright strip along a path between two heights given per point; u0: where its texture starts. */
-function drape(W, path, h0, h1, u0 = 0) {
-  let u = u0; W.at(0, 0, 1, 0, 0);
-  for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1], b = path[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), a0 = h0(a), b0 = h0(b), a1 = h1(a), b1 = h1(b);
-    if (l > 1e-4 && (a1 - a0 > 0.02 || b1 - b0 > 0.02)) W.quad([a[0], a0, -a[1]], [b[0], b0, -b[1]], [b[0], Math.max(b1, b0 + 0.001), -b[1]], [a[0], Math.max(a1, a0 + 0.001), -a[1]], [[u, a0], [u + l, b0], [u + l, b1], [u, a1]]);
-    u += l;
-  }
-}
-
 export function buildUAC(C) {
   const key = 'UAC', P = C.part(key), M = P.M;
-  const west = spline(U.west, { step: 2 }), split = inwards(spline(U.split, { step: 2.2 })), head = inwards(spline(U.head, { step: 1 })), se = inwards(spline(U.se, { step: 1.6 })), [a0, E1] = inwards(U.east);
+  const west = spline(U.west, { step: 2, straight: 30 }), split = inwards(spline(U.split, { step: 2.2 })), head = inwards(spline(U.head, { step: 1 })), se = inwards(spline(U.se, { step: 1.6 })), [a0, E1] = inwards(U.east);
   const E0 = meet(se[se.length - 2], se[se.length - 1], a0, E1), east = [E0, E1]; se[se.length - 1] = E0; // shared corner in the south-east
   const [, yT] = cross(split, se);
   // building lines; the glass wall and the one in the south-east meet in a sharp corner below the overhanging tip
@@ -68,8 +59,8 @@ export function buildUAC(C) {
   for (const [w, tone, line] of U.paths) { M.use(LAYER.POUR, tone); ribbon(spline(line, { step: 1 }), w, 0.05); }
   M.use(LAYER.POUR, '#a3a49f'); ribbon(cut(shift(west.map((p) => [p[0], p[1]]), -0.85), 3, 110.5), 1.05, 0.045);
   M.use(LAYER.GRAVEL, '#6f6c66'); ribbon(shift(glass.filter((p) => p[1] < -186), 0.2), 0.5, 0.03);
-  { // it ends at the tip above a low dark kerb
-    const a = west[west.length - 1], b = [xG(Y1), Y1], n = 6; M.use(LAYER.STONE, '#5f6163').at(0, 0, 1, 0, 0);
+  { // it ends at the tip above a low wall of dark upright slats
+    const a = west[west.length - 1], b = [xG(Y1), Y1], n = 6; M.use(LAYER.FLUTE, '#565a5d').at(0, 0, 1, 0, 0);
     for (let i = 0; i < n; i++) { const p = [lerp(a[0], b[0], i / n), Y1], q = [lerp(a[0], b[0], (i + 1) / n), Y1], h = (r) => Math.max(0.02, lawnH(r[0], r[1])); M.quad([p[0], -0.05, -p[1]], [q[0], -0.05, -q[1]], [q[0], h(q), -q[1]], [p[0], h(p), -p[1]]); }
   }
   for (const [x, y] of scatter(ccw([...west.map((p) => [p[0] + 1.6, p[1]]), ...split.slice().reverse()]), 20, () => M.rand(), { gap: 1.6 })) C.tufts.push([x, y, lawnH(x, y), 0.2 + 0.2 * M.rand(), 0]);
@@ -95,11 +86,13 @@ export function buildUAC(C) {
   M.use(LAYER.POWDER, '#5f6466'); // a drain in most of the fields, flat
   for (let s = 7; s < 140; s += 6.1) for (let t = 2.8; t < 46; t += 5.6) { const q = lay(s + 3 * (M.rand() - 0.5), t + 2.4 * (M.rand() - 0.5)); if (M.rand() < 0.7 && inBlade(...q)) M.cyl(q[0], q[1], bladeH(...q), bladeH(...q) + 0.014, 0.1, 0.1, 10); }
 
-  // ---- white edge of the blade, all round it and sharp at the tip: a thin lip on top, a band, the face, a thin lip below; behind it the soffit up to the walls
+  // ---- white edge of the blade, all round it and sharp at the tip: a pointed lip below, the face set back behind it, a dark groove, the band of the upper lip and a
+  // coping behind that; the soffit reaches from there to the walls. Joints as in the architects' photograph N1244, 2.6 m apart
   const tip = U.se[0], far = (p) => Math.hypot(p[0] - tip[0], p[1] - tip[1]) > 3.4, rimSE = spline(U.se, { step: 1.6 }), corner0 = meet(rimSE[rimSE.length - 2], rimSE[rimSE.length - 1], SE, NE);
   const edgeS = spline(U.split, { step: 2.2 }).filter(far), edgeE = rimSE.filter(far).slice(0, -1), edgeN = spline(U.head, { step: 1 }).map((p) => [p[0], p[1]]);
-  const lip = [[-0.35, -UNDER], [-0.1, -UNDER], [-0.02, -1.09], [-0.02, -0.96], [-0.12, -0.92], [-0.12, 0.06], [0, 0.1], [0, 0.4], [-0.08, 0.42], [-0.08, 0.46], [0, 0.48], [0, LIP], [-0.88, LIP], [-0.94, LIP - 0.06], [-0.94, -0.02]];
-  M.use(LAYER.GRC, WHITE).sweep([...edgeS, tip, ...edgeE, corner0, ...resample([corner0, NE], 58).slice(1, -1), ...edgeN].map(lift), lip, {});
+  const lip = [[-0.35, -UNDER], [-0.03, -UNDER], [0, 0.015 - UNDER], [0, 0.03 - UNDER], [-0.07, 0.08 - UNDER], [-0.11, 0.17 - UNDER], [-0.12, 0.28 - UNDER], [-0.12, 0.05], [-0.02, 0.06], [0, 0.09], [0, 0.34], [-0.06, 0.36], [-0.06, 0.4], [-0.1, 0.41], [-0.1, LIP],
+    [-0.88, LIP], [-0.94, LIP - 0.06], [-0.94, -0.02]];
+  M.use(LAYER.GRC, WHITE).sweep([...edgeS, tip, ...edgeE, corner0, ...resample([corner0, NE], 58).slice(1, -1), ...edgeN].map(lift), lip, { su: 1.4 });
   const soffit = (outer, inner) => { // both lines from the same end
     const n = Math.max(2, Math.round(pathLength(outer) / 2.5)), a = resample(outer, n), b = resample(inner, n), P3 = (p) => [p[0], bladeH(p[0], p[1]) - UNDER + 0.02, -p[1]]; let u = 0;
     M.use(LAYER.PANEL, '#cfd0cc').at(0, 0, 1, 0, 0);
@@ -107,13 +100,13 @@ export function buildUAC(C) {
   };
   const flatten = (path) => path.map((p) => [p[0], p[1]]);
   soffit(shift([tip, ...edgeE, corner0], -0.2), wallSE); soffit(shift([corner0, NE], -0.2), wallE); soffit(shift([...edgeS, tip], -0.2), glass);
-  // the round rim: two rolls one above the other with a dark notch between them, a metre and a half in front of the wall
-  M.use(LAYER.STUCCO, WHITE).sweep(west, [[-1, -1.22], [0.1, -1.22], [0.48, -1.2], [0.72, -1.11], [0.83, -0.96], [0.86, -0.76], [0.84, -0.52], [0.78, -0.33], [0.71, -0.24]], { smooth: true, round: true })
-    .sweep(west, [[0.71, -0.24], [0.77, -0.13], [0.83, 0.02], [0.86, 0.2], [0.84, 0.36], [0.76, 0.5], [0.6, 0.6], [0.36, 0.66], [0.1, 0.66], [-0.16, 0.62], [-0.3, 0.55], [-0.36, 0.45], [-0.36, 0.05]], { smooth: true, round: true, caps: true });
+  // the round rim: the same band, a metre and three quarters in front of the wall, rounded off towards the lawn
+  M.use(LAYER.GRC, WHITE).sweep(west, [[-1.2, -1.22], [0.83, -1.22], [0.86, -1.205], [0.86, -1.19], [0.79, -1.14], [0.75, -1.05], [0.74, -0.94], [0.74, -0.28], [0.62, -0.26], [0.62, -0.21], [0.84, -0.2], [0.86, -0.17], [0.86, 0.2], [0.78, 0.36], [0.6, 0.52], [0.36, 0.62], [0.1, 0.66], [-0.16, 0.62], [-0.3, 0.55], [-0.36, 0.45], [-0.36, 0.05]],
+    { smooth: true, round: true, caps: true, su: 1.4 });
 
   // ---- walls: metal sections, five to a group behind a dark slot; bays of glass; `slits`: small windows, each from the slot to the last but one section
   // of its group, and slots of glass up to the soffit (see the data). `unit`: width of a group
-  const CANE = '#d9cca2', POST = '#c4b68c', BRONZE = '#4b4738';
+  const CANE = '#d5cab0', POST = '#b0a68c', BRONZE = '#4b4738'; // tone between the two photographs: khaki from above (N1101), champagne against the evening sky (N1244)
   const wall = (path, top, { from = () => 0, seed, bays = '', slits = [], unit = 1, sill = false } = {}) => {
     const L = pathLength(path), n = Math.max(1, Math.round(L / unit)), w = L / n, holes = new Map();
     for (const [at, ...o] of slits) { const s = at.length ? place(path, at) : (at + 0.5) * w, i = Math.floor(s / w); if (s > 0 && s < L) holes.set(i, [...(holes.get(i) || []), o]); }
@@ -144,7 +137,7 @@ export function buildUAC(C) {
         if (!slot) { if (h0 - lo > 0.04) M.use(LAYER.CONCRETE, '#cbc9c0').at(0, 0, 1, 0, 0).quad([c[0][0], from(c[0]), -c[0][1]], [c[m][0], from(c[m]), -c[m][1]], [c[m][0], h0, -c[m][1]], [c[0][0], h0, -c[0][1]], [[0, 0], [l, 0], [l, 1], [0, 1]]); } // pale sill, level in every bay above the falling lawn
         else if (slot[2]) { clad(from, () => slot[2]); F().use(LAYER.PANEL, '#c6c8b4').rect(0, l, slot[2], h0, -0.03); F().use(LAYER.POWDER, BRONZE); for (let h = h0 - 1; h > slot[2]; h -= 1) M.box(0, l, h - 0.03, h + 0.03, -0.03, 0, BACK); } else clad(from, () => h0);
         F().use(LAYER.POWDER, BRONZE); for (let h = h1 - 0.5; h > h0 + 0.5; h -= 2.35) M.box(0, l, h - 0.02, h + 0.02, -0.05, -0.02, BACK);
-        F().use(LAYER.POWDER, POST, 0.1).box(-0.1, 0.1, Math.min(h0, h1), h1 + 0.1, -0.05, 0.04, BACK | TOP | BOTTOM);
+        M.use(LAYER.POWDER, POST, 0.1).cyl(c[0][0], c[0][1], Math.min(h0, h1), h1 + 0.1, 0.115, 0.115, 10, { top: false, bottom: false }); // round tubes between the bays
       } else {
         let z = from; for (const [h0, h] of list) { const h1 = Math.min(h, hi - 0.3); if (h1 < h0 + 0.5) continue; clad(z, () => h0); pane(h0, h1, -0.24, 0.27 * l); z = () => h1; }
         clad(z, top);
@@ -163,6 +156,10 @@ export function buildUAC(C) {
     C.shine.line(at(0.12), () => [0, 0, 1], 0.18, '#fff2d2', 2.6).fall(at(0.06), at(11, 0.05), '#ffe0a0', 0.9);
   };
   for (const p of [cut(wallE, 0, sl - 13), cut(wallSE, 0, g0), mouth, cut(wallSE, g1, pathLength(wallSE))]) lit(p, under);
+  { // smooth sheets round the sharp corner below the tip
+    const a = shift(glass, 0.075), b = shift(wallSE, 0.075), c = meet(a[a.length - 2], a[a.length - 1], b[0], b[1]), n = pathLength(a), p = cut(a, n - 0.62, n), foot = onLawn(p[0]) - 0.4;
+    M.use(LAYER.PANEL, '#cfc6ae').sweep(flatten([...p.slice(0, -1), c, ...cut(b, 0, 0.75).slice(1)]), [[0, foot], [0, under(c) - 0.02]], {});
+  }
   wall(glass, under, { from: onLawn, seed: 4, bays: '..g..gg.gggg..g...ggg..g..gg...ggg.gg......gg...g..ggg.g..gggggg.g..' });
 
   // ---- canopy along the east side: white and sloping over the stair, then glass round the south-east corner
@@ -204,18 +201,34 @@ export function buildUAC(C) {
     const o = F.pt(w / 2, 1.6); C.lampSpots.push({ x: o[0], y: o[1], h: 2.6, r: 7, color: '#ffe3bd', power: 0.9 });
   }
 
-  // ---- north end: white ribs over a recessed foyer; their feet sink towards the west
-  const start = resample(cut(wallE, sl - 14, sl), 14).map((p) => [p[0], p[1], 5.6]), hd = [...start.slice(0, -1), ...head], flat = flatten(hd), top = 11.1, hem = (q) => q[5];
-  M.use(LAYER.POWDER, '#c9cac5'); drape(M, shift(hd.map((p) => [p[0], p[1], p[2]]), 0.015), (p) => Math.min(top - 0.5, p[2] + 1.15), () => top); // a coat's thickness before the wall that it covers
+  // ---- north end: white ribs before a round hall. They hang from the roof's edge to just below the first floor and are held together by short struts and one thin ring
+  // near their feet, before dark glass; towards the west their feet sink almost to the ground. Strong columns stand between them and the glass
+  const start = resample(cut(wallE, sl - 14, sl), 14).map((p) => [p[0], p[1], U.head[0][2]]), hd = [...start.slice(0, -1), ...head], flat = flatten(hd), top = 12.26 - UNDER, z1 = 6.24, inner = shift(flat, -3.2), len = pathLength(flat);
+  // the two walkways run in between the ribs: where, how low and how high
+  const ways = ['UAC', 'ADMIN'].map((k) => WALKWAYS.filter((w) => w.key === k).at(-1)).map(({ w, line, roof, beam }) => { const m = place(flat, line[1]); return { s0: m - w / 2, s1: m + w / 2, low: beam[0], high: roof[1] }; }).sort((a, b) => a.s0 - b.s0);
+  const { step, w: rw, struts } = U.ribs, RIB = along(hd, step), way = (s) => ways.find((w) => s > w.s0 && s < w.s1);
+  for (const [k, q] of RIB.entries()) {
+    const gate = way(q[4]), R = M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.POWDER, WHITE), v = rw / 2;
+    for (const [h0, h1] of gate ? [[q[5], gate.low], [gate.high, top + 0.05]] : [[q[5], top + 0.05]]) if (h1 - h0 > 0.2) R.box(-v, v, h0, h1, 0.22, 0.4, TOP);
+    const n = RIB[k + 1]; if (!n || gate || way(n[4])) continue;
+    const l = Math.hypot(n[0] - q[0], n[1] - q[1]), F = M.at(q[0], q[1], (n[0] - q[0]) / l, (n[1] - q[1]) / l, 0).use(LAYER.POWDER, WHITE), z = struts[k % struts.length], low = struts[(k * 5 + 3) % struts.length] - 4.4;
+    for (const h of [z, low]) if (h > 0 && h > Math.max(q[5], n[5]) + 0.35) F.box(v - 0.01, l - v + 0.01, h, h + 0.055, 0.25, 0.33, LEFT | RIGHT);
+  }
   M.use(LAYER.PANEL, WHITE).sweep(flat, [[-0.3, top], [0.42, top], [0.42, top + 0.12], [-0.3, top + 0.12]], { smooth: true });
-  for (const q of along(hd, 0.68)) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.POWDER, WHITE).box(-0.11, 0.11, hem(q), top + 0.05, -0.04, 0.42, BACK | TOP);
-  const inner = shift(flat, -3.2), pick = (p) => hd[near(hd, p)];
-  M.use(LAYER.POWDER, '#d9dad6'); // soffit: from the feet of the wall up to the ceiling of the foyer
-  M.at(0, 0, 1, 0, 0);
-  for (let i = 1; i < inner.length; i++) { const a = inner[i - 1], b = inner[i], p = pick(a), q = pick(b), h = (r) => Math.min(top - 0.5, r[2] + 1.15); M.quad([a[0], 5.2, -a[1]], [b[0], 5.2, -b[1]], [q[0], h(q), -q[1]], [p[0], h(p), -p[1]]).quad([p[0], h(p), -p[1]], [q[0], h(q), -q[1]], [b[0], 5.2, -b[1]], [a[0], 5.2, -a[1]]); }
-  P.G.use(0, '#93a49f').roomType(roomAttr(ROOM.LOBBY, 6, 5, 12, 5)).sweep(inner, [[0, 0.05], [0, 5.25]], { smooth: true });
-  for (const q of along(inner, 1.6)) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.ALU, '#b4babb').box(-0.035, 0.035, 0, 5.25, 0, 0.14, BACK | TOP | BOTTOM);
-  for (const q of along(cut(shift(flat, -1.3), 12, 41), 7.4)) { M.use(LAYER.STUCCO, '#d9dbd9').cyl(q[0], q[1], 0, 5.6, 0.3, 0.3, 18, { top: false }); C.addBlocker(ellipse(q[0], q[1], 0.35, 0.35, 0, 8), 0, C.walkBlockers, [], { top: 4.8 }); }
+  // first floor and roof; the floor ends well behind the ribs, out of the light. The ring stops where a walkway comes in
+  M.use(LAYER.POWDER, '#8d9294').sweep(flat, [[-3.25, 5.88], [-0.95, 5.88], [-0.95, z1]], { smooth: true }).sweep(flat, [[-3.25, top - 0.01], [-0.3, top - 0.01]], { smooth: true });
+  M.use(LAYER.SCREED, '#b9b7b0').sweep(flat, [[-0.95, z1], [-3.25, z1]], { smooth: true });
+  let from = 0.02; for (const g of [...ways, { s0: len - 0.02, s1: 0 }]) {
+    if (g.s0 - from > 0.3) M.use(LAYER.POWDER, WHITE).sweep(cut(flat, from, g.s0), [[0.06, 6.4], [0.2, 6.4], [0.2, 6.56], [0.06, 6.56]], { smooth: true });
+    if (g.s1) M.use(LAYER.PANEL, WHITE).sweep(cut(flat, Math.max(0.02, g.s0), Math.min(len - 0.02, g.s1)), [[-0.95, 5.87], [-0.12, 5.87], [-0.12, z1 + 0.004], [-0.95, z1 + 0.004]], { smooth: true }); // up to the walkway's floor
+    from = g.s1;
+  }
+  const HEAD = 9.65; // the glass of the upper storey ends below a pale band
+  P.G.use(0, '#7e8f8c').roomType(roomAttr(ROOM.HALL, 7, 4.9, 13, 5)).sweep(inner, [[0, z1 + 0.06], [0, HEAD]], { smooth: true, v0: 0 }).use(0, '#84958f').roomType(roomAttr(ROOM.LOBBY, 6, 5.6, 12, 5)).sweep(inner, [[0, 0.05], [0, 5.88]], { smooth: true });
+  M.use(LAYER.POWDER, '#b4b5b0').sweep(inner, [[-0.02, HEAD], [0.06, HEAD], [0.06, top]], { smooth: true });
+  for (const q of along(inner, 1.6)) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.ALU, '#8d9594').box(-0.035, 0.035, 0, 5.88, 0, 0.12, BACK | TOP | BOTTOM).box(-0.03, 0.03, z1, HEAD, 0, 0.1, BACK | TOP | BOTTOM);
+  for (const h of [2.95, 4.4]) M.use(LAYER.ALU, '#8d9594').sweep(inner, [[0, h - 0.03], [0.08, h - 0.03], [0.08, h + 0.03], [0, h + 0.03]], { smooth: true });
+  for (const [x, y] of U.columns) { M.use(LAYER.STUCCO, '#d5d6d2').cyl(x, y, 0, 5.88, 0.38, 0.38, 20, { top: false, bottom: false }).cyl(x, y, z1, top, 0.38, 0.38, 20, { top: false, bottom: false }); C.addBlocker(ellipse(x, y, 0.42, 0.42, 0, 8), 0, C.walkBlockers, [], { top: 4.8 }); }
   for (const c of U.crescents) { // planting under the ribs inside a dark kerb
     const r = ccw(spline(c, { closed: true, step: 0.8 }));
     M.use(LAYER.STONE, '#5f5049').sweep(r, [[0.42, -0.05], [0.42, 0.4], [0, 0.4], [0, 0.2]], { closed: true, smooth: true });

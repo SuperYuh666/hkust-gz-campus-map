@@ -3,13 +3,14 @@
 // and above it a storey of glass under a roof that reaches far out. The architects call the piers "textured, bamboo-inspired
 // panels"; their photographs show the materials and the profile of the edges. Plan, storey heights, terraces, piers and loggias
 // are traced (data/south-plan.js); how a window is divided follows the photographs.
-import { LAYER, TONE, ROOM, BACK, TOP, BOTTOM, Face, along, railing } from '../build/facade.js';
-import { arc, cut, ellipse, pathLength, scatter, shift, spline, strip } from '../build/shape.js';
+import { LAYER, TONE, ROOM, FRONT, BACK, RIGHT, TOP, BOTTOM, Face, along, railing } from '../build/facade.js';
+import { arc, cut, ellipse, pathLength, resample, scatter, shift, spline, strip } from '../build/shape.js';
 import { roomAttr } from '../materials/glass.js';
 import { waterMaterial } from '../materials/water.js';
 import { ccw } from './campus.js';
 import { planted, shrubs } from './site.js';
 import { ADMIN_PLAN as A, PASSAGE as W } from '../data/south-plan.js';
+import { WALKWAYS } from '../data/walk-plan.js';
 import * as THREE from 'three';
 
 const [ox, oy] = A.o, { ri, ro, levels: Z, west, south, ends, gap, box } = A, [b0, b1] = box.inner;
@@ -212,7 +213,7 @@ function canopies(C, P) {
   const M = P.M;
   // glass roofs on the plaza side, one on either side of the passage: a white beam round three edges, panes of milky glass on ribs just below its top
   for (const [a0, a1, r0] of A.canopies) {
-    const h0 = 5.85, h1 = 6.52, z = 6.24, r1 = ri - 0.12, inner = ar(r0, a1, a0), rim = [at(r1, a1), ...inner, at(r1, a0)], n = Math.round((((a1 - a0) * Math.PI) / 180) * r0 / 1.47), wide = r1 - r0;
+    const h0 = 5.35, h1 = 6.02, z = 5.74, r1 = ri - 0.12, inner = ar(r0, a1, a0), rim = [at(r1, a1), ...inner, at(r1, a0)], n = Math.round((((a1 - a0) * Math.PI) / 180) * r0 / 1.47), wide = r1 - r0;
     M.use(LAYER.POWDER, WHITE).sweep(rim, [[0, h0], [0, h1], [-0.2, h1], [-0.2, h0], [0, h0]], { caps: true });
     strip(P.T.use(88, '#c0d2cf'), ar(r0 + 0.2, a1, a0), ar(r1, a1, a0), z, z + 0.07);
     M.use(LAYER.POWDER, '#c9cfce');
@@ -220,28 +221,70 @@ function canopies(C, P) {
     for (const f of [0.24, 0.44, 0.63, 0.82]) M.sweep(ar(r0 + wide * f, a1, a0), [[0.025, z - 0.07], [0.025, z + 0.075], [-0.025, z + 0.075], [-0.025, z - 0.07]], {});
     for (const p of along(inner, 12, { inset: 4 })) C.lampSpots.push({ x: p[0] - p[3] * 1.5, y: p[1] + p[2] * 1.5, h: z - 0.42, r: 9, color: '#ffe6c4', power: 1 });
   }
-  // garden side: a canopy that continues the roofs of the walkways, a lower one over the doors beside the passage
-  for (const [a0, a1, d, z] of [[73.8, 91.5, 3.5, 10.55], [28.5, 42.6, 3.5, 10.55], [72.4, 79.4, 3.3, 6.15], [37, 44, 3.3, 6.15]]) {
-    const p = ar(ro, a0, a1);
-    M.use(LAYER.GRC, WHITE).sweep(p, [[0.3, z - 0.122], [d - 0.1, z - 0.112], [d, z - 0.02], [d, z + 0.34], [d - 0.22, z + 0.34], [d - 0.22, z + 0.2]], { caps: true });
-    M.use(LAYER.PANEL, BRONZE).sweep(p, [[0.2, z - 0.1], [d - 0.05, z - 0.1]], {});
-    M.use(LAYER.SKYLIGHT, '#8fa0a4').sweep(p, [[d - 0.2, z + 0.2], [0.55, z + 0.24]], {});
-    for (const q of along(p, 1.7, { inset: 1 })) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.POWDER, '#bfc7c7').box(-0.03, 0.03, z + 0.2, z + 0.27, 0.6, d - 0.2, BOTTOM);
-    for (const q of [along(p, 60, { inset: 0.4 })[0], along(p.slice().reverse(), 60, { inset: 0.4 })[0]]) for (const s of [-1, 1]) M.at(q[0], q[1], q[2], q[3], 0).use(LAYER.PANEL, WHITE).box(-0.12, 0.12, z - 0.1, z + 0.34, s > 0 ? 0.4 : -d, s > 0 ? d : -0.4, 0);
+  // garden side: on either side of the passage the slab of the second floor goes on as a flat pale roof as far as the roof of the walkway, that of the first floor
+  // as a canopy over the doors; white rims, bronze below. Escalators climb below the upper one to a landing beside the walkway
+  for (const [i, way] of WALKWAYS.filter((w) => w.key === 'ADMIN').entries()) gardenSide(C, P, i, side(way));
+}
+
+/** West (i = 0) or east (1) half of the garden side; `flank`: where the walkway's side crosses a circle of a given radius. */
+function gardenSide(C, P, i, flank) {
+  const M = P.M, G = A.garden, west = i === 0, r0 = ro + 0.44, ang = (q) => (Math.atan2(q[1] - oy, q[0] - ox) * 180) / Math.PI;
+  // everything runs counter-clockwise, outside to the right: arc between the angle `a` nearer to the passage and the point q; list put in that order
+  const lay = (r, a, q) => (west ? [...ar(r, a, ang(q)).slice(0, -1), q] : [q, ...ar(r, ang(q), a).slice(1)]), order = (...l) => (west ? l : l.reverse()).flat();
+  const roof = (z, r1, deep, a, q0, q1, closed) => {
+    const inner = lay(r0, a, q0), outer = lay(r1, a, q1), n = Math.round(pathLength(outer) / 2.7), p = resample(inner, n), q = resample(outer, n), h = z - deep + 0.035;
+    M.use(LAYER.GRC, WHITE).sweep(order([at(r0, a)], outer, closed ? [q0] : []), [[-0.5, z - deep + 0.03], [-0.03, z - deep], [0, z - deep + 0.03], [0, z - 0.03], [-0.03, z], [-0.26, z], [-0.26, z - 0.16]], { caps: true });
+    strip(M.use(LAYER.MEMBRANE, '#c9cac6'), p, q, z - 0.12, z - 0.14);
+    M.use(LAYER.PANEL, BRONZE).at(0, 0, 1, 0, 0);
+    for (let k = 1; k <= n; k++) M.quad([p[k - 1][0], h, -p[k - 1][1]], [p[k][0], h, -p[k][1]], [q[k][0], h, -q[k][1]], [q[k - 1][0], h, -q[k - 1][1]], [[2.7 * k, 0], [2.7 * k + 2.7, 0], [2.7 * k + 2.7, r1 - r0], [2.7 * k, r1 - r0]]);
+    for (let k = 1; k < n; k++) { const [a, b] = [p[k], q[k]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); M.at(a[0], a[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l, 0).use(LAYER.MARK, '#a4a6a2').quad([0.3, z - 0.115, 0.02], [l - 0.26, z - 0.129, 0.02], [l - 0.26, z - 0.129, -0.02], [0.3, z - 0.115, -0.02]); }
+  };
+  const [a2, b2] = west ? G.porch[0] : G.porch[1].slice().reverse();
+  roof(Z[2], G.overR, 0.87, G.over[i], flank(r0), flank(G.overR), false);
+  roof(Z[1] + 0.17, G.porchR, 0.92, a2, at(r0, b2), at(G.porchR, b2), true);
+
+  // ---- landing: a deck like that of the walkway, two bands high, on a cross head and two columns; slim posts carry the roof above
+  const [a0, c0, c1] = G.landing[i], R1 = G.landingR, R0 = ro + 0.2, z0 = 4.65, z1 = 6.3, floor = 6.22, front = lay(R1, a0, flank(R1)), deck = ccw([...front, ...lay(R0, a0, flank(R0)).reverse()]);
+  M.use(LAYER.SLABS, '#bdbfbd').cap(deck, [], floor).use(LAYER.PANEL, '#e4e6e5').cap(deck, [], z0 + 0.02, { up: false });
+  M.use(LAYER.PANEL, '#eff1f0').sweep(order([at(R0, a0)], front), [[-0.5, z0], [0, z0], [0, 5.46], [-0.02, 5.47], [-0.02, 5.49], [0, 5.5], [0, z1 - 0.2], [0.06, z1 - 0.17], [0.06, z1], [-0.2, z1], [-0.2, floor]], { caps: true });
+  for (const p of along(front, 1.5, { inset: 0.75 })) M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#c3c8c9').box(-0.012, 0.012, z0 + 0.04, z1 - 0.2, 0, 0.008, BACK | TOP | BOTTOM);
+  railing(P, order([at(R1 - 0.75, a0)], front), z1, { t: -0.07, height: 1.12, post: 1.45, fill: 'bars' });
+  const W = west ? 1 : -1, H = Face.between(P, ...order([at(65.5, a0 + W * 0.1)], [at(65.5, c1 + W * 0.35)]));
+  H.M.use(LAYER.STUCCO, '#eceae4').box(0, H.len, z0 - 0.92, z0 + 0.03, -0.75, 0.75, TOP);
+  for (const c of [c0, c1]) {
+    const [x, y] = at(65.5, c), [px, py] = at(R1 - 0.55, c), t = (c * Math.PI) / 180;
+    M.at(x, y, -Math.sin(t), Math.cos(t), 0).use(LAYER.STUCCO, '#eceae4').box(-0.32, 0.32, -0.05, z0 - 0.92, -0.32, 0.32, TOP | BOTTOM);
+    M.at(px, py, -Math.sin(t), Math.cos(t), 0).use(LAYER.POWDER, '#e9eceb').box(-0.12, 0.12, floor, Z[2] - 0.8, -0.12, 0.12, TOP | BOTTOM);
+    C.addBlocker([[x - 0.36, y - 0.36], [x + 0.36, y - 0.36], [x + 0.36, y + 0.36], [x - 0.36, y + 0.36]], 0, C.walkBlockers, [], { top: 3.7 });
   }
-  // escalators from the garden up to the decks of the two walkways
-  for (const [a0, a1] of [[43.8, 29.4], [75.8, 90.4]]) {
-    const R = ro + 2.7, F = Face.between(P, at(R, a0), at(R, a1)), L = F.len, h1 = 6.22, line = (t, h = 0) => [[...F.pt(0, t), h], [...F.pt(L, t), h1 + h]];
-    for (const c of [-0.82, 0.82]) {
-      M.use(LAYER.SLABS, '#33393c').sweep(line(c), [[0.42, 0.02], [-0.42, 0.02]], {});
-      for (let s = 0.36; s < L - 0.2; s += 0.36) F.M.use(LAYER.RIB, '#4a5155').box(s - 0.18, s + 0.18, (h1 * s) / L - 0.12, (h1 * s) / L + 0.12, c - 0.42, c + 0.42, BOTTOM);
-      for (const e of [-0.56, 0.56]) M.use(LAYER.POWDER, '#aeb5b8').sweep(line(c + e), [[0.13, -0.3], [0.13, 0.2], [-0.13, 0.2], [-0.13, -0.3]], { caps: true }).use(LAYER.POWDER, '#24292b').sweep(line(c + e), [[0.05, 1], [0.05, 1.07], [-0.05, 1.07], [-0.05, 1]], { caps: true });
-      for (const e of [-0.56, 0.56]) P.T.use(0, '#9fb0b3').sweep(line(c + e), [[0, 0.2], [0, 1]], {});
-    }
-    M.use(LAYER.PANEL, '#c9cdce').sweep(line(0), [[1.42, 0.2], [1.42, -0.9], [-1.42, -0.9], [-1.42, 0.2]].reverse(), {});
-    for (const f of [0.02, 0.98]) { const h = f < 0.5 ? 0 : h1; F.M.use(LAYER.STUCCO, '#b9bfc1').box(f < 0.5 ? -0.9 : L - 0.4, f < 0.5 ? 0.4 : L + 0.9, h - (f < 0.5 ? 0.05 : 0.8), h + 0.03, -1.5, 1.5, 0); }
-    C.addBlocker(ccw([F.pt(1.5, -1.7), F.pt(L, -1.7), F.pt(L, 1.7), F.pt(1.5, 1.7)]), 0, C.walkBlockers, [], { top: 3 });
+  C.solid('ADMIN', deck, z0, z1, { walk: false });
+  { const [x, y] = at(65.4, c0); C.lampSpots.push({ x, y, h: Z[2] - 1.2, r: 7, color: '#ffe6c4', power: 0.8 }); }
+
+  // ---- two escalators side by side between deep pale side panels, level at both ends: dark steps, glass, black handrails
+  const [f0, f1] = G.climb[i], F = Face.between(P, at(G.climbR, f0), at(G.climbR, f1)), L = F.len, E = 1.05, n = Math.round(floor / 0.21), d = L / n, up = floor / n, top = 0.42, end = L + (Math.abs(a0 - f1) * Math.PI * G.climbR) / 180, y = (s) => (floor * s) / L;
+  const line = (t, h = 0) => [[...F.pt(-E, t), h], [...F.pt(0, t), h], [...F.pt(L, t), floor + h], [...F.pt(L + E, t), floor + h]];
+  F.M.use(LAYER.RIB, '#4a5155'); for (const c of [-0.82, 0.82]) for (let k = 0; k < n; k++) F.M.box(k * d, (k + 1) * d + 0.03, (k + 1) * up - 0.5, (k + 1) * up - 0.004, c - 0.43, c + 0.43, BOTTOM | RIGHT | FRONT | BACK);
+  F.M.use(LAYER.BRUSHED, '#a4aaac'); for (const c of [-0.82, 0.82]) F.M.box(-E, 0.02, -0.03, 0.026, c - 0.43, c + 0.43, BOTTOM).box(L, L + E, floor - 0.05, floor + 0.012, c - 0.43, c + 0.43, BOTTOM);
+  const CHEEK = '#e9e4da', cheek = M.use(LAYER.POWDER, CHEEK);
+  cheek.sweep(line(0), [[1.42, top], [1.25, top], [1.25, -0.2]], {}).sweep(line(0), [[-1.25, -0.2], [-1.25, top], [-1.42, top]], {}).sweep(line(0), [[0.39, -0.2], [0.39, top], [-0.39, top], [-0.39, -0.2]], { caps: true });
+  for (const t of [1.42, -1.42]) for (const [s0, s1, h0, h1] of [[-E, 0, -0.04, -0.04], [0, (1.45 * L) / floor, -0.04, -0.04], [(1.45 * L) / floor, L, 0, floor - 1.45], [L, end, floor - 1.45, floor - 1.45], [end, L + E, floor, floor]]) {
+    const at = (s) => y(Math.min(L, Math.max(0, s))) + top, v = [[s0, h0, t], [s1, h1, t], [s1, at(s1), t], [s0, at(s0), t]]; F.M.quad(...(t > 0 ? v : [v[1], v[0], v[3], v[2]]));
   }
+  for (const s of [-E, L + E]) { const h = s < 0 ? 0 : floor, v = [[s, h - 0.04, -1.42], [s, h - 0.04, 1.42], [s, h + 0.03, 1.42], [s, h + 0.03, -1.42]]; F.M.quad(...(s < 0 ? v : v.reverse())); for (const [p, q] of [[-1.42, -1.25], [1.25, 1.42]]) { const w = [[s, h, p], [s, h, q], [s, h + top, q], [s, h + top, p]]; F.M.quad(...(s < 0 ? w : w.reverse())); } }
+  M.use(LAYER.POWDER, '#ded9ce').sweep([[...F.pt(0, 0), 0], [...F.pt(L, 0), floor], [...F.pt(end, 0), floor]], [[-1.42, -1.45], [1.42, -1.45]], {});
+  for (const t of [-1.335, -0.3, 0.3, 1.335]) {
+    P.T.use(0, '#a9babc').sweep(line(t), [[0, top], [0, 0.98]], {});
+    const loop = [[0.02, 0.45], [0.3, 0.55], [0.4, 0.74], [0.3, 0.92], [0, 1.01]];
+    M.use(LAYER.RUBBER, '#1d2022').tube([...loop.map(([s, h]) => [...F.pt(-E - s, t), h]), [...F.pt(0, t), 1.02], [...F.pt(L, t), floor + 1.02], ...loop.slice().reverse().map(([s, h]) => [...F.pt(L + E + s, t), floor + h])], 0.045, 6);
+  }
+  C.addBlocker(ccw([F.pt(-0.3, -1.5), F.pt(L, -1.5), F.pt(L, 1.5), F.pt(-0.3, 1.5)]), 0, C.walkBlockers, [], { top: 3 });
+}
+
+/** Where the side of a walkway on which its guard is open crosses a circle round the building's centre. */
+function side({ w, gap: [x, y], line }) {
+  const near = (p, q) => Math.hypot((p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - y), [a, b] = [w / 2, -w / 2].flatMap((d) => { const l = shift(line, d); return l.slice(1).map((q, i) => [l[i], q]); }).sort((p, q) => near(...p) - near(...q))[0];
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, px = a[0] - ox, py = a[1] - oy, k = px * ux + py * uy;
+  return (r) => { const e = Math.sqrt(k * k - px * px - py * py + r * r), [p, q] = [-k - e, -k + e].map((t) => [a[0] + ux * t, a[1] + uy * t]); return Math.hypot(p[0] - x, p[1] - y) < Math.hypot(q[0] - x, q[1] - y) ? p : q; };
 }
 
 /** Passage: sunken basin with clumps of water plants, clipped hedge across its northern end, five beds of shrubs; the palms belong to trees.js. */
