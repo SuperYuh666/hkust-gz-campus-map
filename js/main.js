@@ -37,11 +37,11 @@ const media = (q) => window.matchMedia?.(q).matches ?? false;
 const REDUCED_MOTION = media('(prefers-reduced-motion: reduce)');
 const COARSE = media('(pointer: coarse)');
 // What the graphics hardware is asked for. `budget`: pixels of the picture at most; `moving`: pixels drawn per frame while the view moves,
-// the frames before fill in the rest (pipeline.js); `samples`: frames averaged once the view is still;
+// the frames before fill in the rest (pipeline.js); `samples`: frames averaged once the view is still; `blades`: share of the blades of grass that stand round a walker;
 // `relief`: size of the map that glass and water look into for what they mirror (0: they mirror the sky only). `room`: effort for the light in the rooms.
 const QUALITY = {
-  high: { detail: 1, surface: 512, shadow: 2048, ao: 'high', budget: 3.8e6, moving: 2e6, samples: 32, near: 210, mid: 640, blades: true, relief: 1536, room: { rays: 128, rounds: 4 } },
-  low: { detail: 0, surface: 256, shadow: 1024, ao: 'low', budget: 1.5e6, moving: 0.9e6, samples: 14, near: 90, mid: 330, relief: 0, room: { rays: 48, rounds: 3 } },
+  high: { detail: 1, surface: 512, shadow: 2048, ao: 'high', budget: 3.8e6, moving: 2e6, samples: 32, near: 210, mid: 640, blades: 1, relief: 1536, room: { rays: 128, rounds: 4 } },
+  low: { detail: 0, surface: 256, shadow: 1024, ao: 'low', budget: 1.5e6, moving: 0.9e6, samples: 14, near: 90, mid: 330, blades: 0.4, relief: 0, room: { rays: 48, rounds: 3 } },
 };
 const FINE = 0.25; // while the view moves, and for a walker always, what is narrower than this share of a pixel is left out
 const LAMPS_OUTSIDE = 0.03; // what the lamps in the rooms look like by day to an eye outside, against what they look like to someone among them
@@ -155,7 +155,7 @@ class CampusApp {
       l.spots(r.lamps);
     }
     this.fine = 0; // what is left out while the view moves
-    if (this.quality.blades) this.blades = new Blades(this.renderer, this.scene);
+    if (this.quality.blades && !this.kept.simple) { this.blades = new Blades(this.renderer, this.scene); this.blades.share = this.quality.blades; }
 
     this.labels = new LabelManager(this.host, this.camera, FEATURES, CATEGORIES, this.builder.anchors, {
       onClick: (key) => this.select(key, { fly: true }),
@@ -715,7 +715,7 @@ class CampusApp {
     }
     if (med > 0.024) {
       if (!g.plain) { g.plain = true; document.body.classList.add('plain-ui'); }
-      else if (this.walk.enabled && this.blades?.share > 0.45) this.blades.share = 0.45;
+      else if (this.walk.enabled && this.blades?.share === this.quality.blades) this.blades.share *= 0.45;
       else if (this.scale > g.floor) { g.from = med; g.before = this.scale; this.scale = Math.max(g.floor, this.scale - 0.25); g.retry = now + g.wait; }
     } else if (this.scale < 1 && (med < 0.0125 || now > g.retry + (this.walk.enabled ? 16000 : 0))) { g.from = med; g.before = this.scale; this.scale = Math.min(1, this.scale + 0.25); }
   }
