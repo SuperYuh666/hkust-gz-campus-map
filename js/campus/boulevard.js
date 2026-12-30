@@ -3,7 +3,7 @@
 // Plan: data/boulevard-plan.js. Its carriageways are drawn by ground.js, its lanes, pavements, lawns and paths by yards.js.
 import * as THREE from 'three';
 import { LAYER, BACK, TOP, BOTTOM, Face, along, hedge } from '../build/facade.js';
-import { spline, shift, hatchLines } from '../build/shape.js';
+import { spline, shift, hatchLines, scatter, fbm } from '../build/shape.js';
 import { bbox } from '../geo-utils.js';
 import { ccw } from './campus.js';
 import { bar, arrow, digits, diamond } from './avenues.js';
@@ -135,8 +135,20 @@ export function verge(C, P, l, w, h, tint) {
   hedge(C, P, l, 0.06, h, -w / 2 + 0.06, w / 2 - 0.06, { color: tint, tufts: 0.75, size: 0.42, skipKerb: true });
 }
 
+/** Island between two bays: kerb, low growth, a flowering shrub at the end towards the road; the measured tree stands in it. */
+function isle(C, M, k, s, tint) {
+  const b = B.BANDS.find((q) => q[0] === k && q[1] === 'bay').slice(3), i = Math.max(1, b.findIndex((q) => q[0] >= s)), f = (s - b[i - 1][0]) / (b[i][0] - b[i - 1][0]), at = (c) => b[i - 1][c] + (b[i][c] - b[i - 1][c]) * f;
+  const t0 = at(1) + 0.12, t1 = at(2) - 0.12, w = 0.95, ring = quadOn(k, s - w, s + w, t0, t1), inner = quadOn(k, s - w + 0.12, s + w - 0.12, t0 + 0.12, t1 - 0.12), t = new THREE.Color(tint), dark = `#${t.clone().multiplyScalar(0.6).getHexString()}`, r = () => M.rand();
+  M.use(LAYER.STONE, '#c9c7c0').sweep(ring, [[0, -0.06], [0, 0.123], [-0.12, 0.123], [-0.12, 0.05]], { closed: true });
+  M.use(LAYER.SHRUB, tint).terrain(inner, 0.6, (x, y) => 0.14 + 0.34 * fbm(x / 1.3, y / 1.3, 2), { tones: [dark, tint], tint: (x, y) => 1.5 * fbm(x / 1.9 + 3, y / 1.9, 3) - 0.25 });
+  for (const [x, y] of scatter(inner, 0.3, r, { gap: 0.5, margin: 0.16 })) C.tufts.push([x, y, 0.1, 0.3 + 0.16 * r(), r() < 0.2 ? 0 : 2, false, 0.4 + 0.22 * r(), t]);
+  const q = onRoad(k, s, t0 + 0.75); C.tufts.push([q[0], q[1], 0.08, 0.62, 0, false, 0.95, new THREE.Color('#5c6b36')]);
+  C.addGrass(ring);
+}
+
 function planting(C, r) {
   const P = C.part('', 'verges'); P.group = 'ground';
+  for (const q of B.ISLES) isle(C, P.M, ...q);
   for (const [k, w, h, tint, pts] of B.VERGES) verge(C, P, run(k, pts, 2.5), w, h, tint);
   const rows = (v, n, f) => { for (let i = 0; i < v.length; i += n) f(...v.slice(i, i + n)); };
   rows(B.TREES.lime, 4, (x, y, q, h) => C.deckTrees.push([x, y, h, q * 1.05, r() < 0.6 ? 'round' : 'open', null, LIME]));

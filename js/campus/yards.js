@@ -230,10 +230,11 @@ export function buildYards(C) {
       F().use(LAYER.CONCRETE, '#a9a7a1'); for (const s of [-l + 0.35, l - 0.35]) F().box(s - 0.14, s + 0.14, 0, h - 0.05, -w + 0.05, w - 0.05, BOTTOM);
     }
     if (kind === 'frame') { F().use(LAYER.POWDER, tint); for (const s of [-1, 1]) { F().box(-l, l, h - 0.1, h, s > 0 ? w - 0.1 : -w, s > 0 ? w : -w + 0.1).box(s > 0 ? l - 0.1 : -l, s > 0 ? l : -l + 0.1, h - 0.1, h, -w, w); for (const q of [-1, 1]) F().box(s * (l - 0.05) - 0.05, s * (l - 0.05) + 0.05, 0, h - 0.1, q * (w - 0.05) - 0.05, q * (w - 0.05) + 0.05, BOTTOM); } }
+    if (kind === 'post') M.use(LAYER.POWDER, tint).cyl(x, y, 0, h - 0.05, long, long, 12, { top: false }).cyl(x, y, h - 0.05, h, long, long * 0.6, 12);
     if (kind === 'drum') M.use(LAYER.CONCRETE, tint).cyl(x, y, 0, h, long, long, 26).use(LAYER.GALV, '#7d8184').cyl(x, y, h, h + 0.05, 0.36, 0.36, 18);
     if (kind === 'tank') M.use(LAYER.POWDER, tint, 0.12).cyl(x, y, 0, h - 0.3, long, long, 28, { top: false }).cyl(x, y, h - 0.3, h, long, long * 0.3, 28).cyl(x, y, h - 0.02, h + 0.08, long * 0.28, long * 0.28, 16).use(LAYER.POWDER, '#c9cbc9'), [0.8, 1.6, 2.4].forEach((z) => M.sweep(ellipse(x, y, long, long, 0, 28), [[0, z], [0.03, z + 0.03], [0, z + 0.06]], { closed: true }));
     if (kind === 'ball') M.use(LAYER.STUCCO, tint).grid(16, 9, (u, v) => { const a = u * 6.28319, e = -0.9 + v * 2.47; return [x + Math.cos(a) * Math.cos(e) * long, y + Math.sin(a) * Math.cos(e) * long, long * (0.78 + Math.sin(e))]; });
-    if (h > 0.3 || kind === 'ball') C.addBlocker(kind === 'ball' || kind === 'drum' || kind === 'tank' ? ellipse(x, y, long, long, 0, 10) : [[-l, -w], [l, -w], [l, w], [-l, w]].map(([s, t]) => [x + s * Math.cos(deg * D2R) - t * Math.sin(deg * D2R), y + s * Math.sin(deg * D2R) + t * Math.cos(deg * D2R)]), 0, C.walkBlockers, [], { top: Math.max(h, 0.5) });
+    if (h > 0.3 || kind === 'ball') C.addBlocker(kind === 'ball' || kind === 'drum' || kind === 'post' || kind === 'tank' ? ellipse(x, y, long, long, 0, 10) : [[-l, -w], [l, -w], [l, w], [-l, w]].map(([s, t]) => [x + s * Math.cos(deg * D2R) - t * Math.sin(deg * D2R), y + s * Math.sin(deg * D2R) + t * Math.cos(deg * D2R)]), 0, C.walkBlockers, [], { top: Math.max(h, 0.5) });
   }
   buildGarage(C);
 }

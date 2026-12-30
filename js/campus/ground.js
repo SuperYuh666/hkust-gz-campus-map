@@ -244,7 +244,7 @@ function roads(C, M) {
   };
   for (const L of lines) {
     const { w, line, r } = L;
-    if (w < 7.5 || r.hw === 'footway' || isAvenue(L) || L.i === 35 || L.i === 54 || PLANNED.has(L.i)) continue; // the granite street carries no paint
+    if (w < 7.5 || r.hw === 'footway' || isAvenue(L) || L.i === 35 || L.i === 54 || L.i === 68 || PLANNED.has(L.i)) continue; // the granite streets carry no paint
     const oneway = r.oneway === 'yes', pts = walkLine(line, 1, 0.5);
     const free = pts.map((p) => !nearOther(p[0], p[1], L, 2.5, true) && Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.y) > 45 && (UNTRACED[L.i]?.(p[0]) ?? true) && (PAINTED[L.i]?.(p[1]) ?? true));
     // edge lines and centre line; what is painted without a break is one piece
@@ -396,6 +396,10 @@ function forecourts(C, M) {
       M.use(LAYER.GRASS, GROUND.lawn).cap(ring, [], H.lawn); C.addGrass(ring, []);
       M.use(LAYER.CONCRETE, '#c9c7c0').sweep(ring, [[0.12, H.base], [0.12, H.kerb], [0, H.kerb], [0, H.lawn - 0.01]], { closed: true });
     }
+    for (const [s0, s1, t0, t1] of f.low || []) thicket(C, M, quad4(pt, [s0 + 0.42, s1 - 0.42, t0 + 0.42, t1 - 0.42]), '#3f5529', 0.55); // low dark shrubs instead of grass
+    for (const [tint, h, r] of f.masses || []) thicket(C, M, ccw(r.map((q) => pt(...q))), tint, h);
+    for (const [tint, h, s, t, r] of f.domes || []) { const [x, y] = pt(s, t), c = new THREE.Color(tint); C.tufts.push([x, y, 0.05, r * 1.05, 2, false, h, c]); for (let i = 0; i < 5; i++) C.tufts.push([x + r * 0.62 * Math.cos(i * 1.257 + s), y + r * 0.62 * Math.sin(i * 1.257 + s), 0.05, r * 0.5, 2, false, h * 0.45, c]); } // one large bush, smaller ones close its foot
+    if (f.stele) { const [x, y] = pt(...f.stele), F = M.use(LAYER.STONE, '#dcdad3').at(x, y, u[0], u[1], 0); F.box(-0.6, 0.6, H.lawn - 0.02, H.kerb + 0.04, -0.75, 0.75, BOTTOM).use(LAYER.POWDER, '#eceeee').box(-0.08, 0.08, H.kerb + 0.04, 1.85, -0.21, 0.21, BOTTOM); }
     for (const [s0, s1, t0, t1] of f.slats || []) { const c = pt(0, 0), F = M.use(LAYER.CONCRETE, '#cfcdc7').at(c[0], c[1], u[0], u[1], 0); for (let t = t0 + 0.1; t < t1 - 0.2; t += 0.5) F.box(s0, s1, H.lawn - 0.02, H.kerb + 0.01, t, t + 0.3, BOTTOM); }
     for (const [s, t0, t1, d] of f.bollards || []) for (let t = t0; t <= t1 + 0.01; t += d) { const [x, y] = pt(s, t); M.use(LAYER.POWDER, '#3d4347').cyl(x, y, 0, 0.72, 0.1, 0.1, 9).use(LAYER.POWDER, '#c8cdcf').cyl(x, y, 0.56, 0.63, 0.104, 0.104, 9, { top: false }); }
   }
