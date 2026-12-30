@@ -93,11 +93,11 @@ export function planted(C, M, ring, z, { red = 0.3, high = 0.46 } = {}) {
 }
 const COLEUS = new THREE.Color('#58222e');
 
-/** Mass of shrubs grown together: height, colour (THREE.Color), random numbers, distance from its edge over which it rises, tone its leaves are mixed with. */
-export function shrubs(C, M, outline, h, t, r, rise = 0.8, leaf = t) {
-  const ring = spline(ccw(outline), { closed: true, step: 0.8, straight: 1e9 }), rim = edgeDistance([ring], rise), tone = (k) => `#${t.clone().multiplyScalar(k).getHexString()}`;
-  M.use(LAYER.SHRUB, tone(1)).terrain(ring, 0.8, (x, y) => C.landAt(x, y) + 0.02 + h * 0.8 * Math.sqrt(rim(x, y) / rise) * (0.45 + 0.75 * fbm(x / 1.4, y / 1.4, 2)), { tones: [tone(0.5), tone(1.05)], tint: (x, y) => 1.5 * fbm(x / 1.9 + 3, y / 1.9, 3) - 0.25 });
-  for (const [x, y] of scatter(ring, h > 0.5 ? 0.5 : 0.9, r, { gap: 0.62, margin: 0.15 })) { const k = rise > 1 ? 0.45 * h * Math.sqrt(rim(x, y) / rise) : 0; C.tufts.push([x, y, C.landAt(x, y) + h * 0.12 + k, Math.min(1, h) * (0.95 + 0.5 * r()), 2, false, Math.min(1, h) * (0.8 + 0.5 * r()), leaf]); }
+/** Mass of shrubs grown together: height, colour (THREE.Color), random numbers, distance from its edge over which it rises, tone its leaves are mixed with; level of the deck it grows on (else the ground). */
+export function shrubs(C, M, outline, h, t, r, rise = 0.8, leaf = t, level = null) {
+  const ring = spline(ccw(outline), { closed: true, step: 0.8, straight: 1e9 }), rim = edgeDistance([ring], rise), tone = (k) => `#${t.clone().multiplyScalar(k).getHexString()}`, ground = level === null ? (x, y) => C.landAt(x, y) : () => level;
+  M.use(LAYER.SHRUB, tone(1)).terrain(ring, 0.8, (x, y) => ground(x, y) + 0.02 + h * 0.8 * Math.sqrt(rim(x, y) / rise) * (0.45 + 0.75 * fbm(x / 1.4, y / 1.4, 2)), { tones: [tone(0.5), tone(1.05)], tint: (x, y) => 1.5 * fbm(x / 1.9 + 3, y / 1.9, 3) - 0.25 });
+  for (const [x, y] of scatter(ring, h > 0.5 ? 0.5 : 0.9, r, { gap: 0.62, margin: 0.15 })) { const k = rise > 1 ? 0.45 * h * Math.sqrt(rim(x, y) / rise) : 0; C.tufts.push([x, y, ground(x, y) + h * 0.12 + k, Math.min(1, h) * (0.95 + 0.5 * r()), 2, false, Math.min(1, h) * (0.8 + 0.5 * r()), leaf]); }
 }
 
 /** Broken stone: an uneven prism with a smaller, tilted top; flat faces. Written in the frame set on the mesher. */

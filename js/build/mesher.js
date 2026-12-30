@@ -6,7 +6,7 @@
 // Texture coordinates are metres, so patterns keep their real size on everything (materials/surfaces.js).
 import * as THREE from 'three';
 import { LAYER } from '../materials/surfaces.js';
-import { SpatialGrid } from '../geo-utils.js';
+import { SpatialGrid, pointInRing } from '../geo-utils.js';
 
 const tmpColor = new THREE.Color();
 const colorCache = new Map();
@@ -467,10 +467,14 @@ export class Mesher {
       return (id[k] = this.vert(x, z, -y, -gx * l, l, gy * l, x * tc - y * ts, x * ts + y * tc)); // at(): t axis is -y
     };
     const area = (a, b, c) => { const p = this.pos, A = a * 3, B = b * 3, C = c * 3; return (p[B] - p[A]) * (p[C + 2] - p[A + 2]) - (p[B + 2] - p[A + 2]) * (p[C] - p[A]); };
+    const across = (a, b, c) => { // three corners on the outline that belong to two banks of a narrow hole: nothing is spanned over it
+      const p = this.pos, x = (p[a * 3] + p[b * 3] + p[c * 3]) / 3, y = (p[a * 3 + 2] + p[b * 3 + 2] + p[c * 3 + 2]) / -3, q = near(x, y);
+      return !(q && Math.hypot(q[0] - x, q[1] - y) < step * 0.3) && rings.some((r, n) => pointInRing(x, y, r) === n > 0);
+    };
     const square = (i, j, s) => {
-      const c = [node(i, j), node(i + s, j), node(i + s, j + s), node(i, j + s)];
+      const k = j * nx + i, c = [node(i, j), node(i + s, j), node(i + s, j + s), node(i, j + s)], out = [k, k + s, k + s * nx + s, k + s * nx].map((q) => !inside[q]);
       if (c.some((v) => v < 0)) return;
-      for (const [a, b, d] of (i / s + j / s) & 1 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) if (area(c[a], c[b], c[d]) < -1e-4) { const q = this.ni; this.idx[q] = c[a]; this.idx[q + 1] = c[b]; this.idx[q + 2] = c[d]; this.ni += 3; }
+      for (const [a, b, d] of (i / s + j / s) & 1 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) if (area(c[a], c[b], c[d]) < -1e-4 && !(out[a] && out[b] && out[d] && across(c[a], c[b], c[d]))) { const q = this.ni; this.idx[q] = c[a]; this.idx[q + 1] = c[b]; this.idx[q + 2] = c[d]; this.ni += 3; }
     };
     const full = (i, j) => { if (i + 2 >= nx || j + 2 >= ny) return false; for (let q = j; q < j + 3; q++) for (let p = i; p < i + 3; p++) if (!inside[q * nx + p]) return false; return true; }; // four squares with nothing of the outline in them
     const each = (which) => { for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i; if ((inside[k] || inside[k + 1] || inside[k + nx] || inside[k + nx + 1]) && (!far || full(i & -2, j & -2) === which)) square(i, j, 1); } };

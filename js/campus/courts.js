@@ -9,8 +9,9 @@ import { lawn } from './hub.js';
 import { podium } from './wing-bays.js';
 import { stairCourt } from './stair-court.js';
 import { ccw } from './campus.js';
+import { shrubs } from './site.js';
 
-const Z = LEVEL.first, UP = 11.4, PALE = '#ded8cd', PAVE = '#c6c5c0', KERB = '#e4e4e0', BANK = '#c2c1bd';
+const DENSE = new THREE.Color('#3f5a2c'), Z = LEVEL.first, UP = 11.4, PALE = '#ded8cd', PAVE = '#c6c5c0', KERB = '#e4e4e0', BANK = '#c2c1bd';
 
 /** A line parallel to wing `v` (its t) as a function t(s) in the frame of wing `w`. */
 export const facing = (w, v, t) => { const a = w.st(v.pt(20, t)), b = w.st(v.pt(100, t)), k = (b[1] - a[1]) / (b[0] - a[0]); return (s) => a[1] + k * (s - a[0]); };
@@ -49,7 +50,12 @@ function court(C, c) {
     if (h > Z + 1.4) railing(P, [...r, r[0]], h + 0.34, { t: -0.17, height: 0.9, post: 2, fill: 'bars' });
     C.solid(c.key, r, Z, h, { walk: false, pick: false });
     const own = (pts) => pts.some(([s]) => s >= a && s <= b);
-    for (const l of (c.lawns || []).filter(own)) { const q = smooth(l); lawn(M, q, h, { tone: '#6d8546', kerb: 0.12, rise: 0.12, edge: KERB }); plants(q, h + 0.1, 5); }
+    for (const l of (c.lawns || []).filter(own)) { const q = smooth(l); lawn(M, q, h, { tone: c.dense ? '#46582f' : '#6d8546', kerb: 0.12, rise: 0.12, edge: KERB }); if (c.dense) for (const [x, y] of scatter(q, 0.7, () => M.rand(), { gap: 0.7, margin: 0.3 })) C.tufts.push([x, y, h + 0.06, 0.6 + 0.4 * M.rand(), 2, c.hall, 0.7 + 0.5 * M.rand(), DENSE]); else plants(q, h + 0.1, 5); }
+    for (const [kind, tint, l] of (c.plots || []).filter((q) => own(q[2]))) { // parts of the lawn with a growth of their own
+      const t = new THREE.Color(tint), q = map(l), high = h + 0.08;
+      if (kind === 'lawn') M.use(LAYER.GRASS, tint).cap(spline(q, { closed: true, step: 0.8, straight: 1e9 }), [], high + 0.012);
+      else if (kind === 'grass') { shrubs(C, M, q, 0.16, t, () => M.rand(), 0.5, t, high); for (const [x, y] of scatter(q, 0.45, () => M.rand(), { gap: 0.5, margin: 0.2 })) { const k = 0.8 + 0.6 * M.rand(); C.tufts.push([x, y, high, 0.4 * k, 3, c.hall, 0.45 * k, M.rand() < 0.7 ? t : null]); } } else shrubs(C, M, q, kind === 'hedge' ? 0.8 : 0.5, t, () => M.rand(), 0.7, t, high);
+    }
     for (const l of (c.patches || []).filter(own)) M.use(LAYER.PAVERS, '#b39aa0').cap(smooth(l), [], h + 0.112);
     lines((c.paths || []).filter((p) => own(p.line)), h);
   }

@@ -7,7 +7,7 @@ import { LAYER, BACK, TOP, BOTTOM, LEFT, RIGHT, Face, along } from '../build/fac
 import { spline, fbm, scatter } from '../build/shape.js';
 import { SpatialGrid, pointInRing, distToRing, distToSegment, ringArea } from '../geo-utils.js';
 import { LANDSCAPE } from '../data/landscape.js';
-import { PATHS, STARTS } from '../data/site-plan.js';
+import { PATHS, PADS, STARTS } from '../data/site-plan.js';
 import { STREET, BARS, GARDEN, WELLS, CROSSES, POLE_T } from '../data/lamp-plan.js';
 import { SCOOTERS as COURT_ROWS, RIDES, RACKS, YARD_GATE } from '../data/court-plan.js';
 import { ccw } from './campus.js';
@@ -76,6 +76,7 @@ function lamps(C, P) {
   const free = (x, y, gap) => {
     if (ROADS.some(([, r, ...hs]) => pointInRing(x, y, r) && !hs.some((h) => pointInRing(x, y, h))) || onLane(x, y)) return false;
     if (near.query(x, y).some((q) => Math.hypot(q[0] - x, q[1] - y) < gap) || C.groundAt(x, y) < -0.05 || C.nearRoad(x, y, 0.3, null)) return false;
+    if (PADS.some(([, r]) => pointInRing(x, y, r)) || PATHS.some(([, w, l]) => l.some((p, i) => i && distToSegment(x, y, ...l[i - 1], ...p) < w / 2 + 0.3))) return false;
     return !C.walkBlockers.query(x, y).some((it) => pointInRing(x, y, it.ring) || distToRing(x, y, it.ring) < 0.7);
   };
   for (const L of C.roadLines) {

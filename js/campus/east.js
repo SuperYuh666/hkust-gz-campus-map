@@ -29,6 +29,7 @@ export function buildEast(C) {
   }
   for (const [x, y, h, q] of E.TREES) C.deckTrees.push([x, y, h, q, q < 1.7 ? 'open' : r() < 0.4 ? 'round' : r() < 0.5 ? 'open' : 'umbrella', null, LEAF[Math.floor(r() * 3)]]);
   for (const [x, y, q, kind] of E.BUSHES) C.tufts.push([x, y, 0.05, q * 1.05, 2, false, q * (kind === 'dark' ? 1.5 : 1.2), BUSH[kind]]);
+  for (const [q, kind, step, line] of E.ROWS) for (const [x, y] of along(line, step)) { const j = Math.sin(x * 7.3 + y * 3.1); C.tufts.push([x + 0.09 * j, y - 0.07 * j, 0.05, q * (1.03 + 0.09 * j), 2, false, q * (1.5 + 0.12 * j), BUSH[kind]]); }
   for (const [x, y, h, q = h * 0.62, kind = 'date', tint] of E.PALMS) C.deckTrees.push([x, y, h, q, kind, null, tint ? new THREE.Color(tint) : LEAF[2]]);
   for (const [x, y, h, q, kind, tint] of E.PAVED_TREES) C.deckTrees.push([x, y, h, q, kind, null, new THREE.Color(tint)]);
   for (const [x, y, q, h] of E.CREAM) C.deckTrees.push([x, y, h, q * 1.04, 'round', null, CREAM]);

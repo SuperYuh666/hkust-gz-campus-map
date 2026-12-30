@@ -11,7 +11,7 @@ import { DECKS, DECK_WEST, GORE, run } from '../data/boulevard-plan.js';
 import { DECKS as TRACED } from '../data/east-plan.js';
 import { EDGES, MUD, BEAMS } from '../data/river-plan.js';
 import { EDGES_WEST } from '../data/west-plan.js';
-import { EDGE as BEND } from '../data/bend-plan.js';
+import { EDGE as BEND, ARM } from '../data/bend-plan.js';
 import { terraceFloor, dip, bendNet, TERRACE, BOX } from './terrace.js';
 
 export const LEVEL = -2.2, BANK = 6.6; // water level, width of the bank
@@ -37,7 +37,7 @@ export function rivers(GEO) {
   if (cache?.GEO === GEO) return cache;
   const grid = new SpatialGrid(16), list = GEO.water.filter((w) => w.id === 1526136013 || w.id === 1526136014).map((w) => {
     let line = ccw(tidyRing(w.outer, 5));
-    for (const e of w.id === 1526136013 ? [...EDGES, BEND] : EDGES_WEST) line = splice(line, e);
+    for (const e of w.id === 1526136013 ? [...EDGES, ARM, BEND] : EDGES_WEST) line = splice(line, e);
     const ring = spline(line, { closed: true, step: 7, straight: 1e9 });
     ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], p = BANK + 1; grid.insertBox(Math.min(a[0], b[0]) - p, Math.min(a[1], b[1]) - p, Math.max(a[0], b[0]) + p, Math.max(a[1], b[1]) + p, { ring, a, b }); });
     const hole = offsetRing(ring, BANK - 0.5), bend = w.id === 1526136013 ? bendNet(ring, hole, BANK) : null;

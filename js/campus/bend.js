@@ -19,7 +19,7 @@ const round = (pts, step = 0.5) => spline(ccw(pts), { closed: true, step, straig
 export function buildBend(C) {
   const P = C.part('', 'bend'), M = P.M, r = () => M.rand();
   P.group = 'ground';
-  const b = bbox(B.ZONE); C.noTrees.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring: B.ZONE });
+  for (const ring of [B.ZONE, B.FAR_BANK.zone]) { const b = bbox(ring); C.noTrees.insertBox(b.minX, b.minY, b.maxX, b.maxY, { ring: ccw(ring) }); }
   play(C, M);
   court(C, M);
   terrace(C, P);
@@ -169,6 +169,7 @@ function planting(C, M, r) {
   const water = spline(B.EDGE, { step: 0.7, straight: 1e9 }).filter(([x]) => x > 224 && x < 262);
   for (const p of along(water, 0.42)) for (let q = 0; q < 3; q++) { const d = 0.5 + 2.9 * r(), x = p[0] + p[3] * d, y = p[1] - p[2] * d; if (terraceFloor(x, y) !== null || RIM.some((e) => Math.hypot(e[0] - x, e[1] - y) < 0.45)) continue; C.tufts.push([x, y, C.groundAt(x, y) - 0.05, 0.6 + 0.35 * r(), r() < 0.2 ? 0 : 2, false, 0.55 + 0.4 * r(), q ? TONES.lime.clone().lerp(TONES.green, 0.35 + 0.4 * r()) : TONES.green]); }
   for (const p of along(spline(B.EDGE, { step: 0.7, straight: 1e9 }).filter(([x]) => x > 298 && x < 339), 0.5)) for (let q = 0; q < 2; q++) { const d = 0.3 + 1.3 * r(), x = p[0] + p[3] * d, y = p[1] - p[2] * d; C.tufts.push([x, y, C.groundAt(x, y) - 0.1, 0.7 + 0.4 * r(), 2, false, 0.7 + 0.4 * r(), TONES.moss.clone().lerp(TONES.green, 0.5 * r())]); }
+  for (const [h, q, area, kind, leaf, ring] of B.FAR_BANK.belts) for (const [x, y] of scatter(ccw(ring), area * 0.45, r, { gap: Math.sqrt(area) * 0.8, margin: 0.3 })) { const k = 0.82 + 0.36 * r(); C.deckTrees.push([x, y, h * k, q * (0.85 + 0.35 * r()), kind, null, LEAF[leaf].clone().lerp(LEAF[0], 0.6 * r())]); }
   for (const [x, y, h, q, kind, leaf] of B.TREES) {
     C.deckTrees.push([x, y, h, q, kind, null, LEAF[leaf]]);
     if (kind !== 'open' || h < 5) continue; // the taller ones are still held by three poles each

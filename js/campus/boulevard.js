@@ -213,7 +213,7 @@ function fences(C, P) {
   }
   // sheets on a frame round the idle meadow; beside the streets they stand on blocks with warning stripes
   for (const [side, line] of Object.entries(B.HOARDING)) {
-    const l = spline(line, { step: 3, straight: 9 }), street = side === 'street', lane = side === 'lane', h = 2.6;
+    const l = spline(line, { step: 3, straight: 9 }), street = side === 'street', lane = side === 'lane', arm = side === 'arm', h = arm ? 2.2 : 2.6;
     if (lane) { // six pale boards one over the other between posts that stand higher; before them blocks of concrete, black and yellow
       P.M.use(LAYER.POWDER, '#e0e3e4').sweep(l, [[0.03, 0.1], [0.03, h], [-0.03, h], [-0.03, 0.1]], { caps: true }).use(LAYER.POWDER, '#8f9598'); for (let i = 1; i < 6; i++) P.M.sweep(l, [[0.034, 0.1 + i * 0.417 - 0.007], [0.034, 0.1 + i * 0.417 + 0.007]], {});
       for (const p of along(l, 3)) P.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, '#d3d7d9').box(-0.05, 0.05, 0, h + 0.36, -0.09, 0.09, BOTTOM);
@@ -223,7 +223,7 @@ function fences(C, P) {
       continue;
     }
     P.M.use(LAYER.PANEL, '#c3cbd1').sweep(l, [[0.03, 0.1], [0.03, h], [-0.03, h], [-0.03, 0.1]], { caps: true }).use(LAYER.POWDER, '#9aa3a9').sweep(l, [[0.05, h], [0.05, h + 0.07], [-0.05, h + 0.07], [-0.05, h]], { caps: true });
-    for (const p of along(l, 3)) P.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, street ? '#3f464b' : '#7d868c').box(-0.05, 0.05, 0, h + 0.25, -0.11, 0.11, BOTTOM);
+    for (const p of along(l, arm ? 6.2 : 3)) P.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, street ? '#3f464b' : '#7d868c').box(-0.05, 0.05, 0, h + 0.25, -0.11, 0.11, BOTTOM);
     if (street) along(l, 0.62).forEach((p, i, a) => { if (i + 1 < a.length) P.M.at(p[0], p[1], p[2], p[3], 0).use(LAYER.POWDER, i % 2 ? '#3a3a38' : '#d9b655').box(0, 0.62, 0, 0.34, 0.08, 0.44, BOTTOM); });
     for (let i = 1; i < l.length; i++) C.addBlocker(ccw([...shift([l[i - 1], l[i]], 0.2), ...shift([l[i - 1], l[i]], -0.2).reverse()]), 0, C.walkBlockers, [], { top: h });
   }

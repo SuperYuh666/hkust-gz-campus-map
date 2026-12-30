@@ -14,7 +14,7 @@ const DECK = LEVEL.first + 0.1, DEPTH = 0.62, RAIL = 0.98, WALL = 0.2, FLIGHTS =
 const WHITE = '#eceff0', STEP = '#cfcdc8', NOSE = '#8f8f8d', KERB = '#d6d5d0';
 
 export function stairCourt(C, c, w, v, P, far) {
-  const { edge, side, beside, heads, posts, beds, open = [], box = null, pave: [stone, rim], bands: [tone, wide, slant, at] } = c.stairs, M = P.M;
+  const { edge, side, beside, heads, posts, beds, walks = [], open = [], box = null, pave: [stone, rim], bands: [tone, wide, slant, at] } = c.stairs, M = P.M;
   const podA = w.sideOf(1).edge, podB = -v.sideOf(-1).edge, inV = (s, off = 0) => v.st(w.pt(s, far(s) - off))[0]; // s of the first wing as s of the second one, beside its podium
   const [f0, ft0, f1, ft1] = LINKS[c.stairs.link][2].face, back = Math.min(f0, f1) - 0.4;
   // either stair in the frame of its own wing: along it, from its podium outwards
@@ -29,7 +29,9 @@ export function stairCourt(C, c, w, v, P, far) {
   const [ax, ay] = mark(50, 20), [bx, by] = mark(50, 40), ang = Math.atan2(by - ay, bx - ax);
   const bays = open.map(([s0, s1, d]) => ccw([w.pt(s0, podA - d), w.pt(s1, podA - d), w.pt(s1, podA - 0.1), w.pt(s0, podA - 0.1)])); // where the podium of the first wing stands open the paving goes on under it
   for (const r of [ground, ...bays]) { M.use(LAYER.FLECK, stone).cap(r, [], 0.012, { ang }); C.paved.push({ ring: r, holes: [], b: bbox(r) }); }
-  M.use(LAYER.STONE, tone); for (const s of at) ribbon(M, [mark(s, podA + 0.05), mark(s, far(s) - 0.05)], wide, 0.024);
+  M.use(LAYER.STONE, tone); for (const q of at) { const [s, width] = Array.isArray(q) ? q : [q, wide]; ribbon(M, [mark(s, podA + 0.05), mark(s, far(s) - 0.05)], width, 0.024); }
+  const on = ([s, t]) => w.pt(s, t < 0 ? far(s) + t : t); // a negative t counts from the podium of the second wing
+  walks.forEach(([layer, tint, width, line], i) => { M.use(LAYER[layer], tint); ribbon(M, line.map(on), width, 0.036 + 0.004 * i); });
 
   // ---- the deck, with the level beginning of both stairs
   const [a1, b1] = [A.heads[0], B.heads[0]], ring = ccw([w.pt(back, podA), A.pt(A.from, 0), A.pt(A.from, A.n0), A.pt(a1, A.n0), A.pt(a1, A.n1), A.pt(A.from, A.n1), B.pt(B.from, B.n1), B.pt(b1, B.n1), B.pt(b1, B.n0), B.pt(sideB, B.n0), B.pt(sideB, 0), w.pt(back, far(back))]);
@@ -96,8 +98,8 @@ export function stairCourt(C, c, w, v, P, far) {
   }
 
   // ---- planting, and what stands in the way of whoever walks
-  for (const [kind, o] of beds) {
-    const r = spline(ccw(o.map(([s, t]) => w.pt(s, t))), { closed: true, step: 0.7, straight: 5 }), bed = kind === 'bed'; lawn(M, r, bed ? 0.03 : 0.02, { tone: bed ? '#4d5c36' : '#66783f', kerb: 0.12, rise: 0.12, edge: KERB });
+  for (const [kind, o, sharp] of beds) {
+    const q = ccw(o.map(on)), r = sharp ? q : spline(q, { closed: true, step: 0.7, straight: 5 }), bed = kind !== 'lawn'; lawn(M, r, bed ? 0.03 : 0.02, { tone: kind === 'shade' ? '#3b4a2b' : bed ? '#4d5c36' : '#66783f', kerb: 0.12, rise: 0.12, edge: KERB });
     for (const [x, y] of scatter(r, bed ? 0.8 : 6, () => M.rand(), { gap: bed ? 0.6 : 1.2, margin: 0.35 })) C.tufts.push([x, y, 0.1, (bed ? 0.5 : 0.3) + 0.35 * M.rand(), M.rand() < 0.25 ? 3 : bed ? 2 : 0]);
   }
   const wall = (...l) => plan.block([l.map(([s, t]) => w.pt(s, t)), 0.05], 0, 9);

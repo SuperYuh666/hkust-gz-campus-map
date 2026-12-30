@@ -27,7 +27,7 @@ import { PLAZA_ZONE, PLAZA_HOLE } from './plaza.js';
 import { SPORT_ZONES } from './sports.js';
 import { PLAZA, PASSAGE } from '../data/south-plan.js';
 import { WINGS, FORECOURTS, COURTS as TERRACES } from '../data/wing-plan.js';
-import { ZONE as BEND } from '../data/bend-plan.js';
+import { ZONE as BEND, FAR_BANK } from '../data/bend-plan.js';
 import { TERRACE } from './terrace.js';
 
 // heights of the flat layers above the paving (metres)
@@ -98,12 +98,16 @@ const NET_ZONES = NETS.map(([o]) => zone(o));
 const wall = (key, side) => WINGS[key].sides.find((q) => q.side === side).t;
 const RAISED = TERRACES.filter((c) => c.end).map(({ of, to, end, upper }) => { const a = frame(of), b = frame(to), p = wall(of, 1), q = wall(to, -1); return { ...zone(ccw([a(upper[0], p), a(end[1], p), b(end[1], q), b(upper[0], q)])), share: 0.7 }; });
 
+// podiums of the wings: a classified lawn that lies under one, but for a strip the plan of the yards draws anyway, is left out
+const PODIUMS = Object.keys(WINGS).map((k) => { const p = frame(k), [a, b] = [1, -1].map((side) => WINGS[k].sides.find((q) => q.side === side)), s0 = Math.min(a.s[0], b.s[0]), s1 = Math.max(a.s[1], b.s[1]); return zone(ccw([p(s0, b.edge), p(s1, b.edge), p(s1, a.edge), p(s0, a.edge)])); });
+
 function lawns(C, M) {
   const traced = (r) => covered(r, TRACED), yards = YARD_ZONES.map(zone), pave = (r) => r.filter(([x, y]) => onYard(x, y) || onBed(x, y)).length > r.length * 0.3;
   for (const [hex, o, ...hs] of LANDSCAPE.lawns) {
     const raw = ccw(decodeRing(o));
     if (traced(raw) || covered(raw, yards) || raw.filter(([x, y]) => onBed(x, y)).length > raw.length * 0.15) continue;
     if (covered(raw, RAISED)) { C.addGrass(raw); continue; }
+    if (covered(raw, PODIUMS)) { const out = raw.filter(([x, y]) => !PODIUMS.some((z) => pointInRing(x, y, z.ring))); if (out.length < raw.length * 0.15 || out.filter(([x, y]) => onBed(x, y)).length > out.length * 0.3) continue; }
     // small gaps in the classified lawns are dry patches, not paving
     const area = ringArea(raw), ring = smooth(raw), holes = hs.map(decodeRing).filter((h) => Math.abs(ringArea(h)) > (area > 700 ? 140 : 30)).map((h) => cw(smooth(h)));
     M.use(LAYER.GRASS, grass(hex)).cap(ring, holes, H.lawn);
@@ -139,7 +143,7 @@ function thicket(C, M, ring, tint, h) {
 
 /** Forecourts and smaller paths outside the paved zones. */
 function paving(C, M) {
-  const zones = [...SPORT_ZONES, ...YARD_ZONES, ...C.bare, ...PARK.zones, BEND].map(zone);
+  const zones = [...SPORT_ZONES, ...YARD_ZONES, ...C.bare, ...PARK.zones, BEND, FAR_BANK.zone].map(zone);
   for (const [o, ...hs] of LANDSCAPE.paving) {
     const raw = ccw(decodeRing(o));
     if (covered(raw, zones, 0.6)) continue;
