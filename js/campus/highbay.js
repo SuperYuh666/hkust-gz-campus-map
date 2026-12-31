@@ -13,7 +13,7 @@ import { ccw } from './campus.js';
 
 const KEY = 'HIGHBAY';
 // Paint as the photographs show it: turquoise on everything that belongs to the gallery, a pale poured floor, brushed steel, grey panels.
-const TURQ = '#1791b2', STEPS = '#1287bd', TREAD = '#86cbe4', RAIL = '#127a9b', SEA = '#3bc1d6', DEEP = '#175a7e', PALE = '#b5aba2', WHITE = TINT.white, PANEL = '#b3aca0', SLATE = '#3b4042', GREY = '#a9afac', INK = '#1c1f22', MATT = '#17191b', SEAWATER = '#1597c6';
+const TURQ = '#1791b2', STEPS = '#1287bd', TREAD = '#86cbe4', RAIL = '#127a9b', SEA = '#3bc1d6', DEEP = '#2592bb', PALE = '#b5aba2', WHITE = TINT.white, PANEL = '#b3aca0', SLATE = '#3b4042', GREY = '#a9afac', INK = '#1c1f22', MATT = '#17191b', SEAWATER = '#1597c6';
 
 export function buildHighBay(C) {
   const w = C.wings?.W1; if (!w || !C.featureByKey.get(KEY)) return;
@@ -236,9 +236,9 @@ export function buildHighBay(C) {
     const Q = H.pool, z = Q.z, water = Q.water, line = ccw(spline(on(Q.rim), { closed: true, step: 0.4 })), post = P(...Q.posts[0]), k0 = line.reduce((b, p, i) => (Math.hypot(p[0] - post[0], p[1] - post[1]) < Math.hypot(line[b][0] - post[0], line[b][1] - post[1]) ? i : b), 0);
     const rim = [...line.slice(k0), ...line.slice(0, k0)], glass = offsetRing(rim, -0.1), north = (p) => w.st(p)[1] > Q.film[0], stops = along(glass, 1.42, { closed: true }), r = rnd(29); // the ring starts at a post of its north front
     I.use(LAYER.BRUSHED, '#aab0b1').sweep(rim, [[0, F0], [0, F0 + 0.09], [-0.01, F0 + 0.1], [-0.07, F0 + 0.1], [-0.07, F0 + 0.27], [-0.13, F0 + 0.27]], { closed: true, smooth: false });
-    T.use(26, '#d2eef2').walls(glass, F0 + 0.27, z - 0.1, { smooth: true }); I.use(LAYER.GLOSS, SEAWATER).cap(offsetRing(glass, -0.02), [], water);
+    T.use(12, '#d2eef2').walls(glass, F0 + 0.27, z - 0.1, { smooth: true }); I.use(LAYER.GLOSS, SEAWATER).cap(offsetRing(glass, -0.02), [], water);
     const body = (keep, tone, h0, h1) => { let run = []; const lay = () => { if (run.length > 1) I.use(LAYER.POWDER, tone).sweep(run, [[-0.03, h0], [-0.03, h1]], { smooth: true }); run = []; }; for (const p of [...glass, glass[0]]) { const k = keep(p); if (k || run.length) run.push(p); if (!k) lay(); } lay(); }; // the water behind the glass
-    body(north, '#4fb0dc', F0 + 0.28, water); body((p) => !north(p), '#0b4058', F0 + 0.28, water);
+    body(north, '#4fb0dc', F0 + 0.28, water); body((p) => !north(p), '#006d8b', F0 + 0.28, water);
     { // along the dark wall its side is closed: sheet steel inside, black outside
       const [lo, hi] = Q.shut, all = [...glass, glass[0]].filter((p) => { const [s, t] = w.st(p); return t > lo && t < hi && s < 38; }); I.use(LAYER.POWDER, '#77706a').sweep(all, [[-0.056, z - 0.1], [-0.056, water]], { smooth: true }).use(LAYER.POWDER, '#1b1c1e').sweep(all, [[0.03, F0 + 0.27], [0.03, z - 0.1]], { smooth: true });
     }
@@ -263,14 +263,20 @@ export function buildHighBay(C) {
     { const s = 39.2, t = 44.9, h = water; I.use(LAYER.GLOSS, '#f2c230'); tube([s - 0.45, t, h], [s + 0.45, t + 0.25, h], 0.12, '#f2c230'); for (const k of [-0.18, 0.18]) tube([s - 0.2, t + k, h - 0.12], [s + 0.25, t + k + 0.15, h - 0.12], 0.05, '#2b3035', LAYER.POWDER); }
   }
 
-  // ---------------------------------------------------------------- the net over the void: two white frames, lamps between them
+  // ---------------------------------------------------------------- the net over the void: two white frames that follow the walls of W2, hung on chain hoists; a lattice inside the upper one, pipes with lamps over it
   {
-    const N = H.net, [s0, s1] = N.s, [t0, t1] = N.t, b = 0.28, r = on([[s0, t0], [s1, t0], [s1, t1], [s0, t1]]);
-    for (const [z0, z1] of [N.low, N.high]) { top.use(LAYER.POWDER, '#e9eae7'); hung(s0, s1, t0, t0 + b, z0, z1); hung(s0, s1, t1 - b, t1, z0, z1); hung(s0, s0 + b, t0 + b, t1 - b, z0, z1); hung(s1 - b, s1, t0 + b, t1 - b, z0, z1); }
+    const N = H.net, v = C.wings.W2, [s0, s1] = N.s, [t0, t1] = N.t, b = N.b, V = (s, t) => v.pt(s, t), m = (s0 + s1) / 2, c = (t0 + t1) / 2, bar = (a0, a1, c0, c1, z0, z1) => top.at(v.x0, v.y0, v.ux, v.uy, 0).box(a0, a1, z0, z1, c0, c1), steel = '#c5c9ca', black = '#1b1e20', r = [[s0, t0], [s1, t0], [s1, t1], [s0, t1]].map((p) => V(...p));
+    for (const [z0, z1] of [N.low, N.high]) { top.use(LAYER.POWDER, '#e9eae7'); bar(s0, s1, t0, t0 + b, z0, z1); bar(s0, s1, t1 - b, t1, z0, z1); bar(s0, s0 + b, t0 + b, t1 - b, z0, z1); bar(s1 - b, s1, t0 + b, t1 - b, z0, z1); }
     R.nets = [{ pts: [...r, r[0]], z0: N.low[1], z1: N.high[0] }];
-    const steel = '#c5c9ca', black = '#1b1e20'; for (const [s, t] of [[s0 + b / 2, t0 + b / 2], [s1 - b / 2, t0 + b / 2], [s1 - b / 2, t1 - b / 2], [s0 + b / 2, t1 - b / 2]]) { top.use(LAYER.POWDER, '#dfe1de'); hung(s - 0.05, s + 0.05, t - 0.05, t + 0.05, N.low[1], N.high[0]); top.use(LAYER.BRUSHED, steel).tube([[...P(s, t), N.high[1]], [...P(s, t), CEIL]], 0.02, 8); }
-    for (const s of [s0 + 0.6, (s0 + s1) / 2, s1 - 0.6]) { const z = N.high[0] + 0.1; for (const [u, h] of [[-0.12, 0], [0.12, 0], [0, 0.22]]) top.use(LAYER.BRUSHED, steel).tube([[...P(s + u, t0 + b), z + h], [...P(s + u, t1 - b), z + h]], 0.022, 7); for (let t = t0 + 0.5, k = 0; t < t1 - 0.7; t += 0.45, k++) top.tube([[...P(s + (k % 2 ? 0.12 : -0.12), t), z], [...P(s, t + 0.22), z + 0.22], [...P(s + (k % 2 ? -0.12 : 0.12), t + 0.45), z]], 0.012, 5, { caps: false }); } // lattice girders
-    for (const [s, t] of [[38.2, 36.1], [42.9, 35.8], [40.6, 39.3], [38.2, 42.3], [43.1, 42.7]]) { const p = P(s, t); top.use(LAYER.POWDER, black).cyl(...p, N.high[0] - 0.14, N.high[0] + 0.08, 0.09, 0.09, 12, { bottom: true }).cyl(...p, N.high[0] - 0.55, N.high[0] - 0.14, 0.12, 0.15, 16, { bottom: true }).use(LAYER.GLOW, '#fff2dc').cyl(...p, N.high[0] - 0.556, N.high[0] - 0.55, 0.09, 0.09, 14, { top: false, bottom: true }); R.spot(s, t, N.high[0] - 0.62, 0, 0, -1, 40, 5); }
+    { // lattice along the inner side of the upper frame
+      const e = b + 0.05, z = N.high[0] + 0.02, h = 0.24, q = [[s0 + e, t0 + e], [s1 - e, t0 + e], [s1 - e, t1 - e], [s0 + e, t1 - e]]; q.forEach((a, i) => { const d = q[(i + 1) % 4], l = Math.hypot(d[0] - a[0], d[1] - a[1]), n = Math.round(l / 0.42), at2 = (k, y) => [...V(a[0] + ((d[0] - a[0]) * k) / n, a[1] + ((d[1] - a[1]) * k) / n), y]; top.use(LAYER.BRUSHED, steel).tube([at2(0, z), at2(n, z)], 0.02, 6).tube([at2(0, z + h), at2(n, z + h)], 0.02, 6); for (let k = 0; k < n; k++) top.tube([at2(k, k % 2 ? z : z + h), at2(k + 1, k % 2 ? z + h : z)], 0.01, 4, { caps: false }); });
+    }
+    for (const [s, t] of [[s0, t0], [m, t0], [s1, t0], [s0, c], [s1, c], [s0, t1], [m, t1], [s1, t1]]) { // chain hoists with red hooks; under the four at the corners a pole between the frames
+      const p = V(s + (s < m ? b / 2 : s > m ? -b / 2 : 0), t + (t < c ? b / 2 : t > c ? -b / 2 : 0)), z = N.high[1] + 0.75; if (s !== m && t !== c) top.use(LAYER.POWDER, '#dfe1de').cyl(...p, N.low[1], N.high[0], 0.045, 0.045, 10, { top: false });
+      top.use(LAYER.POWDER, black).tube([[...p, N.high[1]], [...p, z]], 0.014, 5, { caps: false }).cyl(...p, z, z + 0.3, 0.09, 0.12, 12, { bottom: true }).at(p[0], p[1], v.ux, v.uy, z + 0.28).box(-0.2, 0.2, 0, 0.17, -0.09, 0.09).use(LAYER.POWDER, '#c93a2c').box(-0.045, 0.045, 0.17, 0.3, -0.04, 0.04, BOTTOM); top.use(LAYER.BRUSHED, steel).tube([[...p, z + 0.56], [...p, CEIL]], 0.008, 4, { caps: false });
+    }
+    for (const t of [t0 + 2.2, t1 - 2.2]) { const z = N.high[1] + 0.12; top.use(LAYER.POWDER, black).tube([[...V(s0 + 0.1, t), z], [...V(s1 - 0.1, t), z]], 0.026, 8); for (const s of [s0 + 1.7, m, s1 - 1.7]) { const p = V(s, t), [a, d] = w.st(p); top.use(LAYER.POWDER, black).cyl(...p, z - 0.12, z + 0.1, 0.09, 0.09, 12, { bottom: true }).cyl(...p, z - 0.53, z - 0.12, 0.12, 0.15, 16, { bottom: true }).use(LAYER.GLOW, '#fff2dc').cyl(...p, z - 0.536, z - 0.53, 0.09, 0.09, 14, { top: false, bottom: true }); R.spot(a, d, z - 0.6, 0, 0, -1, 34, 5); } }
+    for (const [s, t, a, d] of [[41.3, 43, -1, 0.1], [40.6, 48.5, -1, 0.15], [40.2, 46.5, 0.05, 1], [38, 46.5, 0, 1]]) R.spot(s, t, 8.9, a, d, -0.35, 20, 1); // daylight from the windows of the upper floor that reaches the walls round the pool
   }
 
   // ---------------------------------------------------------------- ceiling: white beams, hung panels, red pipes, spotlights on tracks (all taken away in the cutaway view)
@@ -322,16 +328,23 @@ export function buildHighBay(C) {
     const q = () => kit.turn(36.95, 58.12, -0.07, I, F0); for (const [h, v0, v1] of [[0.26, 0, 0.25], [0.5, -0.25, 0]]) { I.use(LAYER.BRUSHED, '#a7abab'); for (const u of [-0.24, 0.21]) for (const v of [v0, v1 - 0.03]) q().box(u, u + 0.03, 0, h - 0.045, v, v + 0.03, TOP | BOTTOM); q().box(-0.25, 0.25, h - 0.045, h - 0.012, v0, v1); I.use(LAYER.RUBBER, '#26292b'); q().box(-0.235, 0.235, h - 0.012, h, v0 + 0.012, v1 - 0.012, BOTTOM); } plan.block([P(36.95, 58.1), 0.26], 0, 1);
   }
   { // what the walk of 31 December 2026 shows through the west door
-    const { screen: [s, t, a], board: [u, v, g], arrow, boats } = H.seen, rad = Math.PI / 180, q = P(...arrow), disc = (r, n) => Array.from({ length: n }, (_, i) => [q[0] + Math.cos((i / n) * 2 * Math.PI) * r, q[1] + Math.sin((i / n) * 2 * Math.PI) * r]);
+    const { screen: [s, t, a], board: [u, v, g], arrow, boats, table, cart } = H.seen, rad = Math.PI / 180, q = P(...arrow), disc = (r, n) => Array.from({ length: n }, (_, i) => [q[0] + Math.cos((i / n) * 2 * Math.PI) * r, q[1] + Math.sin((i / n) * 2 * Math.PI) * r]);
     kit.screen(s, t, a * rad, F0, { w: 1.88, h: 1.18, low: 0.87, legs: true }); kit.partition(u, v, g * rad, F0, 0.8, 1.95, poster(340, 780, 29, true), '#1f3158');
     I.use(LAYER.RUBBER, '#454b4e').cap(disc(0.095, 24), [], F0 + 0.003); at(I.use(LAYER.PLASTER, '#35d584')); const h = F0 + 0.006, [x, y] = arrow; I.quad([x - 0.055, h, y + 0.012], [x + 0.012, h, y + 0.012], [x + 0.012, h, y - 0.012], [x - 0.055, h, y - 0.012]).quad([x + 0.006, h, y + 0.04], [x + 0.055, h, y + 0.002], [x + 0.055, h, y - 0.002], [x + 0.006, h, y - 0.04]);
+    { // folding table at the pool with a carton and a black case, a yellow mat leaning at its end, a blue crate; a robot of plywood under construction on a dolly
+      const off = (s, t, a, u, v) => [s + u * Math.cos(a) - v * Math.sin(a), t + u * Math.sin(a) + v * Math.cos(a)], [a0, b0, c0] = [table[0], table[1], table[2] * rad], [a1, b1] = off(a0, b0, c0, 0.82, -0.1); kit.table(a0, b0, c0, F0, { l: 1.4, w: 0.62, top: '#eceeec', leg: '#e3e6e5' }); kit.boxes(a0, b0, c0, F0 + 0.76, [[0.35, 0.04, 0.34, 0.3, 0.28, '#b98d62'], [-0.3, -0.02, 0.42, 0.3, 0.13, '#17191b']]); kit.boxes(...off(a0, b0, c0, -0.05, -0.45), c0, F0, [[0, 0, 0.5, 0.34, 0.17, '#2456c8']]);
+      kit.turn(a1, b1, c0 + Math.PI / 2, I.use(LAYER.FABRIC, '#cbb233'), F0).box(-0.5, 0.5, 0, 0.98, -0.02, 0.02);
+      const [s2, t2, g2] = [cart[0], cart[1], cart[2] * rad], F = () => kit.turn(s2, t2, g2, I, F0), ply = () => (I.use(LAYER.VENEER, '#dcc09f'), F()), [w0, w1, d0, d1, y0, y1] = [0.24, 0.15, 0.21, 0.12, 0.17, 0.74]; ply().box(-0.38, 0.38, 0.1, 0.135, -0.27, 0.27); for (const m of [-0.31, 0.31]) for (const n of [-0.2, 0.2]) { I.use(LAYER.RUBBER, '#24272a'); F().box(m - 0.035, m + 0.035, 0, 0.09, n - 0.018, n + 0.018); }
+      ply().box(-0.3, 0.26, 0.135, y0, -0.23, 0.23).quad([-w0, y0, d0], [w0, y0, d0], [w1, y1, d1], [-w1, y1, d1]).quad([w0, y0, -d0], [-w0, y0, -d0], [-w1, y1, -d1], [w1, y1, -d1]).quad([w0, y0, d0], [w0, y0, -d0], [w1, y1, -d1], [w1, y1, d1]).quad([-w0, y0, -d0], [-w0, y0, d0], [-w1, y1, d1], [-w1, y1, -d1]);
+      I.use(LAYER.BRUSHED, '#c3c7c8'); for (const n of [-0.13, 0.1]) F().box(-0.34, 0.3, y1, y1 + 0.035, n, n + 0.03); for (const m of [-0.3, 0, 0.26]) F().box(m, m + 0.03, y1 + 0.035, y1 + 0.065, -0.16, 0.16); I.use(LAYER.POWDER, '#1d2022'); F().box(-0.2, -0.08, y1 + 0.065, y1 + 0.17, -0.06, 0.06).box(0.08, 0.16, y1 + 0.065, y1 + 0.15, -0.05, 0.05); { const c = kit.at(s2, t2, g2, -0.02, 0); I.use(LAYER.POWDER, '#e8843a').cyl(...c, F0 + y1 + 0.065, F0 + y1 + 0.1, 0.075, 0.075, 16); } plan.block([[kit.at(s2, t2, g2, -0.2, 0), kit.at(s2, t2, g2, 0.2, 0)], 0.3], 0, 1.1);
+    }
     const line = on(boats), r = rnd(91), l = pathLength(line), z = H.pool.z, HULL = ['#eef0ee', '#dfe3e4', '#e8803a', '#eef0ee', '#d8463c'], TOP_ = ['#2b3a8c', '#e9b93a', '#e8803a', '#7fb7d8', '#2f6fd0', '#b8452f'];
     along(line, 0.72, {}).forEach(([bx, by, ux, uy], i) => { const F = (tone, layer = LAYER.POWDER) => I.use(layer, tone).at(bx, by, ux, uy, z), w1 = 0.32 + 0.14 * r(), c = TOP_[Math.floor(r() * 6)]; F(HULL[i % 5]).box(-w1 / 2, w1 / 2, 0, 0.055 + 0.03 * r(), -0.09, 0.09, BOTTOM); if (i % 3 === 0) I.use(LAYER.GLOSS, c).tube([[bx - ux * 0.13, by - uy * 0.13, z + 0.19], [bx + ux * 0.13, by + uy * 0.13, z + 0.19]], 0.105, 14); else if (i % 3 === 1) F(c).box(-0.13, 0.02, 0.06, 0.25, -0.08, 0.08, BOTTOM).box(0.05, 0.15, 0.06, 0.16 + 0.16 * r(), -0.06, 0.06, BOTTOM); else F('#dbe6ec').box(-0.008, 0.008, 0.06, 0.38, -0.008, 0.008, BOTTOM).box(-0.14, 0.11, 0.15, 0.37, -0.004, 0.004); });
   }
   kit.screen(47.9, 28.4, -1.55, F0); kit.screen(38.1, 32.3, 0.25, F0, { w: 1.1, h: 0.65, low: 1.05, on: '#8fb4d8' });
-  kit.partition(46.7, 31.5, 1.44, F0, 3.4, 2.75, poster(1024, 828, 3)); for (const [s, t, a, k] of [[47.2, 43.1, 1.45, 13], [36.9, 33.6, -0.9, 21]]) { kit.partition(s, t, a, F0, 0.85, 1.95, poster(340, 780, k, true), '#2f8ea6'); }
+  kit.partition(46.7, 31.5, 1.44, F0, 3.4, 2.75, poster(1024, 828, 3)); for (const [s, t, a, k] of [[36.9, 33.6, -0.9, 21]]) { kit.partition(s, t, a, F0, 0.85, 1.95, poster(340, 780, k, true), '#2f8ea6'); }
   kit.table(48.5, 12.1, 1.56, F0); kit.table(48.5, 7.5, 1.58, F0); for (const [s, t, a] of [[47.72, 12.6, -1.4], [47.76, 11.5, -1.75], [48.45, 10.55, 0.2], [48.4, 9.7, -1.2], [47.75, 7.2, -1.5], [46.1, 8.6, 2.2]]) kit.chair(s, t, a, F0);
-  for (const [s, t] of [[48.15, 35.1], [47.6, 45.6]]) kit.table(s - 0.9, t, 1.45, F0, { l: 1.5, w: 0.75, top: '#e6e7e4' }); for (const [s, t] of [[42.5, 22.7], [37.6, 0.5], [48.6, 0.6]]) kit.bin(s, t, F0);
+  kit.table(47.25, 35.1, 1.45, F0, { l: 1.5, w: 0.75, top: '#e6e7e4' }); for (const [s, t] of [[42.5, 22.7], [37.6, 0.5], [48.6, 0.6]]) kit.bin(s, t, F0);
   kit.red(48.85, 17.2, -1.57, F0); kit.red(48.8, 37.6, -1.5, F0);
   // robots: rovers, quadcopters, a field of foam blocks for contests
   const rbox = (s, t, a, z) => kit.turn(s, t, a, I, z);

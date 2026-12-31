@@ -54,7 +54,9 @@ export const HALL = {
   strip: { t: [19.18, 41.2], z: [2.22, 3.48], out: 0.5, shelf: 38.5 }, // LED screen above the shelves of the west wall and both doors beside them, on their header; where the shelves end
   blank: { t: [44.3, 57], z: [2.22, 3.48], out: 0.5, board: [48.1, 53.7] }, // a second one beyond a stretch of grey panels: shelves under it, a counter before a sheet with holes in the middle
   letters: { text: 'HIGHBAY', t: [21.15, 29.2], z: [4.3, 5.48] }, // on the edge of the gallery, read from the lobby side
-  net: { s: [36.92, 44.7], t: [34.6, 44.2], low: [6.1, 6.54], high: [7.6, 8.04] }, // white frame of two rings with a net between them, hung over the void
+  // white frame of two rings with a net between them, hung over the void on chain hoists: its outer edge in the frame of W2, whose walls it follows, and the width of its bars. Its south end and
+  // both long sides come from two photographs (from the stair, from the pool), its north end from the walk of 31 December 2026: there its corner stands right before the one of gallery and dark wall
+  net: { s: [34.34, 42.4], t: [-18.85, 0.25], b: 0.45, low: [6.1, 6.54], high: [7.6, 8.04] },
   // glass pool for underwater robots: its broad steel rim, the head of the rim, the surface of the water, the head of the glass' black film round the
   // north half (torn), from where to where its side along the dark wall is closed, posts on its north front (ends of the curved front that is seen
   // from the north door)
@@ -74,8 +76,8 @@ export const HALL = {
   // Re-measured in seven stills of the second walk of 31 December 2026 through the west door (labs-plan.js): the line does not level out north of the letters, it falls in a bow behind the pool.
   // The stills agree within 0.05 m; below 1.7 m the pool hides it, so its foot is drawn on in a straight line
   dark: { line: [[0, 4.56], [6.9, 4.62], [7.4, 4.59], [7.9, 4.51], [8.3, 4.41], [8.7, 4.28], [9.2, 4.09], [9.7, 3.87], [10.2, 3.58], [10.7, 3.27], [11.2, 2.93], [11.7, 2.6], [12.2, 2.23], [12.9, 1.74], [15.2, 0.1]], text: 'SUBMARINES', at: [0.26, 4.62], z: [3.6, 4.06], lean: 0.27 },
-  // seen on the same walk: large screen on two pairs of legs [s, t, degrees], board before the dark wall, sign on the floor inside the west door; boats and diving robots on the rim of the pool along its closed side [s, t]
-  seen: { screen: [41.5, 43.5, 197], board: [36.25, 41.6, 207], arrow: [47.8, 39.75], boats: [[37.53, 43.65], [37.27, 44.45], [37.08, 46.1], [36.81, 48.95], [36.58, 50.7]] },
+  // seen on the same walk: large screen on two pairs of legs [s, t, degrees], board before the dark wall, sign on the floor inside the west door, folding table at the pool, a robot on a dolly; boats and diving robots on the rim of the pool along its closed side [s, t]
+  seen: { screen: [41.5, 43.5, 197], board: [36.25, 41.6, 207], arrow: [47.8, 39.75], table: [43.45, 46.35, 68], cart: [46.95, 43, 35], boats: [[37.53, 43.65], [37.27, 44.45], [37.08, 46.1], [36.81, 48.95], [36.58, 50.7]] },
   bay: { s: [35.4, 49.5], t: [-10.6, 0], glass: -4.2, h: 4 }, // covered bay in front of the south door, glazed towards the podium
 };
 
