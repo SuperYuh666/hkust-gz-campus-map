@@ -1,42 +1,49 @@
 // Measured plan of the rooms of the Intelligent Autonomous Driving Center (智能自动驾驶技术中心, W1-129) on the ground floor of W1, south of the
-// corridor: the office, the way past the meeting room to the laboratory, the laboratory, the workshop with its glass front, and what lies before it.
+// corridor: the office, the way past the meeting room to the laboratory, the laboratory, the workshop with its glass front, what lies before it,
+// and the covered bay with a lobby at the south end of the office.
 //
-// Sources, looked at and measured only (nothing of them ships with this app): two videos and eight photographs taken there in December 2026.
-// Method: structure from motion of the videos in eight pieces (COLMAP), each turned upright and square by the straight edges of walls and doors and
+// Sources, looked at and measured only (nothing of them ships with this app): three videos and eight photographs taken there in December 2026.
+// Method: structure from motion of the videos in pieces (COLMAP), each turned upright and square by the straight edges of walls and doors and
 // laid on what it shares with rooms measured before: the door from the corridor, the passage to the south, the glass front, which also shows in the
-// 3D Gaussian Splatting tour (https://hkustgz-tour.dreamscrf.com/). Scale: the ceiling lamps of 1.8 m in the office, the four glass gates of the
-// front (16.8 m in the capture) in the workshop, the passage beside it in the laboratory. Walls, doors and columns were then read by crossing
-// lines of sight from two or more places. Errors: about 0.1 m where three walls or more were crossed, 0.2 to 0.4 m elsewhere, heights 0.1 m.
-// The office was then drawn into the stills of the first video from the cameras found for them, edges of floor and ceiling, columns, lamps and rows of
+// 3D Gaussian Splatting tour (https://hkustgz-tour.dreamscrf.com/). Walls, doors and columns were then read by crossing lines of sight from two or
+// more places, floors and walls also from pictures of them put together out of many stills. Heights: 0.1 m.
+//
+// The office was drawn into the stills of the first video from the cameras found for them, edges of floor and ceiling, columns, lamps and rows of
 // desks, and moved until all of it lay on what they show; cabinets, boards, tables and what stands on them were placed one by one where lines of sight
 // from two to four stills cross. That leaves 0.1 to 0.2 m around the entry, the way and the round tables, and up to 0.4 m towards the south end. The door from
-// the corridor was measured again with the corridor (highbay-plan.js) and lies 2.2 m further east than the first survey had it, and the office with it:
-// the strip that is left between the office and the workshop, 2.2 m deep, belongs to rooms no picture shows. From the corridor to the way it is about
-// 0.45 m further in the building than here; the walls of the workshop, laid on the front, leave no more.
-// The laboratory was measured again in seven of the photographs: their cameras and the places of walls, doors, panes, cabinets and lamps were solved
+// the corridor was measured again with the corridor (highbay-plan.js). From the corridor to the way it is about 0.45 m further in the building than here.
+// The laboratory was measured in seven of the photographs: their cameras and the places of walls, doors, panes, cabinets and lamps were solved
 // for together (edges read to 2 to 3 pixels of 4032; the lamps, all of one length and in one row, tie the views to each other), which leaves about 0.05 m.
-// By the same views the gates of the front stand 0.8 m further east of it than here, where they follow the capture of the outside: the plan of the
-// inside is that much longer over the 115 m from the garden.
 //
-// Furniture and machines were placed the same way, by feet and edges that show in two or more pictures: in the laboratory in the photographs (0.05 to
-// 0.1 m), in the workshop in stills of the second video (0.1 to 0.2 m). Views from above, put together from estimated depths of the same pictures
+// The workshop, the meeting room, the glass front, the lane before it and the covered bay follow the third video, of 31 December 2026: a walk from the
+// west end of the workshop over the foam mats to the meeting room and back, out by the glass door in the east and along the lane. Four pieces of it, joined by
+// what they share (mats, front, the yellow net painted on the lane), scaled by the tiles of the ceiling and a screen of known size, laid on the west wall and the door of
+// the laboratory, the north door of the meeting room and the west wall of the office. By it office and workshop share a wall, with a door of two leaves in it: the
+// strip that was drawn between them does not exist, and the workshop reaches 2 m further east than the second video had it. Errors: 0.1 m for walls, doors,
+// columns and mats, 0.2 m for the vehicles, 0.3 m for the shaft in the north-east corner, the second of the gates and the bay. From the laboratory to the
+// front the hall is 0.4 m deeper than here, where the front follows the capture of the outside. What stands west of s 113 was placed by the second video,
+// stretched to the columns and cabinets of the third.
+//
+// Furniture and machines were placed by feet and edges that show in two or more pictures: in the laboratory in the photographs (0.05 to
+// 0.1 m), in the workshop in stills of the videos (0.1 to 0.2 m). Views from above, put together from estimated depths of the same pictures
 // (Depth Anything 3, https://github.com/ByteDance-Seed/Depth-Anything-3), and views of this map from the same places served to check them. Seen from
-// one side only, and so to about 0.3 m: the laboratory west of s 120, the far sides of the vehicles, the corners behind the car and the crane. The video
-// was taken at noon and most of the photographs in the evening; what had been moved in between stands where it was at one of the two times.
+// one side only, and so to about 0.3 m: the laboratory west of s 120, the far sides of the vehicles, the corners behind the car and the crane. Things that are
+// moved about stand where they stood on 31 December, or in the week before where that walk does not show them.
 //
-// Outside, the floor of the workshop lies about 0.3 m above the lane; this map has all ground floors at 0.1 m, so its ramps are flatter than the real ones.
+// Outside, the floor of the workshop lies about 0.45 m above the lane at the kerb; this map has all ground floors at 0.1 m, so its ramps are flatter than the real ones.
 //
 // Estimated: the closed room beside the meeting room, whatever lies behind shut doors, the south end of the office, which the videos show from afar
-// only, the undersides of slab and ducts. The rows of desks in the office stand where they are, with their aisles; how many places each one has, what lies on
-// them, how far the first row goes on behind the boards and the far side of the easternmost row are not certain. Furniture, machines and vehicles are
-// generic; screens, posters and notices show pictures drawn for this map.
+// and through the panes of its door only, the west and south side of the lobby, the undersides of slab and ducts. The rows of desks in the office stand where they
+// are, with their aisles; how many places each one has, what lies on them, how far the first row goes on behind the boards and the far side of the easternmost row are
+// not certain. Doors stand open here where one can walk through, whether they did or not. Furniture, machines and vehicles are generic; screens, posters
+// and notices show pictures drawn for this map.
 //
 // Metres. [s, t] in the frame of W1 (wing-plan.js): s from the garden outwards, t north; heights above the finished floor.
 // Outlines run with the room on their right: along the south wall outwards, up the west wall, back along the north wall.
 
 export const IADC = {
   floor: 0.1,
-  outline: [[87.6, -5.2], [104.2, -5.2], [104.2, -10.5], [125.95, -10.5], [125.95, 4.35], [124.05, 4.35], [124.05, 6.5], [119.05, 6.5], [119.05, 14.65], [109.1, 14.65], [109.1, 17.7], [95.3, 17.7], [95.3, 15.2], [87.6, 15.2]], // round all of it: to select it by, and for the ring of light on the ground
+  outline: [[87.6, -5.2], [88.5, -5.2], [88.5, -10], [91.1, -10], [91.1, -5.2], [102.65, -5.2], [102.65, -10.5], [125.95, -10.5], [125.95, 4.35], [124.05, 4.35], [124.05, 6.5], [119.05, 6.5], [119.05, 14.65], [109.1, 14.65], [109.1, 17.7], [95.3, 17.7], [95.3, 15.2], [87.6, 15.2]], // round all of it: to select it by, and for the ring of light on the ground
   // glass door at the back of the recess of dark steel beside the blue panel (corridor.js): its plane, sides, head
   entry: { t: 17.83, s: [96.69, 98.61], head: 2.13 },
   office: {
@@ -45,7 +52,8 @@ export const IADC = {
     ring: [[87.6, -5.2], [102, -5.2], [102, 13], [115.4, 13], [115.4, 12.3], [118.1, 12.3], [118.1, 13], [119, 13], [119, 14.65], [109.1, 14.65], [109.1, 17.7], [95.3, 17.7], [95.3, 15.2], [87.6, 15.2]],
     vinyl: [102.1, 109.1, 14.65, 17.7], // pale floor under the round tables [s0, s1, t0, t1]
     columns: [[92.2, 93.55, 6.6, 7.95], [92.55, 93.5, -2.65, -1.7]], hose: [7, 7.62, 0.13, 1.88], // s0, s1, t0, t1; cabinet of a fire hose in the west face of the first one [t0, t1, z0, z1]
-    exit: [89.05, 90.6, 2.3], // doors at the south end [s0, s1, head]
+    exit: [89.05, 90.6, 2.3], // doors at the south end, to the lobby [s0, s1, head]
+    shop: [3.4, 5.1, 2.18], blinds: [-2.4, 2.05, 1.2, 2.87], panes: [0.72, -0.55, -1.72], // in the west wall: doors to the workshop [t0, t1, head]; window with its blinds down [t0, t1, sill, head], where it is divided
     joint: 8.1, tile: 0.6, lamp: 1.8, // joint across the ceiling, its panels, length of the lamps
     // lamps: along s over the desks and the entry [s of the middle, t…]; across the way and the place with the round tables [t of the middle, length, s…]
     lamps: [
@@ -56,9 +64,9 @@ export const IADC = {
     // desks back to back in double rows: along s [t of the middle, s0, s1], along t [s of the middle, t0, t1, 1: people sit on its west side only]; width and depth of a desk
     across: [[12.12, 96.4, 100.6]], along: [[99.35, -3.2, 9.4], [95.6, -3.9, 7.3], [92.25, 8.45, 12.65], [92.25, -0.65, 6.35], [88.6, -1.35, 12.65, 1]], desk: [1.4, 0.7],
     // against the west wall, southwards: cabinets with drawers [s0, s1, t0, t1, height], cartons on the floor and on the second one [s0, s1, t0, t1, z0, z1], a bag of paper [s, t, height],
-    // green bags on them [s, t, z0, z1], a low cabinet with papers; over them a grey box for switches, a board full of sheets [t0, t1, z0, z1]; bell, sign of the way out [t, height]
+    // green bags on them [s, t, z0, z1], a low cabinet with papers; over them a grey box for switches [t0, t1, z0, z1]; bell over the doors, its button beside them [t], sign of the way out [t, height]
     chests: [[101.44, 101.9, 10.65, 11.08, 0.67], [101.42, 101.9, 7.93, 8.42, 0.7]], boxes: [[101.52, 101.92, 8.76, 9.22, 0, 0.81], [101.4, 101.8, 8.04, 8.4, 0.7, 0.96], [101.35, 101.93, 6.6, 7.1, 0, 0.67]],
-    sack: [101.85, 9.44, 0.64], bags: [[101.7, 8.97, 0.81, 0.96], [101.86, 8.5, 0.7, 1.11], [101.83, 6.98, 0.67, 1.2]], way: [9.97, 0.66], papers: [101.33, 101.93, -4.1, -3.1, 0.72], switches: [6.4, 7, 2.94, 3.84], sheets: [-1.4, 2.05, 1.2, 3.15], alarm: 4.35,
+    sack: [101.85, 9.44, 0.64], bags: [[101.7, 8.97, 0.81, 0.96], [101.86, 8.5, 0.7, 1.11], [101.83, 6.98, 0.67, 1.2]], way: [9.97, 0.66], papers: [101.33, 101.93, -4.1, -3.1, 0.72], switches: [6.4, 7, 2.94, 3.84], alarm: [4.25, 5.34],
     vase: [99.3, 7.95], plate: [100.2, 100.82, 12.13, 12.49], cables: [[100.57, 12.38], [100.84, 12.12]], // dried flowers on the desks; under the first ones a plate that belongs in the floor [s0, s1, t0, t1], and thick cables from the edge of the desk to the floor
     boards: [95.61, 13.97, 4, 0.05], board: [1.28, 1.01, 1.92], // boards on wheels with posters, one beside the other: east end, t of the first, how many, how much further north each next one; width, foot of the posters, top
     cups: [104.5, 109.08, 0.58, 2.12], // pegboard with cups and certificates on the wall of the meeting room [s0, s1, z0, z1]
@@ -69,9 +77,10 @@ export const IADC = {
     closed: [112.35, 113.4, 2.25], north: [[111.05, 112.15, 2.25], [112.6, 113.75, 2.25]], riser: [116.1, 117.2, 2.1],
   },
   meeting: {
-    ring: [[104.35, 7.1], [112.15, 7.1], [112.15, 12.85], [104.35, 12.85]], door: [110.8, 111.9, 2.25],
-    band: [104.75, 109.3, 1.22, 2.98], out: [109.6, 110.7, 2.13], // glass towards the place under the net [s0, s1, sill, head]; door beside it
-    table: [104.95, 108.05, 9.26, 10.7],
+    ring: [[102.3, 7.6], [112.15, 7.6], [112.15, 12.85], [102.3, 12.85]], ceiling: 3.05, door: [110.8, 111.9, 2.25],
+    band: [103.41, 110, 1.16, 2.93], out: [110.3, 111.4, 2.22], // long window towards the workshop [s0, s1, sill, head]; door beside it
+    table: [104.53, 108.86, 9.83, 11.35], screen: [102.78, 10.62, 1.93, 0.98], // table of three parts; large screen on wheels before the east wall: s, middle, width, foot
+    boards: [[111.78, 8.35, 10.05], [111.8, 10.2, 11.85]], // whiteboards on wheels along the west wall [s, t0, t1]
   },
   // laboratory: an arm along the way of the office with a niche at its end, and a wide part before the workshop; bands of glass in two of its walls
   lab: {
@@ -136,46 +145,74 @@ export const IADC = {
   },
   shop: {
     slab: 4.9, duct: 3.95, lamp: 3.65, // underside of the floor above and of the ducts, lamps on rods
-    s: [104.25, 125.95], wall: -0.75, front: -10.5, // sides, north wall of the workshop, plane of the panes in the glass front
-    // place under the net, open to the workshop: sides, its north wall; the chequered floor begins at t; the net, whose rails stand out west and south of it, where it hangs down before the corner of the laboratory
-    net: { s: [104.25, 115.3], t: 6.95, tiles: -1.5, top: 3.75, rail: [115.72, -1.62] },
+    s: [102.2, 125.95], wall: -0.75, front: -10.5, nib: [102.65, -5.4], // sides, north wall of the workshop, plane of the panes in the glass front; the east wall is thicker towards the front: its face there, where that begins
+    // place under the net, open to the workshop: sides, its north wall. The net lies on rails [s0, s1, t0, t1] and comes down in three places: before the corner of the laboratory, along its glass, and
+    // from the north rail in the corner beside the open door, [from s, to s] up there, drawn together on the floor [from s, t to s, t]; cameras on the rails [s, t]
+    net: { s: [102.2, 115.3], t: 7.45, top: 3.34, rail: [103.4, 115.72, -1.62, 6.25], hang: [[115.1, 110.67], [112.75, 5.5, 111.42, 6.42]], eyes: [[112.1, 6.25], [109.32, 6.25], [106, 6.25], [103.75, 6.25], [103.4, 2.9], [103.4, -0.2], [105.23, -1.62], [108.6, -1.62], [112, -1.62], [115.72, -1.4]] },
+    // mats of foam, dark and pale in turn, the outer row and column pale: size, east and north edge, rows, columns; the southern rows [how many, columns] go on before the laboratory. Missing ones [columns from, to, rows from, to, counted from the south-east corner]; two that lie loose [s, t, turned by, dark]
+    foam: { m: [0.57, 0.575], s: 103.39, t: 6.03, rows: 13, cols: 16, long: [7, 19], gone: [7, 9, 4, 5], loose: [[106.52, 1.52, -8, 1], [106.37, 0.96, -8, 0]] },
     door: [124.1, 125.55, 2.2], band: [115.49, 123.2, 1.225, 2.88], side: [-0.46, 4.04, 1.225, 2.88], post: 0.02, pair: [4.3, 6.35, 2.22], // towards the laboratory: door, glass [s0, s1, sill, head] and [t0, t1, …], whose last pane ends at the post; double door
-    columns: [[121.45, 122.6, -3.9, -2.75], [112.8, 114.1, -4.17, -2.87]], pier: [121.95, 122.65, -10.4, -9.58], // the pier stands behind the glass, between the last gate and the door
-    // in the east wall [t0, t1, z0, z1]: windows of the office with blinds, doors, a blue banner, a board, cabinets before it; the wall stands out a little south of the pier
-    east: { windows: [[-5.35, -3.8, 1.12, 2.78], [-2.72, -1.15, 1.12, 2.75], [0.46, 1.46, 1.12, 2.75]], door: [2.8, 4.35, 2.1], pier: -5.62, banner: [-6.3, -5.75, 0.36, 2.43], board: [-8.25, -7.1, 1.33, 1.95], cabinets: [[0.25, 2.75], [-2.7, -1.3]] },
-    lamps: { s: [106.3, 109.4, 111.2, 115, 118.3, 120.3, 124], t: [-9, -6.7, -4.6, -1.9] }, over: { s: [106.3, 109.4, 112.6], t: [0.8, 3, 5.2] },
-    // two posts of a car lift [s, t]; the crane between them: s of its trestles, t and underside of its beam, where the hoist hangs; a white saloon, its nose to the north [s, t of its middle]
-    lift: [[118.25, -7.08], [120.93, -7.09]], crane: [118.46, 120.66, -7.22, 2.52, 120.34], saloon: [116.1, -7.4],
+    columns: [[120.95, 122.25, -4.1, -2.87], [111.13, 112.43, -4.05, -2.8]], posts: [[102.2, 102.62, -3.94, -2.58], [102.2, 102.95, 5.75, 7.45], [111.43, 112.7, 6.8, 7.45]], // free ones; those in the walls: in the east wall, shaft in the corner, behind the net
+    piers: [[121.24, 121.98, -10.5, -9.9], [104.56, 104.86, -10.5, -9.95]], // behind the glass, between the last gate and the door in the west, between the first gate and the door in the east
+    // in the east wall [t0, t1, z0, z1]: windows of the office with blinds, how the large one is divided; a blue banner, a board, benches before it
+    east: { windows: [[-2.4, 2.05, 1.2, 2.87], [-4.95, -4.1, 1.2, 2.94]], panes: [0.72, -0.55, -1.72], banner: [-6.5, -6, 0.5, 2.3], board: [-8.5, -6.7, 1.25, 2.05], benches: [-2.55, 3.1, 0.88] },
+    lamps: { s: [104.9, 107.9, 110.9, 113.9, 117.45, 120, 123.8], t: [-9, -6.8, -4.6, -1.9], l: 1.8 }, over: { s: [103.9, 107.25, 110.75, 114.2], t: [0.7, 2.6, 4.5, 6.45], h: 3.75 }, // rows of lamps, their length; those over the net, their height
+    // two posts of a car lift [s, t]; the crane between them: s of its trestles, t and underside of its beam, where the hoist hangs; a white car, its nose to the north [s, t of its middle]
+    lift: [[117.4, -7.08], [120.37, -7.09]], crane: [117.64, 120.07, -7.22, 2.52, 119.72], saloon: [114.95, -7.65],
     // ramp of plywood along the west wall: its sides, foot, upper edge, end, height; planks laid on it [s0, t1, t0, thickness]; a row of blocks under black cloth behind it [t0, t1, height]; black cloth on a pole along the wall [t0, t1, s, height]; low sign, notice, switches [t, height] and a tray [t0, t1] by the wall
-    stage: { s: [124.65, 125.95], t: [-1.55, -3.7, -5.85], h: 0.73, deck: [124.95, -4.87, -5.64, 0.12], edge: [-6.12, -5.73, 1.03], cloth: [-8.25, -6, 125.85, 1.9] }, west: { exit: [-8.72, 0.65], notice: [-9.55, 1.53], plate: [-9.12, 1.3], tray: [-10.2, -9.42] },
-    bench: [121.15, 121.87, -6.6, -5.15, -3.98], box: [118.3, 119.55, -10.2, -8.65, 0.68], dark: [115.46, 115.7, -1.55, -0.82, 2.05], // white table of two parts; box of plywood used as a table; black housing under the net
+    stage: { s: [124.28, 125.85], t: [-1.71, -3.78, -6.1], h: 0.71, deck: [124.6, -5.3, -5.95, 0.09], edge: [-6.5, -6.02, 0.97], cloth: [-8.25, -6.62, 125.85, 1.9] }, west: { exit: [-8.72, 0.65], notice: [-9.55, 1.53], plate: [-9.12, 1.3], tray: [-10.2, -9.42] },
+    bench: [120.62, 121.41, -6.6, -5.15, -3.98], box: [117.46, 118.84, -10.2, -8.65, 0.68], // white table of two parts; box of plywood used as a table
     // along the wall of the laboratory, from west to east: yellow cabinet, red trolley, low cabinets, higher ones with black tops [s0, s1, t of their face, height]
-    row: { yellow: [122.7, 123.3, -1.33, 1.05], trolley: [122.2, 122.62, -1.28, 0.95], low: [120.45, 122.12, -1.32, 0.8], high: [116.1, 120.4, -1.54, 0.87] },
-    unit: [120.89, -7.5], hydrant: [-3.72, -3.02], // motor and tank of the lift; cabinet in the west face of the second column [t0, t1]
+    row: { yellow: [122.31, 122.98, -1.33, 1.05], trolley: [121.78, 122.2, -1.28, 0.95], low: [119.8, 121.68, -1.42, 0.8], high: [115.08, 119.76, -1.62, 0.87] },
+    unit: [120.33, -7.5], hydrant: [-3.86, -3.16], // motor and tank of the lift; cabinet in the west face of the second column [t0, t1]
+    // desks with black tops under the window of the meeting room [s0, s1, t0, t1, how many]; small crane a robot hangs from: post [s, t], its feet reach to s, half their distance, tip of the boom [s, height]; strips of black tape on the floor [s, t, along s, along t]; mat inside the glass door in the east [s0, s1, t0, t1]; cable across the mats
+    desks: [103.1, 110.1, 6.66, 7.42, 5], hoist: [110.02, 1.47, 109.1, 0.5, 109.42, 1.95], tape: [[117.6, -2.92, 0.16, 0.02], [117.6, -3.0, 0.16, 0.02], [117.6, -3.08, 0.16, 0.02], [117.36, -2.2, 0.08, 0.02], [117.32, -2.23, 0.02, 0.08], [117.86, -2.58, 0.02, 0.07], [118.4, -2.86, 0.07, 0.02], [118.42, -2.83, 0.02, 0.06], [116.2, -2.9, 0.02, 0.05], [115.72, -2.4, 0.06, 0.02], [115.7, -2.92, 0.04, 0.03]], mat: [102.95, 104.5, -10.42, -9.3], cable: [[113.05, 1.3], [112.9, 1.9], [112.7, 2.44], [112.48, 3.18], [112.21, 3.92], [111.63, 4.43], [110.95, 4.65], [110.76, 4.79], [110.51, 4.82], [110.47, 5], [110.43, 5.21], [110.25, 5.34], [110, 5.55], [109.7, 5.82], [109.5, 6.2], [109.3, 6.85]],
     // what stands about [piece of build/gear.js or build/office.js, s, t, bearing, options]; h: height of what it stands on
     things: [
-      ['display', 121.2, -3.42, 90, { w: 1.46, high: 1.77 }], ['tripod', 122.62, -4.22, 12, { high: 0.98, r: 0.42, heavy: true, top: [0.62, 0.48] }], ['reel', 122.46, -4.14, 0, { h: 0.98, r: 0.085, n: 3, tone: '#3a3d40' }], ['reel', 122.68, -4.26, 0, { h: 0.98, r: 0.09 }], ['reel', 122.8, -4.1, 0, { h: 0.98, r: 0.05 }], ['basket', 121.54, -6.32],
-      ['chair', 120.42, -4.32, 262], ['chair', 120.24, -5.06, 284], ['chair', 120.38, -6.26, 266], ['tripod', 122.27, -6.93, 40, { high: 1.3 }], ['table', 121.7, -7.93, 6, { w: 1.34, d: 0.76 }], ['monitor', 121.86, -8.02, 188, { h: 0.75, w: 0.57, high: 0.34, low: 0.17 }], ['case', 122.18, -7.86, 14, { h: 0.75, w: 0.34, d: 0.2, high: 0.045 }], ['chair', 121.62, -8.76, 8, { chrome: true }],
-      ['van', 113.95, -7.1], ['shuttle', 110.65, -7.1], ['stacker', 111.68, -4.1, 90], ['skate', 109.1, -4.6, 75], ['display', 107.8, -4.75, 57, { w: 1.4, high: 1.76 }], ['cone', 113, -5.2],
-      ['slope', 115.28, -4.37, 285], ['wings', 114.46, -4.6, 285], ['rover', 115.25, -3.42, 330, { rolls: true, mast: 0 }], ['board', 115.16, -3.32, 333, { h: 0.19 }], ['board', 114.7, -3.22, 342, { oval: true, l: 1.2, w: 0.42, tone: '#ecebe6' }],
-      ['quad', 118.6, -5, 40, { wheels: true }], ['quad', 118.3, -6, 8], ['quad', 119.3, -6.55, 76], ['quad', 121.05, -8.16, 98], ['handcart', 117.66, -7.95, 176], ['tripod', 118.85, -8.1, 0, { high: 0.92, r: 0.4, top: 'disc' }],
-      ['drum', 118.86, -9.02, 0, { h: 0.68 }], ['carton', 119.24, -9.06, 18, { h: 0.68, w: 0.42, d: 0.34, high: 0.2, open: 0.35 }], ['carton', 118.6, -9.72, 4, { h: 0.68, w: 0.3, d: 0.26, high: 0.4, tone: '#b9472f' }], ['carton', 119.22, -9.72, -12, { h: 0.68, w: 0.36, d: 0.3, high: 0.3 }],
-      ['firebox', 121.76, -9.76], ['pail', 121.4, -10.12], ['crate', 121.18, -9.4, 8], ['carton', 121.44, -9.76, 0, { w: 0.26, d: 0.24, high: 0.26 }], ['mats', 122.62, -9.2, 334, { w: 0.52, d: 0.52, lid: '#b5483f' }], ['walker', 122.97, -9.1, 80, { h: 0.16, chain: 2.92 }], ['wheelie', 122.93, -10.1], ['tripod', 125.72, -8.9, 20, { high: 0.96, r: 0.3, top: null }],
-      // on the cabinets by the window
-      ['case', 121.86, -1.06, 184, { h: 0.8, w: 0.36, d: 0.28, high: 0.13, tone: '#1c6a50' }], ['bag', 121.4, -1.0, 170, { h: 0.8, w: 0.36, d: 0.24, high: 0.36 }], ['bag', 120.86, -1.08, 196, { h: 0.8, w: 0.34, d: 0.22, high: 0.4 }], ['case', 121.12, -0.92, 180, { h: 0.8, w: 0.5, d: 0.2, high: 0.24 }],
-      ['case', 119.9, -0.98, 176, { h: 0.87, w: 0.46, d: 0.3, high: 0.16 }], ['carton', 119.36, -0.96, 8, { h: 0.87, w: 0.36, d: 0.3, high: 0.24, tone: '#e6e3da' }], ['meter', 118.74, -1.12, 172, { h: 0.87, w: 0.46, d: 0.4, high: 0.2 }], ['meter', 118.74, -1.1, 176, { h: 1.07, w: 0.4, d: 0.34, high: 0.13 }], ['carton', 118.12, -0.94, 0, { h: 0.87, w: 0.44, d: 0.3, high: 0.28, open: 0.2 }], ['crate', 117.5, -0.98, 4, { h: 0.87, w: 0.4, d: 0.28, high: 0.17, fill: '#5d6a74' }], ['case', 116.96, -1.1, 186, { h: 0.87, w: 0.52, d: 0.36, high: 0.2 }], ['carton', 116.42, -1.02, -8, { h: 0.87, w: 0.32, d: 0.26, high: 0.16, tone: '#c9857a' }],
+      ['display', 120.67, -3.42, 90, { w: 1.46, high: 1.77 }], ['tripod', 122.22, -4.62, 12, { high: 0.98, r: 0.42, heavy: true, top: [0.62, 0.48] }], ['reel', 122.05, -4.54, 0, { h: 0.98, r: 0.085, n: 3, tone: '#3a3d40' }], ['reel', 122.29, -4.66, 0, { h: 0.98, r: 0.09 }], ['reel', 122.42, -4.5, 0, { h: 0.98, r: 0.05 }], ['basket', 121.05, -6.32],
+      ['chair', 120.06, -4.32, 262], ['chair', 119.94, -5.06, 284], ['chair', 120.05, -6.26, 266], ['tripod', 121.84, -6.93, 40, { high: 1.3 }], ['table', 121.22, -7.93, 6, { w: 1.34, d: 0.76 }], ['monitor', 121.4, -8.02, 188, { h: 0.75, w: 0.57, high: 0.34, low: 0.17 }], ['case', 121.74, -7.86, 14, { h: 0.75, w: 0.34, d: 0.2, high: 0.045 }], ['chair', 121.13, -8.76, 8, { chrome: true }],
+      // vehicles without drivers in a row before the front, all with their noses to the north, from east to west; between them a red cart and a drum of cable
+      ['courier', 105.95, -6.68, 0, { w: 0.98, l: 2.5, high: 1.5 }], ['courier', 107.34, -5.14, 0, { kind: 'open', w: 0.94, l: 2, high: 1.56, tone: '#e2932a' }], ['courier', 108.42, -3.95, 345, { kind: 'patrol', w: 0.9, l: 1.7, high: 1.4, tone: '#ecebe6' }], ['courier', 109.8, -4.18, 358, { kind: 'cab', w: 0.94, l: 2, high: 1.36, tone: '#e07c3c' }],
+      ['shuttle', 109.1, -7.28, 0, { w: 1.5, l: 3.6, high: 2.02 }], ['courier', 111.2, -7.45, 0, { w: 0.98, l: 2.5, high: 1.5 }], ['courier', 112.7, -7, 0, { w: 0.98, l: 2.5, high: 1.5 }], ['handcart', 107.3, -7.95, 180, { w: 0.55, d: 0.8, tone: '#c4392f', bar: 1.3 }], ['spool', 107.77, -3.6, 20], ['chair', 104.58, -6.25, 290], ['quad', 103.62, -6.35, 60], ['case', 103.5, -7.2, 82, { w: 0.6, d: 0.4, high: 0.26 }],
+      // by the second column: slope of three lanes on steps of foam, wings on a trestle, a round board with a yellow crescent, a small rover before it
+      ['slope', 114.13, -4.5, 270], ['wings', 113.2, -4.55, 270], ['target', 112.98, -3.42, 0], ['rover', 113.86, -3.46, 330, { rolls: true, mast: 0 }],
+      ['quad', 117.3, -5, 40, { wheels: true }], ['quad', 116.9, -6, 8], ['quad', 118.57, -6.55, 76], ['quad', 120.51, -8.16, 98], ['handcart', 116.75, -7.95, 176], ['tripod', 118.07, -8.1, 0, { high: 0.92, r: 0.4, top: 'disc' }],
+      ['drum', 118.08, -9.02, 0, { h: 0.68 }], ['carton', 118.5, -9.06, 18, { h: 0.68, w: 0.42, d: 0.34, high: 0.2, open: 0.35 }], ['carton', 117.79, -9.72, 4, { h: 0.68, w: 0.3, d: 0.26, high: 0.4, tone: '#b9472f' }], ['carton', 118.48, -9.72, -12, { h: 0.68, w: 0.36, d: 0.3, high: 0.3 }],
+      ['firebox', 121.04, -9.76], ['pail', 120.7, -10.12], ['crate', 120.5, -9.4, 8], ['carton', 120.74, -9.76, 0, { w: 0.26, d: 0.24, high: 0.26 }], ['mats', 122.22, -9.2, 334, { w: 0.52, d: 0.52, lid: '#b5483f' }], ['walker', 122.61, -9.1, 80, { h: 0.16, chain: 2.92 }], ['wheelie', 122.57, -10.1], ['tripod', 125.69, -8.9, 20, { high: 0.96, r: 0.3, top: null }],
+      // on the mats and round them: a cube of foam, a carton, a tripod with a small screen before the door of the office; folded mats and a play house of card behind the net
+      ['block', 109.22, 4, 0, { w: 0.57, d: 0.6, high: 0.58, tone: '#e8cbb0' }], ['block', 109.22, 4.306, 0, { w: 0.56, d: 0.012, high: 0.57, tone: '#6a6560' }], ['carton', 108.5, 0.52, 24, { w: 0.38, d: 0.3, high: 0.38, tone: '#a87f52' }], ['tripod', 104.55, 3.55, 20, { high: 1.42, r: 0.5 }], ['mats', 112.95, 5.1, 84, { w: 0.7, d: 0.92, n: 4 }], ['carton', 113.05, 6.1, 4, { w: 0.86, d: 0.56, high: 0.62, tone: '#e3a29a', open: 0.2, fill: '#7fb3b0' }],
+      // under the window of the meeting room: small parts in blue bins, screens, chairs
+      ['bins', 109.5, 7.16, 180, { h: 0.764 }], ['monitor', 108.5, 7.2, 180, { h: 0.764, low: 0.15 }], ['keys', 108.5, 6.94, 180, { h: 0.764, tone: '#1a1c1e' }], ['monitor', 107.1, 7.22, 184, { h: 0.764, low: 0.13 }], ['laptop', 106.5, 7.02, 172, { h: 0.764, tone: '#2c2f33' }], ['meter', 105.75, 7.12, 180, { h: 0.764, w: 0.34, d: 0.3, high: 0.14 }], ['monitor', 104.95, 7.22, 176, { h: 0.764, low: 0.13 }], ['carton', 104.2, 7.16, 8, { h: 0.764, w: 0.3, d: 0.22, high: 0.2 }], ['case', 103.6, 7.08, 4, { h: 0.764, w: 0.4, d: 0.28, high: 0.13 }],
+      ['display', 114.38, -0.77, 90, { w: 1.3, high: 2.05, tall: 1.2 }], ['chair', 109.3, 6.16, 10], ['chair', 107.75, 6.3, 340, { rest: true }], ['chair', 106.12, 6.28, 24], ['chair', 104.9, 6.3, 0], ['firebox', 102.72, 5.56, 180], ['case', 103.12, 5.62, 176, { w: 0.4, d: 0.32, high: 0.36 }], ['case', 103.32, 6.05, 90, { w: 0.44, d: 0.3, high: 0.3 }], ['drawers', 103.28, 6.94, 180, { w: 0.42, d: 0.5, high: 0.62, n: 3 }],
+      // on the benches under the window of the office: robots, boxes, bags, at their south end trays for small parts; a screen on wheels before the column, a desk behind it
+      ['quad', 102.5, 2.62, 200, { h: 0.88 }], ['case', 102.5, 1.9, 270, { h: 0.88, w: 0.42, d: 0.3, high: 0.16 }], ['meter', 102.48, 1.34, 268, { h: 0.88, w: 0.34, d: 0.28, high: 0.13, tone: '#2c2f33' }], ['bag', 102.46, 0.78, 260, { h: 0.88, w: 0.36, d: 0.22, high: 0.26 }], ['parts', 102.6, 0.3, 30, { h: 0.88, mix: 1 }], ['quad', 102.5, -0.3, 160, { h: 0.88 }], ['straps', 102.56, -0.82, 20, { h: 0.88 }], ['carton', 102.48, -1.16, 266, { h: 0.88, w: 0.3, d: 0.24, high: 0.18 }],
+      ['crate', 102.46, -1.72, 270, { h: 0.88, w: 0.4, d: 0.3, high: 0.16, tone: '#c9622e' }], ['crate', 102.46, -1.72, 270, { h: 1.04, w: 0.4, d: 0.3, high: 0.16, tone: '#c9622e' }], ['crate', 102.46, -2.2, 270, { h: 0.88, w: 0.4, d: 0.3, high: 0.16, tone: '#2a2d30' }], ['crate', 102.46, -2.2, 270, { h: 1.04, w: 0.4, d: 0.3, high: 0.16, tone: '#2a2d30' }],
+      ['display', 103.28, -3.1, 270, { w: 1.21, high: 1.75, tall: 0.72 }], ['table', 102.72, -4.62, 90, { w: 1.3, d: 0.68 }], ['pc', 102.62, -4.28, 270], ['pc', 102.62, -4.9, 270], ['monitor', 102.6, -4.62, 270, { h: 0.754, low: 0.14 }], ['firebox', 102.83, -9.62, 270],
+      // on the cabinets by the window of the laboratory
+      ['case', 121.2, -1.06, 184, { h: 0.8, w: 0.36, d: 0.28, high: 0.13, tone: '#1c6a50' }], ['bag', 120.78, -1.0, 170, { h: 0.8, w: 0.36, d: 0.24, high: 0.36 }], ['bag', 120.2, -1.08, 196, { h: 0.8, w: 0.34, d: 0.22, high: 0.4 }], ['case', 120.5, -0.92, 180, { h: 0.8, w: 0.5, d: 0.2, high: 0.24 }],
+      ['case', 119.23, -0.98, 176, { h: 0.87, w: 0.46, d: 0.3, high: 0.16 }], ['carton', 118.63, -0.96, 8, { h: 0.87, w: 0.36, d: 0.3, high: 0.24, tone: '#e6e3da' }], ['meter', 117.95, -1.12, 172, { h: 0.87, w: 0.46, d: 0.4, high: 0.2 }], ['meter', 117.95, -1.1, 176, { h: 1.07, w: 0.4, d: 0.34, high: 0.13 }], ['carton', 117.26, -0.94, 0, { h: 0.87, w: 0.44, d: 0.3, high: 0.28, open: 0.2 }], ['crate', 116.57, -0.98, 4, { h: 0.87, w: 0.4, d: 0.28, high: 0.17, fill: '#5d6a74' }], ['case', 115.97, -1.1, 186, { h: 0.87, w: 0.52, d: 0.36, high: 0.2 }], ['carton', 115.4, -1.02, -8, { h: 0.87, w: 0.32, d: 0.26, high: 0.16, tone: '#c9857a' }],
     ],
   },
-  // glass front, from east to west. gate: three panes across, two up; ribs: metal strips; fins: single panes between white fins; door: the way out
+  // glass front, from east to west. east: door of two leaves; gate: three panes across, two up; ribs: metal strips; fins: single panes between white fins; door: the way out in the west
   front: {
-    t: -10.6, top: 4, bar: [1.98, 2.16],
-    gates: [[104.2, 107.35], [108.05, 111.2], [113.9, 117.1], [117.85, 121]], ribs: [111.2, 113.9], fins: [121.5, 122.3, 123.1], door: [123.8, 125.4, 2.36], side: [125.4, 125.95],
-    small: [103, 104.2, 2.4], steel: [[127.6, 129, 0.12, 2.6], [135, 136.4, 0.12, 2.6]], // glass door beside the first gate; doors of white steel in the ribbed wall further west: s0, s1, foot, head
+    t: -10.6, top: 4, bar: [1.98, 2.16], east: [102.83, 104.43, 2.25],
+    gates: [[104.86, 107.72], [108.4, 111.25], [113.7, 116.55], [117.7, 120.57]], ribs: [111.25, 113.7], fins: [122.2, 122.7], door: [123.5, 125.05, 2.36], side: [125.05, 125.95],
+    steel: [[127.6, 129, 0.12, 2.6], [135, 136.4, 0.12, 2.6]], // doors of white steel in the ribbed wall further west: s0, s1, foot, head
   },
   // before it: ramps [s0, s1, t0, t1], the rubber mats on them, lids of shafts [s, t, radius, colour of the ring]
-  ramps: [[103.9, 111.4, -13.05, -10.62], [113.5, 121.4, -13.05, -10.62]],
-  mats: [[104.6, 110.9, -12.95, -11.2], [114.2, 117.45, -12.95, -11.1], [117.6, 120.9, -12.95, -11.1]],
-  lids: [[117.8, -13.45, 0.36, '#d99a2b'], [113.1, -14.2, 0.36, '#2f7fc6'], [121.4, -13.95, 0.36, '#2f7fc6']],
-  // lawn between it and the lane: two round shrubs [s, t, half width, height], a low hedge before them: outline, height
-  green: { balls: [[95.4, -12.1, 0.86, 1.6], [92.3, -13, 0.9, 1.65]], hedge: [[94.6, -12.4], [98.4, -12.3], [99.5, -13.5], [99, -14.7], [95.2, -14.4]], high: 0.7 },
+  ramps: [[104.9, 111.4, -13.05, -10.62], [113.5, 121, -13.05, -10.62]],
+  mats: [[105.1, 111, -12.95, -11.2], [113.9, 117.1, -12.95, -11.1], [117.3, 120.7, -12.95, -11.1]],
+  lids: [[117.8, -13.45, 0.36, '#d99a2b'], [113.1, -14.2, 0.36, '#2f7fc6'], [121.4, -13.95, 0.36, '#2f7fc6'], [103.85, -13.35, 0.33, '#d9a52b'], [102.7, -14.1, 0.33, '#3b86c8'], [91.9, -13.85, 0.33, '#3b86c8'], [85.3, -13.85, 0.33, '#d07a2c']],
+  // covered bay east of the office's south end, open to the lane, where bicycles stand; the lobby beside it. s, t: its sides, back wall and front; floor: its height over the ground
+  bay: {
+    s: [83.46, 88.41], t: [-5.55, -10.6], floor: 0.06, head: 4, pier: [82.95, 0.6], // pier at the east corner: where it begins, how deep it is
+    doors: [[83.65, 85.17], [85.66, 87.2]], steel: 2.17, // doors of steel in the back wall [s0, s1], their head
+    way: [-7.4, -5.85, 2.27], // door in the west wall, to the lobby [t0, t1, head]
+    hose: [87.64, 88.33, 0.05, 1.8], reader: 87.42, eye: [85.4, 3.7], pipe: 3.86, // cabinet of a fire hose, reader for cards, camera [s, height], pipe round the walls
+    bikes: [[84.2, -8.4, 2], [88, -13.15, 247], [87.36, -12.3, 250], [82.83, -13.25, 15, '#2b2e31'], [82.45, -13.55, 8, '#2b2e31']], // one inside, the others before it [s, t, bearing, colour of those that are not for hire]
+    sign: [83.74, -7.75], board: [-10.5, -10.26], pot: [83.22, -10.8], // yellow sign on two legs by the east wall; another one folded up against the end of that wall [t0, t1]; plant in a pot at the foot of the pier
+  },
+  lobby: { s: [88.6, 91], t: [-9.9, -5.4], ceiling: 2.9 },
+  // lawn between it and the lane, bed east of the bay: round shrubs [s, t, half width, height]; a low hedge on the lawn: outline, height
+  green: { balls: [[95.4, -12.1, 0.86, 1.6], [92.3, -13, 0.9, 1.65], [70.4, -12.35, 1.13, 2.05]], hedge: [[94.6, -12.4], [98.4, -12.3], [99.5, -13.5], [99, -14.7], [95.2, -14.4]], high: 0.7 },
 };

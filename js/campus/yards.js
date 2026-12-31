@@ -34,7 +34,7 @@ const kinds = () => ({
 });
 // the courts between the residences lie above the classified road that runs through them
 const RAISED = { slab: 0.036, lane: 0.04, tarmac: 0.04, road: 0.04, pale: 0.041, patch: 0.045, deck: 0.045, walk: 0.047, rubber: 0.047, apron: 0.0445 };
-const SOFT = new Set(['lawn', 'sward', 'bed', 'rough', 'scant', 'verge', 'earth', 'plot']), LAID = new Set(['fleck', 'slab', 'flag', 'deck', 'worn', 'cast']); // planted; paved with slabs that follow the longest side
+const SOFT = new Set(['lawn', 'sward', 'bed', 'thicket', 'rough', 'scant', 'verge', 'earth', 'plot']), LAID = new Set(['fleck', 'slab', 'flag', 'deck', 'worn', 'cast']); // planted; paved with slabs that follow the longest side
 const COAT = 0.0038; // the least height between two of them that overlap
 const LANE_TINT = { 65: '#a3a29f', 66: '#bdbbb6', 67: '#bdbbb6' };
 
@@ -100,7 +100,7 @@ export function yards(C, M) {
   field(C, M);
 }
 
-/** Lawns with a kerb (sward: without one), beds full of shrubs, strips of rough grass (verge: with a ragged edge; scant: also with bare ground between it). */
+/** Lawns with a kerb (sward: without one), beds full of shrubs (thicket: without a kerb), strips of rough grass (verge: with a ragged edge; scant: also with bare ground between it). */
 function planted(C, M) {
   for (const { kind, tint, ring, court } of soft) {
     const r = kind === 'earth' || kind === 'plot' ? ring : kind === 'scant' || kind === 'verge' ? fray(ring, 0.26, { scale: 0.8 }) : spline(ring, { closed: true, step: 0.9, straight: 7 }), t = new THREE.Color(tint), slim = Math.abs(area(r)) / pathLength(r);
@@ -119,7 +119,7 @@ function planted(C, M) {
       for (const [x, y] of scatter(r, 0.7, () => M.rand(), { gap: 0.5, margin: 0.25 })) { const q = M.rand(); if (fbm(x / 1.4, y / 1.4, 2) > 0.48) C.tufts.push([x, y, H.lawn - 0.04, 0.24 + 0.3 * q, q < 0.4 ? 3 : 2, false, 0.24 + 0.34 * q, SPARSE[Math.floor(M.rand() * 3)]]); }
       continue;
     }
-    if (kind === 'sward') M.use(LAYER.GRASS, tint).sweep(r, [[0.25, H.base], [0, H.lawn]], { closed: true, smooth: true });
+    if (kind === 'sward' || kind === 'thicket') M.use(LAYER.GRASS, tint).sweep(r, [[0.25, H.base], [0, H.lawn]], { closed: true, smooth: true });
     else M.use(LAYER.CONCRETE, court ? '#aeaba4' : '#c9c7c0').sweep(r, [[e, H.base], [e, H.kerb], [0, H.kerb], [0, H.lawn - 0.01]], { closed: true, tol: 0.008 });
     if (kind === 'lawn' || kind === 'sward' || kind === 'plot') { M.use(LAYER.GRASS, tint).cap(r, [], H.lawn); for (const [x, y] of scatter(r, 14, () => M.rand(), { gap: 1.2, margin: 0.4 })) C.tufts.push([x, y, H.lawn - 0.04, 0.24 + 0.2 * M.rand(), 3, false, 0.16 + 0.14 * M.rand(), t]); continue; }
     const rim = edgeDistance([r], 0.5), deep = `#${t.clone().multiplyScalar(0.55).getHexString()}`; // low growth that closes the ground, bushes standing in it

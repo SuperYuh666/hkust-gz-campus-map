@@ -258,6 +258,13 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
         for (let i = 0; i < 6; i++) m.box(c - 2.6, c + 2.6, 3.1, 3.19, 0.15 + i * 0.22, 0.27 + i * 0.22, 0);
         for (const x of [c - 2.4, c, c + 2.4]) F.M.box(x - 0.04, x + 0.04, 3.0, 3.1, 0, 1.45, BACK);
       }
+    } else if (kind === 'plain') { // smooth wall
+      M.use(LAYER.STUCCO, '#e4e2dd').rect(s, e, 0, OPEN, 0);
+    } else if (kind === 'posts') { // white posts in step with the ribs of the band, narrow panes close behind them
+      const n = Math.max(1, Math.round(L / 0.79)), D = 0.05; F.glass(s, e, 0.1, OPEN, -D, { room: ROOM.OFFICE, w: 4, sh: Z1, d: 8, base: 0, tint: '#46545a', seed: 5 }); fins(F.M.use(LAYER.POWDER, TONE.white), s, e, 0, OPEN, -D, 0.025, { step: L / n, w: 0.44, ends: true });
+      F.M.use(LAYER.CONCRETE, '#c9c8c4').box(s, e, 0, 0.1, -D, 0, BACK | LEFT | RIGHT | BOTTOM); F.M.use(LAYER.POWDER, TONE.white).box(s, e, OPEN - 0.03, OPEN, -D, 0.02, BACK | TOP | LEFT | RIGHT);
+    } else if (kind === 'window') { // three panes across, two up, in white frames
+      const D = 0.12, w = 0.08, bar = (p, q, y0, y1) => F.M.box(p, q, y0, y1, -D, 0.01, BACK); F.glass(s, e, 0.1, OPEN, -D, { room: ROOM.OFFICE, w: 4, sh: Z1, d: 8, base: 0, tint: '#5d6f7c', seed: 8 }); F.M.use(LAYER.POWDER, TONE.white); for (let i = 0; i < 4; i++) { const x = s + w / 2 + ((L - w) * i) / 3; bar(x - w / 2, x + w / 2, 0, OPEN); } for (const y of [0, 2.62, OPEN - w]) bar(s + w, e - w, y, y + (y ? w : 0.16));
     } else if (kind === 'room') { // drawn with the room behind it
     } else if (kind === 'fins' && more?.slats) { // louvres from the ground to the band, between the ribs
       F.M.use(LAYER.STUCCO, '#4d5152').rect(s, e, 0, OPEN, -0.09); F.M.use(LAYER.POWDER, '#d3d3ce'); for (let h = 0.06; h < OPEN - 0.04; h += 0.11) F.M.box(s, e, h, h + 0.07, -0.08, -0.02, BACK | LEFT | RIGHT); rib(s, e, 0, OPEN);
