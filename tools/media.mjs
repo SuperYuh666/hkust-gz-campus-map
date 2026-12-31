@@ -34,7 +34,7 @@ const STILLS = {
   center: { hour: 10, eye: [-203.5, -39, 39], at: [-184.6, -5.6, 1], fov: 32, cut: true },
   workshop: { hour: 14, eye: [...w1(104.4, -0.2), 1.8], at: [...w1(113.6, -7.4), 1.1], fov: 62, inside: true },
   laboratory: { hour: 14, eye: [...w1(118.4, 6.2), 1.75], at: [...w1(121.9, 0.14), 1.05], fov: 62, inside: true },
-  office: { hour: 14, eye: [...w1(97.5, 10.6), 1.75], at: [...w1(98.02, 4.6), 0.95], fov: 62, inside: true },
+  office: { hour: 14, eye: [...w1(98.3, 11.35), 1.72], at: [...w1(98.05, 4.6), 1.02], fov: 62, inside: true },
 };
 
 /** Smooth curve through values given at certain places: [[place, [numbers]], …]. */

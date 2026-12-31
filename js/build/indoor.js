@@ -102,11 +102,11 @@ export function mound(M, at, r, a, b, z, h, { steep = 1, crease = 0 } = {}) {
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const [A, B, D, E] = [p(j, i), p(j, i + 1), p(j + 1, i + 1), p(j + 1, i)]; if (j === m - 1) facet(A, B, D); else if ((i + j) % 2) { facet(A, B, E); facet(B, D, E); } else { facet(A, B, D); facet(A, D, E); } }
 }
 
-/** Leaf of a door from its hinge to its free edge, open or shut: painted metal round a narrow pane [width, sill, head], a plate of steel at the foot, a lever on either side. */
+/** Leaf of a door from its hinge to its free edge, open or shut: painted metal round a narrow pane [width, sill, head], a plate of steel at the foot, a lever on either side (`lever`: its height, 0 for a leaf that has none). */
 export function leaf(M, T, a, b, z0, z1, { tone = '#e9e8e4', share = 0.6, pane = [0.13, 0.36, 1.8], kick = 0.29, lever = 1.03 } = {}) {
   const l = dir(a, b)[2], F = () => face(M, a, b), lo = z0 + 0.012, u0 = l * share, u1 = u0 + pane[0], [y0, y1] = [z0 + pane[1], z0 + pane[2]], out = (o, n0, n1) => (o > 0 ? [n0, n1] : [-n1, -n0]);
   M.use(LAYER.POWDER, tone); F().box(0, u0, lo, z1, -0.022, 0.022, 0).box(u1, l, lo, z1, -0.022, 0.022, 0).box(u0, u1, lo, y0, -0.022, 0.022, LEFT | RIGHT).box(u0, u1, y1, z1, -0.022, 0.022, LEFT | RIGHT); face(T.use(0, '#d9e3e2'), a, b).rect(u0, u1, y0, y1, 0);
-  M.use(LAYER.BRUSHED, '#bfc1bf'); for (const o of [-1, 1]) F().box(0.02, l - 0.02, lo + 0.01, lo + kick, ...out(o, 0.022, 0.025)).box(l - 0.105, l - 0.045, z0 + lever - 0.17, z0 + lever + 0.09, ...out(o, 0.022, 0.034)).box(l - 0.2, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.061, 0.079)).box(l - 0.085, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.034, 0.065));
+  M.use(LAYER.BRUSHED, '#bfc1bf'); for (const o of [-1, 1]) F().box(0.02, l - 0.02, lo + 0.01, lo + kick, ...out(o, 0.022, 0.025)); if (lever) for (const o of [-1, 1]) F().box(l - 0.105, l - 0.045, z0 + lever - 0.17, z0 + lever + 0.09, ...out(o, 0.022, 0.034)).box(l - 0.2, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.061, 0.079)).box(l - 0.085, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.034, 0.065));
   return M;
 }
 
