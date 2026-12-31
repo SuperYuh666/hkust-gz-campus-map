@@ -102,11 +102,13 @@ export function mound(M, at, r, a, b, z, h, { steep = 1, crease = 0 } = {}) {
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const [A, B, D, E] = [p(j, i), p(j, i + 1), p(j + 1, i + 1), p(j + 1, i)]; if (j === m - 1) facet(A, B, D); else if ((i + j) % 2) { facet(A, B, E); facet(B, D, E); } else { facet(A, B, D); facet(A, D, E); } }
 }
 
-/** Leaf of a door from its hinge to its free edge, open or shut: painted metal round a narrow pane [width, sill, head], a plate of steel at the foot, a lever on either side (`lever`: its height, 0 for a leaf that has none). */
+/** Leaf of a door from its hinge to its free edge, open or shut: painted metal round a narrow pane [width, sill, head], a plate of steel at the foot, a lever on either side (`lever`: its height, 0 for a leaf that has none). A plain one has neither pane nor plate. */
 export function leaf(M, T, a, b, z0, z1, { tone = '#e9e8e4', share = 0.6, pane = [0.13, 0.36, 1.8], kick = 0.29, lever = 1.03 } = {}) {
-  const l = dir(a, b)[2], F = () => face(M, a, b), lo = z0 + 0.012, u0 = l * share, u1 = u0 + pane[0], [y0, y1] = [z0 + pane[1], z0 + pane[2]], out = (o, n0, n1) => (o > 0 ? [n0, n1] : [-n1, -n0]);
-  M.use(LAYER.POWDER, tone); F().box(0, u0, lo, z1, -0.022, 0.022, 0).box(u1, l, lo, z1, -0.022, 0.022, 0).box(u0, u1, lo, y0, -0.022, 0.022, LEFT | RIGHT).box(u0, u1, y1, z1, -0.022, 0.022, LEFT | RIGHT); face(T.use(0, '#d9e3e2'), a, b).rect(u0, u1, y0, y1, 0);
-  M.use(LAYER.BRUSHED, '#bfc1bf'); for (const o of [-1, 1]) F().box(0.02, l - 0.02, lo + 0.01, lo + kick, ...out(o, 0.022, 0.025)); if (lever) for (const o of [-1, 1]) F().box(l - 0.105, l - 0.045, z0 + lever - 0.17, z0 + lever + 0.09, ...out(o, 0.022, 0.034)).box(l - 0.2, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.061, 0.079)).box(l - 0.085, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.034, 0.065));
+  const l = dir(a, b)[2], F = () => face(M, a, b), lo = z0 + 0.012, u0 = l * share, out = (o, n0, n1) => (o > 0 ? [n0, n1] : [-n1, -n0]); M.use(LAYER.POWDER, tone);
+  if (!pane) F().box(0, l, lo, z1, -0.022, 0.022, 0); else {
+    const u1 = u0 + pane[0], [y0, y1] = [z0 + pane[1], z0 + pane[2]]; F().box(0, u0, lo, z1, -0.022, 0.022, 0).box(u1, l, lo, z1, -0.022, 0.022, 0).box(u0, u1, lo, y0, -0.022, 0.022, LEFT | RIGHT).box(u0, u1, y1, z1, -0.022, 0.022, LEFT | RIGHT); face(T.use(0, '#d9e3e2'), a, b).rect(u0, u1, y0, y1, 0);
+  }
+  M.use(LAYER.BRUSHED, '#bfc1bf'); if (kick) for (const o of [-1, 1]) F().box(0.02, l - 0.02, lo + 0.01, lo + kick, ...out(o, 0.022, 0.025)); if (lever) for (const o of [-1, 1]) F().box(l - 0.105, l - 0.045, z0 + lever - 0.17, z0 + lever + 0.09, ...out(o, 0.022, 0.034)).box(l - 0.2, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.061, 0.079)).box(l - 0.085, l - 0.065, z0 + lever - 0.01, z0 + lever + 0.01, ...out(o, 0.034, 0.065));
   return M;
 }
 
@@ -165,7 +167,7 @@ const GLYPHS = (() => {
     A: [0.82, lean(0, 0, 0.29, 1), lean(0.82 - W, 0, 0.3, 1), box(0.22, 0.6, 0.18, 0.37)], Y: [0.78, box(0.275, 0.505, 0, 0.46), lean(0.275, 0.4, 0, 1), lean(0.275, 0.4, 0.55, 1)],
     S: [0.62, ...ring(0.31, 0.72, 0.31, 0.29, W * 0.95, 30, 270, 12), ...ring(0.31, 0.29, 0.31, 0.3, W * 0.95, -150, 90, 12)], U: [0.7, box(0, W, 0.34, 1), box(0.7 - W, 0.7, 0.34, 1), ...ring(0.35, 0.35, 0.35, 0.36, W, 180, 360, 12)],
     M: [0.94, box(0, W, 0, 1), box(0.94 - W, 0.94, 0, 1), lean(0.36, 0.25, 0.02, 1, 0.22), lean(0.36, 0.25, 0.7, 1, 0.22)], R: [0.7, box(0, W, 0, 1), box(W, 0.4, 0.8, 1), box(W, 0.4, 0.38, 0.57), ...ring(0.38, 0.69, 0.3, 0.31, 0.21, -90, 90, 9), lean(0.44, 0, 0.26, 0.42)],
-    N: [0.74, box(0, W, 0, 1), box(0.74 - W, 0.74, 0, 1), lean(0.51, 0, 0, 1)], E: [0.58, box(0, W, 0, 1), box(W, 0.58, 0.8, 1), box(W, 0.55, 0.4, 0.59), box(W, 0.58, 0, 0.2)], W: [1.06, lean(0.2, 0, 0, 1, 0.22), lean(0.2, 0, 0.42, 1, 0.22), lean(0.64, 0, 0.42, 1, 0.22), lean(0.64, 0, 0.84, 1, 0.22)],
+    P: [0.68, box(0, W, 0, 1), box(W, 0.4, 0.8, 1), box(W, 0.4, 0.38, 0.57), ...ring(0.38, 0.69, 0.3, 0.31, 0.21, -90, 90, 9)], N: [0.74, box(0, W, 0, 1), box(0.74 - W, 0.74, 0, 1), lean(0.51, 0, 0, 1)], E: [0.58, box(0, W, 0, 1), box(W, 0.58, 0.8, 1), box(W, 0.55, 0.4, 0.59), box(W, 0.58, 0, 0.2)], W: [1.06, lean(0.2, 0, 0, 1, 0.22), lean(0.2, 0, 0.42, 1, 0.22), lean(0.64, 0, 0.42, 1, 0.22), lean(0.64, 0, 0.84, 1, 0.22)],
     1: [0.42, box(0.19, 0.42, 0, 1), lean(0, 0.68, 0.19, 0.99, 0.2)], 2: [0.62, ...ring(0.31, 0.7, 0.31, 0.31, W, -8, 165, 10), [[0, 0.2], [0.27, 0.2], [0.62, 0.62], [0.36, 0.6]], box(0, 0.62, 0, 0.21)],
     3: [0.62, ...ring(0.31, 0.73, 0.29, 0.27, W * 0.9, -80, 160, 11), ...ring(0.31, 0.29, 0.31, 0.29, W * 0.9, -160, 80, 11)], 4: [0.68, box(0.36, 0.36 + W, 0, 1), box(0, 0.68, 0.2, 0.4), lean(0, 0.4, 0.32, 1, 0.2)],
     O: [0.78, ...ring(0.39, 0.5, 0.39, 0.51, W, 0, 360, 20)], C: [0.74, ...ring(0.39, 0.5, 0.39, 0.51, W, 48, 312, 16)], D: [0.73, box(0, W, 0, 1), box(W, 0.37, 0.8, 1), box(W, 0.37, 0, 0.2), ...ring(0.35, 0.5, 0.38, 0.5, 0.22, -90, 90, 12)],
@@ -174,13 +176,13 @@ const GLYPHS = (() => {
   };
 })();
 /** Raised letters standing on a wall. `at(s)` gives [x, y, ux, uy] for a distance along it (written from left to right for a reader before it); `glow`: their faces shine. */
-export function letters(M, text, at, s, z, size, { depth = 0.1, off = 0.04, gap = 0.14, tone = '#fbfcfb', side = '#23282b', glow = true } = {}) {
+export function letters(M, text, at, s, z, size, { depth = 0.1, off = 0.04, gap = 0.14, lean = 0, wide = 1, tone = '#fbfcfb', side = '#23282b', glow = true } = {}) { // lean, wide: slanting and broader letters
   for (const c of text) {
     const g = GLYPHS[c]; if (!g) { s += size * 0.35; continue; }
-    const [w, ...parts] = g, [x, y, ux, uy] = at(s + (w * size) / 2), F = M.at(x, y, ux, uy, z), t1 = off + depth, q = (p) => [(p[0] - w / 2) * size, p[1] * size];
+    const [w, ...parts] = g, [x, y, ux, uy] = at(s + (w * wide * size) / 2), F = M.at(x, y, ux, uy, z), t1 = off + depth, q = (p) => [((p[0] - w / 2) * wide + lean * p[1]) * size, p[1] * size];
     M.use(glow ? LAYER.GLOW : LAYER.POWDER, tone); for (const p of parts) F.quad(...(area2(p) > 0 ? p : [...p].reverse()).map((v) => [...q(v), t1]));
     M.use(LAYER.POWDER, side); for (const p of parts) { const r = (area2(p) > 0 ? p : [...p].reverse()).map(q); for (let i = 0; i < 4; i++) { const [u, v] = [r[i], r[(i + 1) % 4]]; if (Math.hypot(v[0] - u[0], v[1] - u[1]) > 1e-3) F.quad([...u, off], [...v, off], [...v, t1 - 0.004], [...u, t1 - 0.004]); } }
-    s += (w + gap) * size;
+    s += (w * wide + gap) * size;
   }
   return s;
 }
@@ -220,9 +222,16 @@ export function furniture(R, P) {
       for (const s of [-1, 1]) for (const t of [-1, 1]) castor(F, s * w / 2, t * 0.28, 0);
       R.plan.block([[turnAt(a, b, deg, -w / 2), turnAt(a, b, deg, w / 2)], 0.1], z, z + h1);
     },
-    /** Large screen on a stand with castors, switched off unless `on`. */
-    screen(a, b, deg, z, { w = 1.65, h = 0.95, low = 0.95, on = null } = {}) {
-      const F = () => turn(a, b, deg, I, z); I.use(LAYER.POWDER, TINT.black); F().box(-w / 2, w / 2, low, low + h, -0.03, 0.03).box(-0.32, -0.27, 0.1, low + h * 0.7, -0.09, -0.03).box(0.27, 0.32, 0.1, low + h * 0.7, -0.09, -0.03).box(-0.45, 0.45, 0.55, 0.58, -0.25, 0.1);
+    /** Large screen on a stand with castors, switched off unless `on`; `legs`: a white rail below and above it, two pairs of white legs that stand astride. */
+    screen(a, b, deg, z, { w = 1.65, h = 0.95, low = 0.95, on = null, legs = false } = {}) {
+      const F = () => turn(a, b, deg, I, z); I.use(LAYER.POWDER, TINT.black);
+      if (legs) {
+        F().box(-w / 2, w / 2, low, low + h, -0.035, 0.035); I.use(LAYER.POWDER, '#eceeed'); for (const y of [low - 0.05, low + h]) F().box(-w / 2 - 0.01, w / 2 + 0.01, y, y + 0.05, -0.045, 0.045);
+        for (const s of [-1, 1]) for (const t of [-1, 1]) { const p = turnAt(a, b, deg, s * w * 0.31, t * 0.06), q = turnAt(a, b, deg, s * w * 0.31, t * 0.42); I.use(LAYER.POWDER, '#eceeed').tube([[...p, z + low - 0.03], [...q, z + 0.09]], 0.03, 8, { caps: false }); castor(F, s * w * 0.31, t * 0.42, 0); }
+        I.use(on ? LAYER.GLOW : LAYER.GLOSS, on || '#0c0f12'); F().rect(-w / 2 + 0.02, w / 2 - 0.02, low + 0.02, low + h - 0.02, 0.039);
+        R.plan.block([[turnAt(a, b, deg, -w / 2), turnAt(a, b, deg, w / 2)], 0.34], z, z + low + h); return;
+      }
+      F().box(-w / 2, w / 2, low, low + h, -0.03, 0.03).box(-0.32, -0.27, 0.1, low + h * 0.7, -0.09, -0.03).box(0.27, 0.32, 0.1, low + h * 0.7, -0.09, -0.03).box(-0.45, 0.45, 0.55, 0.58, -0.25, 0.1);
       for (const s of [-1, 1]) { F().box(s * 0.5 - 0.03, s * 0.5 + 0.03, 0.07, 0.12, -0.38, 0.38); for (const t of [-1, 1]) castor(F, s * 0.5, t * 0.34, 0); I.use(LAYER.POWDER, TINT.black); }
       I.use(on ? LAYER.GLOW : LAYER.GLOSS, on || '#0c0f12'); F().rect(-w / 2 + 0.02, w / 2 - 0.02, low + 0.02, low + h - 0.02, 0.034);
       R.plan.block([[turnAt(a, b, deg, -w / 2), turnAt(a, b, deg, w / 2)], 0.3], z, z + low + h);

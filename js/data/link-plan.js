@@ -20,7 +20,7 @@ export const LINK = {
   door: { t: 22.75, s: [99.7, 102.14], side: 0.2, leaf: 2.62, head: 2.72 }, // glass door across the bay in W1's north wall: panes beside it, leaves, transom over it [W1]
   west: 2.47, east: [[18.35, -0.12], [13.88, -0.12], [13.88, -0.55], [11.8, -0.55], [11.8, -0.12], [7.13, -0.12], [7.13, -0.55], [5.33, -0.55], [5.33, -0.15], [1.2, -0.15]], bend: 18.2,
   // Second stretch and W2's corridor, [s, t] in the frame of W2: walls of the passage, south and north wall, ends; roller shutter in the south wall [s0, s1, depth, head]
-  turn: { west: [98.92, -21.66], east: [96.34, -21.31] }, south: -15.55, north: -12.95, ends: [93.4, 127.6], shutter: [102.95, 105.95, 0.57, 2.6],
+  turn: { west: [98.92, -21.66], east: [96.34, -21.31] }, south: -15.55, north: -12.95, ends: [95.7, 127.6], shutter: [102.95, 105.95, 0.57, 2.6],
   cross: { s: 111.75, t: [-15.4, -13.1], leaf: 2.66, head: 2.8 }, // glass door in steel across the corridor
   yard: { s: [113.45, 115.65], out: -15.8, head: 2.5 }, // glass door to the yard
   // west wall of the passage, first stretch by x: doors [x0, x1, head, pane], hydrants [x0, x1, z0, z1, joint], red buttons under bells, signs of the way out [x, height, turned], plates and readers
@@ -30,14 +30,14 @@ export const LINK = {
   thermostat: 7.42, tablet: -0.4, // on the corner of the pier: a cream box on its face [x], a dark reader on its side [y]
   // ceilings: joints along and across, lines of lamps [from, to], grilles
   joints: { along: [0.06, 0.66, 1.86], across: [2.1, 17.8], lamp: 1.21, lit: [[2.25, 3.45], [4.65, 5.85], [7.05, 8.25], [9.45, 10.65], [11.85, 13.05], [14.1, 16.55]], line: [1.6, 16.6], grille: [17.1, 17.68, 0.7, 1.24], turned: [97.45, 98.0, -20.75, -20.17], second: [97.72, -20.1, -17.75, -16.9] },
-  tiles: { along: [-13.9, -14.5], from: 98.8, lamps: [[-13.35, 98.9, 111.1, 98.95], [-15, 101, 111.1, 104.9]], inner: [[-13.35, 93.8, 98.4, 95.95], [-15, 93.8, 98.4, 0]], outer: [[-15, 112.1, 127, 112.6], [-13.35, 112.1, 127, 0]], beam: 98.7 },
+  tiles: { along: [-13.9, -14.5], from: 98.8, lamps: [[-13.35, 98.9, 111.1, 98.95], [-15, 101, 111.1, 104.9]], inner: [[-13.35, 95.8, 98.4, 95.95], [-15, 95.8, 98.4, 0]], outer: [[-15, 112.1, 127, 112.6], [-13.35, 112.1, 127, 0]], beam: 98.7 },
   outlets: [[102.05, -13.86], [110.28, -15.45]], hatch: [98.8, 99.3, -13.4, -12.98], domes: [[106.95, -14.2], [98.1, -14.3], [105.9, -14.2]], camera: 104.8,
   // north wall: white mouldings round a window and a blue panel, both with slanting ends and round corners. Outlines [s, h] over the floor, clockwise from the lower western corner as one stands before them
   window: { ring: [[110.98, 0.92], [110.5, 2.4], [99.62, 2.4], [100.3, 0.92]], round: 0.34, sill: 0.55, posts: [101.65, 104, 106.35, 108.7], name: [103.92, 101.74, 2.08, 2.34], plants: [100.95, 103.2, 104.35, 105.95, 108.35] },
   panel: { ring: [[111.4, 0.2], [111.15, 0.44], [100.15, 0.5], [98.95, 2.32], [95.72, 2.32], [96.72, 0.2]], round: 0.2, deep: 0.1, map: [100.3, 96.1, 0.36, 2.22], screen: [98.15, 96.25, 1.0, 2.07] },
   lab: { back: -6.6, s: [98.6, 111.6], boxes: [[100.45, 101.95], [102, 103.5], [103.55, 105.05], [105.1, 106.6], [106.65, 108.15]], front: -11.35 },
   sign: 106.7, // low on the south wall, behind the second stand: way out to the west [s]
-  posters: [[104.07, -15.41, 0.9, 0], [106.57, -15.42, 0.9, 0], [95.15, -14.95, 0.9, 8]], // stands with a printed panel along the south wall: middle [s, t], width, degrees
+  posters: [[104.07, -15.41, 0.9, 0], [106.57, -15.42, 0.9, 0]], // stands with a printed panel along the south wall: middle [s, t], width, degrees
   // things in the passage, first stretch [x0, x1, y0, y1]: carton on a pallet, a second pallet with cartons, crate, black cases, open frame of a rack, poster leaning, four cabinets with drums on the first, copier with paper before it
   carton: [7.55, 8.65, 0.07, 0.9, 0.98], stack: [8.78, 10.35, 0.1, 0.93], crate: [10.55, 11.3, 0.34, 0.85, 0.52], cases: [10.75, 11.75, -0.52, 0.22, 0.86], rack: [12.05, 12.65, -0.46, -0.06, 1.88], board: [13.48, -0.36, 0.42, 1.12],
   cabinets: { x: [13.9, 18.6], y: [-0.06, 0.42], n: 4, h: 1.83 }, drums: [[14.12, 0.16], [14.56, 0.2], [14.98, 0.14]], copier: [96.42, 97.12, -17.1, -16.4], paper: [96.4, 97.05, -17.5, -17.16], stand: [98.72, -16.45, 0.85, 90],

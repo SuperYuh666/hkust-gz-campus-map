@@ -51,8 +51,8 @@ export const HALL = {
   wall: { t: 18.4, door: [33.75, 34.5, 2.07, 4.17], screen: [30.6, 33.65, 2.25, 8.64], panel: 4.63 },
   column: { at: [36.3, 30.9], r: 0.71, led: 0.77, foot: 0.5, top: 4.93 }, // LED screen round a column, on a foot of brushed steel
   niche: { t: [4.35, 15.7], z: [2.28, 2.8], sheet: 11.76 }, // in the south stretch of the west wall: a dark header over a counter before a sheet with holes, shelves beyond it
-  strip: { t: [21.4, 41.2], z: [2.22, 3.48], out: 0.5 }, // LED screen above the shelves of the west wall, on their header
-  blank: { t: [44.3, 57], z: [2.22, 3.48], out: 0.5, board: [48.1, 53.7] }, // a second one beyond a stretch of grey panels, switched off: shelves under it, a counter before a sheet with holes in the middle
+  strip: { t: [19.18, 41.2], z: [2.22, 3.48], out: 0.5, shelf: 38.5 }, // LED screen above the shelves of the west wall and both doors beside them, on their header; where the shelves end
+  blank: { t: [44.3, 57], z: [2.22, 3.48], out: 0.5, board: [48.1, 53.7] }, // a second one beyond a stretch of grey panels: shelves under it, a counter before a sheet with holes in the middle
   letters: { text: 'HIGHBAY', t: [21.15, 29.2], z: [4.3, 5.48] }, // on the edge of the gallery, read from the lobby side
   net: { s: [36.92, 44.7], t: [34.6, 44.2], low: [6.1, 6.54], high: [7.6, 8.04] }, // white frame of two rings with a net between them, hung over the void
   // glass pool for underwater robots: its broad steel rim, the head of the rim, the surface of the water, the head of the glass' black film round the
@@ -66,12 +66,16 @@ export const HALL = {
   band: [0.5, 0.55], grey: [[46.1, 7.2], [46.1, 14], [46.2, 17], [46.15, 21.1], [44.5, 18.9], [42.98, 16.76], [41.78, 15.02], [40.85, 12.4], [40.6, 8.6], [40.65, 5.6], [41.7, 4], [43.3, 4.2], [44.8, 5.2]],
   // doors: automatic glass door of the south wall [s0, s1, height, sliding part], double door into the corridor of W1 (west wall); glass over a
   // low sill and double door of the north wall towards the corridor and the lounge of W2 (FOYER), measured along it from its west end
-  south: { s: [41.9, 47.3], h: 3.1, slide: [42.85, 46.35], transom: 2.96 }, west: { t: [19.25, 21.05], h: 2.06, glass: [38.5, 41, 2.02] }, north: { glass: [0.6, 7.38], sill: 0.28, h: 3.2, door: [8.65, 10.47], head: 2.13 },
+  south: { s: [41.9, 47.3], h: 3.1, slide: [42.85, 46.35], transom: 2.96 }, west: { t: [19.25, 21.05], h: 2.06, second: [38.92, 40.52, 2.06] }, north: { glass: [0.6, 7.38], sill: 0.28, h: 3.2, door: [8.65, 10.47], head: 2.13 },
   // opening to the lobby; dark glass above it, through which the first floor of the lobby looks into the hall
   gate: { s: 29.7, t: [23.3, 35.4], h: 3.3, glass: [23.6, 33, 6.42, 8.62] },
   recess: { step: [[29.65, 36.4], [30.6, 36.45], [31.8, 36.85], [32.8, 37.7], [33.5, 38.9], [33.9, 40.3]], h: 4.2 }, // workshop niche beside the lobby: curved edge of its low platform
-  // dark wall by the pool: a line of light on it, [metres from its south corner (34.2, 40.3), height], and lettering below
-  dark: { line: [[0, 4.56], [6, 4.62], [6.9, 4.6], [7.4, 4.55], [7.9, 4.46], [8.3, 4.35], [8.7, 4.24], [9.2, 4.13], [9.6, 4.07], [10.1, 4.02], [10.9, 4], [12.5, 4]], text: 'SUBMARINES', at: [0.55, 4.6], z: [3.6, 4.08] },
+  // dark wall by the pool: a line of light on it, [metres from its south corner (35.7, 40.3), height], and slanting letters below (from where to where, their heights, how far they lean).
+  // Re-measured in seven stills of the second walk of 31 December 2026 through the west door (labs-plan.js): the line does not level out north of the letters, it falls in a bow behind the pool.
+  // The stills agree within 0.05 m; below 1.7 m the pool hides it, so its foot is drawn on in a straight line
+  dark: { line: [[0, 4.56], [6.9, 4.62], [7.4, 4.59], [7.9, 4.51], [8.3, 4.41], [8.7, 4.28], [9.2, 4.09], [9.7, 3.87], [10.2, 3.58], [10.7, 3.27], [11.2, 2.93], [11.7, 2.6], [12.2, 2.23], [12.9, 1.74], [15.2, 0.1]], text: 'SUBMARINES', at: [0.26, 4.62], z: [3.6, 4.06], lean: 0.27 },
+  // seen on the same walk: large screen on two pairs of legs [s, t, degrees], board before the dark wall, sign on the floor inside the west door; boats and diving robots on the rim of the pool along its closed side [s, t]
+  seen: { screen: [41.5, 43.5, 197], board: [36.25, 41.6, 207], arrow: [47.8, 39.75], boats: [[37.53, 43.65], [37.27, 44.45], [37.08, 46.1], [36.81, 48.95], [36.58, 50.7]] },
   bay: { s: [35.4, 49.5], t: [-10.6, 0], glass: -4.2, h: 4 }, // covered bay in front of the south door, glazed towards the podium
 };
 
@@ -124,14 +128,14 @@ export const LOBBY = {
 // which the doors are nearly flush with both faces. Here the doors stand half way between the two results, in a wall 0.3 m thick.
 export const CORRIDOR = {
   floor: 0.1, ceiling: 2.92, t: [18.8, 21.52], end: 132.1,
-  // small lobby behind the door of the hall: s, t; glass door in its south wall, window to an office in its north wall [s0, s1, sill, head]
-  lobby: { s: [49.75, 52.1], t: [18.5, 21.95], door: [51.15, 52.02], window: [49.95, 51.55, 1.25, 2.5], hall: [19.25, 21.05, 2.28] },
+  // before the portal, where the corridor beside the hall begins (WESTWAY in labs-plan.js): s from the wall of the hall to the portal, t of the south wall and of the portal's north side; glass door of an office in that wall; door of the hall [t0, t1, head]
+  lobby: { s: [49.75, 52.1], t: [18.5, 21.95], door: [51.15, 52.02], hall: [19.25, 21.05, 2.28] },
   // portal of bronze-coloured steel: front, plane of the doors, back; its sides; doors [t0, t1, head]; soffit; lettering
-  portal: { s: [52.1, 53.45, 54.05], t: [18.95, 21.35], door: [19.14, 21.16, 2.3], soffit: 2.72, text: 'W1', names: ['BIO-IERF', 'IADC'] },
+  portal: { s: [52.1, 53.45, 54.05], t: [18.95, 21.35], door: [19.3, 21, 2.3], soffit: 2.72, text: 'W1', names: ['BIO-IERF', 'IADC'] },
   // what stands in the two walls, outwards: [kind, s0, s1, …]; between them plain panels, from the steel door on plain plaster.
-  // glass: white glass in a black frame · blue: the same in blue with a name · door, doors: recess with one or two leaves · way: passage [depth]
+  // glass: white glass in a black frame · blue: the same in blue with a name · door, doors: recess with one or two leaves · way: passage [depth; without one it belongs to labs.js]
   // closet: stands out of the wall [by] · leaf: door flush with the wall · steel: recess of dark steel [depth, top of its frame], at its back the glass door of the office in iadc-plan.js · rear: the passage below · turn: bay before the glass door to W2 [t of the door, its ceiling] · hall: opening of the hall under the court · yard: doors to the yard [open]
-  north: [['glass', 54.2, 57.2], ['door', 57.2, 59.15], ['glass', 61, 63.8], ['door', 65.48, 67.35], ['glass', 67.35, 70.3], ['door', 70.3, 72.15], ['doors', 73.05, 75.1], ['glass', 77.1, 80.25], ['way', 82.25, 85.05, 8], ['closet', 85.05, 86.55, 0.42], ['turn', 99.7, 102.14, 22.75, 3.33], ['hall', 107.05, 109.1], ['yard', 115.42, 117.47, 1], ['yard', 120.15, 122.2, 0]],
+  north: [['glass', 54.2, 57.2], ['door', 57.2, 59.15], ['glass', 61, 63.8], ['door', 65.48, 67.35], ['glass', 67.35, 70.3], ['door', 70.3, 72.15], ['doors', 73.05, 75.1], ['glass', 77.1, 80.25], ['way', 82.25, 84.6], ['closet', 84.6, 86.55, 0.42], ['turn', 99.7, 102.14, 22.75, 3.33], ['hall', 107.05, 109.1], ['yard', 115.42, 117.47, 1], ['yard', 120.15, 122.2, 0]],
   south: [['mural', 54.35, 59.35], ['glass', 59.42, 61.38], ['blue', 61.38, 62.3, 'BIO-IERF', 'W1-123 OFFICE'], ['way', 63.3, 65.15, 7], ['doors', 82.3, 84.25], ['leaf', 88.75, 89.67], ['blue', 95.69, 96.6, 'IADC', 'W1-129 OFFICE', '智能自动驾驶技术中心', 'Intelligent Autonomous Driving Center'], ['steel', 96.6, 98.7, 0.97, 2.71], ['glass', 98.7, 102.05], ['rear', 119.1, 121]],
   // passage near the outer end, bent like a Z: past the lavatories and the doors at the end of the way behind the office to the door of the laboratory (iadc-plan.js).
   // Outline from the corridor along its east side, the passage on its right; doors in it [piece of the outline, from, to, head]; way into the lavatories in the recess of its west side [t0, t1, head];
@@ -188,7 +192,7 @@ export const FOYER = {
   strip: 38.65, // strip of metal in the floor: poured before it, polished stone beyond
   // south wall: door of the lavatories in the side of the recess [t0, t1, head], sign beside it; double door of the hall [s0, s1, head] and how far its leaves
   // stand open (degrees); post of steel, sheet of aluminium with a raised board on it [s0, s1, z0, z1]; glass between white fins on a sill [s0, s1, panes, sill, head]; pier
-  wc: { door: [6.2, 7.05, 2.1], sign: 7.29 }, door: [36.58, 38.4, 2.13], leaves: [172, 2], post: [38.4, 38.5], sheet: [38.5, 39.6], board: [38.62, 39.46, 0.28, 2.4], glass: [39.65, 46.45, 6, 0.28, 3.2], pier: [46.5, 47.4],
+  wc: { door: [6.2, 7.05, 2.1], sign: 7.29 }, door: [36.58, 38.4, 2.13], leaves: [172, 2], post: [38.4, 38.5], sheet: [38.5, 39.6], board: [38.62, 39.46, 0.28, 2.4], glass: [39.65, 46.45, 6, 0.28, 3.2], pier: [46.5, 47.4], way: [47.4, 49.2], // pier, beside it the way into the corridor past the hall, as high as the ceiling
   screen: [8, 12.7, 0.45, 3.08], // on the end wall [t0, t1, z0, z1 above the floor]
   // glass front: fins every 0.926 m from s0 to s1, broad post, door that stands open, pane beside it; sill; blue strip; on the outside it goes on behind other rooms to `on`
   front: { glass: [38.96, 47.25], panes: 9, post: [47.25, 47.49], door: [47.5, 48.46], side: [48.54, 49.2], sill: 0.2, head: 3.2, strip: [1.28, 1.42], on: 64.5 },

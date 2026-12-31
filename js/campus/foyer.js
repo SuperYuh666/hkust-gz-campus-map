@@ -3,13 +3,26 @@
 // a glass front that looks out under the podium into the court between W2 and W3. One can walk out there. Plan: data/highbay-plan.js.
 import { Mesher } from '../build/mesher.js';
 import { Face, ROOM, fins } from '../build/facade.js';
-import { Interior, LAYER, BACK, LEFT, RIGHT, TOP, BOTTOM, band, beside, cards, door, face, hydrant, leaf } from '../build/indoor.js';
-import { Sheet, exitSign, line } from '../build/pictures.js';
+import { Interior, LAYER, BACK, LEFT, RIGHT, TOP, BOTTOM, band, beside, cards, curtain, door, face, hydrant, leaf, rnd } from '../build/indoor.js';
+import { Sheet, canvasTexture, exitSign, line } from '../build/pictures.js';
 import { spline } from '../build/shape.js';
 import { FOYER as K } from '../data/highbay-plan.js';
 
 const KEY = 'W2';
-const TILE = '#e6e3db', WHITE = '#ecebe7', PALE = '#8f8988', STONE = '#87918d', INK = '#1b1e20', STEEL = '#eceae6', ALU = '#c9cdce', NAVY = '#24406f';
+const TILE = '#e6e3db', WHITE = '#ecebe7', PALE = '#8f8988', STONE = '#6b6e6c', INK = '#1b1e20', STEEL = '#eceae6', ALU = '#c9cdce', NAVY = '#24406f';
+
+/** Picture on the wide screen: a court between white houses in a curve, a round square with a red mark in a ring of water, trees. */
+function court(g, w, h) {
+  const r = rnd(61), cx = w * 0.5, f = g.createLinearGradient(0, 0, 0, h * 0.5); f.addColorStop(0, '#6f9fdc'); f.addColorStop(1, '#dfe9f4'); g.fillStyle = f; g.fillRect(0, 0, w, h); g.fillStyle = '#5c8a52'; g.fillRect(0, h * 0.42, w, h);
+  const roof = (u) => h * (0.19 - 0.15 * u * u), foot = (u) => h * (0.47 + 0.2 * u * u), N = 7, S = 58; // both edges of the houses bend towards the viewer at the sides
+  for (let i = 0; i < S; i++) { const u0 = (i / S) * 2 - 1, u1 = ((i + 1) / S) * 2 - 1, x0 = cx + u0 * cx, x1 = cx + u1 * cx; if (Math.abs(u0 + u1) < 0.17) continue;
+    g.fillStyle = Math.floor(i / 5) % 2 ? '#eceff4' : '#dfe4ec'; g.beginPath(); g.moveTo(x0, roof(u0)); g.lineTo(x1 + 1, roof(u1)); g.lineTo(x1 + 1, foot(u1)); g.lineTo(x0, foot(u0)); g.fill(); if (i % 5 === 4) continue;
+    for (let j = 0; j < N; j++) { const y = (u, k) => roof(u) + (foot(u) - roof(u)) * k, a = (j + 0.32) / N, b = (j + 0.86) / N; g.fillStyle = ['#41597c', '#34496a', '#5a769b', '#6c86a6'][Math.floor(r() * 4)]; g.beginPath(); g.moveTo(x0 + 2, y(u0, a)); g.lineTo(x1 - 2, y(u1, a)); g.lineTo(x1 - 2, y(u1, b)); g.lineTo(x0 + 2, y(u0, b)); g.fill(); } }
+  const disc = (y, a, b, tone) => { g.fillStyle = tone; g.beginPath(); g.ellipse(cx, h * y, w * a, h * b, 0, 0, 7); g.fill(); }; disc(0.86, 0.4, 0.27, '#c9cbd0'); disc(0.86, 0.31, 0.2, '#1f3050'); disc(0.865, 0.25, 0.155, '#d5d6da'); disc(0.84, 0.045, 0.022, '#2a2c33');
+  g.strokeStyle = 'rgba(120,126,136,0.5)'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(cx, h * 0.865, w * 0.028 * i, h * 0.0174 * i, 0, 0, 7); g.stroke(); }
+  for (let i = 0; i < 230; i++) { const a = Math.PI * (1.02 + 0.96 * r()), k = 1 + 0.32 * r(), x = cx + Math.cos(a) * w * 0.4 * k, y = h * 0.82 + Math.sin(a) * h * 0.25 * k, q = 9 + 15 * r(); if (Math.abs(x - cx) < 34) continue; g.fillStyle = ['#2f6b35', '#3f8042', '#2a5a2f', '#569150', '#b8402f'][Math.floor(r() * (y > h * 0.72 ? 5 : 4))]; g.beginPath(); g.ellipse(x, y, q, q * 0.8, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#d32a20'; g.beginPath(); g.moveTo(cx - 20, h * 0.84); g.quadraticCurveTo(cx - 8, h * 0.74, cx + 3, h * 0.62); g.quadraticCurveTo(cx + 8, h * 0.76, cx + 22, h * 0.845); g.quadraticCurveTo(cx, h * 0.82, cx - 20, h * 0.84); g.fill();
+}
 
 export function buildFoyer(C) {
   const v = C.wings?.W2, hall = C.rooms?.find((r) => r.name === 'highbay'); if (!v || !hall) return;
@@ -63,11 +76,11 @@ export function buildFoyer(C) {
 
   // ---------------------------------------------------------------- glass wall towards the hall between deep white fins, a pier, the end wall with its screen
   {
-    const a = Q(g0, tS), b = Q(E1, tS), L = E1 - g0, l = g1 - g0, z0 = F0 + sill, z1 = F0 + gh, D = 0.13, [p0, p1] = K.pier.map((s) => s - g0); wall(a, b, LAYER.PLASTER, WHITE, [[0, l, z0, z1]], D);
+    const a = Q(g0, tS), b = Q(E1, tS), L = E1 - g0, l = g1 - g0, z0 = F0 + sill, z1 = F0 + gh, D = 0.13, [p0, p1] = K.pier.map((s) => s - g0), [u0, u1] = K.way.map((s) => s - g0); wall(a, beside(a, b, u0), LAYER.PLASTER, WHITE, [[0, l, z0, z1]], D); // beside the pier the way into the corridor past the hall (westway.js) stands open
     I.use(LAYER.POWDER, '#e9eae7'); face(I, a, b); for (let i = 0; i <= bays; i++) { const s = (l * i) / bays; I.box(Math.max(0, s - 0.04), Math.min(l, s + 0.04), z0, z1, -D, 0.02, BACK | TOP | BOTTOM); } I.use(LAYER.STUCCO, '#4b5355'); for (let i = 1; i <= bays; i++) I.rect((l * i) / bays - 0.075, (l * i) / bays - 0.04, z0, z1, -D + 0.012);
-    face(I.use(LAYER.POWDER, '#eff0ee'), a, b).box(0, l, z0 - 0.02, z0 + 0.003, -D, 0.03, BACK).box(l, p1, F0 + 0.1, Z1, 0, 0.012, BACK | TOP); I.use(LAYER.STUCCO, '#8b9092').rect(l, p1, F0 + 1.2, F0 + 1.206, 0.0158); skirt(beside(a, b, l), b, INK); R.beyond(beside(a, b, 0, -D - 0.02), beside(a, b, l, -D - 0.02), z0, z1, '#d5dadb', 0.9);
-    const c = b, d = Q(E1, tN), [s0, s1, q0, q1] = K.screen, k = (t) => t - tS; wall(c, d, LAYER.PLASTER, WHITE); skirt(c, d, INK); // the screen was dark in the video
-    face(I.use(LAYER.POWDER, '#0c0e10'), c, d).box(k(s0), k(s1), F0 + q0, F0 + q1, 0, 0.05, BACK).use(LAYER.POWDER, '#2a2c2f').rect(k(s0) + 0.02, k(s1) - 0.02, F0 + q0 + 0.02, F0 + q1 - 0.02, 0.0545);
+    face(I.use(LAYER.POWDER, '#eff0ee'), a, b).box(0, l, z0 - 0.02, z0 + 0.003, -D, 0.03, BACK).box(l, p0, F0 + 0.1, Z1, 0, 0.012, BACK | TOP); face(I.use(LAYER.BRUSHED, '#9ba4a9'), a, b).box(p0, p1, F0, Z1, 0, 0.012, BACK | TOP | BOTTOM); I.use(LAYER.STUCCO, '#7d868b').rect(p0, p1, F0 + 1.24, F0 + 1.244, 0.0158); skirt(beside(a, b, l), beside(a, b, u0), INK); R.beyond(beside(a, b, u0, -0.03), beside(a, b, u1, -0.03), F0, Z1, '#cfcfca', 0.8); R.beyond(beside(a, b, 0, -D - 0.02), beside(a, b, l, -D - 0.02), z0, z1, '#d5dadb', 0.9);
+    const c = b, d = Q(E1, tN), [s0, s1, q0, q1] = K.screen, k = (t) => t - tS; wall(c, d, LAYER.PLASTER, WHITE); skirt(c, d, INK);
+    face(I.use(LAYER.POWDER, '#0c0e10'), c, d).box(k(s0), k(s1), F0 + q0, F0 + q1, 0, 0.05, BACK); R.screen(curtain([{ pts: [beside(c, d, k(s0) + 0.02, 0.0545), beside(c, d, k(s1) - 0.02, 0.0545)], z0: F0 + q0 + 0.02, z1: F0 + q1 - 0.02 }]), canvasTexture(1024, 584, court), 1.15);
     plan.block([[c, d], 0.06], 0, Z1);
   }
 

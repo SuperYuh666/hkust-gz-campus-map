@@ -11,6 +11,8 @@ import { buildCorridor } from './corridor.js';
 import { buildIADC } from './iadc.js';
 import { buildLink } from './link.js';
 import { buildFoyer } from './foyer.js';
+import { buildWestway } from './westway.js';
+import { buildLabs } from './labs.js';
 import { buildHub } from './hub.js';
 import { buildInside } from './inside.js';
 import { buildGarden } from './garden.js';
@@ -46,6 +48,8 @@ export const STAGES = [
   ['智能自动驾驶技术中心…', buildIADC],
   ['W1 到 W2 的过道与材料实验室…', buildLink],
   ['W2 走廊与休息厅…', buildFoyer],
+  ['嗨呗天地西侧的走廊…', buildWestway],
+  ['W2 实验室走廊…', buildLabs],
   ['中心平台…', buildHub],
   ['室内…', buildInside],
   ['花园与水道…', buildGarden],
