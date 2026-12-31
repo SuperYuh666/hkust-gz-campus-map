@@ -18,7 +18,7 @@ const box4 = (r) => [Math.min(...r.map((p) => p[0])), Math.min(...r.map((p) => p
 
 /** Window rows and sun blades: the usual ones, those of the lower wing W4 and those of the laboratories in E4. */
 const ROWS = {
-  std: { rows: LEVEL.floors.map((z) => [z + 1.1, z + 3.6]), court: LEVEL.floors.map((z, i) => [z + (i < 3 ? 1.65 : 2.15), z + 3.6]), blades: LEVEL.floors.map((z) => z + 3.6) }, // court: the windows of the side towards it
+  std: { rows: LEVEL.floors.map((z) => [z + 1.1, z + 3.6]), blades: LEVEL.floors.map((z) => z + 3.6), court: { rows: LEVEL.floors.map((z) => [z + 1.1, z + 3.2]), blades: LEVEL.floors.map((z) => z + 3.4) } }, // court: those of the side towards it
   low: { rows: [[11.9, 14.5], [16.9, 19.4], [21.9, 24.4]], blades: [14.6, 19.6, 24.6] },
   labM: { rows: [[11.9, 14.5], [16.8, 18.4], [23.2, 24.6]], blades: [14.6, 18.5, 24.6] },
   labP: { rows: [[11.9, 14.6], [16.6, 18.7], [23, 24.7]], blades: [14.6, 21.2, 24.7] },
@@ -128,9 +128,9 @@ export class Wing {
       const A = this.sides.find((x) => x.kind === 'A'), c0 = sg < 0 ? q.corner || 0 : 0, c1 = F.len - (sg > 0 ? q.corner || 0 : 0);
       const bays = BAYS.slice(0, -1), k = A ? (A.s[1] - A.s[0]) / bays.reduce((x, r) => x + r[1], 0) : 1; // the last narrow bay belongs to the stacked balconies
       if (q === A) sideA(F, place, a, bays.map(([n, l]) => [n, l * k]), w);
-      else if (A) { let x = A.s[0]; sideC(F, c0, c1, Object.assign(Object.create(w), { rows: w.court }), bays.map(([, l]) => place((x += l * k), x)[0]).sort((u, v) => u - v)); } // the axes go through the whole wing
+      else if (A) { let x = A.s[0]; sideC(F, c0, c1, Object.assign(Object.create(w), w.court), bays.map(([, l]) => place((x += l * k), x)[0]).sort((u, v) => u - v)); } // the axes go through the whole wing
       else sideB(F, c0, c1, w, { flip: sg < 0, line: key === 'E4' ? 0.5 : 0.24 });
-      const under = hall?.side === sg, r = this.side(low, sg, under ? hall.from : a, b, t); recess(r, 0, r.len, { seed: this.seed % 9 });
+      const under = hall?.side === sg, lo = under ? hall.from : a, r = this.side(low, sg, lo, b, t), [depth, last] = q.glazed || []; recess(r, 0, r.len, { seed: this.seed % 9, depth, ...(last && { end: last - lo, step: 1.6, rails: false }) });
       if (under && hall.plain) { const f = this.side(low, sg, hall.plain, hall.from, t); f.M.use(LAYER.PANEL, TONE.white).rect(0, f.len, Z1, WALL, 0); }
       if (q.pre) { // short recessed stretch before the long one
         const [c, d, u] = q.pre, f = this.side(low, sg, c, d, u), g = this.across(low, -1, d, Math.min(u, t), Math.max(u, t));

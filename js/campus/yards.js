@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LAYER, BOTTOM, along } from '../build/facade.js';
 import { spline, shift, resample, edgeDistance, ellipse, fbm, fray, hatchLines, pathLength, scatter } from '../build/shape.js';
-import { bbox, distToRing, finder, pointInRing } from '../geo-utils.js';
+import { bbox, distToRing, finder, offsetRing, pointInRing } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { boulder } from './site.js';
 import { H, ribbon, stretches } from './ground.js';
@@ -18,6 +18,9 @@ import * as E from '../data/east-plan.js';
 import * as W from '../data/west-plan.js';
 const { LANES, BAYROWS, STONES, POLES, FIELD, POTS } = Y;
 const ZONES = [...Y.ZONES, ...K.ZONES], GRIDS = [...Y.GRIDS, ...K.GRIDS, ...S.GRIDS], LINES = [...Y.LINES, ...K.LINES, ...S.LINES, ...E.LINES], HUMPS = [...Y.HUMPS, ...K.STREET.humps, ...S.HUMPS, ...E.HUMPS], ZEBRAS = [...Y.ZEBRAS, ...K.STREET.zebras.map((q) => [...q.slice(0, 5), '#fbfbf8', q[5]]), ...S.ZEBRAS], BLOCKS = [...Y.BLOCKS, ...K.BOXES.map((q) => ['box', ...q]), ...S.BLOCKS, ...E.BLOCKS];
+
+/** Outline of a stain: it wanders, with a fine fringe. */
+const blot = (o) => fray(spline(fray(spline(o, { closed: true }), 0.7, { step: 0.7, scale: 1.1 }), { closed: true, step: 0.2, straight: 0 }), 0.22, { step: 0.13, scale: 0.26 });
 
 export { ZONES as YARD_ZONES };
 const D2R = Math.PI / 180, SPARSE = ['#4f6034', '#6a6f42', '#3e5030'].map((c) => new THREE.Color(c));
@@ -44,7 +47,9 @@ const across = (r) => { const q = LINES.find(([k, w, , [a, b]]) => k === 'inlay'
   for (const [i, { a, b }] of Object.entries(LANES)) hard.push({ kind: 'lane', tint: LANE_TINT[i], ring: ccw([...a, ...b.slice().reverse()]), holes: [], lane: { a, b } });
   for (const [k, kind, tint, ...rows] of S.BANDS) hard.push({ kind, tint, ring: ccw([...S.run(k, rows.map(([s, a]) => [s, a]), 3), ...S.run(k, rows.map(([s, , b]) => [s, b]), 3).reverse()]), holes: [], ang: -0.52 }); // beside the boulevard
   for (const [plan, court] of [[Y, false], [K, true], [S, true], [E, false], [W, false]]) {
-    for (const [kind, tint, o, ...hs] of plan.AREAS) (SOFT.has(kind) ? soft : hard).push({ kind, tint, ring: ccw(kind === 'stain' ? spline(fray(spline(o, { closed: true }), 0.7, { step: 0.7, scale: 1.1 }), { closed: true, step: 0.2, straight: 0 }) : o), holes: hs.map(cw), court: court && RAISED[kind] !== undefined, ang: kind === 'fleck' ? across(o) : LAID.has(kind) ? grain(o) : -0.52 });
+    for (const [kind, tint, o, ...hs] of plan.AREAS) if (kind === 'stain') { // it fades into the ground it lies on
+      const under = hard.filter((q) => q.kind === 'lot' && pointInRing(o[0][0], o[0][1], q.ring)).pop()?.tint || tint; for (const [k, out] of [[0.5, 0.28], [1, 0]]) hard.push({ kind, tint: `#${new THREE.Color(under).lerp(new THREE.Color(tint), k).getHexString()}`, ring: ccw(blot(offsetRing(ccw(o), out))), holes: [], ang: -0.52 });
+    } else (SOFT.has(kind) ? soft : hard).push({ kind, tint, ring: ccw(o), holes: hs.map(cw), court: court && RAISED[kind] !== undefined, ang: kind === 'fleck' ? across(o) : LAID.has(kind) ? grain(o) : -0.52 });
     for (const [kind, tint, w, pts] of plan.WALKS || []) { const l = spline(pts, { step: 1.2 }); hard.push({ kind, tint, ring: ccw([...shift(l, w / 2), ...shift(l, -w / 2).reverse()]), holes: [], court, park: plan === W, way: court }); }
   }
   for (const q of [...hard, ...soft]) q.b = bbox(q.ring);

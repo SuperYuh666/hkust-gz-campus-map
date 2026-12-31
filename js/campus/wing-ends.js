@@ -268,7 +268,7 @@ export function outerEnd(C, w, P) {
     if (q.kind !== 'B') continue;
     const near = q.side > 0 ? Math.max(t1, ...(e.shafts || []).map((x) => x[3])) : Math.min(t0, ...(e.shafts || []).map((x) => x[2])), lo = Math.min(q.t, near), hi = Math.max(q.t, near);
     if (hi - lo < 0.2) continue;
-    if (q.corner) { const c = [[q.s[1] - q.corner, q.t], [q.s[1], q.t], [q.s[1], near]].map(([s, t]) => w.pt(s, t)); corner(P, q.side > 0 ? c : c.reverse(), w.court ? Object.assign(Object.create(w), { rows: w.court }) : w); } else { const f = w.across(P, 1, q.s[1], lo, hi); blank(f, 0, f.len, WALL, w.top, { step: 0.9 }); }
+    if (q.corner) { const c = [[q.s[1] - q.corner, q.t], [q.s[1], q.t], [q.s[1], near]].map(([s, t]) => w.pt(s, t)); corner(P, q.side > 0 ? c : c.reverse(), Object.assign(Object.create(w), w.court), { reach: q.glazed ? 0.55 : 0.95 }); } else { const f = w.across(P, 1, q.s[1], lo, hi); blank(f, 0, f.len, WALL, w.top, { step: 0.9 }); }
   }
 }
 

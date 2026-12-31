@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Mesher } from '../build/mesher.js';
 import { Face, ROOM, fins } from '../build/facade.js';
-import { Interior, LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, band, beside, cards, curtain, door, face, glassLeaf, hydrant, leaf, rnd } from '../build/indoor.js';
+import { Interior, LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, alarm, band, beside, cards, curtain, door, face, glassLeaf, hydrant, leaf, rnd } from '../build/indoor.js';
 import { Sheet, exitSign, line, netTexture, slide } from '../build/pictures.js';
 import { office } from '../build/office.js';
 import { ellipse, scatter } from '../build/shape.js';
@@ -164,7 +164,7 @@ function offices(C, w) {
     { // grey box for switches under the ceiling, the duct over it; a board full of sheets; bell and button; low sign of the way out
       const [t0, t1, z0, z1] = O.switches; west.box(top.use(LAYER.POWDER, '#b9bfb4'), t0, t1, z0, z1, 0, 0.27).box(top.use(LAYER.STUCCO, '#7d837a'), t0 + 0.03, t1 - 0.03, z0 + 0.03, z0 + 0.034, 0.27, 0.2715).box(top.use(LAYER.POWDER, '#b9bfb4'), t0 + 0.02, t1 - 0.02, z0 + 0.045, z1 - 0.02, 0.27, 0.284).box(top.use(LAYER.POWDER, '#2f62a3'), t0 + 0.12, t1 - 0.12, z1, Z, 0.05, 0.2).box(top.use(LAYER.STUCCO, '#3a3e40'), t1 - 0.1, t1 - 0.07, z0 + 0.4, z0 + 0.5, 0.284, 0.294);
       const [u0, u1, y0, y1] = O.sheets; west.box(I.use(LAYER.ALU, '#b9bcbc'), u0, u1, y0, y1, 0, 0.03); west.pin(printed, u0 + 0.03, u1 - 0.03, y0 + 0.03, y1 - 0.03, 0.0335, prints.add(420, 236, (c, x, y) => { c.fillStyle = '#dfe3e6'; c.fillRect(0, 0, x, y); const q = rnd(911); for (let j = 0; j < 9; j++) for (let i = 0; i < 16; i++) { if (q() < 0.1) continue; const u = 8 + i * 25.4 + q() * 3, v = 7 + j * 25 + q() * 3; c.fillStyle = q() < 0.8 ? '#f7f7f4' : ['#f3e6b4', '#cfe0ee', '#eed2cd'][Math.floor(q() * 3)]; c.fillRect(u, v, 19, 20); c.fillStyle = '#8a9298'; for (let k = 0; k < 4; k++) c.fillRect(u + 3, v + 4 + k * 4, 13 * (k === 3 ? 0.5 : 0.7 + 0.3 * q()), 1.4); } }));
-      const t = O.alarm, q = (n) => [...west.at(t, n), F0 + 2.56]; I.use(LAYER.GLOSS, '#c3281f').tube([q(0), q(0.05)], 0.075, 18); west.box(I.use(LAYER.POWDER, '#c3281f'), t + 0.2, t + 0.3, 1.46, 1.56, 0, 0.045).rect(I.use(LAYER.POWDER, '#ece9e2'), t + 0.225, t + 0.275, 1.485, 1.535, 0.0486); west.exit(O.way[0], O.way[1] - 0.085);
+      alarm(I, west.a, west.b, west.d(O.alarm), F0, 2.56, 1.51, west.d(O.alarm + 0.25)); west.exit(O.way[0], O.way[1] - 0.085);
     }
     { // dried flowers in a vase on the first desk of the row; under the first desks what was left when the floor boxes were wired: a plate with an arm, thick cables; an empty drawer on wheels
       const [s, t] = O.vase, h = 0.74, c = P(s, t), q = rnd(77); I.use(LAYER.GLOSS, '#d9d3c4').cyl(...c, F0 + h, F0 + h + 0.26, 0.05, 0.066, 16).cyl(...c, F0 + h + 0.26, F0 + h + 0.33, 0.066, 0.05, 16, { top: false });

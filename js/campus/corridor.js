@@ -4,9 +4,9 @@
 // (data/highbay-plan.js); what lies behind closed doors is not known. Mural and screens show pictures drawn for this map.
 import { Mesher } from '../build/mesher.js';
 import { Face, ROOM } from '../build/facade.js';
-import { Interior, LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, band, beside, cards, curtain, door, face, glassLeaf as paneLeaf, hydrant, leaf, letters, lettersWide, rnd } from '../build/indoor.js';
+import { Interior, LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, alarm, band, beside, cards, curtain, door, face, glassLeaf as paneLeaf, hydrant, leaf, letters, lettersWide, mound, rnd } from '../build/indoor.js';
 import { Sheet, exitSign, line, slide, whirl } from '../build/pictures.js';
-import { spline } from '../build/shape.js';
+import { pathLength, resample, spline } from '../build/shape.js';
 import { CORRIDOR as K } from '../data/highbay-plan.js';
 import { bicycle } from './vehicles.js';
 import { ccw } from './campus.js';
@@ -82,12 +82,14 @@ export function buildCorridor(C) {
   }
 
   // ---------------------------------------------------------------- the two long walls
+  /** Skirting of the plastered part: a grey board that begins 5 cm above the floor; below it the coating of the floor comes up the wall. */
+  const foot = (a, b) => { band(I.use(LAYER.POWDER, OLD), [a, b], 0, 0.016, F0 + 0.05, F0 + 0.2); band(I.use(LAYER.EPOXY, PALE), [a, b], 0, 0.007, F0, F0 + 0.05); };
   /** Plain wall: glossy panels with fine joints over a black skirting; from the steel door on plaster over a grey one. */
   const plain = (k, s0, s1, holes = []) => {
     for (const [p, q, old] of [[s0, Math.min(s1, K.steel.s), 0], [Math.max(s0, K.steel.s), s1, 1]]) {
       if (q - p < 0.01) continue; const [a, b, l] = sub(k, p, q), o = holes.filter((h) => h[0] >= p && h[1] <= q).map(([u, v, z0, z1]) => { const m = span(k, u, v), n = span(k, p, q)[0]; return [m[0] - n, m[1] - n, z0, z1]; });
       R.wall(I.use(old ? LAYER.PLASTER : LAYER.POWDER, WHITE), a, b, F0, Z1, o, 0.14); if (o.length) plan.block([[a, b], 0.02], 0, Z1);
-      if (old) { band(I.use(LAYER.POWDER, OLD), [a, b], 0, 0.016, F0, F0 + 0.25); continue; }
+      if (old) { foot(a, b); continue; }
       band(I.use(LAYER.POWDER, INK), [a, b], 0, 0.013, F0, F0 + 0.13); face(I.use(LAYER.STUCCO, SEAM), a, b); for (let x = 1.2; x < l - 0.35; x += 1.2) if (!o.some((h) => x > h[0] - 0.02 && x < h[1] + 0.02)) I.rect(x - 0.002, x + 0.002, F0 + 0.13, Z1, 0.0036);
       for (const [u, v] of [[0, o[0]?.[0] ?? l], ...o.map((h, i) => [h[1], o[i + 1]?.[0] ?? l])]) I.rect(u, v, 0.858, 0.862, 0.0038);
     }
@@ -142,7 +144,7 @@ export function buildCorridor(C) {
       I.use(LAYER.POUR, '#a39e98').cap(rect(s0, s1, tN, U.t + 0.02), [], F0);
     },
     turn(k, s0, s1, t1, z1) { // bay before the glass door to W2 (link.js): its ceiling lies higher than that of the corridor
-      const W1 = [P(s1, tN), P(s1, t1)], E = [P(s0, t1), P(s0, tN)]; for (const [a, b] of [W1, E]) { R.wall(I.use(LAYER.PLASTER, WHITE), a, b, F0, z1); band(I.use(LAYER.POWDER, OLD), [a, b], 0, 0.016, F0 + 0.04, F0 + 0.24); }
+      const W1 = [P(s1, tN), P(s1, t1)], E = [P(s0, t1), P(s0, tN)]; for (const [a, b] of [W1, E]) { R.wall(I.use(LAYER.PLASTER, WHITE), a, b, F0, z1); foot(a, b); }
       I.use(LAYER.EPOXY, PALE).cap(rect(s0, s1, tN, t1), [], F0); top.use(LAYER.PLASTER, '#f5f4f1').cap(rect(s0, s1, tN, t1), [], z1, { up: false }); face(top.use(LAYER.PLASTER, WHITE), P(s0, tN), P(s1, tN)).rect(0, s1 - s0, Z1, z1, 0); at(top.use(LAYER.STUCCO, '#54585a')); for (const s of [s0 + 0.65, s0 + 1.85]) top.quad([s - 0.003, z1 - 0.004, tN], [s + 0.003, z1 - 0.004, tN], [s + 0.003, z1 - 0.004, t1], [s - 0.003, z1 - 0.004, t1]);
       bar(k, I.use(LAYER.POWDER, INK), s0 - 0.02, s0, F0, Z1, 0, 0.004); R.beyond(P(s1, t1 + 0.06), P(s0, t1 + 0.06), F0, z1, '#dcdbd6', 0.95); ways.push(rect(s0, s1, tN - 0.02, t1 + 0.02));
     },
@@ -157,14 +159,12 @@ export function buildCorridor(C) {
   /** Passage that leaves the corridor at a right angle: walls, floor, ceiling, lamps lying across it. */
   function passage(k, s0, s1, D) {
     const g = k === 'S' ? -1 : 1, t0 = k === 'S' ? tS : tN, t1 = t0 + g * D, q = k === 'S' ? [[s0, t0], [s0, t1], [s1, t1], [s1, t0]] : [[s1, t0], [s1, t1], [s0, t1], [s0, t0]], old = s0 > K.steel.s, tone = old || k === 'N' ? WHITE : '#e6ddca', ring = q.map((p) => P(...p));
-    for (let i = 0; i < 3; i++) { R.wall(I.use(LAYER.PLASTER, tone), ring[i], ring[i + 1], F0, Z1); band(I.use(old || k === 'S' ? LAYER.BRUSHED : LAYER.POWDER, old || k === 'S' ? OLD : INK), [ring[i], ring[i + 1]], 0, 0.014, F0, F0 + (old ? 0.25 : 0.13)); }
+    for (let i = 0; i < 3; i++) { R.wall(I.use(LAYER.PLASTER, tone), ring[i], ring[i + 1], F0, Z1); if (old) foot(ring[i], ring[i + 1]); else band(I.use(k === 'S' ? LAYER.BRUSHED : LAYER.POWDER, k === 'S' ? OLD : INK), [ring[i], ring[i + 1]], 0, 0.014, F0, F0 + 0.13); }
     I.use(LAYER.EPOXY, old ? '#b9b2a6' : PALE).cap(ring, [], F0); top.use(LAYER.PLASTER, '#e6e5e0').cap(ring, [], Z1, { up: false }); const m = (s0 + s1) / 2, half = Math.min(0.62, (s1 - s0) / 2 - 0.15);
     for (let x = 1.7; x < D - 0.5; x += 2.4) { const t = t0 + g * x; top.use(LAYER.GLOW, '#fff8ea'); box(top, m - half, m + half, t - 0.05, t + 0.05, Z1 - 0.014, Z1 - 0.006, TOP); top.use(LAYER.STUCCO, '#54585a'); box(top, s0, s1, t + 0.6, t + 0.61, Z1 - 0.0045, Z1 - 0.004, TOP); }
     ways.push(k === 'S' ? rect(s0, s1, t1, t0 + 0.02) : rect(s0, s1, t0 - 0.02, t1));
     return ring;
   }
-  /** Red button and the bell over it, x along the wall a→b. */
-  const alarm = (a, b, x) => { const q = (n) => [...beside(a, b, x, n), F0 + 2.3]; I.use(LAYER.GLOSS, '#c3281f').tube([q(0), q(0.05)], 0.075, 18); face(I.use(LAYER.POWDER, '#c3281f'), a, b).box(x - 0.055, x + 0.055, F0 + 1.35, F0 + 1.46, 0, 0.045, BACK).use(LAYER.POWDER, '#ece9e2').rect(x - 0.03, x + 0.03, F0 + 1.38, F0 + 1.43, 0.0486); };
   /** Blue sign of the lavatories: a man, a woman and an arrow which way to go, to the left and to the right. */
   const LAVATORY = () => (LAVATORY.uv ||= [1, -1].map((m) => prints.add(110, 168, (g, x, y) => { g.fillStyle = '#16245c'; g.fillRect(0, 0, x, y); g.fillStyle = g.strokeStyle = '#f3f6f8'; for (const [c, wide] of [[32, 7], [76, 16]]) { g.beginPath(); g.arc(c, 24, 10, 0, 7); g.fill(); g.beginPath(); g.moveTo(c - 9, 38); g.lineTo(c + 9, 38); g.lineTo(c + wide, 74); g.lineTo(c - wide, 74); g.closePath(); g.fill(); g.fillRect(c - 7, 74, 5, 26); g.fillRect(c + 2, 74, 5, 26); } g.lineWidth = 6; g.beginPath(); g.moveTo(x / 2 + 20 * m, 134); g.lineTo(x / 2 - 18 * m, 134); g.moveTo(x / 2 - 3 * m, 119); g.lineTo(x / 2 - 19 * m, 134); g.lineTo(x / 2 - 3 * m, 149); g.stroke(); })));
   /** One that stands square out of the side of a passage at s, t and reaches 0.25 m along s; turned: whoever walks south sees the arrow point to the right. */
@@ -175,7 +175,7 @@ export function buildCorridor(C) {
     const N = q.length - 1, floor = (r) => { I.use(LAYER.EPOXY, '#bdb8af').cap(r, [], F0 - 0.001); ways.push(r); };
     for (let i = 0; i < N; i++) {
       const { a, b, l, d } = piece(i), o = doors.filter((x) => x[0] === i).map(([, u, v, h]) => [...[d(u), d(v)].sort(num), F0, F0 + h]), way = i === 8; if (way) o.push([d(wc[0]), d(wc[1]), F0, F0 + wc[2]]); R.wall(I.use(LAYER.PLASTER, WHITE), a, b, F0, Z1, o, way ? 0.3 : 0.05);
-      let x = 0; for (const [u, v] of [...o, [l, l]]) { if (u > x + 0.02) band(I.use(LAYER.POWDER, OLD), [beside(a, b, x), beside(a, b, u)], 0, 0.016, F0 + 0.05, F0 + 0.27); x = v; }
+      let x = 0; for (const [u, v] of [...o, [l, l]]) { if (u > x + 0.02) foot(beside(a, b, x), beside(a, b, u)); x = v; }
       for (const [u, v, , h] of o) { // frames; the lavatories stay dark
         const F = face(way ? I.use(LAYER.VENEER, '#7d6146') : I.use(LAYER.POWDER, '#dcd9d0'), a, b); F.box(u, u + 0.05, F0, h, -0.05, 0.018, BACK | BOTTOM).box(v - 0.05, v, F0, h, -0.05, 0.018, BACK | BOTTOM).box(u, v, h - 0.05, h, -0.05, 0.019, BACK);
         if (way) { face(I.use(LAYER.STUCCO, '#3b352f'), a, b).rect(u, v, F0, h, -0.3); plan.block([[beside(a, b, u, -0.1), beside(a, b, v, -0.1)], 0.04], 0, Z1); } else R.beyond(beside(a, b, u, -0.05), beside(a, b, v, -0.05), F0, h, '#d3d1ca', 0.8);
@@ -193,7 +193,7 @@ export function buildCorridor(C) {
     box(I.use(LAYER.GLOSS, '#c0281f'), rs - 0.17, rs + 0.17, rt - 0.24, rt + 0.24, F0, F0 + 0.6, BOTTOM); box(I.use(LAYER.POWDER, '#8f1d17'), rs - 0.18, rs + 0.18, rt - 0.25, rt + 0.25, F0 + 0.5, F0 + 0.53); plan.block([[P(rs, rt - 0.1), P(rs, rt + 0.1)], 0.16], 0, 0.7);
     { const [, y, , z] = cabinets[0], dash = (s, t, a) => { const [x, yy] = P(s, t); for (const e of [-1, 1]) { I.use(LAYER.RUBBER, e > 0 ? '#1d1f20' : '#e8b81f'); I.at(x, yy, w.ux * Math.cos(a) + w.uy * Math.sin(a), w.uy * Math.cos(a) - w.ux * Math.sin(a), F0).box(e > 0 ? 0 : -0.06, e > 0 ? 0.06 : 0, 0, 0.004, -0.025, 0.025, BOTTOM); } }; for (let t = z - 0.4; t < rt + 0.6; t += 0.36) dash(y + 0.2, t, Math.PI / 2); for (let s = q[0][0] + 0.2; s < y + 0.1; s += 0.36) dash(s, rt + 0.55, 0); } // tape on the floor round what stands in the corner
     { // hydrant in the west wall, a button and a bell; signs of the way out near the floor
-      const { a, b, d } = piece(4), u = d(h1), v = d(h0), m = (v < u ? v : u) - 0.3; printed.push(...hydrant(I, prints, a, b, Math.min(u, v), Math.max(u, v), F0 + 0.13, F0 + 1.72, F0 + 0.68)); alarm(a, b, m);
+      const { a, b, d } = piece(4), u = d(h1), v = d(h0), m = (v < u ? v : u) - 0.3; printed.push(...hydrant(I, prints, a, b, Math.min(u, v), Math.max(u, v), F0 + 0.13, F0 + 1.72, F0 + 0.68)); alarm(I, a, b, m, F0);
       for (const [i, y, turn] of [[5, 124.85, 1], [6, 13, 0]]) { const { a: e, b: f, d: g } = piece(i), x = g(y); face(I.use(LAYER.POWDER, '#8c918f'), e, f).box(x - 0.18, x + 0.18, 0.42, 0.59, 0, 0.012, BACK); shining.push([beside(e, f, x - 0.165, 0.0165), beside(e, f, x + 0.165, 0.0165), 0.432, 0.578, EXIT[turn]]); }
     }
   }
@@ -207,7 +207,7 @@ export function buildCorridor(C) {
   K.screens.forEach(([k, s0, s1, z0, z1, lit], i) => { I.use(LAYER.POWDER, '#101214'); bar(k, I, s0 - 0.03, s1 + 0.03, z0 - 0.03, z1 + 0.03, 0.012, 0.075); if (lit) card(shining, k, s0, s1, z0, z1, 0.079, PAGES[i % 4]); else lay(k, I.use(LAYER.GLOSS, '#0b0d10'), s0, s1, z0, z1, 0.079); });
   for (const [k, s] of K.tablets) { bar(k, I.use(LAYER.POWDER, '#17191b'), s - 0.1, s + 0.1, 1.33, 1.6, 0, 0.022); lay(k, I.use(LAYER.GLOSS, '#0c0f12'), s - 0.088, s + 0.088, 1.35, 1.58, 0.026); bar(k, I.use(LAYER.POWDER, '#17191b'), s - 0.035, s + 0.035, 1.14, 1.3, 0, 0.03); }
   for (const [k, s, z] of K.signs) exit(k, s, z);
-  for (const [k, s] of K.bells) { const { a, b, d } = SIDE[k], q = (n) => [...beside(a, b, d(s), n), 2.42]; I.use(LAYER.GLOSS, '#c3281f').tube([q(0), q(0.05)], 0.075, 18); I.use(LAYER.POWDER, '#c3281f'); bar(k, I, s - 0.05, s + 0.05, 1.44, 1.54, 0, 0.045); lay(k, I.use(LAYER.POWDER, '#ece9e2'), s - 0.025, s + 0.025, 1.465, 1.515, 0.0486); }
+  for (const [k, s] of K.bells) { const { a, b, d } = SIDE[k]; alarm(I, a, b, d(s), F0); }
   for (const [k, s, z] of K.switches) bar(k, I.use(LAYER.POWDER, '#f3f3f0'), s - 0.043, s + 0.043, z - 0.043, z + 0.043, 0, 0.01);
   for (const [k, s, z] of K.plates) { bar(k, I.use(LAYER.BRUSHED, '#8d9698'), s - 0.1, s + 0.1, z - 0.065, z + 0.065, 0, 0.01); card(printed, k, s - 0.095, s + 0.095, z - 0.06, z + 0.06, 0.0136, (K.plates.uv ||= prints.add(150, 95, (g, x, y) => { g.clearRect(0, 0, x, y); g.fillStyle = '#e8ecec'; g.fillRect(14, 30, 62, 8); g.fillRect(14, 50, 44, 6); g.lineWidth = 6; g.strokeStyle = '#c3281f'; g.beginPath(); g.arc(112, 47, 24, 0, 7); g.moveTo(95, 30); g.lineTo(129, 64); g.stroke(); }))); }
   for (const [k, s0, s1] of K.hydrants) { I.use(LAYER.STUCCO, '#8f9391'); for (const [p, q, z0, z1] of [[s0, s0 + 0.006, 0.24, 1.79], [s1 - 0.006, s1, 0.24, 1.79], [s0, s1, 1.784, 1.79], [s0, s1, 0.24, 0.246]]) lay(k, I, p, q, z0, z1, 0.0042); for (const z of [1.555, 0.575]) card(printed, k, s0 + 0.12, s0 + 0.36, z, z + 0.11, 0.006, red()); }
@@ -258,8 +258,8 @@ export function buildCorridor(C) {
     { const h = F0 + 0.006, m = 20.115, u = (f0 + f1) / 2; printed.push([[[...P(u - 0.068, m - 0.395), h], [...P(u - 0.068, m + 0.395), h], [...P(u + 0.068, m + 0.395), h]], tape]); } // read on the way out
   }
   { // behind the shutter: hydrant, bell, a sign of frosted glass between two posts, doors; then the wall steps back; an end wall with a door for goods, a pier beside it
-    const { a, b, d } = SIDE.S, [h0, h1, z0, z1, zm] = V.hydrant, wall = (...l) => { for (let i = 1; i < l.length; i++) { const p = P(...l[i - 1]), q = P(...l[i]); R.wall(I.use(LAYER.PLASTER, WHITE), p, q, F0, Z1); band(I.use(LAYER.POWDER, OLD), [p, q], 0, 0.016, F0 + 0.05, F0 + 0.27); } };
-    wall([s8, tS], [s8, t8], [E1, t8], [E1, t9], [s9, t9], [s9, tN]); printed.push(...hydrant(I, prints, a, b, d(h0), d(h1), F0 + z0, F0 + z1, F0 + zm)); alarm(a, b, d(V.bell));
+    const { a, b, d } = SIDE.S, [h0, h1, z0, z1, zm] = V.hydrant, wall = (...l) => { for (let i = 1; i < l.length; i++) { const p = P(...l[i - 1]), q = P(...l[i]); R.wall(I.use(LAYER.PLASTER, WHITE), p, q, F0, Z1); foot(p, q); } };
+    wall([s8, tS], [s8, t8], [E1, t8], [E1, t9], [s9, t9], [s9, tN]); printed.push(...hydrant(I, prints, a, b, d(h0), d(h1), F0 + z0, F0 + z1, F0 + zm)); alarm(I, a, b, d(V.bell), F0);
     { // sign of the lavatories at the corner of their passage: a plate bent to an edge
       const s = K.rear.ring[K.rear.ring.length - 1][0] + 0.01, l = [P(s, tS), P(s + 0.065, tS + 0.14), P(s + 0.13, tS)], uv = LAVATORY(); I.use(LAYER.POWDER, '#16245c'); for (const i of [0, 1]) { const m = dist(l[i], l[i + 1]); face(I, l[i], l[i + 1]).rect(0, m, 2.08, 2.38, 0); printed.push([beside(l[i], l[i + 1], 0, 0.004), beside(l[i], l[i + 1], m, 0.004), 2.08, 2.38, uv[i]]); } I.cap(ccw(l), [], 2.38).cap(ccw(l), [], 2.08, { up: false });
     }
@@ -298,23 +298,23 @@ export function buildCorridor(C) {
     for (const [s, t] of K.domes) { const p = P(s, t); top.use(LAYER.POWDER, '#eceae4').cyl(...p, Z1 - 0.05, Z1, 0.07, 0.07, 16, { top: false }).use(LAYER.GLOSS, '#121517').cyl(...p, Z1 - 0.1, Z1 - 0.05, 0.03, 0.058, 16, { top: false, bottom: true }); }
   }
 
-  const under = bareHall();
+  const [under, slab] = bareHall();
   /** The hall under the raised court, open to the yard: grey floor, white walls, column and beams, red pipes and trays for cables; rooms behind its east wall, a closed one beside the door, another before W2. */
   function bareHall() {
-    const { t: v0, h: z1, east, room: [b, c, e0], box: B2, north, shutter, edge, column, beams, spine, main: pipe, branches, trays } = U, q = K.north.find((x) => x[0] === 'hall'), pale = '#e6e4df', FLOOR = '#a39e98', line3 = (l) => l.map(([s, t, z]) => [...P(s, t), z]);
-    const outline = [east[0], [b, v0], [b, c], [e0, c], [edge[0][0] - 0.02, c], [edge[1][0] - 0.02, edge[1][1]], ...B2, ...north.slice(1)], ring = on(outline), wl = (...l) => { for (let i = 1; i < l.length; i++) { const p = P(...l[i - 1]), r = P(...l[i]); R.wall(I.use(LAYER.PLASTER, pale), p, r, F0, z1, [], 0); band(I.use(LAYER.PLASTER, '#8b8a86'), [p, r], 0, 0.01, F0, F0 + 0.13); } };
-    I.use(LAYER.POUR, FLOOR).cap(ring, [], F0); wl([b, v0], [b, c], [e0, c]); wl(...B2); top.use(LAYER.PLASTER, '#dddbd6').cap(ring, [], z1, { up: false });
-    { // cracks in the floor, places by the rim where its top has come off
-      const r = rnd(41); I.use(LAYER.STUCCO, '#6d6a66'); for (const [s, t, a, n] of [[109.9, 31.2, 1.2, 9], [108.2, 28.6, 2.2, 8], [111.6, 38.3, 2.6, 10], [109.2, 35.6, 0.4, 7]]) { let p = [s, t], w2 = a; const l = [p]; for (let i = 0; i < n; i++) { w2 += (r() - 0.5) * 1.1; p = [p[0] + Math.cos(w2) * 0.42, p[1] + Math.sin(w2) * 0.42]; l.push(p); } I.sweep(on(l), [[0.005, F0 + 0.004], [-0.005, F0 + 0.004]]); }
-      I.use(LAYER.STUCCO, '#75726d'); { const w2 = (p, r2) => I.sweep([p, r2], [[0.004, F0 + 0.0036], [-0.004, F0 + 0.0036]]), g = (d, t) => [east[0][0] + ((east[1][0] - east[0][0]) * (t - v0)) / (east[1][1] - v0) + d, t + d * 0.055]; w2(P(...g(3.6, v0 + 0.05)), P(...g(3.4, 43.5))); for (const t of [25.2, 31.7, 38.2]) w2(P(...g(0.05, t)), P(...g(t < c ? 3.75 : 7.9, t))); }
-      const rim = (f) => [edge[0][0] + (edge[1][0] - edge[0][0]) * f, edge[0][1] + (edge[1][1] - edge[0][1]) * f]; I.use(LAYER.SCREED, '#b0a394'); for (const [f, l, d] of [[0.86, 0.5, 0.75], [0.42, 0.7, 1.05], [0.2, 0.35, 0.3]]) { const [s, t] = rim(f); I.cap(on(Array.from({ length: 11 }, (_, i) => { const g = (i / 11) * Math.PI * 2, o = 0.72 + 0.4 * r(); return [s - 0.12 - d / 2 + Math.cos(g) * d * 0.5 * o, t + Math.sin(g) * l * o]; })), [], F0 + 0.004); }
+    const { t: v0, h: z1, east, room: [b, c, e0], box: B2, north, shutter, edge, rim, column, beams, spine, main: pipe, branches, trays } = U, q = K.north.find((x) => x[0] === 'hall'), pale = '#e6e4df', FLOOR = '#a39e98', BASE = '#a3a19d', line3 = (l) => l.map(([s, t, z]) => [...P(s, t), z]);
+    const to = ([p, q], d) => on([east[0], [b, v0], [b, c], [e0, c], [p[0] - d, c], [q[0] - d, q[1]], ...B2, ...north.slice(1)]), ring = to(edge, 0.02), slab = to(rim, 0), chip = rnd(97), broken = resample([[rim[0][0], c], rim[1]], 60).map(([s, t], i) => [s + (i % 60 ? 0.055 * (chip() - 0.5) : 0), t]), wl = (...l) => { for (let i = 1; i < l.length; i++) { const p = P(...l[i - 1]), r = P(...l[i]); R.wall(I.use(LAYER.PLASTER, pale), p, r, F0, z1, [], 0); band(I.use(LAYER.PLASTER, BASE), [p, r], 0, 0.01, F0, F0 + 0.13); } };
+    I.use(LAYER.EPOXY, FLOOR).cap(on([east[0], [b, v0], [b, c], [e0, c], ...broken, ...B2, ...north.slice(1)]), [], F0); wl([b, v0], [b, c], [e0, c]); wl(...B2); top.use(LAYER.PLASTER, '#dddbd6').cap(ring, [], z1, { up: false });
+    { // joints, cracks that wander a little, places by the rim where its top has come off
+      const r = rnd(41), w2 = 0.004; I.use(LAYER.STUCCO, '#75726d'); for (const l of U.joints) I.sweep(on(l), [[w2, F0 + 0.0036], [-w2, F0 + 0.0036]]);
+      I.use(LAYER.STUCCO, '#74706c'); for (const l of U.cracks) I.sweep(on(resample(l, Math.round(pathLength(l) / 0.12)).map(([s, t], i, q) => (i && i < q.length - 1 ? [s + (r() - 0.5) * 0.03, t + (r() - 0.5) * 0.03] : [s, t]))), [[0.0045, F0 + 0.004], [-0.0045, F0 + 0.004]]);
+      I.use(LAYER.SCREED, '#b2a293'); for (const q of U.worn) I.cap(on(q), [], F0 + 0.0044);
     }
     // ---- column, beams: the grid follows the east wall
     const N = P(...east[1]), S = P(...east[0]), L = dist(N, S), dn = (t) => ((east[1][1] - t) * L) / (east[1][1] - east[0][1]), E = () => face(I, N, S), Er = (d, t) => beside(N, S, d, t);
     const f0 = P(...edge[0]), f1 = P(...edge[1]), fl = dist(f0, f1), inside = ([x, y]) => ((f1[0] - f0[0]) * (y - f0[1]) - (f1[1] - f0[1]) * (x - f0[0])) / fl; // how far a place lies before (-) or behind (+) the line of the front
     for (const t of beams) { const p = Er(dn(t), 0), g = [inside(p), inside(Er(dn(t), 1))], l = (Math.abs(g[0]) - 0.6) / Math.abs(g[1] - g[0]); face(top.use(LAYER.PLASTER, '#e4e2dd'), p, Er(dn(t), l)).box(0, l, z1 - 0.56, z1, -0.22, 0.22, TOP | LEFT | RIGHT); }
     face(top, N, S).box(0, L, z1 - 0.55, z1, spine - 0.22, spine + 0.22, TOP | LEFT | RIGHT); face(top, f0, f1).box(-0.1, fl + 0.1, 4.42, z1, 0.34, 0.8, TOP);
-    { const [s, t, d] = column, p = P(s, t), x = [(S[0] - N[0]) / L, (S[1] - N[1]) / L]; I.at(...p, ...x, 0).use(LAYER.PLASTER, pale).box(-d / 2, d / 2, F0, z1 - 0.5, -d / 2, d / 2, TOP | BOTTOM).use(LAYER.PLASTER, '#8b8a86').box(-d / 2 - 0.008, d / 2 + 0.008, F0, F0 + 0.12, -d / 2 - 0.008, d / 2 + 0.008, BOTTOM); I.use(LAYER.PLASTER, '#d8c04a').box(-0.12, 0.12, 1.55, 1.85, d / 2, d / 2 + 0.004, BACK).box(-0.12, 0.08, 1.2, 1.42, d / 2, d / 2 + 0.004, BACK); plan.block([p, d * 0.52], 0, z1); }
+    { const [s, t, d] = column, p = P(s, t), x = [(S[0] - N[0]) / L, (S[1] - N[1]) / L]; I.at(...p, ...x, 0).use(LAYER.PLASTER, pale).box(-d / 2, d / 2, F0, z1 - 0.5, -d / 2, d / 2, TOP | BOTTOM).use(LAYER.PLASTER, '#c4c1bc').box(-d / 2 - 0.018, d / 2 + 0.018, F0, F0 + 0.14, -d / 2 - 0.018, d / 2 + 0.018, BOTTOM); I.use(LAYER.PLASTER, '#d8c04a').box(-0.12, 0.12, 1.55, 1.85, d / 2, d / 2 + 0.004, BACK).box(-0.12, 0.08, 1.2, 1.42, d / 2, d / 2 + 0.004, BACK); plan.block([p, d * 0.52], 0, z1); }
     { // water for the sprinklers: a main into the depth, which turns east before W2, branches across it with upright heads; trays for cables on hangers
       top.use(LAYER.GLOSS, '#c0342b').tube(line3(pipe.map((p) => [...p, 4.25])), 0.06, 10); const m = (t) => pipe[0][0] + ((pipe[1][0] - pipe[0][0]) * (t - pipe[0][1])) / (pipe[1][1] - pipe[0][1]);
       for (const t of branches) { const w0 = Er(dn(t), 0.6), far = t < c + 0.4 ? b - 0.2 : 113.1, l = far - 106; top.use(LAYER.GLOSS, '#c0342b').tube([[...w0, 4.62], [...Er(dn(t), l), 4.62]], 0.022, 7).tube(line3([[m(t), t + 0.18, 4.25], [m(t), t + 0.18, 4.62]]), 0.03, 7); for (let d = 1.3, i = 0; d < l - 0.2; d += 1.65, i++) { const [x, y] = Er(dn(t), d); top.tube([[x, y, 4.62], [x, y, 4.84]], 0.013, 5); top.use(LAYER.STUCCO, '#5c5f60').tube([[x, y, 4.64], [x, y, z1]], 0.006, 4, { caps: false }).use(LAYER.GLOSS, '#c0342b'); } }
@@ -331,16 +331,16 @@ export function buildCorridor(C) {
 
     // ---- east wall: two doors under warning lamps, two windows of the rooms behind it, three outdoor units over the cupboard
     {
-      const w2 = U.windows.map(([t0, t1, z0, , z2]) => [dn(t1), dn(t0), F0 + z0, F0 + z2]); R.wall(I.use(LAYER.PLASTER, pale), N, S, F0, z1, w2, 0.12); band(I.use(LAYER.PLASTER, '#8b8a86'), [N, S], 0, 0.01, F0, F0 + 0.13);
+      const w2 = U.windows.map(([t0, t1, z0, , z2]) => [dn(t1), dn(t0), F0 + z0, F0 + z2]); R.wall(I.use(LAYER.PLASTER, pale), N, S, F0, z1, w2, 0.12); band(I.use(LAYER.PLASTER, BASE), [N, S], 0, 0.01, F0, F0 + 0.13);
       for (const [t0, t1, h] of U.doors) { const [u, v] = [dn(t1), dn(t0)]; door(I, N, S, u, v, F0, h, { back: -0.03, tone: '#d3cab0', frame: '#c4bca6' }); I.use(LAYER.BRUSHED, '#8f8a7c'); for (const z of [0.35, 1.05, 1.85]) E().box(v - 0.03, v + 0.02, F0 + z - 0.06, F0 + z + 0.06, 0.03, 0.05, BACK); I.use(LAYER.POWDER, '#6c7072'); E().box(v - 0.34, v - 0.1, F0 + h - 0.12, F0 + h - 0.05, 0.03, 0.1, BACK); pin(N, S, (u + v) / 2, 0.24, 1.36, 1.62, SHEET, 0.036); pin(N, S, (u + v) / 2, 0.34, F0 + h + 0.05, F0 + h + 0.13, STRIP); pin(N, S, v + 0.24, 0.36, 1.86, 2.16, WARN); pin(N, S, v + 0.24, 0.3, 1.42, 1.68, KEEP[1]); beacon(N, S, (u + v) / 2 - 0.1, F0 + h + 0.24, 4.42); }
-      U.windows.forEach(([t0, t1, z0, zm, z2, awning], i) => { // cream frames; below a fixed pane, above a sash that stands open or is shut
-        const [u, v, h0, h2] = w2[i], hm = F0 + zm, tone = '#dbd6c4', F = () => face(I.use(LAYER.POWDER, tone), N, S); F().box(u - 0.04, v + 0.04, h0 - 0.05, h0, -0.1, 0.03, BACK).box(u - 0.04, v + 0.04, h2, h2 + 0.05, -0.1, 0.03, BACK).box(u - 0.04, u, h0, h2, -0.1, 0.03, BACK).box(v, v + 0.04, h0, h2, -0.1, 0.03, BACK).box(u, v, hm - 0.04, hm + 0.04, -0.1, 0.03, BACK).box(u, u + 0.05, h0, h2, -0.09, 0.01, BACK).box(v - 0.05, v, h0, h2, -0.09, 0.01, BACK);
+      U.windows.forEach(([t0, t1, z0, zm, z2, kind], i) => { // cream frames; below a fixed pane, above a sash that stands open or is shut
+        const awning = kind === 1, dark = kind > 0, [u, v, h0, h2] = w2[i], hm = F0 + zm, tone = '#dbd6c4', F = () => face(I.use(LAYER.POWDER, tone), N, S); F().box(u - 0.04, v + 0.04, h0 - 0.05, h0, -0.1, 0.03, BACK).box(u - 0.04, v + 0.04, h2, h2 + 0.05, -0.1, 0.03, BACK).box(u - 0.04, u, h0, h2, -0.1, 0.03, BACK).box(v, v + 0.04, h0, h2, -0.1, 0.03, BACK).box(u, v, hm - 0.04, hm + 0.04, -0.1, 0.03, BACK).box(u, u + 0.05, h0, h2, -0.09, 0.01, BACK).box(v - 0.05, v, h0, h2, -0.09, 0.01, BACK);
         if (awning) { // the lower pane is frosted, the upper sash hangs out at its foot
           face(I.use(LAYER.GLOSS, '#b7c3bd'), N, S).rect(u + 0.05, v - 0.05, h0, hm - 0.04, -0.05); const y0 = 0.36, a = [h2 - 0.03, 0.03], e = [hm - 0.06, y0], G = (m, n, layer, tint) => { const M = I.use(layer, tint); face(M, N, S); return M.quad([m, e[0], e[1]], [n, e[0], e[1]], [n, a[0], a[1]], [m, a[0], a[1]]).quad([n, e[0], e[1] - 0.03], [m, e[0], e[1] - 0.03], [m, a[0], a[1] - 0.03], [n, a[0], a[1] - 0.03]); };
           G(u + 0.02, u + 0.08, LAYER.POWDER, tone); G(v - 0.08, v - 0.02, LAYER.POWDER, tone); face(T.use(0, '#c9d6d2'), N, S).quad([u + 0.08, e[0], e[1]], [v - 0.08, e[0], e[1]], [v - 0.08, a[0], a[1]], [u + 0.08, a[0], a[1]]); face(I.use(LAYER.POWDER, tone), N, S).box(u + 0.02, v - 0.02, e[0] - 0.03, e[0] + 0.05, e[1] - 0.035, e[1] + 0.005, 0);
         } else face(T.use(0, '#cfe3df'), N, S).rect(u + 0.05, v - 0.05, h0, h2, -0.05);
         { // the room behind: lit in a cold white, with shelves of instruments
-          const D = awning ? 2.6 : 1.9, u2 = u - 0.5, v2 = v + 0.9, o = (x2, y) => beside(N, S, x2, y), G = face(I.use(LAYER.PLASTER, awning ? '#454f50' : '#6f9a98'), N, S).rect(u2, v2, F0, 3, -D).quad([u2, F0, -0.13], [u2, F0, -D], [u2, 3, -D], [u2, 3, -0.13]).quad([v2, F0, -D], [v2, F0, -0.13], [v2, 3, -0.13], [v2, 3, -D]); G.cap([o(u2, -0.13), o(v2, -0.13), o(v2, -D), o(u2, -D)], [], 3, { up: false }); if (awning) return; I.use(LAYER.GLOW, '#eafcf8'); face(I, N, S).box(u, v, 2.96, 2.98, -1.2, -1.05, TOP);
+          const D = awning ? 2.6 : 1.9, u2 = u - (kind === 2 ? 0.1 : 0.5), v2 = v + (kind ? 0.9 : 0.4), o = (x2, y) => beside(N, S, x2, y), G = face(I.use(LAYER.PLASTER, dark ? '#454f50' : '#6f9a98'), N, S).rect(u2, v2, F0, 3, -D).quad([u2, F0, -0.13], [u2, F0, -D], [u2, 3, -D], [u2, 3, -0.13]).quad([v2, F0, -D], [v2, F0, -0.13], [v2, 3, -0.13], [v2, 3, -D]); G.cap([o(u2, -0.13), o(v2, -0.13), o(v2, -D), o(u2, -D)], [], 3, { up: false }); if (dark) return; I.use(LAYER.GLOW, '#eafcf8'); face(I, N, S).box(u, v, 2.96, 2.98, -1.2, -1.05, TOP);
           const r = rnd(7 + i), kit = ['#e8efed', '#3f6f7a', '#1f2628', '#23343a', '#cfdcda', '#2e5f78'], pick = () => kit[Math.floor(r() * 6)]; for (const z of [0.95, 1.38, 1.8]) { // along the back and along the side one sees from the hall
             face(I.use(LAYER.POWDER, '#8fa3a2'), N, S).box(u2, v2, z - 0.03, z, -D, -D + 0.45, BACK).box(v2 - 0.42, v2, z - 0.03, z, -D + 0.45, -0.25, RIGHT); for (let y = u2 + 0.05; y < v2 - 0.5; y += 0.27 + 0.15 * r()) face(I.use(LAYER.POWDER, pick()), N, S).box(y, y + 0.16 + 0.16 * r(), z, z + 0.16 + 0.2 * r(), -D + 0.05, -D + 0.42, BACK | BOTTOM);
             for (let y = -D + 0.5; y < -0.45; y += 0.24 + 0.12 * r()) face(I.use(LAYER.POWDER, pick()), N, S).box(v2 - 0.38, v2 - 0.05, z, z + 0.15 + 0.22 * r(), y, y + 0.14 + 0.1 * r(), RIGHT | BOTTOM); }
@@ -356,12 +356,12 @@ export function buildCorridor(C) {
       I.use(LAYER.RUBBER, '#232628').tube([[...Er(dn(mids[2] + 0.5), 0.06), foot - 0.1], [...Er(dn(mids[2] + 0.5), 0.06), foot - 0.42], [...Er(L - 0.3, 0.06), foot - 0.52]], 0.035, 7);
     }
 
-    // ---- south wall: the opening towards the corridor under a fixed panel, its two leaves folded back; a grille, a camera under the ceiling
+    // ---- south wall: the opening towards the corridor under a fixed panel, its two leaves open, neither quite to the wall; a grille, a camera under the ceiling
     {
-      const a = P(...east[0]), e = P(b, v0), k = (s) => s - east[0][0], s0 = q[1], s1 = q[2]; R.wall(I.use(LAYER.PLASTER, pale), a, e, F0, z1, [[k(s0), k(s1), F0, 2.9]], 0); for (const [u, v] of [[0, k(s0)], [k(s1), k(b)]]) band(I.use(LAYER.PLASTER, '#8b8a86'), [beside(a, e, u), beside(a, e, v)], 0, 0.01, F0, F0 + 0.13);
-      I.use(LAYER.POWDER, '#d8d5ce'); face(I, a, e).box(k(s0) - 0.06, k(s0), F0, 2.96, -0.02, 0.03, BACK | BOTTOM).box(k(s1), k(s1) + 0.06, F0, 2.96, -0.02, 0.03, BACK | BOTTOM).box(k(s0), k(s1), 2.9, 2.96, -0.02, 0.03, BACK).box(k(s0), k(s1), 2.33, 2.9, -0.06, -0.02, 0);
-      const o = { tone: '#dcdad4', share: 0.5, pane: [0.14, 0.4, 1.9], kick: 0.32 }; leaf(I, T, P(s1 + 0.02, v0 + 0.05), P(s1 + 0.93, v0 + 0.09), F0, 2.32, o); plan.block([[P(s1, v0 + 0.05), P(s1 + 0.95, v0 + 0.09)], 0.04], 0, 2.4); leaf(I, T, P(s0 - 0.02, v0 + 0.05), P(s0 - 0.42, v0 + 0.8), F0, 2.32, o); plan.block([[P(s0 - 0.02, v0 + 0.05), P(s0 - 0.42, v0 + 0.8)], 0.04], 0, 2.4);
-      I.use(LAYER.POWDER, '#b4b0a8'); face(I, a, e).box(k(107.35), k(107.72), 3.58, 4, 0, 0.012, BACK); I.use(LAYER.STUCCO, '#5b5753'); for (let z = 3.62; z < 3.97; z += 0.042) face(I, a, e).rect(k(107.38), k(107.69), z, z + 0.02, 0.0155);
+      const a = P(...east[0]), e = P(b, v0), k = (s) => s - east[0][0], s0 = q[1], s1 = q[2]; R.wall(I.use(LAYER.PLASTER, pale), a, e, F0, z1, [[k(s0), k(s1), F0, 2.9]], 0); for (const [u, v] of [[0, k(s0)], [k(s1), k(b)]]) band(I.use(LAYER.PLASTER, BASE), [beside(a, e, u), beside(a, e, v)], 0, 0.01, F0, F0 + 0.13);
+      I.use(LAYER.POWDER, '#d8d5ce'); face(I, a, e).box(k(s0) - 0.06, k(s0), F0, 2.96, -0.02, 0.03, BACK | BOTTOM).box(k(s1), k(s1) + 0.06, F0, 2.96, -0.02, 0.03, BACK | BOTTOM).box(k(s0), k(s1), 2.9, 2.96, -0.02, 0.03, BACK).box(k(s0), k(s1), 2.33, 2.9, -0.04, 0.008, 0); I.use(LAYER.STUCCO, '#a89f93'); for (const z of [2.345, 2.885]) face(I, a, e).rect(k(s0) + 0.01, k(s1) - 0.01, z - 0.005, z + 0.005, 0.0095); for (const x of [k(s0) + 0.015, k(s1) - 0.015]) face(I, a, e).rect(x - 0.005, x + 0.005, 2.345, 2.885, 0.0095);
+      const o = { tone: '#dcdad4', share: 0.5, pane: [0.14, 0.4, 1.9], kick: 0.32 }; leaf(I, T, P(s1 + 0.02, v0 + 0.05), P(s1 + 0.84, v0 + 0.5), F0, 2.32, o); plan.block([[P(s1 + 0.02, v0 + 0.05), P(s1 + 0.84, v0 + 0.5)], 0.04], 0, 2.4); leaf(I, T, P(s0 - 0.02, v0 + 0.05), P(s0 - 0.42, v0 + 0.8), F0, 2.32, o); plan.block([[P(s0 - 0.02, v0 + 0.05), P(s0 - 0.42, v0 + 0.8)], 0.04], 0, 2.4);
+      I.use(LAYER.POWDER, '#d5d2ca'); face(I, a, e).box(k(107.35), k(107.72), 3.58, 4, 0, 0.012, BACK); I.use(LAYER.STUCCO, '#8d8982'); for (let z = 3.62; z < 3.97; z += 0.042) face(I, a, e).rect(k(107.38), k(107.69), z, z + 0.02, 0.0155);
       { const [x, y] = P(106.75, v0 + 0.22); I.use(LAYER.POWDER, '#d9d9d4').cyl(x, y, 4.02, 4.2, 0.085, 0.075, 16).use(LAYER.GLOSS, '#14171a').cyl(x, y, 3.86, 4.02, 0.045, 0.082, 16, { bottom: true }).use(LAYER.POWDER, '#d9d9d4').tube([[...P(106.75, v0), 4.16], [x, y, 4.2]], 0.03, 8); }
     }
 
@@ -384,45 +384,55 @@ export function buildCorridor(C) {
     }
 
     // ---- what stands there
-    { // fume cupboard on castors, wrapped in film: two panes in frames of blue tape, a tape in black and yellow round it
-      const [s0, s1, t0, t1, h] = U.hood, m = (s0 + s1) / 2, n = (t0 + t1) / 2, a = P(s1, t1), e = P(s1, t0), l = t1 - t0; I.use(LAYER.POWDER, '#e3e2dd'); box(I, s0 + 0.06, s1 - 0.05, t0 + 0.05, t1 - 0.05, F0 + 0.14, h - 0.02, 0); I.use(LAYER.RUBBER, '#2b2e30'); for (const s of [s0 + 0.15, s1 - 0.14]) for (const t of [t0 + 0.25, n, t1 - 0.25]) box(I, s - 0.03, s + 0.03, t - 0.05, t + 0.05, F0, F0 + 0.13, BOTTOM);
-{ // film: folds that run down it, wrinkles where the string holds it, a frayed hem
-        const r = rnd(213), q = [P(s0, t0), P(s0, t1), P(s1, t1), P(s1, t0)], W = Array.from({ length: 7 }, (_, k) => [4 + k * 3.7, r() * 7, (r() - 0.5) * 2, 0.02 / (1 + k * 0.3)]); I.use(LAYER.MEMBRANE, '#cfd1cd', 0.05);
-        for (let i = 0; i < 4; i++) { const [p, o] = [q[i], q[(i + 1) % 4]], w3 = dist(p, o), nu = Math.round(w3 / 0.055), hem = Array.from({ length: nu + 1 }, () => 0.03 + 0.07 * r()); I.grid(nu, 18, (u, v) => { const x = u * w3, e = Math.min(1, x / 0.1, (w3 - x) / 0.1), y = W.reduce((g, [k, f, d, c2]) => g + c2 * Math.sin(k * x + f + d * v * 3), 0) - 0.02 * Math.exp(-(((v - 0.45) / 0.05) ** 2)) + 0.022 * (r() - 0.5), z = v ? F0 + hem[Math.round(u * nu)] * (1 - v) + (h - F0) * v : F0 + hem[Math.round(u * nu)]; return [...beside(p, o, x, -0.022 - e * (0.014 + y) - 0.04 * (1 - v)), z]; }, { flip: true });
-          for (let x = 0.08 + 0.1 * r(); x < w3 - 0.05; x += 0.09 + 0.16 * r()) { let y = x; I.use(LAYER.MEMBRANE, r() < 0.45 ? '#aeb2af' : '#eef0ed', 0.05).tube(Array.from({ length: 9 }, (_, k) => { y = Math.min(w3 - 0.03, Math.max(0.03, y + (r() - 0.5) * 0.09)); return [...beside(p, o, y, -0.05 - 0.02 * r()), F0 + 0.1 + ((h - F0 - 0.14) * k) / 8]; }), 0.006 + 0.007 * r(), 5); } I.use(LAYER.MEMBRANE, '#cfd1cd', 0.05); }
-        I.grid(8, 24, (u, v) => { const x = beside(q[0], q[1], v * dist(q[0], q[1])), y = beside(q[3], q[2], v * dist(q[3], q[2])); return [x[0] + (y[0] - x[0]) * u, x[1] + (y[1] - x[1]) * u, h + 0.012 * Math.sin(u * 9 + v * 13) * (u > 0 && u < 1 && v > 0 && v < 1 ? 1 : 0)]; }, { flip: true });
+    { // fume cupboard on castors: its end bolted on, two panes in frames of blue tape with covers over the ports for the hands; clear film hangs over it, held by a tape in black and yellow and a string
+      const { box: [s0, s1, t0, t1, h], panes, ports: [pz, pr, ...ports], frame: [y0, y1] } = U.hood, a = P(s1, t1), e = P(s1, t0), g = P(s0, t1), l = t1 - t0, d = s1 - s0, F = () => face(I, a, e), E2 = () => face(I, g, a), CASE = '#e4e2dc';
+      I.use(LAYER.POWDER, CASE); box(I, s0 + 0.07, s1 - 0.01, t0, t1 - 0.012, F0 + 0.12, h, 0); E2().box(0, d, 1, h, -0.012, 0.004, 0); I.use(LAYER.STUCCO, '#9b9a94'); for (let z = 1.05; z < h; z += 0.09) for (const x of [0.02, d - 0.02]) E2().rect(x - 0.005, x + 0.005, z - 0.005, z + 0.005, 0.0055);
+      I.use(LAYER.STUCCO, '#a7a69f'); for (let z = 0.39; z < 0.57; z += 0.03) E2().rect(0.24, 0.44, z, z + 0.018, -0.0095); I.use(LAYER.RUBBER, '#24272a'); E2().rect(0.31, 0.38, 0.29, 0.315, -0.0095).rect(0.29, 0.32, 1.16, 1.18, 0.0055);
+      for (const y of [0.1, l * 0.46, l - 0.24]) for (const s of [s0 + 0.13, s1 - 0.08]) { const p = P(s - 0.018, t1 - y), q = P(s + 0.018, t1 - y); I.use(LAYER.RUBBER, '#2b2e30').tube([[...p, F0 + 0.045], [...q, F0 + 0.045]], 0.045, 14).use(LAYER.POWDER, '#d3d3ce'); box(I, s - 0.03, s + 0.03, t1 - y - 0.045, t1 - y + 0.045, F0 + 0.06, F0 + 0.12, 0); }
+      for (const [u, v] of panes) { face(I.use(LAYER.GLOSS, '#8ba59f'), a, e).rect(u, v, y0, y1, 0.002); I.use(LAYER.PLASTER, '#3c64a8'); F().box(u, v, y1 - 0.045, y1, 0, 0.006, BACK).box(u, v, y0, y0 + 0.045, 0, 0.006, BACK).box(u, u + 0.045, y0 + 0.045, y1 - 0.045, 0, 0.006, BACK).box(v - 0.045, v, y0 + 0.045, y1 - 0.045, 0, 0.006, BACK); }
+      I.use(LAYER.PLASTER, '#dfe3de'); for (const x of ports) I.tube([[...beside(a, e, x, 0.002), pz], [...beside(a, e, x, 0.014), pz]], pr, 20);
+      { // the film: a sheet round three sides whose folds run down it; it stands away at the foot, most of all at the end towards the door, and lies on the floor at the other
+        const r = rnd(213), W = Array.from({ length: 7 }, (_, k) => [5 + k * 4.3, r() * 7, (r() - 0.5) * 3, 0.011 / (1 + k * 0.25)]), C2 = [], way = [P(s0, t1 - 0.35), g, a, e, P(s0, t0)], foot = [0.16, 0.12, 0.05, 0.34], low = [0.01, 0.01, 0.12, 0.2]; let run = 0;
+        for (let i = 0; i < 4; i++) { // columns [x, y, away from the case, run, how far the foot stands off, how high its hem hangs]; round a corner they fan out
+          const [p, q] = [way[i], way[i + 1]], n2 = dist(p, q), [ux, uy] = [(q[0] - p[0]) / n2, (q[1] - p[1]) / n2], N3 = [uy, -ux], k = Math.max(2, Math.round(n2 / 0.075)); for (let j = 0; j <= k; j++) { const x = (n2 * j) / k; C2.push([p[0] + ux * x, p[1] + uy * x, ...N3, run + x, foot[i], i === 2 ? low[i] * Math.min(1, x / 0.7) : low[i]]); }
+          run += n2; if (i < 3) { const [m2, o] = [way[i + 1], way[i + 2]], l2 = dist(m2, o), M2 = [(o[1] - m2[1]) / l2, -(o[0] - m2[0]) / l2]; for (let j = 1; j < 5; j++) { const f = j / 5, v = [N3[0] * (1 - f) + M2[0] * f, N3[1] * (1 - f) + M2[1] * f], l3 = Math.hypot(...v); run += 0.03; C2.push([...q, v[0] / l3, v[1] / l3, run, foot[i] * (1 - f) + foot[i + 1] * f, low[i] * (1 - f)]); } }
+        }
+        const nv = 16, at3 = (i, z, off = 0) => { const [x, y, nx, ny, q, k] = C2[i], w3 = Math.max(0, 1 - (z - F0) / 0.95), o = 0.022 + off + W.reduce((v, [f, p, c, m2]) => v + m2 * Math.sin(f * q + p + c * z), 0) * (0.35 + 1.3 * w3) + k * w3 ** 1.6 * (1 + 0.35 * Math.sin(q * 7)); return [x + nx * Math.max(0.012, o), y + ny * Math.max(0.012, o), z]; }, hem = (i) => F0 + 0.004 + C2[i][6] + 0.02 * (1 + Math.sin(C2[i][4] * 9)) * Math.min(1, C2[i][6] * 20);
+        T.use(0, '#eef2ef').grid(C2.length - 1, nv, (u, v) => { const i = Math.round(u * (C2.length - 1)), z = hem(i); return at3(i, z + (h + 0.012 - z) * v); });
+        I.use(LAYER.PLASTER, '#f6f8f5').at(0, 0, 1, 0, 0); const top3 = C2.length - 1, on3 = (i, z) => { const k = Math.min(top3 - 1, Math.floor(i)), p = at3(k, z, 0.002), q = at3(k + 1, z, 0.002); return [p[0] + (q[0] - p[0]) * (i - k), z, -p[1] - (q[1] - p[1]) * (i - k)]; }; // where a fold catches the light: thin pale streaks down the film
+        for (let k = 0; k < 90; k++) { let i = 1 + r() * (top3 - 2), z = F0 + 0.3 + (h - 0.45) * r(), turn = (r() - 0.5) * 0.9; const w3 = 0.02 + 0.045 * r(); for (let j = 0, n3 = 3 + Math.floor(6 * r()), last = [on3(i - w3, z), on3(i + w3, z)]; j < n3; j++) { z -= 0.05 + 0.04 * r(); turn += (r() - 0.5) * 0.3; i = Math.min(top3 - 0.2, Math.max(0.2, i + turn)); if (z < hem(Math.round(i)) + 0.02) break; const next = [on3(i - w3, z), on3(i + w3, z)]; I.quad(next[0], next[1], last[1], last[0]); last = next; } }
       }
-      const F = () => face(I, a, e); I.use(LAYER.PLASTER, '#2f55a3'); for (const [u, v] of [[0.5, 1.75], [2.05, 3.3]]) { F().box(u, v, 1.98, 2.03, 0.035, 0.045, BACK).box(u, v, 0.98, 1.03, 0.035, 0.045, BACK).box(u, u + 0.05, 1.03, 1.98, 0.035, 0.045, BACK).box(v - 0.05, v, 1.03, 1.98, 0.035, 0.045, BACK); face(I.use(LAYER.GLOSS, '#8fa8a4'), a, e).rect(u + 0.05, v - 0.05, 1.03, 1.98, 0.036); I.use(LAYER.PLASTER, '#2f55a3'); }
-      for (let i = 0; i < 9; i++) { I.use(LAYER.RUBBER, i % 2 ? '#1d1f20' : '#e8b81f'); face(I, P(s0, t1), a).box(i * 0.088, (i + 1) * 0.088, 0.98 + i * 0.012, 1.05 + i * 0.012, 0.04, 0.05, BACK | LEFT | RIGHT); } plan.block(rect(s0, s1, t0, t1), 0, h);
+      { const o = 0.055, stripes = (p, q, x0, x1, z0, z3, n, k) => { for (let i = 0; i < n; i++) { const x = x0 + ((x1 - x0) * i) / n, y = x0 + ((x1 - x0) * (i + 1)) / n, z = (v) => z0 + ((z3 - z0) * (v - x0)) / (x1 - x0); face(I.use(LAYER.RUBBER, (i + k) % 2 ? '#1d1f20' : '#e8b81f'), p, q).quad([x, z(x), o], [y, z(y), o], [y, z(y) + 0.05, o], [x, z(x) + 0.05, o]); } }; stripes(g, a, 0.33, d + o, 0.94, 1.04, 4, 0); stripes(a, e, -o, 0.47, 1.04, 1.15, 6, 0);
+        I.use(LAYER.PLASTER, '#c4a63e').tube([[...beside(g, a, 0.33, o), 0.97], [...beside(g, a, 0.2, o + 0.03), 0.7], [...beside(g, a, 0.15, o + 0.1), 0.42]], 0.005, 5).tube(spline([[0.47, 1.17], [0.95, 1], [1.5, 0.91], [2.1, 0.89], [2.7, 1], [l + 0.06, 1.19]], { step: 0.12 }).map(([x, z]) => [...beside(a, e, x, o + 0.01), z]), 0.005, 5); }
+      plan.block(rect(s0 - 0.1, s1 + 0.05, t0 - 0.3, t1 + 0.12), 0, h);
     }
     for (const [p0, p1] of U.boards) { // whiteboards of light alloy on castors
-      const p = P(...p0), e = P(...p1), l = dist(p, e), z0 = F0 + 0.28, z2 = F0 + 1.85, F = () => face(I, p, e); I.use(LAYER.GLOSS, '#f1f0ec'); F().box(0.03, l - 0.03, z0, z2 - 0.03, -0.02, 0.02, 0); I.use(LAYER.ALU, '#c9ccca'); for (const x of [0, l]) F().box(x - 0.025, x + 0.025, F0 + 0.08, z2, -0.025, 0.025, BOTTOM).box(x - 0.025, x + 0.025, F0 + 0.07, F0 + 0.11, -0.32, 0.32, 0); for (const z of [z0 - 0.02, (z0 + z2) / 2, z2 - 0.03]) F().box(0, l, z, z + 0.03, -0.026, 0.026, 0); I.use(LAYER.RUBBER, '#24272a'); for (const x of [0, l]) for (const n of [-0.29, 0.29]) F().box(x - 0.022, x + 0.022, F0, F0 + 0.075, n - 0.03, n + 0.03, BOTTOM); plan.block([[p, e], 0.08], 0, z2);
+      const p = P(...p0), e = P(...p1), l = dist(p, e), z0 = F0 + 0.16, z2 = F0 + 1.63, F = () => face(I, p, e), LIGHT = '#dadbd7'; I.use(LAYER.GLOSS, '#f3f1ec'); F().box(0.015, l - 0.015, z0, z2 - 0.02, -0.016, 0.016, 0); I.use(LAYER.POWDER, LIGHT); for (const x of [0, l]) F().box(x - 0.016, x + 0.016, F0 + 0.08, z2, -0.02, 0.02, BOTTOM).box(x - 0.02, x + 0.02, F0 + 0.075, F0 + 0.105, -0.21, 0.21, 0); for (const z of [z0 - 0.015, F0 + 0.88, z2 - 0.02]) F().box(0.016, l - 0.016, z, z + 0.02, -0.019, 0.019, LEFT | RIGHT); I.use(LAYER.RUBBER, '#24272a'); for (const x of [0, l]) for (const n of [-0.2, 0.2]) F().box(x - 0.02, x + 0.02, F0, F0 + 0.075, n - 0.03, n + 0.03, BOTTOM); plan.block([[p, e], 0.08], 0, z2);
     }
     { // a heap under tarpaulins, silver below, blue on top, a line round it; a bicycle at the wall
-      const [s, t, l, d, h] = U.heap, r = rnd(77), heap = (cs, ct, a, b2, z, tint, layer) => { const n = 30, m = 9, w3 = Array.from({ length: 6 }, (_, k) => [2 + k * 2, r() * 7, 0.09 / (1 + k * 0.5)]), q3 = Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n }, (_, i) => { const g = (i / n) * Math.PI * 2, f = j / m, o = Math.cos(f * Math.PI * 0.5) ** 0.7 * (1 + w3.reduce((x, [k, p, y]) => x + y * Math.sin(k * g + p + f * 3), 0)); return [...P(cs + Math.cos(g) * a * o, ct + Math.sin(g) * b2 * o), F0 + 0.004 + z * Math.sin(f * Math.PI * 0.5) ** 1.2 + (j ? 0.05 * (r() - 0.5) : 0)]; })); I.use(layer, tint, 0.05).grid(n, m, (u, v) => q3[Math.round(v * m)][Math.round(u * n) % n], { flip: true }); };
-      heap(s, t, l / 2, d / 2, h * 0.62, '#aeb2b3', LAYER.MEMBRANE); heap(s - 0.12, t - 0.1, l * 0.27, d * 0.3, h, '#2d4f9a', LAYER.FABRIC); plan.block(on([[s - l / 2, t - d / 2], [s + l / 2, t - d / 2], [s + l / 2, t + d / 2], [s - l / 2, t + d / 2]]), 0, h);
+      const [s, t, l, d, h] = U.heap, r = rnd(77), at2 = (ds, dt) => (x, y) => P(s + ds + x, t + dt + y); for (const [layer, tint, ds, dt, a, e, k, o] of [[LAYER.MEMBRANE, '#aeb2b3', 0.05, 0, 0.46, 0.46, 0.4, { crease: 0.12 }], [LAYER.MEMBRANE, '#b9bdbd', 0.42, 0.06, 0.24, 0.32, 0.56, { steep: 1.4, crease: 0.14 }], [LAYER.FABRIC, '#2d4f9a', -0.22, -0.1, 0.16, 0.27, 1, { steep: 2.2, crease: 0.13 }], [LAYER.FABRIC, '#31559f', -0.66, 0.05, 0.14, 0.24, 0.5, { steep: 1.6, crease: 0.14 }]]) mound(I.use(layer, tint, 0.05), at2(ds, dt), r, l * a, d * e, F0 + 0.004, h * k, o); plan.block(on([[s - l / 2, t - d / 2], [s + l / 2, t - d / 2], [s + l / 2, t + d / 2], [s - l / 2, t + d / 2]]), 0, h);
     }
     { const [bs, bt, deg] = U.bike, a2 = Math.atan2(w.uy, w.ux) + (deg * Math.PI) / 180, p = P(bs, bt); bicycle(I, ...p, a2, 5, '#3b3f42', F0); plan.block([[[p[0] - Math.cos(a2) * 0.8, p[1] - Math.sin(a2) * 0.8], [p[0] + Math.cos(a2) * 0.8, p[1] + Math.sin(a2) * 0.8]], 0.2], 0, 1.1); }
     R.gap(P(edge[0][0] - 0.05, c), P(edge[1][0] - 0.05, edge[1][1]), F0 - 0.1, 4.45); { const m = [(edge[0][0] + edge[1][0]) / 2, (edge[0][1] + edge[1][1]) / 2]; R.seen(m[0] + 0.05, m[1], 1, 0.08, 62, null, true); }
-    return ring;
+    return [ring, slab];
   }
 
   // ---------------------------------------------------------------- walking, light
   const doors = K.north.filter((q) => q[0] === 'yard'), sill = [...doors.filter((q) => q[3]), K.north.find((q) => q[0] === 'hall')].map((q) => rect(q[1], q[2], tN - 0.02, OUT + 0.05)), porch = doors.map((q) => rect(q[1] - 0.05, q[2] + 0.05, OUT - 0.05, OUT + 0.9)), all = on([...lobby.slice(1, 6), ...main.slice(1, -1), ...lobby.slice(6, 11), [49.45, B.hall[1]], [49.45, B.hall[0]]]);
-  plan.floor(all, F0).floor(under, F0); for (const r of porch) plan.floor(r, 0); for (const r of [...ways, ...sill]) plan.floor(r, F0); plan.floor(on([[U.edge[0][0] - 0.3, U.edge[0][1]], [U.edge[0][0] + 1.6, U.edge[0][1]], [U.edge[1][0] + 1.6, U.edge[1][1]], [U.edge[1][0] - 0.3, U.edge[1][1]]]), 0);
+  plan.floor(all, F0).floor(slab, F0); for (const r of porch) plan.floor(r, 0); for (const r of [...ways, ...sill]) plan.floor(r, F0); plan.floor(on([[U.rim[0][0] - 0.05, U.rim[0][1]], [U.edge[0][0] + 1.6, U.edge[0][1]], [U.edge[1][0] + 1.6, U.edge[1][1]], [U.rim[1][0] - 0.05, U.rim[1][1]]]), 0);
   (C.doorways ||= []).push(...porch);
   R.beyond(P(49.5, B.hall[1] + 0.05), P(49.5, B.hall[0] - 0.05), F0, B.hall[2], '#c5cfd1', 0.9);
   R.picture(cards(printed), prints.texture, { cut: true }); R.screen(cards(shining), lights.texture, 1.9);
   // from the hall one looks through its open door along the corridor, and the other way into the hall
   const m = (B.hall[0] + B.hall[1]) / 2; R.seen(49.5, m, -1, 0, 46); hall.seen(49.5, m, 1, 0, 82, 'corridor');
   for (const q of doors) R.seen((q[1] + q[2]) / 2, OUT, 0, 1, 55, null, true);
-  R.finish({ box: [49.4, E1 + 0.3, K.rear.ring[3][1] - 0.35, U.box[4][1] + 0.35], floor: -0.3, top: 5.4, slab: 3.15, seed: [60, 20.2, 1.5], rings: [all, under, ...ways, ...sill], glow: 2.5, high: 12, dayLift: [60, 0.8, 2.2] });
+  R.finish({ box: [49.4, E1 + 0.3, K.rear.ring[3][1] - 0.35, U.box[4][1] + 0.35], floor: -0.3, top: 5.4, slab: 3.15, seed: [60, 20.2, 1.5], rings: [all, under, ...ways, ...sill], glow: 2.5, high: 12, dayLift: [9, 0.8, 2.2] });
 
   // what stands for them while nobody is near: painted rooms behind the doors to the yard, a bare space under the court, about as bright as the hall is by day
   {
     const S = new Mesher({ cap: 256 }), panes = new Mesher({ rooms: true, cap: 64 }), z1 = U.h, u1 = doors[0][1] - 1, a = P(u1, OUT - 0.04), b = P(E1, OUT - 0.04), F = Face.between({ M: S, G: panes }, a, b), hollow = under, wall = (p, q) => face(S, p, q).rect(0, dist(p, q), F0, z1, 0);
     for (const [, p, q] of doors) F.glass(p - u1, q - u1, 0.05, U.head - 0.02, 0, { room: ROOM.LOBBY, w: 3.4, sh: 2.9, d: 4, base: F0, tint: '#a3b0b0', seed: 7 });
-    S.use(LAYER.POUR, '#676562').cap(hollow, [], F0).use(LAYER.STUCCO, '#989a97').cap(hollow, [], z1, { up: false }); S.use(LAYER.STUCCO, '#9a9c99'); hollow.forEach((p, i) => { if (i !== 4) wall(p, hollow[(i + 1) % hollow.length]); });
+    S.use(LAYER.POUR, '#676562').cap(slab, [], F0).use(LAYER.STUCCO, '#989a97').cap(hollow, [], z1, { up: false }); S.use(LAYER.STUCCO, '#9a9c99'); hollow.forEach((p, i) => { if (i !== 4) wall(p, hollow[(i + 1) % hollow.length]); });
     { const [s, t, a2] = U.column, r = a2 / 2; S.use(LAYER.STUCCO, '#d9dbd9').at(...P(s, t), w.ux, w.uy, 0).box(-r, r, F0, z1, -r, r, BOTTOM | TOP); }
     for (const x of [S.mesh(C.mats.surface, { cast: false, name: 'corridor:stand' }), panes.mesh(C.mats.glass, { cast: false, name: 'corridor:stand' })]) { C.groups.buildings.add(x); C.register(KEY, x); R.stand.push(x); }
   }

@@ -159,15 +159,19 @@ export const CORRIDOR = {
   // hall under the raised court, open towards the yard: underside of the slab, plane of the glass doors to the yard and their head. Measured in the walk of 31 December 2026 (LINK below), its north end in the
   // video of the 28th, whose camera was found from the corners of the room and the column; walls and doors to about 0.15 m, the north end to 0.5 m. [s, t] in the frame of W1.
   // east: its east wall; room: closed room beside the door [s of its face, t of its north side, s of its end at the yard]; box: outline of the closed rooms before W2, from the yard inwards; north: wall of W2
-  // behind it with a roller door [ends of the wall], shutter: from its eastern end [from, to, head]; edge: rim of the floor towards the yard; column [s, t, width]; beams: across the hall at t (they start at the
+  // behind it with a roller door [ends of the wall], shutter: from its eastern end [from, to, head]; edge: line of the front over the open side; column [s, t, width]; beams: across the hall at t (they start at the
   // east wall, square to it), along it `spine` from that wall; pipes: main of the sprinklers [s, t] and where its branches leave; trays for cables: distance from the east wall, height, width
   under: {
     t: 21.9, door: 21.75, head: 2.42, h: 5.02, east: [[106.28, 21.9], [104.95, 45.95]], room: [110.05, 27.7, 114.42], box: [[113.12, 44.46], [111.5, 44.22], [111.5, 42.35], [108.45, 41.9], [107.75, 46.35]], north: [[107.75, 46.35], [104.95, 45.95]], shutter: [0, 2.55, 2.75],
     edge: [[114.87, 27.7], [113.55, 44.5]], column: [111.55, 34.8, 0.8], beams: [28.1, 34.9, 41.7], spine: 1.95, main: [[109.65, 22.2], [108.05, 42.9], [105.5, 42.5]], branches: [23.5, 26.3, 28.8, 31, 33.4, 36.7, 39.4], trays: [[0.45, 4.3, 0.3], [0.95, 4.12, 0.22], [1.4, 4.34, 0.16]],
-    // on the east wall, by t: doors [t0, t1, head], windows [t0, t1, sill, transom, head, frosted below and open above], three outdoor units of air conditioners [middles, height of their foot], grille and switches
-    doors: [[35.05, 36, 2.12], [31.8, 32.75, 2.12]], windows: [[29.05, 30.6, 0.98, 1.68, 2.35, 1], [25.95, 27.15, 0.98, 1.62, 2.3, 0]], units: [[23.45, 24.55, 25.65], 3.5], grille: [33.7, 2.6], switches: [33.3, 1.5],
-    // what stands there: a fume cupboard on castors, wrapped in film [s0, s1, t0, t1, height]; whiteboards on castors, from end to end; a heap under tarpaulins [s, t, length, depth, height]; a bicycle [s, t, degrees]
-    hood: [106.42, 107.22, 22.4, 26, 2.2], boards: [[[109.9, 29.15], [110.45, 27.45]], [[110.5, 29.35], [111.05, 27.95]]], heap: [112.2, 29.05, 2.3, 1.3, 1.25], bike: [113.9, 28.35, 178],
+    // on the east wall, by t: doors [t0, t1, head], windows [t0, t1, sill, transom, head, 1: frosted below and open above, 0: a lit room behind it, 2: a dark one; of the third only a corner shows over the cupboard], three outdoor units of air conditioners [middles, height of their foot], grille and switches
+    doors: [[35.05, 36, 2.12], [31.8, 32.75, 2.12]], windows: [[29.05, 30.6, 0.98, 1.68, 2.35, 1], [25.95, 27.15, 0.98, 1.62, 2.3, 0], [23.88, 25.03, 0.98, 1.62, 2.3, 2]], units: [[23.45, 24.55, 25.65], 3.5], grille: [33.7, 2.6], switches: [33.3, 1.5],
+    // its floor, from a ground picture put together from 49 stills of the video of the 31st (about 0.1 m): rim, which lies 0.2 to 0.3 m behind the front over it; joints; cracks; places by the rim where the top has come off
+    rim: [[114.58, 27.7], [113.34, 44.5]], joints: [[[109.95, 27.7], [108.66, 43.5]], [[105.65, 33.81], [114.05, 34.4]], [[105.32, 39.6], [113.6, 40.2]]],
+    cracks: [[[107.6, 38.3], [108.4, 38.12], [109.1, 38], [110, 37.97], [110.5, 37.99], [111, 37.96], [111.3, 37.86], [111.6, 37.85], [111.75, 38.25], [112.1, 38.44], [113.2, 38.5]], [[107.6, 28.8], [108, 28.67], [108.4, 28.62], [108.9, 28.66], [109.3, 28.4], [109.7, 28.1]], [[107.87, 35.7], [107.76, 35.35], [107.7, 35]]],
+    worn: [[[113.7, 35.6], [113.44, 35], [113, 34.42], [113.25, 34.22], [113.6, 34.05], [114.12, 33.8], [114.06, 34.6], [113.99, 35.5]], [[112.7, 41.02], [112.85, 40.86], [113.2, 40.84], [113.61, 40.78], [113.58, 41.08], [113.1, 41.1]]],
+    // what stands there: a fume cupboard on castors, hung with film: its case [s0, s1, t0, t1, height], along its front from the end towards W2 two panes, lower and upper edge of their frames, ports [height, radius, middles], all read off the front as unrolled from the stills; whiteboards on castors, from end to end; a heap under tarpaulins [s, t, length, depth, height]; a bicycle [s, t, degrees]
+    hood: { box: [106.59, 107.18, 22.79, 25.92, 2.17], panes: [[0.2, 1.29], [1.79, 2.87]], frame: [1.06, 1.94], ports: [1.33, 0.12, 0.49, 0.99, 2.12, 2.59] }, boards: [[[109.69, 29.16], [110.27, 27.93]], [[110.13, 29.2], [110.71, 27.97]]], heap: [112.2, 29.05, 2.3, 1.3, 1.25], bike: [113.9, 28.35, 178],
   },
 };
 

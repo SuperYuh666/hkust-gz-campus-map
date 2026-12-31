@@ -124,7 +124,7 @@ export function sideC(F, a, b, w, cuts) {
     w.rows.forEach(([zs, zh], j) => {
       F.M.use(LAYER.PANEL, TONE.panel).box(x, y, h, zs, f - 0.4, f, BACK | LEFT | RIGHT | (j ? 0 : BOTTOM));
       F.glass(x, y, zs, zh, f - 0.2, { w: d * 3, sh: S, base: zs - 1.6, tint: PANE, seed: i + j * 3 });
-      const M = F.M.use(LAYER.PANEL, TONE.panel); for (let k = 0; k <= n; k++) M.box(Math.max(x, x + k * d - 0.2), Math.min(y, x + k * d + 0.2), zs, zh, f - 0.22, f, BACK | TOP | BOTTOM);
+      const M = F.M.use(LAYER.PANEL, TONE.panel); for (let k = 0; k <= n; k++) M.box(Math.max(x, x + k * d - 0.27), Math.min(y, x + k * d + 0.27), zs, zh, f - 0.22, f, BACK | TOP | BOTTOM);
       h = zh;
     });
     F.M.use(LAYER.PANEL, TONE.panel).rect(x, y, h, w.top - 0.1, f); lintel(F, x, y, h, f - 0.22, f);
@@ -136,7 +136,7 @@ export function sideC(F, a, b, w, cuts) {
 }
 
 /** Windows round an outer corner: white bands and dark glass along `path`, with a blade over each row. */
-export function corner(P, path, w) {
+export function corner(P, path, w, { reach = 0.95 } = {}) {
   const M = P.M, band = (z0, z1) => M.use(LAYER.PANEL, TONE.panel).sweep(path, [[-0.5, z0], [0.02, z0], [0.02, z1], [-0.5, z1]], { caps: true });
   let h = WALL;
   w.rows.forEach(([zs, zh], i) => {
@@ -147,7 +147,7 @@ export function corner(P, path, w) {
   band(h, w.top - 0.1);
   M.use(LAYER.POWDER, TONE.slab).sweep(path, [[0.08, w.top - 0.1], [0.08, w.top], [-0.5, w.top], [-0.5, w.top - 0.1]], { caps: true });
   M.use(LAYER.STUCCO, '#dfe2e2').sweep(path, [[-0.48, w.top - 0.05], [-0.48, w.roof - 0.1]]);
-  for (const z of w.blades) M.use(LAYER.POWDER, TONE.slab).sweep(path, [[-0.4, z], [0.95, z - 0.05], [0.95, z + 0.05], [-0.4, z + 0.1]], { caps: true });
+  for (const z of w.blades) M.use(LAYER.POWDER, TONE.slab).sweep(path, [[-0.4, z], [reach, z - 0.05], [reach, z + 0.05], [-0.4, z + 0.1]], { caps: true });
 }
 
 /** Smooth white wall with a joint per storey and optional ribs. */
@@ -158,12 +158,13 @@ export function blank(F, a, b, h0, h1, { t = 0, step = 1.2, rib = true, d = 0.5,
 }
 
 /** Glazed storey behind the podium terrace under a white soffit, with a few framed doors. */
-export function recess(F, a, b, { depth = 2.6, z0 = Z1, seed = 2 } = {}) {
+export function recess(F, a, b, { depth = 2.6, z0 = Z1, seed = 2, step = 1.5, end = b, rails = true } = {}) {
   F.M.use(LAYER.PANEL, TONE.white).box(a, b, WALL - 0.14, WALL, -depth - 0.2, -0.05, BACK | TOP | LEFT | RIGHT);
+  if (end < b) { F.M.box(end, b, z0, WALL - 0.14, -depth - 0.2, -depth, BACK | TOP | BOTTOM); b = end; } // a wall in line with the glass goes on from there
   F.glass(a, b, z0, WALL - 0.14, -depth, { room: ROOM.OFFICE, w: 4.5, sh: WALL - Z1 + 0.6, d: 8, base: z0, seed, tint: '#98a7ac' });
   const M = F.M.use(LAYER.POWDER, TONE.frame);
-  fins(M, a, b, z0, WALL - 0.14, -depth, -depth + 0.15, { step: 1.5, w: 0.06 });
-  M.box(a, b, z0 + 0.95, z0 + 1.0, -depth, -depth + 0.1, BACK | LEFT | RIGHT).box(a, b, WALL - 1.05, WALL - 0.98, -depth, -depth + 0.1, BACK | LEFT | RIGHT);
+  fins(M, a, b, z0, WALL - 0.14, -depth, -depth + 0.15, { step, w: 0.06 });
+  if (rails) M.box(a, b, z0 + 0.95, z0 + 1.0, -depth, -depth + 0.1, BACK | LEFT | RIGHT).box(a, b, WALL - 1.05, WALL - 0.98, -depth, -depth + 0.1, BACK | LEFT | RIGHT);
   for (let s = a + 5.4; s < b - 3; s += 18.2) M.box(s, s + 0.1, z0, z0 + 2.7, -depth, -depth + 0.24, BACK | BOTTOM).box(s + 1.9, s + 2, z0, z0 + 2.7, -depth, -depth + 0.24, BACK | BOTTOM).box(s, s + 2, z0 + 2.7, z0 + 2.82, -depth, -depth + 0.24, BACK).box(s + 0.96, s + 1.04, z0, z0 + 2.7, -depth, -depth + 0.2, BACK | TOP | BOTTOM);
 }
 
@@ -211,7 +212,7 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
     const [p, q] = gap ? (s < gap[0] ? [a, gap[0]] : [gap[1], b]) : [a, b], n = Math.max(1, Math.round((q - p) / 0.8)), d = (q - p) / n; V.M.use(LAYER.POWDER, '#eceae4');
     for (let i = Math.ceil((s - p) / d - 0.02); p + i * d < e + 0.02; i++) if (i > 0 && i < n) V.M.box(p + i * d - RW / 2, p + i * d + RW / 2, z0, z1, 0, RD, BACK | TOP | BOTTOM);
   };
-  for (const [kind, s, e, more] of parts) {
+  for (const [kind, s, e, more, rim = [0, 0]] of parts) {
     const L = e - s, M = F.M;
     if (flat && kind === 'wall') { M.use(LAYER[flat[0]], flat[1]).rect(s, e, 0, OPEN, 0); if (ribs) rib(s, e, 0, OPEN); }
     else if (kind === 'set') { // smooth wall that stands back under the band
@@ -242,7 +243,10 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
     } else if (kind === 'under') { // the deck stands on posts; the space below is open (corridor.js)
       F.M.use(LAYER.POWDER, '#dfe1de').box(s, e, OPEN - 0.02, OPEN, -0.6, -0.3, BACK | TOP | LEFT | RIGHT); for (const x of [s, e]) F.M.use(LAYER.GRC, flat?.[1] || TONE.white).box(x - 0.03, x + 0.03, 0, OPEN, -0.6, 0, TOP | BOTTOM | BACK | FRONT);
       for (const x of more) F.M.use(LAYER.STUCCO, '#e4e3de').box(x - 0.32, x + 0.32, 0, OPEN, -0.95, -0.31, TOP | BOTTOM);
-      F.M.use(LAYER.CONCRETE, '#b7afa1').box(s, e, 0, 0.1, -0.12, 0, BACK | LEFT | RIGHT | BOTTOM);
+      { // broken edge of the floor, a little behind the front, crumbs before it
+        const V = Face.between(P, F.pt(s, -rim[1] - 0.03), F.pt(e, -rim[0] - 0.03)); V.M.use(LAYER.CONCRETE, '#b8aa9e').rect(0, V.len, 0, 0.1, 0); let c = 77; const r = () => (c = (c * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 70; i++) { const x = V.len * r(), y = 0.03 + 0.3 * r() ** 2, g = r() * 6.3, l = 0.018 + 0.05 * r() ** 2, h = 0.02 + l * (0.4 + 0.5 * r()); P.M.use(LAYER.CONCRETE, ['#b8aa9e', '#cfc6ba', '#a99c90'][i % 3]).at(...V.pt(x, y), Math.cos(g), Math.sin(g), 0).box(-l, l, 0, h, -l * 0.7, l * 0.7, BOTTOM); }
+      }
     } else if (kind === 'wall' || kind === 'canopy' || kind === 'small') {
       M.use(LAYER.RIB, TONE.rib).rect(s, e, 0, OPEN, 0);
       fins(F.M.use(LAYER.POWDER, TONE.pier), s, e, 0, OPEN, 0, 0.07, { step: 0.8, w: 0.1 });
@@ -255,6 +259,8 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
         for (const x of [c - 2.4, c, c + 2.4]) F.M.box(x - 0.04, x + 0.04, 3.0, 3.1, 0, 1.45, BACK);
       }
     } else if (kind === 'room') { // drawn with the room behind it
+    } else if (kind === 'fins' && more?.slats) { // louvres from the ground to the band, between the ribs
+      F.M.use(LAYER.STUCCO, '#4d5152').rect(s, e, 0, OPEN, -0.09); F.M.use(LAYER.POWDER, '#d3d3ce'); for (let h = 0.06; h < OPEN - 0.04; h += 0.11) F.M.box(s, e, h, h + 0.07, -0.08, -0.02, BACK | LEFT | RIGHT); rib(s, e, 0, OPEN);
     } else if (kind === 'fins') { // screen of upright fins in front of dark glass
       F.glass(s, e, 0.1, OPEN, -0.7, { room: ROOM.OFFICE, w: 4, sh: Z1, d: 8, base: 0, tint: '#8f9b9d', seed: 5 });
       fins(F.M.use(LAYER.POWDER, TONE.pier), s, e, 0.1, OPEN, -0.35, 0.02, { step: more?.step || 0.62, w: more?.w || 0.13, ends: true });

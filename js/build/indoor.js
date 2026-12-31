@@ -78,6 +78,30 @@ export function hydrant(M, prints, a, b, u, v, z0, z1, y) {
   return [[beside(a, b, u + 0.05, 0.0325), beside(a, b, v - 0.05, 0.0325), y + 0.02, z1 - 0.05, cards[0]], [beside(a, b, u + 0.05, 0.0325), beside(a, b, v - 0.05, 0.0325), z0 + 0.05, y - 0.02, cards[1]]];
 }
 
+/** Fire alarm in the wall a→b at x: an oval sounder with a lens of grey glass in its lower half and, under it or at xb, a red button behind a white label. Heights of their middles over the floor f. */
+export function alarm(M, a, b, x, f, zs = 2.3, zb = 1.395, xb = x) {
+  const n = 16, out = (z) => 0.054 + 0.17 * (z - f - zs), at = (k, q, o = null) => { const g = (k / n) * Math.PI * 2, z = f + zs + 0.074 * q * Math.sin(g); return [x + 0.05 * q * Math.cos(g), z, o ?? out(z)]; }, F = face(M.use(LAYER.GLOSS, '#b02b32'), a, b);
+  for (let k = 0; k < n; k++) F.quad(at(k, 1, 0.035), at(k, 1, 0), at(k + 1, 1, 0), at(k + 1, 1, 0.035)).quad(at(k, 0.84), at(k, 1, 0.035), at(k + 1, 1, 0.035), at(k + 1, 0.84)).quad(at(k, 0), at(k, 0.84), at(k + 1, 0.84), at(k + 1, 0));
+  const lens = (k) => { const g = Math.PI * (1 + k / 8), z = f + zs - 0.004 + 0.036 * Math.sin(g); return [x + 0.036 * Math.cos(g), z, out(z) + 0.003]; }, c = [x, f + zs - 0.004, out(f + zs - 0.004) + 0.003]; F.use(LAYER.GLOSS, '#a3a5a4'); for (let k = 0; k < 8; k++) F.quad(c, lens(k), lens(k + 1), c);
+  F.use(LAYER.POWDER, '#b02b32').box(xb - 0.045, xb + 0.045, f + zb - 0.045, f + zb + 0.045, 0, 0.042, BACK).use(LAYER.POWDER, '#ece9e2').rect(xb - 0.03, xb + 0.03, f + zb - 0.018, f + zb + 0.016, 0.0456);
+}
+
+/**
+ * Heap under a sheet: an uneven mound, half as long as a and half as deep as b, h high over z. `at` gives the place on the map of one beside its middle, `r` random numbers;
+ * steep: how upright its sides are (1: a dome); crease: depth of the sharp folds that run down foil or a tarpaulin, as a share of its size, instead of a smooth cover.
+ */
+export function mound(M, at, r, a, b, z, h, { steep = 1, crease = 0 } = {}) {
+  const [n, m] = crease ? [40, 9] : [30, 9], wave = Array.from({ length: 6 }, (_, k) => [2 + k * 2, r() * 7, 0.09 / (1 + k * 0.5)]), fold = Array.from({ length: n }, (_, i) => (i % 2 ? 1 : -1) * crease * (0.3 + 0.7 * r()));
+  const q = Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n }, (_, i) => {
+    const g = ((i + (crease && j ? 0.7 * (r() - 0.5) : 0)) / n) * Math.PI * 2, f = j / m, o = Math.cos(f * Math.PI * 0.5) ** (0.7 / steep) * (1 + wave.reduce((x, [k, p, y]) => x + y * Math.sin(k * g + p + f * 3), 0) + fold[(i + (j >> 2)) % n]);
+    return [...at(Math.cos(g) * a * o, Math.sin(g) * b * o), z + h * Math.sin(f * Math.PI * 0.5) ** 1.2 + (j && !(crease && j === m) ? (0.05 + crease * 0.6 * h) * (r() - 0.5) : 0)];
+  }));
+  if (!crease) { M.grid(n, m, (u, v) => q[Math.round(v * m)][Math.round(u * n) % n], { flip: true }); return; }
+  const [cx, cy] = at(0, 0), p = (j, i) => { const [x, y, h2] = q[j][i % n]; return [x, h2, -y]; }; M.at(0, 0, 1, 0, 0);
+  const facet = (A, B, D) => { const [u, v, w] = [B, D, A].map((c, k) => c.map((e, l) => e - (k < 2 ? A[l] : [cx, z, -cy][l]))); (u[1] * v[2] - u[2] * v[1]) * w[0] + (u[2] * v[0] - u[0] * v[2]) * w[1] + (u[0] * v[1] - u[1] * v[0]) * w[2] < 0 ? M.quad(A, D, B, A) : M.quad(A, B, D, A); };
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const [A, B, D, E] = [p(j, i), p(j, i + 1), p(j + 1, i + 1), p(j + 1, i)]; if (j === m - 1) facet(A, B, D); else if ((i + j) % 2) { facet(A, B, E); facet(B, D, E); } else { facet(A, B, D); facet(A, D, E); } }
+}
+
 /** Leaf of a door from its hinge to its free edge, open or shut: painted metal round a narrow pane [width, sill, head], a plate of steel at the foot, a lever on either side. */
 export function leaf(M, T, a, b, z0, z1, { tone = '#e9e8e4', share = 0.6, pane = [0.13, 0.36, 1.8], kick = 0.29, lever = 1.03 } = {}) {
   const l = dir(a, b)[2], F = () => face(M, a, b), lo = z0 + 0.012, u0 = l * share, u1 = u0 + pane[0], [y0, y1] = [z0 + pane[1], z0 + pane[2]], out = (o, n0, n1) => (o > 0 ? [n0, n1] : [-n1, -n0]);

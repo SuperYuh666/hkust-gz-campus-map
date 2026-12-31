@@ -31,12 +31,13 @@ export const LINK = {
   // ceilings: joints along and across, lines of lamps [from, to], grilles
   joints: { along: [0.06, 0.66, 1.86], across: [2.1, 17.8], lamp: 1.21, lit: [[2.25, 3.45], [4.65, 5.85], [7.05, 8.25], [9.45, 10.65], [11.85, 13.05], [14.1, 16.55]], line: [1.6, 16.6], grille: [17.1, 17.68, 0.7, 1.24], turned: [97.45, 98.0, -20.75, -20.17], second: [97.72, -20.1, -17.75, -16.9] },
   tiles: { along: [-13.9, -14.5], from: 98.8, lamps: [[-13.35, 98.9, 111.1, 98.95], [-15, 101, 111.1, 104.9]], inner: [[-13.35, 93.8, 98.4, 95.95], [-15, 93.8, 98.4, 0]], outer: [[-15, 112.1, 127, 112.6], [-13.35, 112.1, 127, 0]], beam: 98.7 },
-  outlets: [[102, -13.85], [110.2, -15.35]], hatch: [98.8, 99.3, -13.4, -12.98], domes: [[106.95, -14.2], [98.1, -14.3], [105.9, -14.2]], camera: 104.8,
+  outlets: [[102.05, -13.86], [110.28, -15.45]], hatch: [98.8, 99.3, -13.4, -12.98], domes: [[106.95, -14.2], [98.1, -14.3], [105.9, -14.2]], camera: 104.8,
   // north wall: white mouldings round a window and a blue panel, both with slanting ends and round corners. Outlines [s, h] over the floor, clockwise from the lower western corner as one stands before them
   window: { ring: [[110.98, 0.92], [110.5, 2.4], [99.62, 2.4], [100.3, 0.92]], round: 0.34, sill: 0.55, posts: [101.65, 104, 106.35, 108.7], name: [103.92, 101.74, 2.08, 2.34], plants: [100.95, 103.2, 104.35, 105.95, 108.35] },
   panel: { ring: [[111.4, 0.2], [111.15, 0.44], [100.15, 0.5], [98.95, 2.32], [95.72, 2.32], [96.72, 0.2]], round: 0.2, deep: 0.1, map: [100.3, 96.1, 0.36, 2.22], screen: [98.15, 96.25, 1.0, 2.07] },
   lab: { back: -6.6, s: [98.6, 111.6], boxes: [[100.45, 101.95], [102, 103.5], [103.55, 105.05], [105.1, 106.6], [106.65, 108.15]], front: -11.35 },
-  posters: [[104.45, -15.35, 0.9, 0], [106.9, -15.3, 0.9, 0], [95.15, -14.95, 0.9, 8]], // stands with a printed panel along the south wall: middle [s, t], width, degrees
+  sign: 106.7, // low on the south wall, behind the second stand: way out to the west [s]
+  posters: [[104.07, -15.41, 0.9, 0], [106.57, -15.42, 0.9, 0], [95.15, -14.95, 0.9, 8]], // stands with a printed panel along the south wall: middle [s, t], width, degrees
   // things in the passage, first stretch [x0, x1, y0, y1]: carton on a pallet, a second pallet with cartons, crate, black cases, open frame of a rack, poster leaning, four cabinets with drums on the first, copier with paper before it
   carton: [7.55, 8.65, 0.07, 0.9, 0.98], stack: [8.78, 10.35, 0.1, 0.93], crate: [10.55, 11.3, 0.34, 0.85, 0.52], cases: [10.75, 11.75, -0.52, 0.22, 0.86], rack: [12.05, 12.65, -0.46, -0.06, 1.88], board: [13.48, -0.36, 0.42, 1.12],
   cabinets: { x: [13.9, 18.6], y: [-0.06, 0.42], n: 4, h: 1.83 }, drums: [[14.12, 0.16], [14.56, 0.2], [14.98, 0.14]], copier: [96.42, 97.12, -17.1, -16.4], paper: [96.4, 97.05, -17.5, -17.16], stand: [98.72, -16.45, 0.85, 90],
@@ -44,7 +45,9 @@ export const LINK = {
   outer: { sheets: [113.1, 127.4], sign: 113.1, hydrant: [116.1, 116.85, 0.15, 1.7, 0.78], bell: 118.45, box: 119.8, notices: [121, 121.9], cabinet: [123.2, 124, 1.72], door: [-14.35, -13.45, 2.08], pallets: [[117.2, 119.35], [119.75, 121.2]], cartons: [[126.4, -15.1], [127.05, -15]], lean: 122.6 },
 };
 
-/** Things in the yard between W1 and W2, [s, t] in the frame of W1: covers in blue rims, a grating, an electric cart, bicycles, pallets at the wall, crates of laths. Seen on the same day, to about 0.3 m; the tanks after the capture. */
+/** Things in the yard between W1 and W2, [s, t] in the frame of W1: covers in blue rims [radius], a grating, an electric cart, bicycles, pallets at the wall; before W2 two crates of laths, [degrees, length, depth, height], and behind them a
+ * heap of film, foam and laths with a bag of film before it [length, depth, height]. Seen on the same day: covers, grating and crates to 0.1 m, read off the ground unrolled from the stills, the rest to 0.3 m; tanks after the capture. */
 export const YARD_THINGS = {
-  covers: [[115.8, 44.35, 0.42], [118.9, 45.9, 0.36]], grate: [117.85, 34.85, 0.85, 0.55], cart: [125.6, 24.4, 180], bikes: [[123.35, 22.7, 182, '#d6dad9'], [133.85, 23, 180, '#2f86c9']], pallets: [115.05, 23.35], crates: [[117.75, 45.2, 24, 1.1, 0.95, 1.9], [119.9, 43.3, 40, 1.7, 1.1, 1.15]],
+  covers: [[115.23, 44.23, 0.37], [118.9, 44.72, 0.37]], grate: [117.64, 34.07, 0.84, 0.76], cart: [125.6, 24.4, 180], bikes: [[123.35, 22.7, 182, '#d6dad9'], [133.85, 23, 180, '#2f86c9']], pallets: [115.05, 23.35],
+  crates: [[118.22, 45.59, 36, 1, 0.9, 1.66], [118.15, 47.73, -8.5, 1.1, 0.94, 1.21]], heap: [119.85, 46.55, 2.5, 2.3, 1.25], bag: [118.35, 46.72, 1.1, 0.95, 0.5],
 };
