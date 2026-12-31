@@ -748,13 +748,14 @@ class CampusApp {
 
   /**
    * A room is drawn while somebody is inside, sees it from the next one, or looks in through one of its openings from near by; from afar a pane
-   * with a painted room behind it stands in each opening instead.
+   * with a painted room behind it stands in each opening instead. One that is seen from another over a yard is as dim as to an eye outside.
    */
   showRooms() {
     const { cutawayOn } = this.builder, { x, y: h, z } = this.camera.position;
     this.roomHere = h < 11 ? this.rooms.find((r) => r.contains(x, -z, h)) : null;
     for (const r of this.rooms) {
-      const on = cutawayOn || r === this.roomHere || !!this.roomHere?.near.includes(r.name) || r.open(x, -z, h, r.group.visible ? 1.2 : 1, this.roomHere?.name);
+      const here = this.roomHere, joined = !here || cutawayOn || r === here || here.near.includes(r.name), on = cutawayOn || (here && joined) || r.open(x, -z, h, r.group.visible ? 1.2 : 1, here?.name);
+      const apart = !joined && on && !r.open(x, -z, h, 1, here.name, false); if (!!r.apart !== apart) { r.apart = apart; this.roomDirty = true; }
       if (r.group.visible === on) continue;
       r.group.visible = on; for (const m of r.stand) m.visible = !on;
     }
@@ -776,8 +777,7 @@ class CampusApp {
     this.amongAt = now;
     if (this.roomDirty) {
       const day = THREE.MathUtils.smoothstep(this.lighting.alt, -0.07, 0.17); this.lamps = 0.82 / this.pipe.exposure;
-      const k = this.lamps * (1 - (1 - LAMPS_OUTSIDE) * day * (1 - this.among));
-      for (const r of rooms) { r.light.uRoomLamps.value = k; r.stale = true; for (const [m, e] of r.panels) m.emissiveIntensity = e * k; }
+      for (const r of rooms) { r.among = r.apart ? 0 : this.among; const k = this.lamps * (1 - (1 - LAMPS_OUTSIDE) * day * (1 - r.among)); r.light.uRoomLamps.value = k; r.stale = true; for (const [m, e] of r.panels) m.emissiveIntensity = e * k; }
       this.roomDirty = false;
     }
     let busy = false, next = null, near = ROOMS_NEAR;
@@ -786,7 +786,7 @@ class CampusApp {
     for (const r of rooms) {
       if (!r.group.visible || !r.solver?.done) continue;
       const on = r.light.uRoomOn;
-      if (r.stale) { r.stale = false; r.solver.set(this.lighting.windowLight(), r.light.uRoomLamps.value, (r.dayLift[2] ?? 1) + (r.dayLift[0] - (r.dayLift[2] ?? 1)) * this.among, r.dayLift[1]); busy = true; }
+      if (r.stale) { r.stale = false; r.solver.set(this.lighting.windowLight(), r.light.uRoomLamps.value, (r.dayLift[2] ?? 1) + (r.dayLift[0] - (r.dayLift[2] ?? 1)) * r.among, r.dayLift[1]); busy = true; }
       if (on.value < 1) { on.value = REDUCED_MOTION ? 1 : Math.min(1, (now - r.from) / 500); busy = true; }
     }
     if (busy) this.invalidate(60);

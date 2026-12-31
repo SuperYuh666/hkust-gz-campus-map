@@ -42,7 +42,7 @@ export function buildLink(C) {
   const [a0, b0] = K.frame.at, sn = Math.sin(K.frame.deg * D2R), cs = Math.cos(K.frame.deg * D2R), A = (s, t) => w.pt(s, t), Q = (s, t) => v.pt(s, t), L = (x, y) => A(a0 - sn * x + cs * y, b0 + cs * x + sn * y), on = (l) => l.map((p) => Q(p[0], p[1])), rect = (s0, s1, t0, t1) => on([[s0, t0], [s1, t0], [s1, t1], [s0, t1]]);
   // writers: W2's frame; the first stretch, x northwards, y to the west
   const box = (M, s0, s1, t0, t1, z0, z1, skip = 0) => M.at(v.x0, v.y0, v.ux, v.uy, 0).box(s0, s1, z0, z1, t0, t1, skip), o = L(0, 0), ex = [L(1, 0)[0] - o[0], L(1, 0)[1] - o[1]], bx = (M, x0, x1, y0, y1, z0, z1, skip = 0) => M.at(...o, ...ex, 0).box(x0, x1, z0, z1, -y1, -y0, skip), quadL = (x0, x1, y0, y1) => [L(x0, y0), L(x1, y0), L(x1, y1), L(x0, y1)];
-  const prints = new Sheet(2048, 1024), lights = new Sheet(1024, 512, '#000000'), printed = [], shining = [];
+  const prints = new Sheet(2048, 1200), lights = new Sheet(1024, 512, '#000000'), printed = [], shining = [];
   const pin = (a, b, x, wide, z0, z1, uv, off = 0.006) => printed.push([beside(a, b, x - wide / 2, off), beside(a, b, x + wide / 2, off), z0, z1, uv]);
   const EXIT = [false, true].map((turn) => lights.add(170, 78, (g, x, y) => exitSign(g, x, y, turn)));
 
@@ -252,7 +252,7 @@ export function buildLink(C) {
 
   // ---------------------------------------------------------------- walking, light, what is seen of it from where
   const { s: [p, q], out } = V, sill = rect(p, q, out - 0.05, tS + 0.02), porch = rect(p - 0.2, q + 0.2, out - 0.62, out + 0.02); plan.floor(ccw(passage), F0).floor(corridor, F0).floor(sill, F0).floor(ccw(gate), F0).floor(porch, 0); { const [s0, s1, d] = K.shutter; plan.floor(rect(s0, s1, tS - d, tS + 0.02), F0); }
-  (C.doorways ||= []).push(porch); const mid = [(G.s[0] + G.s[1]) / 2, G.t], m0 = v.st(A(...mid)), m1 = v.st(A(mid[0], mid[1] - 1)); R.seen(...m0, m1[0] - m0[0], m1[1] - m0[1], 16, 'corridor'); cor.seen(mid[0], mid[1], 0, 1, 24, 'link'); R.seen((p + q) / 2, out, 0, -1, 45);
+  (C.doorways ||= []).push(porch); const mid = [(G.s[0] + G.s[1]) / 2, G.t], m0 = v.st(A(...mid)), m1 = v.st(A(mid[0], mid[1] - 1)); R.seen(...m0, m1[0] - m0[0], m1[1] - m0[1], 16, 'corridor'); cor.seen(mid[0], mid[1], 0, 1, 24, 'link'); R.seen((p + q) / 2, out, 0, -1, 45, null, true);
   R.beyond(A(G.s[0], G.t - 0.06), A(G.s[1], G.t - 0.06), F0, Z1, '#dcdbd6', 0.95); R.picture(cards(printed), prints.texture, { cut: true }); R.screen(cards(shining), lights.texture, 1.7);
   const low = Math.min(...passage.map((x) => v.st(x)[1])), west = Math.min(...passage.map((x) => v.st(x)[0]), eE);
   R.finish({ box: [west - 0.3, eW + 0.3, low - 0.35, K.lab.back + 0.3], floor: -0.3, top: 3.7, slab: 3.05, seed: [97.6, -14.3, 1.5], rings: [ccw(passage), corridor, sill, ccw(gate), rect(K.shutter[0], K.shutter[1], tS - K.shutter[2], tS + 0.02)], glow: 2.5, high: 10, dayLift: [30, 0.9] });

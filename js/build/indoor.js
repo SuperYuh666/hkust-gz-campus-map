@@ -336,8 +336,8 @@ export class Interior {
     for (let i = 0; i < n; i++) { const u = (l * (i + 0.5)) / n - l / 2; this.spot(s + (across ? 0 : u), t + (across ? u : 0), z - 0.06, 0, 0, -1, (power * l * d) / n, 1); } return this;
   }
 
-  /** Something can be seen of this room from outside through an opening at [s, t] of the wing's frame that faces (ds, dt), up to `reach` metres away; `only`: by someone who stands in the room of that name. */
-  seen(s, t, ds, dt, reach, only = null) { const p = this.w.pt(s, t), q = this.w.pt(s + ds, t + dt), [x, y] = dir(p, q); this.sight.push([p[0], p[1], x, y, reach, only]); return this; }
+  /** Something can be seen of this room from outside through an opening at [s, t] of the wing's frame that faces (ds, dt), up to `reach` metres away; `only`: by someone who stands in the room of that name; `across`: who sees it from another room does so over the open air. */
+  seen(s, t, ds, dt, reach, only = null, across = false) { const p = this.w.pt(s, t), q = this.w.pt(s + ds, t + dt), [x, y] = dir(p, q); this.sight.push([p[0], p[1], x, y, reach, only, across]); return this; }
 
   /**
    * Everything written becomes meshes. `box` [s0, s1, t0, t1], `floor`, `top`: the space its light is worked out in; `slab`: middle of a
@@ -378,8 +378,8 @@ export class Interior {
 
   contains(x, y) { return this.rings.some((r) => pointInRing(x, y, r)); }
 
-  /** Is anything of it to be seen by an eye at a place on the map, h metres high, in the room `here`? `more`: tolerance for a room that is shown already, or it would come and go on the limit. */
-  open(x, y, h, more = 1, here = null) { return this.sight.some(([px, py, nx, ny, reach, only]) => { if (only && only !== here) return false; const dx = x - px, dy = y - py; return dx * nx + dy * ny > -0.5 * more && dx * dx + dy * dy + h * h < (reach * more) ** 2; }); }
+  /** Is anything of it to be seen by an eye at a place on the map, h metres high, in the room `here`? `more`: tolerance for a room that is shown already, or it would come and go on the limit; `over`: only through openings that look over the open air, or only through the others. */
+  open(x, y, h, more = 1, here = null, over = null) { return this.sight.some(([px, py, nx, ny, reach, only, across]) => { if ((only && only !== here) || (over !== null && over !== across)) return false; const dx = x - px, dy = y - py; return dx * nx + dy * ny > -0.5 * more && dx * dx + dy * dy + h * h < (reach * more) ** 2; }); }
 }
 
 export { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, along, offsetRing };

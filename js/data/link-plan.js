@@ -46,5 +46,5 @@ export const LINK = {
 
 /** Things in the yard between W1 and W2, [s, t] in the frame of W1: covers in blue rims, a grating, an electric cart, bicycles, pallets at the wall, crates of laths. Seen on the same day, to about 0.3 m; the tanks after the capture. */
 export const YARD_THINGS = {
-  covers: [[115.8, 44.35, 0.42], [118.9, 45.9, 0.36]], grate: [117.85, 34.85, 0.85, 0.55], cart: [126.1, 24.15, 180], bikes: [[122.95, 22.95, 4, '#4a4d50'], [135.2, 23.1, 0, '#2f86c9']], pallets: [115.05, 23.35], crates: [[117.75, 45.2, 24, 1.1, 0.95, 1.9], [119.9, 43.3, 40, 1.7, 1.1, 1.15]],
+  covers: [[115.8, 44.35, 0.42], [118.9, 45.9, 0.36]], grate: [117.85, 34.85, 0.85, 0.55], cart: [125.6, 24.4, 180], bikes: [[123.35, 22.7, 182, '#d6dad9'], [133.85, 23, 180, '#2f86c9']], pallets: [115.05, 23.35], crates: [[117.75, 45.2, 24, 1.1, 0.95, 1.9], [119.9, 43.3, 40, 1.7, 1.1, 1.15]],
 };

@@ -13,6 +13,8 @@ const DAY = [2026, 9, 20], OUT = path.join(REPO, 'docs'), only = process.argv.sl
 
 /** Map coordinates of a point in the frame of W1: s from the garden outwards, t to the north (js/data/wing-plan.js). */
 const w1 = (s, t) => [-79.96 - 0.96001 * s + 0.27996 * t, -35.3 + 0.27996 * s + 0.96001 * t];
+/** The same in the frame of W2. */
+const w2 = (s, t) => [-67.23 - 0.90834 * s + 0.41822 * t, 9.64 + 0.41822 * s + 0.90834 * t];
 /** And of a point on the axis of the campus: d along it from the ceremonial plaza to the library, e to its right. */
 const axis = (d, e = 0) => [-105 + 0.4947 * d + 0.8691 * e, -164 + 0.8691 * d - 0.4947 * e];
 
@@ -27,6 +29,8 @@ const STILLS = {
   night: { hour: 19.3, eye: [-36, 2, 24], at: [46, 112, 15], fov: 58 },
   hall: { hour: 14, eye: [...w1(28.9, 26.7), 1.9], at: [...w1(44, 28.6), 3.3], fov: 72, inside: true },
   corridor: { hour: 14, eye: [...w1(55.2, 20), 1.75], at: [...w1(66, 19.6), 1.72], fov: 76, inside: true },
+  link: { hour: 14, eye: [...w2(97, -15.2), 1.65], at: [...w2(101.8, -12.95), 1.4], fov: 80, inside: true },
+  yard: { hour: 15, eye: [-199, 37, 1.8], at: [-176, 27, 3], fov: 64 },
   center: { hour: 10, eye: [-203.5, -39, 39], at: [-184.6, -5.6, 1], fov: 32, cut: true },
   workshop: { hour: 14, eye: [...w1(121.2, -2.15), 1.75], at: [...w1(112.2, -6.9), 1.45], fov: 62, inside: true },
   laboratory: { hour: 14, eye: [...w1(118.4, 6.2), 1.75], at: [...w1(121.9, 0.14), 1.05], fov: 62, inside: true },

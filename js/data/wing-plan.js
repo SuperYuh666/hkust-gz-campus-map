@@ -20,7 +20,8 @@
 //
 // The outer ends of W1's north front and W2's south front, which face each other over the yard, the edge of the raised court between them and the
 // opening under it come from a walk filmed for this map on 31 December 2026 (method: link-plan.js): smooth white walls with slender ribs, the doors
-// flush in them, the court's edge aslant from one wing to the other. To about 0.1 m for doors, ribs and heights, 0.2 to 0.3 m for the width of the yard.
+// flush in them, the court's edge aslant from one wing to the other. To about 0.1 m for doors, ribs and heights, 0.2 to 0.3 m for the width of the yard. The wall with the
+// doors of W1 stands 0.35 m back under the band here and the doors 0.15 m nearer to the garden, half way to where the corridor behind them has them (highbay-plan.js).
 // The capture is blurred there and had been misread (a front 2.3 m further back, two dark openings that are white tanks standing before the wall);
 // cut upright with an offset of its own for each front it agrees with the film. What the film does not show - the windows between slats and the fins west of the doors - is read from it.
 //
@@ -67,8 +68,8 @@ export const BAYS = [['n', 5.3], ['w', 12.8], ['n', 6.4], ['w', 12.8], ['c', 17.
 //         them (without a list they are arranged like the others; 'rest': so is this stretch). bay: open bay, { depth, floor: false where the paving of
 //         the court goes on into it, wall: with ribbed sides, back: [from, to] of windows in the wall at its back }; flat: [layer, colour] of a smooth wall instead of the ribbed one,
 //         ribs: with slender ribs on it, open: head of the openings under the edge of the terrace where they are not 4 m high;
-//         panels, slits: white panels, with a row of low windows at their head; yard: the wall stands back a little under the edge of the deck,
-//         with glass doors [.., [how far, head of the doors, [[s0, s1, open], …], s of a down pipe]]; corner: length of the windows round the outer corner;
+//         panels, slits: white panels, with a row of low windows at their head; yard: glass doors in the wall [.., [how far their panes stand
+//         behind its face, their head, [[s0, s1, open], …], s of a down pipe]], set: how far the wall stands back there under the edge of the deck; corner: length of the windows round the outer corner;
 //         room: the front is drawn with the room behind it (iadc.js);
 //         shaft: how far the white shaft beside the glazed block stands out
 // link    s-range in which a glazed block joins this side
@@ -92,7 +93,7 @@ export const WINGS = {
     hub: { side: -1, gap: [16.3, 19.9, -12.7], rear: [19.9, 26.8, -17.9], pier: [28.2, 34.5, -9.7], blades: [26.9, 28.2, -17.6, -10.2], walk: [19.7, 24.6],
       foot: { s: 26.6, doors: [16, 19.2], canopy: [14.4, 25.65], pier: [20.2, 20.85], gate: [21.7, 24.1, 6.22, 8.92] } },
     hall: { s: [35.3, 54.6], side: 1, from: 50.7, rooms: [8.6, 87.4], back: [[-1, 5.4, 35.3, 54.6], [-1, 0.05, 49.7, 54.6]] },
-    sides: [{ kind: 'A', side: -1, t: -7.3, s: [34.9, 121.5], edge: -10.6, pod: 34.5, base: [['bay', 35.4, 49.5, { depth: 6.45 }], ['fins', 49.5, 60.3], ['small', 60.3, 62], ['fins', 62, 84.3], ['garage', 84.3, 87.8], ['fins', 87.8, 103], ['room', 103, 126], ['room', 127.1, 129.5], ['room', 134.5, 136.9]] }, { kind: 'B', side: 1, t: 21.9, s: [29.8, 132], edge: 22.2, pod: 115.3, corner: 3.4, flat: ['PANEL', '#e9e7e1'], ribs: true, open: 4.35, base: [['yard', 115.3, 122.9, [0.1, 2.5, [[115.6, 117.8, 1], [120.4, 122.4, 0]], 118.4]], ['slits', 122.9, 130.7], ['fins', 132.8, 137.3]] }],
+    sides: [{ kind: 'A', side: -1, t: -7.3, s: [34.9, 121.5], edge: -10.6, pod: 34.5, base: [['bay', 35.4, 49.5, { depth: 6.45 }], ['fins', 49.5, 60.3], ['small', 60.3, 62], ['fins', 62, 84.3], ['garage', 84.3, 87.8], ['fins', 87.8, 103], ['room', 103, 126], ['room', 127.1, 129.5], ['room', 134.5, 136.9]] }, { kind: 'B', side: 1, t: 21.9, s: [29.8, 132], edge: 22.2, pod: 115.3, corner: 3.4, flat: ['PANEL', '#e9e7e1'], ribs: true, open: 4.35, set: 0.35, base: [['yard', 115.3, 122.9, [0.1, 2.42, [[115.42, 117.47, 1], [120.15, 122.2, 0]], 118.2]], ['slits', 122.9, 130.7], ['fins', 132.8, 137.3]] }],
     link: [1, 20.5, 29.8],
     end: { path: [[121.4, -7.3], [121.5, -5.3], [125.1, -5.2], [125, -2.4], [132.3, -2.5]], tower: [127.5, 136.3, 8.3, 20.4], shafts: [[127, 132.4, 0.2, 4.4], [129.4, 132.4, 4.4, 8.3]], flights: [132.4, 136, 1.9, 8.2], deck: 137.9, edge: 139.3, base: [['passage', 2.25, 7.65], ['gate', -6.2, 1.9]],
       gap: [8.3, 14], walls: [[127.6, 14.1, 136.1, 14.1], [128.9, 14.1, 128.9, 17.5], [128.9, 17.5, 136.1, 17.5], [132.6, 17.5, 132.6, 20.2], [129.7, 0.4, 129.7, 4.4], [127.2, 1.9, 132.2, 1.9]], lids: [[129, 136, 14.2, 17.4, '#6a5347']], pit: '#6d7175', flues: [[130.2, 14.8], [133.5, 14.8], [131.7, 16.8], [135, 16.8]] },

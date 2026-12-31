@@ -92,9 +92,9 @@ function court(C, c) {
   }
 
   // wall at the street: the same planted band and openings as the podiums
-  const F = Face.between(P, w.pt(e2, edgeB(e2)), w.pt(e1, edgeA)), un = c.under, d = (t) => ((edgeB(e2) - t) * F.len) / (edgeB(e2) - edgeA);
-  if (un?.back) for (const [a, b] of [[w.pt(rim(edgeA) - 1, edgeA - 0.01), w.pt(rim(edgeA) + 0.01, edgeA - 0.01)], [w.pt(e2 + 0.01, edgeB(e2) + 0.01), w.pt(e2 - 1, edgeB(e2 - 1) + 0.01)]]) Face.between(P, a, b).M.use(LAYER.STUCCO, '#e4e2dd').rect(0, 1.01, 0, un.open, 0);
-  podium(C, F, 0, F.len, { seed: w.seed + 21, depth: 0, glow: c.of[0] === 'E', flat: un?.flat, ribs: un?.ribs, open: un?.open, list: un ? [['set', 0, d(un.t[1]), un.back], ['under', d(un.t[1]), d(un.t[0]), un.posts.map(d)], ['set', d(un.t[0]), F.len, un.back]] : c.gates?.map(([p, q]) => ['garage', p * F.len, q * F.len]) });
+  const F = Face.between(P, w.pt(e2, edgeB(e2)), w.pt(e1, edgeA)), un = c.under, d = (t) => ((edgeB(e2) - t) * F.len) / (edgeB(e2) - edgeA), set = w.sideOf(1).set || 0; // set: how far the wall that meets it there stands back
+  if (un?.back) for (const [a, b] of [[w.pt(rim(edgeA) - 1, edgeA - set - 0.01), w.pt(rim(edgeA) + 0.01, edgeA - set - 0.01)], [w.pt(e2 + 0.01, edgeB(e2) + 0.01), w.pt(e2 - 1, edgeB(e2 - 1) + 0.01)]]) Face.between(P, a, b).M.use(LAYER.STUCCO, '#e4e2dd').rect(0, 1.01, 0, un.open, 0);
+  podium(C, F, 0, F.len, { seed: w.seed + 21, depth: 0, glow: c.of[0] === 'E', flat: un?.flat, ribs: un?.ribs, open: un?.open, list: un ? [['set', 0, d(un.t[1]), un.back], ['under', d(un.t[1]), d(un.t[0]), un.posts.map(d)], ['set', d(un.t[0]), F.len + set, un.back]] : c.gates?.map(([p, q]) => ['garage', p * F.len, q * F.len]) });
 }
 
 /** Planted terrace on the garden side of a glazed block, open underneath: white edge with a glass rail, paving, shrubs towards the block. */

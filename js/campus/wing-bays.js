@@ -207,9 +207,9 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
     for (const [kind, p, q, ...more] of [...list].sort((m, n) => m[1] - n[1])) { if (p - x > 0.05) parts.push(['wall', x, p]); if (kind === 'rest') fill(p, q); else parts.push([kind, p, q, ...more]); x = q; }
     if (b - x > 0.05) parts.push(['wall', x, b]);
   } else fill(a, b);
-  const rib = (s, e, z0, z1) => { // in step with those of the band over them
-    const [p, q] = gap ? (s < gap[0] ? [a, gap[0]] : [gap[1], b]) : [a, b], n = Math.max(1, Math.round((q - p) / 0.8)), d = (q - p) / n; F.M.use(LAYER.POWDER, '#eceae4');
-    for (let i = Math.ceil((s - p) / d - 0.02); p + i * d < e + 0.02; i++) if (i > 0 && i < n) F.M.box(p + i * d - RW / 2, p + i * d + RW / 2, z0, z1, 0, RD, BACK | TOP | BOTTOM);
+  const rib = (s, e, z0, z1, V = F) => { // in step with those of the band over them
+    const [p, q] = gap ? (s < gap[0] ? [a, gap[0]] : [gap[1], b]) : [a, b], n = Math.max(1, Math.round((q - p) / 0.8)), d = (q - p) / n; V.M.use(LAYER.POWDER, '#eceae4');
+    for (let i = Math.ceil((s - p) / d - 0.02); p + i * d < e + 0.02; i++) if (i > 0 && i < n) V.M.box(p + i * d - RW / 2, p + i * d + RW / 2, z0, z1, 0, RD, BACK | TOP | BOTTOM);
   };
   for (const [kind, s, e, more] of parts) {
     const L = e - s, M = F.M;
@@ -224,19 +224,20 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
       const n = Math.max(1, Math.round(L / 0.83)), z = kind === 'slits' ? 3.42 : OPEN;
       M.use(LAYER.PANEL, TONE.white).rect(s, e, 0, z, 0); fins(F.M.use(LAYER.POWDER, TONE.slab), s, e, 0, OPEN, 0, 0.06, { step: L / n, w: 0.05 });
       if (z < OPEN) { F.glass(s, e, z, OPEN, -0.22, { room: ROOM.OFFICE, w: L / n * 3, sh: 4.4, d: 7, base: 0.4, tint: '#7f8f92', seed: 4 }); F.M.use(LAYER.POWDER, TONE.slab).box(s, e, z - 0.05, z, -0.22, 0.03, BACK | LEFT | RIGHT); }
-    } else if (kind === 'yard') { // glass doors in the ribbed wall under a flat canopy of slats: how far their panes stand behind its face, their head, doors [from, to, open], place of a pipe. What shows behind the panes belongs to the room (corridor.js, link.js)
-      const [back, head, doors, pipe] = more, W = -back, skin = () => M.use(LAYER[flat[0]], flat[1]), roof = Math.min(e, doors[doors.length - 1][1] + 0.5);
-      let x = s; for (const [p, q] of [...doors, [e, e]]) { if (p > x) { skin().rect(x, p, 0, OPEN, 0); rib(x + 0.06, p - 0.06, 0, OPEN); } if (q > p) { skin().rect(p, q, head, OPEN, 0); rib(p, q, head + 0.22, OPEN); F.M.use(LAYER.STUCCO, '#d3d5d3').box(p - 0.03, p, 0, head, W - 0.05, 0, LEFT | TOP | BOTTOM | BACK | FRONT).box(q, q + 0.03, 0, head, W - 0.05, 0, RIGHT | TOP | BOTTOM | BACK | FRONT).box(p, q, head, head + 0.03, W - 0.05, 0, TOP | LEFT | RIGHT | BACK | FRONT); } x = q; }
-      if (doors.length > 1) { const m = F.M.use(LAYER.ALU, '#c9cac6'), z = OPEN - 0.22; for (let i = 0; i < 6; i++) m.box(s, roof, z, z + 0.1, 0.12 + i * 0.2, 0.25 + i * 0.2, 0); m.box(s, roof, z - 0.02, z + 0.13, 1.24, 1.3, 0); for (let u = s + 0.4; u < roof; u += 1.6) F.M.box(u - 0.03, u + 0.03, z - 0.1, z, 0, 1.24, BACK); }
-      if (pipe) F.M.use(LAYER.POWDER, '#8d8f8c').tube([[...F.pt(pipe, 0.07), 0.05], [...F.pt(pipe, 0.07), 3.4]], 0.045, 8);
+    } else if (kind === 'yard') { // glass doors in the ribbed wall under a flat canopy of slats: how far their panes stand behind its face, their head, doors [from, to, open], place of a pipe, how far this wall stands back under the band. What shows behind the panes belongs to the room (corridor.js, link.js)
+      const [back, head, doors, pipe, set = 0] = more, W = -back, V = set ? Face.between(P, F.pt(0, -set), F.pt(F.len, -set)) : F, skin = () => V.M.use(LAYER[flat[0]], flat[1]), roof = Math.min(e, doors[doors.length - 1][1] + 0.5);
+      let x = s; for (const [p, q] of [...doors, [e, e]]) { if (p > x) { skin().rect(x, p, 0, OPEN, 0); rib(x + 0.06, p - 0.06, 0, OPEN, V); } if (q > p) { skin().rect(p, q, head, OPEN, 0); rib(p, q, head + 0.22, OPEN, V); V.M.use(LAYER.STUCCO, '#d3d5d3').box(p - 0.03, p, 0, head, W - 0.05, 0, LEFT | TOP | BOTTOM | BACK | FRONT).box(q, q + 0.03, 0, head, W - 0.05, 0, RIGHT | TOP | BOTTOM | BACK | FRONT).box(p, q, head, head + 0.03, W - 0.05, 0, TOP | LEFT | RIGHT | BACK | FRONT); } x = q; }
+      if (set) skin().box(e, e + 0.01, 0, OPEN, 0, set, RIGHT | TOP | BOTTOM | BACK | FRONT);
+      if (doors.length > 1) { const m = V.M.use(LAYER.ALU, '#c9cac6'), z = OPEN - 0.22, far = set + 1.24; for (let u = far - 0.05; u > 0.2; u -= 0.2) m.box(s, roof, z, z + 0.1, u - 0.13, u, 0); m.box(s, roof, z - 0.02, z + 0.13, far, far + 0.06, 0); for (let u = s + 0.4; u < roof; u += 1.6) V.M.box(u - 0.03, u + 0.03, z - 0.1, z, 0, far, BACK); }
+      if (pipe) V.M.use(LAYER.POWDER, '#8d8f8c').tube([[...V.pt(pipe, 0.07), 0.05], [...V.pt(pipe, 0.07), 3.4]], 0.045, 8);
       for (const [p, q, open] of doors) {
         const m = (p + q) / 2, leaf = (G, l, hinge) => { // frame of alloy, a pane, a long pull on either side
           G.M.use(LAYER.POWDER, '#e3e5e3').box(0, 0.09, 0.02, head - 0.07, -0.03, 0.03, TOP | BOTTOM).box(l - 0.09, l, 0.02, head - 0.07, -0.03, 0.03, TOP | BOTTOM).box(0.09, l - 0.09, 0.02, 0.14, -0.03, 0.03, LEFT | RIGHT | BOTTOM).box(0.09, l - 0.09, head - 0.17, head - 0.07, -0.03, 0.03, LEFT | RIGHT);
           G.M.use(LAYER.BRUSHED, '#c2c6c6'); for (const o of [-0.075, 0.075]) G.M.box(hinge ? l - 0.075 : 0.045, hinge ? l - 0.045 : 0.075, 0.45, 1.95, o - 0.015, o + 0.015);
         };
-        F.M.use(LAYER.POWDER, '#e3e5e3').box(p, p + 0.07, 0, head, W - 0.02, W + 0.06, BACK | BOTTOM).box(q - 0.07, q, 0, head, W - 0.02, W + 0.06, BACK | BOTTOM).box(p, q, head - 0.07, head, W - 0.02, W + 0.06, BACK);
-        for (const [u, out] of [[p + 0.07, 1], [q - 0.07, 0]]) { const l = m - p - 0.075, H0 = F.pt(u, W + 0.03); if (open) { const end = F.pt(u + (out ? -0.05 : 0.05), W + 0.03 + l), G = Face.between(P, H0, end); leaf(G, l, 1); G.T?.use(0, '#dfeae9').rect(0.09, l - 0.09, 0.14, head - 0.17, 0); } else leaf(Face.between(P, F.pt(out ? u : m + 0.005, W + 0.03), F.pt(out ? m - 0.005 : u, W + 0.03)), l, out); }
-        const l = F.pt(m, 1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.7, r: 6, color: '#ffe9c8', power: 0.6 });
+        V.M.use(LAYER.POWDER, '#e3e5e3').box(p, p + 0.07, 0, head, W - 0.02, W + 0.06, BACK | BOTTOM).box(q - 0.07, q, 0, head, W - 0.02, W + 0.06, BACK | BOTTOM).box(p, q, head - 0.07, head, W - 0.02, W + 0.06, BACK);
+        for (const [u, out] of [[p + 0.07, 1], [q - 0.07, 0]]) { const l = m - p - 0.075, H0 = V.pt(u, W + 0.03); if (open) { const end = V.pt(u + (out ? -0.05 : 0.05), W + 0.03 + l), G = Face.between(P, H0, end); leaf(G, l, 1); G.T?.use(0, '#dfeae9').rect(0.09, l - 0.09, 0.14, head - 0.17, 0); } else leaf(Face.between(P, V.pt(out ? u : m + 0.005, W + 0.03), V.pt(out ? m - 0.005 : u, W + 0.03)), l, out); }
+        const l = V.pt(m, 1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.7, r: 6, color: '#ffe9c8', power: 0.6 });
       }
     } else if (kind === 'under') { // the deck stands on posts; the space below is open (corridor.js)
       F.M.use(LAYER.POWDER, '#dfe1de').box(s, e, OPEN - 0.02, OPEN, -0.6, -0.3, BACK | TOP | LEFT | RIGHT); for (const x of [s, e]) F.M.use(LAYER.GRC, flat?.[1] || TONE.white).box(x - 0.03, x + 0.03, 0, OPEN, -0.6, 0, TOP | BOTTOM | BACK | FRONT);
