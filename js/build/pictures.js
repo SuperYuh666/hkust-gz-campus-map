@@ -92,6 +92,17 @@ export const poster = (w, h, seed, dark = false) => canvasTexture(w, h, (g) => {
   g.fillStyle = '#ffffff'; g.fillRect(w * 0.08, h * 0.08, w * 0.62, h * 0.075); g.fillRect(w * 0.08, h * 0.18, w * 0.44, h * 0.045); g.globalAlpha = 0.7; for (let i = 0; i < 3; i++) g.fillRect(w * 0.08, h * (0.25 + i * 0.03), w * (0.3 + 0.1 * r()), h * 0.012); g.globalAlpha = 1;
 });
 
+/** Poster of a research project: a head in blue, columns of text as grey lines, small pictures beside them. */
+export const report = (w, h, seed) => canvasTexture(w, h, (g) => {
+  const r = rng(seed), fill = (c, x, y, a, b) => { g.fillStyle = c; g.fillRect(w * x, h * y, w * a, h * b); }, TONES = ['#2f6fb8', '#c65b3c', '#5a9b6b', '#d9a441', '#7a8794', '#3b4a5c'];
+  fill('#f3f4f5', 0, 0, 1, 1); fill('#1f4e9b', 0, 0, 1, 0.13); fill('#ffffff', 0.08, 0.035, 0.7, 0.016); fill('#ffffff', 0.08, 0.065, 0.54, 0.014); fill('#e0792f', 0.08, 0.099, 0.2, 0.013); fill('#16305f', 0, 0.975, 1, 0.025);
+  for (let y = 0.155; y < 0.93;) {
+    const tall = Math.min(0.05 + 0.07 * r(), 0.965 - y - 0.018), side = r() < 0.6 ? 0.46 : 0.9; fill('#2a5ea8', 0.05, y, 0.34, 0.009); y += 0.018; for (let q = 0; q < tall; q += 0.011) fill('#9aa1a8', 0.05, y + q, side * (0.78 + 0.2 * r()), 0.0042);
+    if (side < 0.6) for (const x of [0.53, 0.76]) { fill(TONES[Math.floor(r() * 6)], x, y, 0.2, tall * 0.92); g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.arc(w * (x + 0.05 + 0.1 * r()), h * (y + tall * (0.3 + 0.3 * r())), w * 0.04, 0, TAU); g.fill(); }
+    y += tall + 0.018;
+  }
+});
+
 /** Many small pictures on one canvas, so that all of them are drawn at once. `add` keeps a field of w x h pixels, draws into it and returns where it lies: [u0, v0, u1, v1]. */
 export class Sheet {
   constructor(w = 1024, h = 1024, ground = null) { const c = (this.canvas = document.createElement('canvas')); c.width = w; c.height = h; this.g = c.getContext('2d'); this.x = this.y = this.row = 0; if (ground) { this.g.fillStyle = ground; this.g.fillRect(0, 0, w, h); } }

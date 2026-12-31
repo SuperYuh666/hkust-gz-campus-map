@@ -13,31 +13,36 @@
 export const WESTWAY = {
   floor: 0.1, ceiling: 3.42,
   // walls from south to north: towards the closed rooms between the wings, from the corner of W1's portal; towards the hall, `thick` from its face. The door across stands at the first bend, that of the lounge at the end
-  west: [[47.44, -32.7], [48.64, -24], [49.52, -15.4], [49.52, 6.49]], east: [[44.7, -35.17], [46.47, -23.3], [47.03, -18.33], [47.26, -14.95], [47.32, 6.49]], thick: 0.25,
+  west: [[47.44, -32.7], [48.64, -24], [49.38, -15.42], [49.38, 6.49]], east: [[44.7, -35.17], [46.47, -23.3], [47.03, -18.33], [47.25, -14.95], [47.28, -12.36], [47.39, -12.36], [47.41, 6.49]], thick: 0.25,
+  // before the front of W2's portal the panels of the west wall stand 0.14 m out, north of the hall's second door those of the east wall 0.11 m: both ends are closed by a pale sheet
   joint: 1.24, // of the panels, as high as the sills of the windows
-  doors: [[-34.43, -32.65, 2.18], [-14.9, -13.25, 2.2]], // of the hall [t0, t1, head]
+  doors: [[-34.43, -32.65, 2.18], [-14.9, -13.25, 2.16]], // of the hall [t0, t1, head]
   // windows in the west wall [t0, t1, sill, head, posts, blind close behind it]
-  windows: [[-32.3, -28.67, 1.24, 3.03, [-31.09, -29.88], 0], [-20.7, -15.83, 1.24, 3.03, [-19.48, -18.27, -17.05], 1]],
+  windows: [[-32.1, -28.47, 1.24, 3.03, [-30.77, -29.58], 0], [-20.7, -15.8, 1.24, 3.03, [-19.75, -18.5, -17.18], 1]],
   across: { leaf: 2.46, head: 2.55, post: 0.07 }, // white glass door between the two parts, a pane over it: its east leaf stands open towards the south
   end: { s: [47.42, 49.36], to: [47.4, 49.42], leaf: 2.4, head: 2.5 }, // glass door of the lounge: its frame, the sides of the short way behind it; both leaves stand open towards the lounge
-  hydrants: [[-26.95, -26.05]], named: 0.45, bells: [-25.75, 1], handles: [-26.0, 0.17], // on the west wall; named: a second hydrant without a visible door
-  signs: [['E', -20.2], ['E', -12.76], ['E', -4.19], ['E', 2.74]], switch: [-12.95, 1.48], box: [-15.15, 2.42], // low signs of the way out; switch and a small box beside the door of the hall
-  posts: [['W', -13.04], ['E', -12.45]], // white strips where the panels end
-  // displays on the west wall: eight-sided shells of dark metal with a line of warm light along their rim, before them white framed panels [outline t0, t1, z0, z1], [panels t0, t1]; how far the corners are cut
-  displays: [{ t: [1.28, 5.99], z: [0.48, 2.9], panels: [[1.62, 5.65]] }, { t: [-11.75, -0.39], z: [0.48, 2.9], panels: [[-10.84, -6.06], [-5.54, -0.91]] }], cut: 0.8,
-  plan: [-12.98, -12.36, 1.13, 2.2], // board with a plan of the building
-  planters: [[49.14, -12.62, 0.68, 0.42, 0], [49.2, -11.98, 0.46, 0.98, 1], [49.12, -11.42, 0.4, 0.5, 2]], // faceted white tubs [s, t, width, height, sort of plant]
-  mural: [-12.4, 6.49], // printed film on the east wall, dark blue in the south
-  showcase: { t: [-10.33, -6.15], z: [0.02, 2.87], shelf: -7.57, lamp: -7.91, board: -9.94 }, // framed in light: shelves, a lit post, a board with small cards, a lit post
+  hydrants: [[-26.86, -25.98], [0.6, 1.38]], bells: [-25.66, 1.47], handles: [-26, 0.64], // on the west wall
+  signs: [['E', -20.2], ['E', -12.76], ['E', -4.5], ['E', 2.74]], switch: [-12.95, 1.42], box: [-15.26, 2.11], // low signs of the way out; switch and a small box beside the door of the hall
+  // two eight-sided recesses in the west wall, lined with dark metal, a line of warm light round behind their edge; in them stand white framed panels [t0, t1] whose fronts stay `front` behind the wall. How far the
+  // corners are cut, along and up. That they go in and do not stand out shows where the sight lines from the south and from the north to the same edge meet: on the wall itself (0.05 m)
+  displays: [{ t: [1.71, 6.05], z: [0.61, 2.7], panels: [[2.13, 5.68]] }, { t: [-11.46, 0.12], z: [0.61, 2.7], panels: [[-11.03, -5.55], [-5.12, -0.27]] }], cut: [0.96, 0.6], deep: 0.21, front: 0.11,
+  plan: [-12.72, -12.03, 1.25, 2.24], // board with a plan of the building
+  // white tubs with facets in a row along the wall: place, foot, widest part and its height towards the corridor and the wall, opening and its height, plants [sort, aside, along]
+  planters: [
+    { at: [49.19, -12.21], foot: [0.31, 0.42], belly: [0.43, 0.54, 0.17, 0.25], rim: [0.32, 0.42, 0.34], plants: [[0, 0, 0]] }, { at: [49.19, -11.81], foot: [0.3, 0.3], belly: [0.42, 0.4, 0.61, 0.68], rim: [0.29, 0.29, 1], plants: [[1, 0, 0]] },
+    { at: [49.17, -11.4], foot: [0.36, 0.36], belly: [0.46, 0.46, 0.39, 0.58], rim: [0.31, 0.32, 0.63], plants: [[2, -0.09, 0.02], [3, 0.06, 0.02]] },
+  ],
+  mural: [-12.35, 6.49], // printed film on the east wall, dark blue in the south
+  showcase: { t: [-10.7, -6.5], z: [0.03, 3.02], deep: 0.21, board: [-10.66, -8.62], lamp: [-8.5, -8.22], shelves: [-8.58, 0.64, 1.24, 1.88] }, // recess in the east wall framed in light: a board with small cards, a lit post, before it the ends of three shelves
   // lines of light [t, distance from the middle], the same on both sides; from `cut` on they run on behind the door across; the western one bends to the door of the hall in the south
-  light: [[-32.2, 0.62], [-17.62, 0.62], [-17.07, 0.29], [-15.58, 0.29], [-15.1, 0.63], [-13.8, 0.63], [-13.2, 0.29], [-10.65, 0.29], [-10.2, 0.65], [-3.73, 0.65], [-3.28, 0.92], [-2.49, 0.92], [-1.93, 0.65], [6.2, 0.65]],
+  light: [[-32.2, 0.62], [-17.62, 0.62], [-17.07, 0.29], [-15.58, 0.29], [-15.1, 0.61], [-13.8, 0.61], [-13.2, 0.29], [-10.65, 0.29], [-10.2, 0.63], [-3.73, 0.63], [-3.28, 0.87], [-2.49, 0.87], [-1.93, 0.63], [6.2, 0.63]],
   lamps: [-29.2, -25.5, -21.8, -18.3, -10.96, -7.23, -3.5, 0.33, 4], domes: [-24.9, -13.53, -13.1], grilles: [-3.06, -2.6], // round lamps, cameras; three grilles between the lines where they swing out
 };
 
 export const LABS = {
   floor: 0.1, ceiling: 2.92, south: -15.55, north: -12.75, end: 95.7, // where it goes on as LINK, whose north wall stands 0.2 m further in
-  // W2's portal of bronze-coloured steel: front, plane of the doors, back; its sides; doors [t0, t1, head]; soffit. Its south leaf stands open
-  portal: { s: [49.52, 50.45, 50.72], t: [-15.4, -13.1], door: [-15.05, -13.45, 2.2], soffit: 2.62 },
+  // W2's portal of bronze-coloured steel: front, plane of the doors, back; its sides; doors [t0, t1, head]; soffit. Both leaves stand open
+  portal: { s: [49.52, 50.45, 50.72], t: [-15.42, -12.75], door: [-14.95, -13.22, 2.2], soffit: 2.62, both: true },
   // in the two walls, outwards: glass: white glass in a black frame · door: recess with a door [leaves, its look: 1 with a pane, 2 with a yellow edge; sign over it] · way: passage · leaf: flush door · bay: recess [depth]
   walls: {
     S: [['glass', 50.78, 53.8], ['door', 53.8, 54.75, 1, 0], ['glass', 56.55, 60.45], ['door', 62.15, 63.9, 2, 0], ['door', 64.95, 66.65, 2, 0], ['glass', 66.65, 70.1], ['door', 70.1, 71.8, 2, 1], ['glass', 74, 77.15], ['way', 78.97, 81.27]],

@@ -25,15 +25,15 @@ export const face = (M, a, b, h = 0) => { const [x, y] = dir(a, b); return M.at(
 export const beside = (a, b, s, t = 0) => { const [x, y] = dir(a, b); return [a[0] + x * s + y * t, a[1] + y * s - x * t]; };
 
 // ------------------------------------------------------------------ walls, glass, doors
-/** Wall from a to b with openings [from, to, sill, head] cut out of it, whose edges reach `deep` behind it. */
+/** Wall from a to b with openings [from, to, sill, head, bare] cut out of it, whose edges reach `deep` behind it, unless they are `bare`. */
 export function wall(M, a, b, z0, z1, openings = [], deep = 0.2) {
   const l = dir(a, b)[2]; face(M, a, b);
   let s = 0;
-  for (const [p, q, h0, h1] of [...openings].sort((u, v) => u[0] - v[0])) {
+  for (const [p, q, h0, h1, bare] of [...openings].sort((u, v) => u[0] - v[0])) {
     if (p > s + 1e-4) M.rect(s, p, z0, z1);
     if (h0 > z0 + 1e-3) M.rect(p, q, z0, h0);
     if (h1 < z1 - 1e-3) M.rect(p, q, h1, z1);
-    if (deep) {
+    if (deep && !bare) {
       M.quad([p, h0, 0], [p, h0, -deep], [p, h1, -deep], [p, h1, 0]).quad([q, h0, -deep], [q, h0, 0], [q, h1, 0], [q, h1, -deep]).quad([p, h1, -deep], [q, h1, -deep], [q, h1, 0], [p, h1, 0]);
       if (h0 > z0 + 1e-3) M.quad([p, h0, 0], [q, h0, 0], [q, h0, -deep], [p, h0, -deep]);
     }

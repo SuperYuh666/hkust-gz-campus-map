@@ -3,7 +3,7 @@
 import { Mesher, LAYER } from '../build/mesher.js';
 import { BODY } from '../build/indoor.js';
 import { difference } from '../build/shape.js';
-import { offsetRing, pointInRing } from '../geo-utils.js';
+import { bbox, offsetRing, pointInRing } from '../geo-utils.js';
 import { ccw } from './campus.js';
 
 const KEY = 'HIGHBAY', CENTER = 'IADC', ROUND = ['W1', 'court', 'W2', 'LW1'], CUT = 3.1;
@@ -11,8 +11,11 @@ const KEY = 'HIGHBAY', CENTER = 'IADC', ROUND = ['W1', 'court', 'W2', 'LW1'], CU
 export function buildInside(C) {
   const { rooms, storeys, highbay } = C; if (!rooms?.length) return;
   const rings = rooms.flatMap((r) => r.rings), solids = [...ROUND, 'front'].map((k) => C.walkItems.get(k)).filter(Boolean), clear = [...rings, ...(C.recesses || [])]; // `recesses`: under the podium, but outside
-  for (const key of [KEY, CENTER]) C.interiors.push({ key, contains: (x, y) => rooms.some((r) => r.contains(x, y)), floorAt: (x, y, z) => storeys.at(x, y, z) }); // all of them under either name: who walks in one wants no label of the other
-  for (const it of [...solids, C.walkItems.get('HUB'), C.walkItems.get('LW2')]) it?.holes.push(...[...rings, ...(C.doorways || [])].map((r) => offsetRing(ccw(r), BODY + 0.06))); // whoever walks is kept off these outlines by half their width
+  const round = [...solids, C.walkItems.get('HUB'), C.walkItems.get('LW2')].filter(Boolean), SEAM = 0.06, hem = rings.map((r) => { const ring = offsetRing(ccw(r), SEAM + 0.02); return { ring, b: bbox(ring) }; }), ways = [...(C.doorways || []), ...(C.recesses || [])];
+  /** On the hem that the outlines below leave free round every room, but not on a way out: behind the walls, where nobody gets through unless a floor goes on there. */
+  const behind = (x, y) => hem.some(({ ring, b }) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && pointInRing(x, y, ring)) && round.some((s) => pointInRing(x, y, s.ring)) && !ways.some((r) => pointInRing(x, y, r));
+  for (const key of [KEY, CENTER]) C.interiors.push({ key, contains: (x, y) => rooms.some((r) => r.contains(x, y)) || behind(x, y), floorAt: (x, y, z) => storeys.at(x, y, z) }); // all of them under either name: who walks in one wants no label of the other
+  for (const it of round) it.holes.push(...[...rings, ...(C.doorways || [])].map((r) => offsetRing(ccw(r), BODY + SEAM))); // whoever walks is kept off these outlines by half their width
 
   // ---- the cutaway view: storeys that have been taken away cannot be picked either
   const M = new Mesher(), outlines = solids.map((s) => s.ring), low = new Mesher({ cap: 1024 }).use(0, '#ffffff').at(0, 0, 1, 0, 0), only = (m) => { m.visible = false; C.cutOnly.push(m); return m; };

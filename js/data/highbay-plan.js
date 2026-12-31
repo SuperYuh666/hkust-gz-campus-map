@@ -31,6 +31,8 @@ export const HALL = {
   edge: [[39.05, 12.95], [39.35, 12.72], [39.85, 12.48], [40.45, 12.27], [41.1, 12.09], [41.7, 11.99], [42.35, 11.95], [43, 12], [43.75, 12.25], [44.4, 12.75], [44.95, 13.4], [45.3, 14.2], [45.47, 15.2], [45.54, 16.5], [45.57, 20.9], [45.52, 25], [45.42, 30], [45.08, 36], [44.3, 45], [43.18, 53.48]],
   cross: [33.87, 52.65], // where its edge meets the east wall
   bands: [37.36, 40.4, 43.42], trim: 0.25, // strips of metal between the panels of the luminous ceiling north of it (s at t 53; they run along W2, the last one goes on where the strip under the edge ends); width of the one along the front of the west wall
+  joints: [-1, 10.2, 20.4, 30.4, 40.7], // t of the joints between the panels of its long part (those from t 20 on seen on the walk of 31 December 2026, as are the small projectors that hang before the head of the west wall)
+  beamers: [20.1, 25.9, 32.7, 38.9, 44.1, 48.3, 52.4, 56.6],
   // upper floor: walls round the galleries, from the south-east corner outwards. The rooms behind the south, the south-west and the north wall are closed
   gallery: [[37.15, 8.6], [45.7, 8.6], [45.7, 9], [54.2, 9], [54.2, 17.6], [50, 17.6], [48.3, 42.2], [52, 42.8], [50.8, 55.7], [46.2, 55.7], [33.62, 54.3]],
   cupboards: [[49.95, 17.8], [48.25, 42.2]], // turquoise cupboards and shelves along the west wall, 0.75 m deep
@@ -51,10 +53,15 @@ export const HALL = {
   wall: { t: 18.4, door: [33.75, 34.5, 2.07, 4.17], screen: [30.6, 33.65, 2.25, 8.64], panel: 4.63 },
   column: { at: [36.3, 30.9], r: 0.71, led: 0.77, foot: 0.5, top: 4.93 }, // LED screen round a column, on a foot of brushed steel
   niche: { t: [4.35, 15.7], z: [2.28, 2.8], sheet: 11.76 }, // in the south stretch of the west wall: a dark header over a counter before a sheet with holes, shelves beyond it
-  strip: { t: [19.18, 41.2], z: [2.22, 3.48], out: 0.5, shelf: 38.5 }, // LED screen above the shelves of the west wall and both doors beside them, on their header; where the shelves end
-  // a second one beyond a stretch of grey panels: shelves under it, a counter before a sheet with holes in the middle. From its end to the glass of the north wall the front of grey metal goes on: joints of the doors of
-  // cupboards in it, metres before that wall, their head above the floor, how far the last one stands ajar (degrees)
-  blank: { t: [44.5, 57.8], z: [2.22, 3.48], out: 0.5, board: [48.5, 54.4], doors: [2.1, 1.16, 0.22], head: 2.15, ajar: 8 },
+  // two LED screens over shelves, both in one front of grey metal: runs of posts with boards between them (`bare`: a bay without any) over the doors of low cupboards (`low`: their joints beside the posts), between the
+  // runs a niche with a counter before a sheet with holes or slats, plain panels beside them. After the walk of 31 December 2026, heights 0.03 m. The first one begins over W1's door and runs on over the second door on
+  // the header of both; the word stands in its niche [t0, t1, z0, z1]. Six stills, solved together with the bend of this wall, the corner of the gallery, the posts of the north wall and the net: 0.1 m along the wall
+  // beside the door, 0.4 m at the far end
+  boards: [0.41, 0.93, 1.46], // head of the low cupboards, counter and lower board, upper board above the floor
+  strip: { t: [19.18, 41.2], z: [2.22, 3.48], out: 0.5, runs: [[22.1, 23.85, 25.7], [34.2, 37.86]], bare: 34.2, low: [22.62, 23.46, 24.79], sheet: [25.7, 31.2], word: [25.85, 30.3, 1.5, 1.95] },
+  // the second one beyond a stretch of grey panels, from six stills beside it (0.2 m; its beginning from afar, 0.5 m; these stills put it up to 2 m nearer to the first one, the hall being longer here than in reality).
+  // From its end to the glass of the north wall the front goes on: joints of the doors of cupboards in it, metres before that wall, their head above the floor, how far the last one stands ajar (degrees)
+  blank: { t: [43.8, 57.35], z: [2.22, 3.48], out: 0.5, runs: [[43.95, 45.87, 47.52], [53.5, 55.42, 57.2]], low: [], sheet: [47.52, 53.5], slats: 0.053, doors: [2.1, 1.16, 0.22], head: 2.15, ajar: 8 },
   letters: { text: 'HIGHBAY', t: [21.15, 29.2], z: [4.3, 5.48] }, // on the edge of the gallery, read from the lobby side
   // white frame of two rings with a net between them, hung over the void on chain hoists: its outer edge in the frame of W2, whose walls it follows, and the width of its bars. Its south end and
   // both long sides come from two photographs (from the stair, from the pool), its north end from the walk of 31 December 2026: there its corner stands right before the one of gallery and dark wall
@@ -67,7 +74,7 @@ export const HALL = {
   // white line in a darker band [how far the band reaches inwards and outwards], the course of the driverless vehicles; not seen where it runs
   // past the stair; a field of grey inside it
   track: [[47.2, 24.9], [47.12, 29], [47, 32.5], [46.6, 35.3], [45.4, 37.6], [43.9, 38.7], [42.4, 39.1], [40.6, 38.9], [38.4, 37.9], [36.2, 36.2], [34.9, 33.6], [34.4, 31.2], [34.43, 29.8], [34.73, 28.77], [35.54, 27.82], [36.56, 27.38], [37.6, 27.17], [39.65, 26.9], [41.6, 26.6], [42.89, 25.9], [43.4, 25.05], [43.45, 23.9], [42.8, 21.3], [41.6, 17.4], [40.5, 13.4], [39.8, 9], [39.75, 5.2], [40.4, 3.4], [41.63, 2.74], [43.46, 2.98], [45.26, 4.12], [46.47, 5.66], [47.2, 7.2], [47.53, 9], [47.62, 11.6], [47.5, 16]],
-  band: [0.5, 0.55], grey: [[46.1, 7.2], [46.1, 14], [46.2, 17], [46.15, 21.1], [44.5, 18.9], [42.98, 16.76], [41.78, 15.02], [40.85, 12.4], [40.6, 8.6], [40.65, 5.6], [41.7, 4], [43.3, 4.2], [44.8, 5.2]],
+  band: [0.5, 0.55], grey: [[46.1, 7.2], [46.1, 14], [46.1, 15.8], [46, 16.3], [45.83, 16.72], [45.5, 17.14], [45.15, 17.37], [44.7, 17.5], [44.2, 17.52], [43.75, 17.4], [43.35, 17.15], [42.98, 16.76], [41.78, 15.02], [40.85, 12.4], [40.6, 8.6], [40.65, 5.6], [41.7, 4], [43.3, 4.2], [44.8, 5.2]],
   // doors: automatic glass door of the south wall [s0, s1, height, sliding part], double door into the corridor of W1 (west wall); north wall towards the corridor and the lounge of W2 (FOYER): panes of
   // glass over a low kerb, as high as the luminous ceiling, and a double door, both measured along it from its west end. Whiteboards before it [s, t, degrees] and a line of warning tape on the floor
   // [s, t0, t1] in the frame of W2. All of the north end after the walk of 31 December 2026 through the second door (labs-plan.js)
@@ -82,6 +89,12 @@ export const HALL = {
   dark: { line: [[0, 4.56], [6.9, 4.62], [7.4, 4.59], [7.9, 4.51], [8.3, 4.41], [8.7, 4.28], [9.2, 4.09], [9.7, 3.87], [10.2, 3.58], [10.7, 3.27], [11.2, 2.93], [11.7, 2.6], [12.2, 2.23], [12.9, 1.74], [13.3, 1.49], [13.8, 1.18], [14.3, 0.89], [14.8, 0.67], [15.3, 0.48], [15.7, 0.35], [16.1, 0.25], [16.6, 0.175], [17.1, 0.16], [18.8, 0.16]], text: 'SUBMARINES', at: [0.26, 4.62], z: [3.6, 4.06], lean: 0.27 },
   // seen on the same walk: large screen on two pairs of legs [s, t, degrees], board before the dark wall, sign on the floor inside the west door, folding table at the pool, a robot on a dolly; boats and diving robots on the rim of the pool along its closed side [s, t]
   seen: { screen: [41.5, 43.5, 197], board: [36.25, 41.6, 207], arrow: [47.8, 39.75], table: [43.45, 46.35, 68], cart: [46.95, 43, 35], boats: [[37.53, 43.65], [37.27, 44.45], [37.08, 46.1], [36.81, 48.95], [36.58, 50.7]] },
+  // what stands before the shelves of the second screen there (0.1 m beside the path, 0.3 m at the shelves), all [s, t, degrees]: work table and chair, folding wagon, frame of a robot on four wheels, three posters in frames,
+  // whiteboard of glass, another one on a platform, orange trolley, cartons
+  aisle: { bench: [47.02, 44.95, 97], chair: [46.17, 44.96, -62], wagon: [46.71, 46.82, 35], frame: [45.82, 47.19, 11], posters: [[47, 48.7, 202], [46.4, 48.55, 187], [45.9, 48.28, 128]], glass: [45.22, 48.55, 106.6], board: [44.73, 50.78, 211.4], trolley: [45.8, 50.5, 100], cartons: [45.65, 52.4, 4] },
+  // where that walk begins, before the west wall on both sides of W1's door (0.2 m, the far things 0.5 m): sign on the floor, posts for a belt, a pillar of foam blocks and the heap behind it [s, t], large screen on castors
+  // [s, t, width, height, lower edge], partition with a poster [s, t, degrees, width, height], boards on stands, seen from the side, chairs [s, t, degrees], stacks of crates [s, t, how many], a flat trolley
+  start: { arrow: [47.95, 20.75], belt: [[47.8, 19.35], [47.98, 19.08], [48.08, 19.46], [48.25, 19.18]], foam: [47.65, 17.64], heap: [47.98, 17.32], screen: [48.6, 27.95, 2.05, 1.16, 0.68], partition: [46.55, 29.5, 91.8, 3.2, 2.48], boards: [[46.13, 26.6, 90], [45.62, 33.2, 90]], chairs: [[48.23, 24.6, 95], [48.35, 29.2, -12]], crates: [[47.68, 29.9, 6], [47.3, 31.75, 4]], trolley: [47.08, 28.5, 88] },
   bay: { s: [35.4, 49.5], t: [-10.6, 0], glass: -4.2, h: 4 }, // covered bay in front of the south door, glazed towards the podium
 };
 

@@ -4,7 +4,7 @@
 import { LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, alarm, band, beside, face, glassLeaf, letters, lettersWide, rnd } from './indoor.js';
 import { exitSign, line } from './pictures.js';
 
-export const PANEL = { white: '#eceded', pale: '#c4c2be', ink: '#1b1e20', old: '#aeb2b3', glass: '#e7eeed', seam: '#b7bab8', joint: '#54585a', bronze: '#b29c85', blue: '#0936d6', ribbon: '#155a9c' };
+export const PANEL = { slabs: [107, 109, 110], white: '#eceded', pale: '#c4c2be', ink: '#1b1e20', old: '#aeb2b3', glass: '#e7eeed', seam: '#b7bab8', joint: '#54585a', bronze: '#b29c85', blue: '#0936d6', ribbon: '#155a9c' };
 const { white: WHITE, pale: PALE, ink: INK, old: OLD, seam: SEAM, ribbon: RIBBON } = PANEL;
 
 /**
@@ -127,10 +127,10 @@ export function panelled(R, { floor: F0, ceiling: Z1, sides: SIDE, prints, light
 
 /**
  * Portal of brushed steel of the colour of bronze between a corridor and the way before it, in the frame of the room: s from its front over the plane of its doors to its back, t across, lines
- * of warm light along its sides and its soffit. A narrow fixed pane on either side; of the two glass doors between them the northern one is shut, the southern one stands open towards the front.
+ * of warm light along its sides and its soffit. A narrow fixed pane on either side; of the two glass doors between them the southern one stands open towards the front, the northern one if `both` says so.
  * `behind`: walls and ceiling of the corridor it opens into, to close what it leaves free there. What lies over it and beside it in front belongs to the room before it.
  */
-export function portal(R, { s: [s0, s1, s2], t: [t0, t1], door: [d0, d1, dz], soffit: z1 }, F0, [tS, tN, Z1]) {
+export function portal(R, { s: [s0, s1, s2], t: [t0, t1], door: [d0, d1, dz], soffit: z1, both }, F0, [tS, tN, Z1]) {
   const { I, T, w, plan } = R, P = (s, t) => w.pt(s, t), at = (M) => M.at(w.x0, w.y0, w.ux, w.uy, 0), box = (M, p, q, t, u, z, y, skip = 0) => at(M).box(p, q, z, y, t, u, skip), metal = () => I.use(LAYER.BRUSHED, PANEL.bronze), STEEL = '#b1aca4', m = (d0 + d1) / 2, f = 0.05;
   for (const [p, q] of [[P(s0, t0), P(s2, t0)], [P(s2, t1), P(s0, t1)]]) { face(metal(), p, q).rect(0, s2 - s0, F0, z1); I.use(LAYER.STUCCO, '#4d4338').rect((s2 - s0) / 2 - 0.004, (s2 - s0) / 2 + 0.004, F0, z1, 0.0036); plan.block([[p, q], 0.03], 0, z1); }
   at(metal()).quad([s0, z1, t0], [s2, z1, t0], [s2, z1, t1], [s0, z1, t1]); box(metal(), s1 - 0.28, s1, t0, t1, dz, z1, TOP | BACK | FRONT);
@@ -138,5 +138,5 @@ export function portal(R, { s: [s0, s1, s2], t: [t0, t1], door: [d0, d1, dz], so
   for (const t of [t0 + 0.4, t1 - 0.4]) R.spot(s1 - 0.5, t, z1 - 0.12, -0.2, 0, -1, 5, 1).spot(s0 + 0.4, t, z1 - 0.12, 0, 0, -1, 4, 1);
   I.use(LAYER.GLOW, '#ffdfbe'); for (const [p, q] of [[t0 + 0.02, t0 + 0.05], [t1 - 0.05, t1 - 0.02]]) box(I, s1 - 0.32, s1 - 0.29, p, q, F0, z1 - 0.02, BOTTOM); box(I, s1 - 0.31, s1 - 0.285, t0 + 0.05, t1 - 0.05, z1 - 0.045, z1 - 0.015); box(I, s0 + 0.02, s0 + 0.05, t0, t0 + 0.02, F0, z1 - 0.02, BOTTOM | BACK); box(I, s0 + 0.02, s0 + 0.05, t1 - 0.02, t1, F0, z1 - 0.02, BOTTOM | FRONT);
   I.use(LAYER.BRUSHED, '#867765'); for (const t of [d0 - f, d1]) box(I, s1 - 0.1, s1 + 0.02, t, t + f, F0, dz, BOTTOM | TOP);
-  const o = { tone: STEEL, layer: LAYER.BRUSHED }, leaves = [[P(s1 - 0.04, d1 - 0.01), P(s1 - 0.04, m + 0.003), 1], [P(s1 - 0.04, d0 + 0.03), P(s1 - 0.04 - (m - d0 - 0.013), d0 + 0.07), 1], [P(s1 - 0.04, t0), P(s1 - 0.04, d0 - f), 0], [P(s1 - 0.04, d1 + f), P(s1 - 0.04, t1), 0]]; for (const [a, b, pull] of leaves) { glassLeaf(I, T, a, b, F0 + 0.012, dz - 0.02, { ...o, pull, w: pull ? 0.075 : 0.04 }); plan.block([[a, b], 0.03], 0, dz); }
+  const o = { tone: STEEL, layer: LAYER.BRUSHED }, leaves = [both ? [P(s1 - 0.04, d1 - 0.03), P(s1 - 0.04 - (d1 - m - 0.013), d1 - 0.07), 1] : [P(s1 - 0.04, d1 - 0.01), P(s1 - 0.04, m + 0.003), 1], [P(s1 - 0.04, d0 + 0.03), P(s1 - 0.04 - (m - d0 - 0.013), d0 + 0.07), 1], [P(s1 - 0.04, t0), P(s1 - 0.04, d0 - f), 0], [P(s1 - 0.04, d1 + f), P(s1 - 0.04, t1), 0]]; for (const [a, b, pull] of leaves) { glassLeaf(I, T, a, b, F0 + 0.012, dz - 0.02, { ...o, pull, w: pull ? 0.075 : 0.04 }); plan.block([[a, b], 0.03], 0, dz); }
 }

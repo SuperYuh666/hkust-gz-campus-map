@@ -8,7 +8,7 @@ import { LINK } from '../data/link-plan.js';
 import { LABS as K, WESTWAY } from '../data/labs-plan.js';
 import { ccw } from './campus.js';
 
-const KEY = 'W2', { white: WHITE, pale: PALE, ink: INK, seam: SEAM, joint: JOINT } = PANEL, COPPER = '#cfb29c', STONE = 'rgb(116,116,113)';
+const KEY = 'W2', { white: WHITE, pale: PALE, ink: INK, seam: SEAM, joint: JOINT } = PANEL, COPPER = '#cfb29c', STONE = `rgb(${PANEL.slabs})`;
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 export function buildLabs(C) {

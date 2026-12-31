@@ -13,7 +13,7 @@ import { bicycle } from './vehicles.js';
 import { ccw } from './campus.js';
 
 const KEY = 'W1';
-const { white: WHITE, pale: PALE, ink: INK, old: OLD, seam: SEAM, glass: GLASS } = PANEL, GRANITE = '#aeb3b0', DARK = '#86817a', ALU = '#e3e6e5', RIBBON = '#155a9c', CONCRETE = '#7b716c';
+const { white: WHITE, pale: PALE, ink: INK, old: OLD, seam: SEAM, glass: GLASS } = PANEL, GRANITE = `rgb(${PANEL.slabs})`, DARK = '#86817a', ALU = '#e3e6e5', RIBBON = '#155a9c', CONCRETE = '#7b716c';
 
 export function buildCorridor(C) {
   const w = C.wings?.W1, hall = C.rooms?.find((r) => r.name === 'highbay'); if (!w || !hall) return;
@@ -327,7 +327,7 @@ export function buildCorridor(C) {
   }
 
   // ---------------------------------------------------------------- walking, light
-  const doors = K.north.filter((q) => q[0] === 'yard'), sill = [...doors.filter((q) => q[3]), K.north.find((q) => q[0] === 'hall')].map((q) => rect(q[1], q[2], tN - 0.02, OUT + 0.05)), porch = doors.map((q) => rect(q[1] - 0.05, q[2] + 0.05, OUT - 0.05, OUT + 0.9)), all = on([[G.s[0], G.t[0]], ...main, [G.s[0], G.t[1]]]);
+  const doors = K.north.filter((q) => q[0] === 'yard'), sill = [...doors.filter((q) => q[3]), K.north.find((q) => q[0] === 'hall')].map((q) => rect(q[1], q[2], tN - 0.02, OUT + (q[0] === 'hall' ? 0.15 : 0.05))), porch = doors.map((q) => rect(q[1] - 0.05, q[2] + 0.05, OUT - 0.05, OUT + 0.9)), all = on([[G.s[0], G.t[0]], ...main, [G.s[0], G.t[1]]]);
   plan.floor(all, F0).floor(slab, F0); for (const r of porch) plan.floor(r, 0); for (const r of [...ways, ...sill]) plan.floor(r, F0); plan.floor(on([[U.rim[0][0] - 0.05, U.rim[0][1]], [U.edge[0][0] + 1.6, U.edge[0][1]], [U.edge[1][0] + 1.6, U.edge[1][1]], [U.rim[1][0] - 0.05, U.rim[1][1]]]), 0);
   (C.doorways ||= []).push(...porch);
   R.beyond(P(G.s[0] + 0.03, G.t[1]), P(G.s[0] + 0.03, G.t[0]), F0, G.soffit, '#cfd3d2', 0.8);
