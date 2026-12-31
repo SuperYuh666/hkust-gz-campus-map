@@ -18,8 +18,11 @@
 // and 12.5 m, to about 0.4 m because the capture is blurred there; in W1 the photograph gives them to about 0.1 m, with the joints
 // and uprights of the glass that all wings share. The corner of W4 beside the hub follows W1.
 //
-// The outer end of W1's north front, the open space under the court beside it and the doors between them come from photographs and
-// videos of December 2026, placed by the capture.
+// The outer ends of W1's north front and W2's south front, which face each other over the yard, the edge of the raised court between them and the
+// opening under it come from a walk filmed for this map on 31 December 2026 (method: link-plan.js): smooth white walls with slender ribs, the doors
+// flush in them, the court's edge aslant from one wing to the other. To about 0.1 m for doors, ribs and heights, 0.2 to 0.3 m for the width of the yard.
+// The capture is blurred there and had been misread (a front 2.3 m further back, two dark openings that are white tanks standing before the wall);
+// cut upright with an offset of its own for each front it agrees with the film. What the film does not show - the windows between slats and the fins west of the doors - is read from it.
 //
 // The deep opening in the foot of W2 towards the court behind it was measured in a photograph taken in the High Bay, whose camera was fitted to that hall:
 // the glass stands at t 13.0 and the shade of the podium ends at 19.5. How deep the covered bay before the south door of the High Bay goes comes from
@@ -62,9 +65,10 @@ export const BAYS = [['n', 5.3], ['w', 12.8], ['n', 6.4], ['w', 12.8], ['c', 17.
 // sides   long façades: kind A (mixed) or B (straight), t of the face, s-range; pre: a recessed first stretch [s0, s1, t];
 //         edge: outer face of the podium, pod: where it begins; base: openings of the podium [kind, s0, s1], ribbed wall between
 //         them (without a list they are arranged like the others; 'rest': so is this stretch). bay: open bay, { depth, floor: false where the paving of
-//         the court goes on into it, wall: with ribbed sides, back: [from, to] of windows in the wall at its back }; flat: [layer, colour] of a smooth wall instead of the ribbed one;
-//         panels, slits: white panels, with a row of low windows at their head; yard: the wall stands back under the edge of the deck,
-//         with glass doors [.., [how far, head of the doors, [[s0, s1, open], …]]]; corner: length of the windows round the outer corner;
+//         the court goes on into it, wall: with ribbed sides, back: [from, to] of windows in the wall at its back }; flat: [layer, colour] of a smooth wall instead of the ribbed one,
+//         ribs: with slender ribs on it, open: head of the openings under the edge of the terrace where they are not 4 m high;
+//         panels, slits: white panels, with a row of low windows at their head; yard: the wall stands back a little under the edge of the deck,
+//         with glass doors [.., [how far, head of the doors, [[s0, s1, open], …], s of a down pipe]]; corner: length of the windows round the outer corner;
 //         room: the front is drawn with the room behind it (iadc.js);
 //         shaft: how far the white shaft beside the glazed block stands out
 // link    s-range in which a glazed block joins this side
@@ -88,7 +92,7 @@ export const WINGS = {
     hub: { side: -1, gap: [16.3, 19.9, -12.7], rear: [19.9, 26.8, -17.9], pier: [28.2, 34.5, -9.7], blades: [26.9, 28.2, -17.6, -10.2], walk: [19.7, 24.6],
       foot: { s: 26.6, doors: [16, 19.2], canopy: [14.4, 25.65], pier: [20.2, 20.85], gate: [21.7, 24.1, 6.22, 8.92] } },
     hall: { s: [35.3, 54.6], side: 1, from: 50.7, rooms: [8.6, 87.4], back: [[-1, 5.4, 35.3, 54.6], [-1, 0.05, 49.7, 54.6]] },
-    sides: [{ kind: 'A', side: -1, t: -7.3, s: [34.9, 121.5], edge: -10.6, pod: 34.5, base: [['bay', 35.4, 49.5, { depth: 6.45 }], ['fins', 49.5, 60.3], ['small', 60.3, 62], ['fins', 62, 84.3], ['garage', 84.3, 87.8], ['fins', 87.8, 103], ['room', 103, 126], ['room', 127.1, 129.5], ['room', 134.5, 136.9]] }, { kind: 'B', side: 1, t: 21.9, s: [29.8, 132], edge: 24.2, pod: 113.4, corner: 3.4, flat: ['PANEL', '#eaeef0'], base: [['yard', 113.4, 122.6, [2.3, 2.5, [[115.6, 117.8, 1], [120.4, 122.4, 0]]]], ['slits', 122.6, 130], ['panels', 130, 132.8], ['fins', 132.8, 137.3], ['panels', 137.3, 139.3]] }],
+    sides: [{ kind: 'A', side: -1, t: -7.3, s: [34.9, 121.5], edge: -10.6, pod: 34.5, base: [['bay', 35.4, 49.5, { depth: 6.45 }], ['fins', 49.5, 60.3], ['small', 60.3, 62], ['fins', 62, 84.3], ['garage', 84.3, 87.8], ['fins', 87.8, 103], ['room', 103, 126], ['room', 127.1, 129.5], ['room', 134.5, 136.9]] }, { kind: 'B', side: 1, t: 21.9, s: [29.8, 132], edge: 22.2, pod: 115.3, corner: 3.4, flat: ['PANEL', '#e9e7e1'], ribs: true, open: 4.35, base: [['yard', 115.3, 122.9, [0.1, 2.5, [[115.6, 117.8, 1], [120.4, 122.4, 0]], 118.4]], ['slits', 122.9, 130.7], ['fins', 132.8, 137.3]] }],
     link: [1, 20.5, 29.8],
     end: { path: [[121.4, -7.3], [121.5, -5.3], [125.1, -5.2], [125, -2.4], [132.3, -2.5]], tower: [127.5, 136.3, 8.3, 20.4], shafts: [[127, 132.4, 0.2, 4.4], [129.4, 132.4, 4.4, 8.3]], flights: [132.4, 136, 1.9, 8.2], deck: 137.9, edge: 139.3, base: [['passage', 2.25, 7.65], ['gate', -6.2, 1.9]],
       gap: [8.3, 14], walls: [[127.6, 14.1, 136.1, 14.1], [128.9, 14.1, 128.9, 17.5], [128.9, 17.5, 136.1, 17.5], [132.6, 17.5, 132.6, 20.2], [129.7, 0.4, 129.7, 4.4], [127.2, 1.9, 132.2, 1.9]], lids: [[129, 136, 14.2, 17.4, '#6a5347']], pit: '#6d7175', flues: [[130.2, 14.8], [133.5, 14.8], [131.7, 16.8], [135, 16.8]] },
@@ -97,7 +101,7 @@ export const WINGS = {
   W2: {
     at: [-67.23, 9.64], dir: [-0.90834, 0.41822],
     front: { s: [3.6, 4.95, 6.2, 7.55], bend: [0.1, -0.25], even: [-12.5, 16.1], odd: [-10.3, 18.4], ledge: 2.6, mid: [3.6, -10.4, 16.7], glass: 1.5 },
-    sides: [{ kind: 'A', side: 1, t: 16.1, s: [32.4, 119.2], edge: 19.7, pod: 28.5, shaft: 1.2, base: [['bay', 38.9, 64.6, { depth: 6.7, floor: false }], ['fins', 65, 73.3, WIDE], ['fins', 74.2, 82.8, WIDE], ['fins', 84.4, 96.4, WIDE], ['fins', 98.2, 105.6, WIDE], ['niche', 108.4, 109.6], ['niche', 111.3, 112.6], ['gate', 121.3, 126.3], ['gate', 127.4, 133.6]] }, { kind: 'B', side: -1, t: -13.5, s: [29, 130], edge: -15.3, pod: 107.6, corner: 3.4, base: [['garage', 113.6, 116.3], ['gate', 119.7, 124.5], ['garage', 125, 127.5]] }],
+    sides: [{ kind: 'A', side: 1, t: 16.1, s: [32.4, 119.2], edge: 19.7, pod: 28.5, shaft: 1.2, base: [['bay', 38.9, 64.6, { depth: 6.7, floor: false }], ['fins', 65, 73.3, WIDE], ['fins', 74.2, 82.8, WIDE], ['fins', 84.4, 96.4, WIDE], ['fins', 98.2, 105.6, WIDE], ['niche', 108.4, 109.6], ['niche', 111.3, 112.6], ['gate', 121.3, 126.3], ['gate', 127.4, 133.6]] }, { kind: 'B', side: -1, t: -13.5, s: [29, 130], edge: -15.9, pod: 111.9, corner: 3.4, flat: ['PANEL', '#e9e7e1'], ribs: true, open: 4.35, base: [['yard', 111.9, 116.6, [0.1, 2.5, [[113.45, 115.65, 1]]]], ['slits', 119.4, 127.2]] }],
     link: [1, 15, 28.5], link2: [-1, 17.9, 27.6],
     hall: { s: [23.6, 51], side: -1, from: 50.8, plain: 48.4, back: [[1, 5.2, 23.6, 51]] },
     end: { path: [[119.2, 16.1], [119.2, 14.8], [122, 14.8], [122, 11.6], [130.1, 11.4]], tower: [124.5, 133.7, -11.3, 1.3], shafts: [[126.8, 130, 1.3, 5.2], [124.7, 130, 5.2, 9.5]], flights: [130, 133.9, 1.4, 7.8], deck: 135.3, edge: 136.6, base: [['gate', 9, 13.2], ['passage', 1.65, 7.5], ['gate', -6, -2.4], ['gate', -11.6, -8.1]],
@@ -203,9 +207,9 @@ export const COURT_BRIDGES = [
 
 /**
  * Courts between the wings, in the frame of the wing `of` (its +t side) and up to the wing `to`.
- *   under    open space below the raised garden, seen from the yard: [t0, t1], posts between; flat: wall beside it, as for the wings
+ *   under    open space below the raised garden, seen from the yard: [t0, t1], posts between; back: how far the walls beside it stand behind the edge; flat, ribs, open: as for the wings
  *   upper    terrace beside the glazed block, level with the first upper floor: [s0, s1]; hall: the High Bay lies under it, behind a plain wall
- *   decks    raised gardens on the podium: s-range, level, and how far their kerbs keep from the two façades
+ *   decks    raised gardens on the podium: s-range (a third value: where it ends at the other wing), level, and how far their kerbs keep from the two façades
  *   strip    dark timber strip across the garden [s0, s1]
  *   stairs   instead of all that, where the court is open to the yard: a deck before the glazed block (link) at the level of the podiums, open underneath, and two stairs
  *            coming down from it beside the two wings. edge: s of the deck's edge at the first and the second stair; side: how far the deck goes on between the second
@@ -213,12 +217,12 @@ export const COURT_BRIDGES = [
  *            deck; open: where the podium of the wing `of` stands open [s0, s1, depth, door in the wall at its back]; box: red cabinet [s, distance] before the podium of
  *            the wing `to`; beds, lawns (1: with straight edges; a negative t counts from the podium of the wing `to`); walks: material, tint, width, line; pave: granite, up to the
  *            outline of the yard; bands: tint, width, slant, s at t = 20 (or [s, width])
- *   lawns, paths, patches   outlines and centre lines in the frame wing (top: lawns on the upper terrace); end: wall at the outer edge [s0, s1], gates: its garage openings as shares of its length
+ *   lawns, paths, patches   outlines and centre lines in the frame wing (top: lawns on the upper terrace); end: wall at the outer edge [s0, s1] (a third value: s1 at the other wing), gates: its garage openings as shares of its length
  *   plots    parts of a lawn with a growth of their own: low cover, hedge, grasses, another green; dense: the outlines under `lawns` are full of shrubs
  *   trees    small trees [s, t, height, crown radius, level they stand on]
  */
 export const COURTS = [
-  { key: 'W1', of: 'W1', to: 'W2', sharp: true, dense: true, hall: true, upper: [29.8, 50.6], decks: [{ s: [50.6, 88.2], h: 7.4, in: [3.3, 1.6] }, { s: [89.9, 112.4], h: 6.3, in: [3.3, 1] }], strip: [88.2, 89.9], end: [112.4, 113.4], under: { t: [28.2, 45], posts: [36.9], flat: ['GRC', '#e2ded4'] }, trees: [[53.4, 36.2, 3.8, 2, 7.4], [80.4, 36.2, 3.4, 1.7, 7.4], [66, 32, 3, 1.3, 7.4], [106.2, 42.6, 3, 1.4, 6.3], [106, 27, 2.6, 1.3, 6.3]],
+  { key: 'W1', of: 'W1', to: 'W2', sharp: true, dense: true, hall: true, upper: [29.8, 50.6], decks: [{ s: [50.6, 88.2], h: 7.4, in: [3.3, 1.6] }, { s: [89.9, 114, 112.3], h: 6.3, in: [3.3, 1] }], strip: [88.2, 89.9], end: [114, 115.3, 113.3], under: { t: [27.7, 44.5], posts: [], back: 0.45, flat: ['PANEL', '#e9e7e1'], ribs: true, open: 4.45 }, trees: [[53.4, 36.2, 3.8, 2, 7.4], [80.4, 36.2, 3.4, 1.7, 7.4], [66, 32, 3, 1.3, 7.4], [106.2, 42.6, 3, 1.4, 6.3], [106, 27, 2.6, 1.3, 6.3]],
     lawns: [[[94.5, 36], [98, 33], [101.5, 31.4], [101.3, 34.5], [98.5, 39], [95.5, 39]], [[104, 43], [106.4, 40], [107.6, 39], [108, 42], [107, 45], [104.4, 44.6]], [[93.5, 45], [97, 43.5], [100, 44.4], [101, 46], [97, 46.4]], [[104.6, 26], [108, 25.8], [107.6, 28.6], [105.4, 28.4]],
       [[79.4, 35], [82, 34.4], [83, 37], [80.6, 38.4]], [[63, 31], [67, 30.4], [68, 34], [64.4, 35.4]], [[52.2, 33], [56, 31.6], [57.4, 37], [53.4, 39]]] },
   { key: 'W3', of: 'W3', to: 'W4', upper: [27.2, 54], decks: [{ s: [54, 86.5], h: 7.9, in: [4.6, 2.9] }, { s: [89, 112], h: 6.4, in: [2.4, 1.2] }], strip: [86.5, 89], end: [112, 113.2], gates: [[0.3, 0.46], [0.56, 0.72]],

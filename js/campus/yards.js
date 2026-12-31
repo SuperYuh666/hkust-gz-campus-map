@@ -25,7 +25,7 @@ const D2R = Math.PI / 180, SPARSE = ['#4f6034', '#6a6f42', '#3e5030'].map((c) =>
 const kinds = () => ({
   lane: [LAYER.POUR, H.road, '#dbd9d1'], pale: [LAYER.POUR, H.road + 0.012, '#dedcd5'], slab: [LAYER.SLABS, H.path + 0.012, '#cfcdc6'], flag: [LAYER.SLABS, H.path + 0.011, null], walk: [LAYER.POUR, H.path + 0.02, '#cfcdc6'],
   deck: [LAYER.PAVERS, H.path + 0.019, '#b7aca4'], pebble: [LAYER.GRAVEL, H.path + 0.006, '#c9c6bd'], patch: [LAYER.SCREED, H.road + 0.016, null],
-  fleck: [LAYER.FLECK, H.path + 0.012, null], worn: [LAYER.WORN, H.path + 0.012, '#c4c3bf'], sand: [LAYER.SCREED, H.path + 0.016, '#cfcdc6'], road: [LAYER.ASPHALT, H.road, null], tarmac: [LAYER.ASPHALT, H.road + 0.006, null], drive: [LAYER.ASPHALT, H.road, '#dcdad3', H.kerb], way: [LAYER.ASPHALT, H.path + 0.014, '#c6c5bf'], lot: [LAYER.ASPHALT, H.path + 0.012, null], apron: [LAYER.ASPHALT, H.road + 0.012, null], band: [LAYER.POUR, H.road + 0.014, null], rubber: [LAYER.RUBBER, H.road + 0.014, null],
+  fleck: [LAYER.FLECK, H.path + 0.012, null], worn: [LAYER.WORN, H.path + 0.012, '#c4c3bf'], sand: [LAYER.SCREED, H.path + 0.016, '#cfcdc6'], road: [LAYER.ASPHALT, H.road, null], tarmac: [LAYER.ASPHALT, H.road + 0.006, null], drive: [LAYER.ASPHALT, H.road, '#dcdad3', H.kerb], way: [LAYER.ASPHALT, H.path + 0.014, '#c6c5bf'], lot: [LAYER.ASPHALT, H.path + 0.012, null], stain: [LAYER.ASPHALT, H.path + 0.0155, null], apron: [LAYER.ASPHALT, H.road + 0.012, null], band: [LAYER.POUR, H.road + 0.014, null], rubber: [LAYER.RUBBER, H.road + 0.014, null],
   cycle: [LAYER.RUBBER, H.path + 0.006, null], pave: [LAYER.POUR, H.path - 0.006, null],
   rows: [LAYER.ROWS, H.path + 0.007, null], cast: [LAYER.POUR, H.path + 0.012, '#c4c3bf'], bay: [LAYER.ROWS, H.path + 0.002, null], sett: [LAYER.SETTS, H.path + 0.004, null],
 });
@@ -44,7 +44,7 @@ const across = (r) => { const q = LINES.find(([k, w, , [a, b]]) => k === 'inlay'
   for (const [i, { a, b }] of Object.entries(LANES)) hard.push({ kind: 'lane', tint: LANE_TINT[i], ring: ccw([...a, ...b.slice().reverse()]), holes: [], lane: { a, b } });
   for (const [k, kind, tint, ...rows] of S.BANDS) hard.push({ kind, tint, ring: ccw([...S.run(k, rows.map(([s, a]) => [s, a]), 3), ...S.run(k, rows.map(([s, , b]) => [s, b]), 3).reverse()]), holes: [], ang: -0.52 }); // beside the boulevard
   for (const [plan, court] of [[Y, false], [K, true], [S, true], [E, false], [W, false]]) {
-    for (const [kind, tint, o, ...hs] of plan.AREAS) (SOFT.has(kind) ? soft : hard).push({ kind, tint, ring: ccw(o), holes: hs.map(cw), court: court && RAISED[kind] !== undefined, ang: kind === 'fleck' ? across(o) : LAID.has(kind) ? grain(o) : -0.52 });
+    for (const [kind, tint, o, ...hs] of plan.AREAS) (SOFT.has(kind) ? soft : hard).push({ kind, tint, ring: ccw(kind === 'stain' ? spline(fray(spline(o, { closed: true }), 0.7, { step: 0.7, scale: 1.1 }), { closed: true, step: 0.2, straight: 0 }) : o), holes: hs.map(cw), court: court && RAISED[kind] !== undefined, ang: kind === 'fleck' ? across(o) : LAID.has(kind) ? grain(o) : -0.52 });
     for (const [kind, tint, w, pts] of plan.WALKS || []) { const l = spline(pts, { step: 1.2 }); hard.push({ kind, tint, ring: ccw([...shift(l, w / 2), ...shift(l, -w / 2).reverse()]), holes: [], court, park: plan === W, way: court }); }
   }
   for (const q of [...hard, ...soft]) q.b = bbox(q.ring);

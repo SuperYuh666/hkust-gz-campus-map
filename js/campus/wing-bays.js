@@ -171,20 +171,21 @@ export function recess(F, a, b, { depth = 2.6, z0 = Z1, seed = 2 } = {}) {
  * Podium front: ribbed band with planting on top, garage openings, fin screens and doors below. F lies in its outer face.
  * `gap`: a range without band (the stair and the passage at the outer end); `list`: measured openings [kind, from, to], of which `rest` is
  * filled at random like a whole front without a list; `glow`: a line of lamps under the coping lights the band after dark; `flat`: [layer,
- * colour] of a smooth front instead of a ribbed one.
+ * colour] of a smooth front instead of a ribbed one, `ribs`: with broad ribs standing before it; `open`: lower edge of the band.
  */
-export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap = null, list = null, depth = 3.4, plants = 0.95, glow = false, flat = null } = {}) {
-  const P = F.P, OPEN = 4.0, H = LEVEL.podium, HEAD = 4.95; // HEAD: soffit of the passage to the outer stair
+export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap = null, list = null, depth = 3.4, plants = 0.95, glow = false, flat = null, ribs = false, open: OPEN = 4.0 } = {}) {
+  const P = F.P, H = LEVEL.podium, HEAD = 4.95, [RW, RD] = ribs ? [0.13, 0.1] : [0.1, 0.07]; // HEAD: soffit of the passage to the outer stair; ribs: how wide, how deep
   const way = list?.find((q) => q[0] === 'passage'); if (way) gap = [way[1], way[2]];
   let k = seed * 9301 + 49297;
   const R = () => { k = (k * 16807) % 2147483647; return k / 2147483647; };
   for (const [p, q] of gap ? [[a, gap[0]], [gap[1], b]] : [[a, b]]) {
     F.M.use(...(flat ? [LAYER[flat[0]], flat[1]] : [LAYER.RIB, TONE.rib])).box(p, q, OPEN, H - 0.08, -0.35, 0, BACK | TOP);
-    if (!flat) fins(F.M.use(LAYER.POWDER, TONE.pier), p, q, OPEN, H - 0.1, 0, 0.07, { step: 0.8, w: 0.1 });
+    if (!flat || ribs) fins(F.M.use(LAYER.POWDER, ribs ? '#eceae4' : TONE.pier), p, q, OPEN, H - 0.1, 0, RD, { step: 0.8, w: RW });
     F.M.use(LAYER.POWDER, TONE.slab).box(p, q, H - 0.08, H, -0.4, 0.09, 0);
     F.M.use(LAYER.STUCCO, TONE.white).box(p, q, Z1, H - 0.08, -0.4, -0.35, FRONT | TOP | LEFT | RIGHT | BOTTOM);
     if (glow) { const at = (h, t) => [p, q].map((x) => [...F.pt(x, t), h]); C.shine.line(at(H - 0.2, 0.11), () => [0, 0, 1], 0.2, '#fff6e2', 3).wash(at(H - 0.12, 0.1), at(OPEN, 0.1), '#fff0d2', 1.1); }
     const line = [F.pt(p + 0.1), F.pt(q - 0.1)];
+    if (plants < 0.2) { railing(P, line, H, { t: -0.18, height: 1, post: 1.6, fill: 'bars' }); continue; } // no room for plants between the edge and the storeys
     hedge(C, P, line, Z1 + 0.42, Z1 + 1.02, -0.36 - plants, -0.36, { size: 0.42, tufts: 1.3 });
     F.M.use(LAYER.STUCCO, TONE.white).box(p, q, Z1, Z1 + 0.55, -0.5 - plants, -0.36 - plants, FRONT | BOTTOM);
     railing(P, line, Z1 + 0.55, { t: -0.43 - plants, height: 1.3, post: 2.4, fill: 'bars' });
@@ -206,17 +207,28 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
     for (const [kind, p, q, ...more] of [...list].sort((m, n) => m[1] - n[1])) { if (p - x > 0.05) parts.push(['wall', x, p]); if (kind === 'rest') fill(p, q); else parts.push([kind, p, q, ...more]); x = q; }
     if (b - x > 0.05) parts.push(['wall', x, b]);
   } else fill(a, b);
+  const rib = (s, e, z0, z1) => { // in step with those of the band over them
+    const [p, q] = gap ? (s < gap[0] ? [a, gap[0]] : [gap[1], b]) : [a, b], n = Math.max(1, Math.round((q - p) / 0.8)), d = (q - p) / n; F.M.use(LAYER.POWDER, '#eceae4');
+    for (let i = Math.ceil((s - p) / d - 0.02); p + i * d < e + 0.02; i++) if (i > 0 && i < n) F.M.box(p + i * d - RW / 2, p + i * d + RW / 2, z0, z1, 0, RD, BACK | TOP | BOTTOM);
+  };
   for (const [kind, s, e, more] of parts) {
     const L = e - s, M = F.M;
-    if (flat && kind === 'wall') M.use(LAYER[flat[0]], flat[1]).rect(s, e, 0, OPEN, 0);
+    if (flat && kind === 'wall') { M.use(LAYER[flat[0]], flat[1]).rect(s, e, 0, OPEN, 0); if (ribs) rib(s, e, 0, OPEN); }
+    else if (kind === 'set') { // smooth wall that stands back under the band
+      M.use(LAYER.STUCCO, '#e4e2dd').rect(s, e, 0, OPEN, -more); F.M.use(LAYER.POWDER, '#dfe1de').box(s, e, OPEN - 0.02, OPEN, -more, -0.3, BACK | TOP | LEFT | RIGHT);
+    } else if (kind === 'slits' && ribs) { // under the band a grille between any two ribs
+      const z = OPEN - 0.65; M.use(LAYER[flat[0]], flat[1]).rect(s, e, 0, z, 0); F.M.use(LAYER.STUCCO, '#4d5152').rect(s, e, z, OPEN, -0.07); F.M.use(LAYER.POWDER, '#8f9290'); for (let h = z + 0.03; h < OPEN - 0.03; h += 0.085) F.M.box(s, e, h, h + 0.045, -0.06, -0.015, BACK | LEFT | RIGHT);
+      F.M.use(LAYER.POWDER, '#dedcd6').box(s, e, z - 0.03, z, -0.07, 0.012, BACK | LEFT | RIGHT); rib(s, e, 0, OPEN);
+    }
     else if (kind === 'panels' || kind === 'slits') { // smooth white panels between thin upright strips; `slits`: a row of low windows at their head
       const n = Math.max(1, Math.round(L / 0.83)), z = kind === 'slits' ? 3.42 : OPEN;
       M.use(LAYER.PANEL, TONE.white).rect(s, e, 0, z, 0); fins(F.M.use(LAYER.POWDER, TONE.slab), s, e, 0, OPEN, 0, 0.06, { step: L / n, w: 0.05 });
       if (z < OPEN) { F.glass(s, e, z, OPEN, -0.22, { room: ROOM.OFFICE, w: L / n * 3, sh: 4.4, d: 7, base: 0.4, tint: '#7f8f92', seed: 4 }); F.M.use(LAYER.POWDER, TONE.slab).box(s, e, z - 0.05, z, -0.22, 0.03, BACK | LEFT | RIGHT); }
-    } else if (kind === 'yard') { // under the edge of the deck the wall stands further back; doors in it [from, to, open]: their leaves stand open or closed. What shows behind their panes belongs to the room (corridor.js)
-      const [back, head, doors] = more, W = -back; F.M.use(LAYER.PANEL, TONE.white);
-      let x = s; for (const [p, q] of [...doors, [e, e]]) { if (p > x) F.M.rect(x, p, 0, OPEN, W); if (q > p) F.M.rect(p, q, head, OPEN, W); x = q; }
-      F.M.use(LAYER.STUCCO, '#d3d5d3').box(s - 0.03, s, 0, OPEN, W, 0, LEFT | TOP | BOTTOM | BACK | FRONT).box(e, e + 0.03, 0, OPEN, W, 0, RIGHT | TOP | BOTTOM | BACK | FRONT); F.M.use(LAYER.POWDER, '#dfe2e1').box(s, e, OPEN - 0.02, OPEN, W, -0.3, BACK | TOP | LEFT | RIGHT);
+    } else if (kind === 'yard') { // glass doors in the ribbed wall under a flat canopy of slats: how far their panes stand behind its face, their head, doors [from, to, open], place of a pipe. What shows behind the panes belongs to the room (corridor.js, link.js)
+      const [back, head, doors, pipe] = more, W = -back, skin = () => M.use(LAYER[flat[0]], flat[1]), roof = Math.min(e, doors[doors.length - 1][1] + 0.5);
+      let x = s; for (const [p, q] of [...doors, [e, e]]) { if (p > x) { skin().rect(x, p, 0, OPEN, 0); rib(x + 0.06, p - 0.06, 0, OPEN); } if (q > p) { skin().rect(p, q, head, OPEN, 0); rib(p, q, head + 0.22, OPEN); F.M.use(LAYER.STUCCO, '#d3d5d3').box(p - 0.03, p, 0, head, W - 0.05, 0, LEFT | TOP | BOTTOM | BACK | FRONT).box(q, q + 0.03, 0, head, W - 0.05, 0, RIGHT | TOP | BOTTOM | BACK | FRONT).box(p, q, head, head + 0.03, W - 0.05, 0, TOP | LEFT | RIGHT | BACK | FRONT); } x = q; }
+      if (doors.length > 1) { const m = F.M.use(LAYER.ALU, '#c9cac6'), z = OPEN - 0.22; for (let i = 0; i < 6; i++) m.box(s, roof, z, z + 0.1, 0.12 + i * 0.2, 0.25 + i * 0.2, 0); m.box(s, roof, z - 0.02, z + 0.13, 1.24, 1.3, 0); for (let u = s + 0.4; u < roof; u += 1.6) F.M.box(u - 0.03, u + 0.03, z - 0.1, z, 0, 1.24, BACK); }
+      if (pipe) F.M.use(LAYER.POWDER, '#8d8f8c').tube([[...F.pt(pipe, 0.07), 0.05], [...F.pt(pipe, 0.07), 3.4]], 0.045, 8);
       for (const [p, q, open] of doors) {
         const m = (p + q) / 2, leaf = (G, l, hinge) => { // frame of alloy, a pane, a long pull on either side
           G.M.use(LAYER.POWDER, '#e3e5e3').box(0, 0.09, 0.02, head - 0.07, -0.03, 0.03, TOP | BOTTOM).box(l - 0.09, l, 0.02, head - 0.07, -0.03, 0.03, TOP | BOTTOM).box(0.09, l - 0.09, 0.02, 0.14, -0.03, 0.03, LEFT | RIGHT | BOTTOM).box(0.09, l - 0.09, head - 0.17, head - 0.07, -0.03, 0.03, LEFT | RIGHT);
@@ -224,12 +236,12 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
         };
         F.M.use(LAYER.POWDER, '#e3e5e3').box(p, p + 0.07, 0, head, W - 0.02, W + 0.06, BACK | BOTTOM).box(q - 0.07, q, 0, head, W - 0.02, W + 0.06, BACK | BOTTOM).box(p, q, head - 0.07, head, W - 0.02, W + 0.06, BACK);
         for (const [u, out] of [[p + 0.07, 1], [q - 0.07, 0]]) { const l = m - p - 0.075, H0 = F.pt(u, W + 0.03); if (open) { const end = F.pt(u + (out ? -0.05 : 0.05), W + 0.03 + l), G = Face.between(P, H0, end); leaf(G, l, 1); G.T?.use(0, '#dfeae9').rect(0.09, l - 0.09, 0.14, head - 0.17, 0); } else leaf(Face.between(P, F.pt(out ? u : m + 0.005, W + 0.03), F.pt(out ? m - 0.005 : u, W + 0.03)), l, out); }
+        const l = F.pt(m, 1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.7, r: 6, color: '#ffe9c8', power: 0.6 });
       }
-      const l = F.pt((s + e) / 2, W + 1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.7, r: 7, color: '#ffe9c8', power: 0.8 });
     } else if (kind === 'under') { // the deck stands on posts; the space below is open (corridor.js)
       F.M.use(LAYER.POWDER, '#dfe1de').box(s, e, OPEN - 0.02, OPEN, -0.6, -0.3, BACK | TOP | LEFT | RIGHT); for (const x of [s, e]) F.M.use(LAYER.GRC, flat?.[1] || TONE.white).box(x - 0.03, x + 0.03, 0, OPEN, -0.6, 0, TOP | BOTTOM | BACK | FRONT);
       for (const x of more) F.M.use(LAYER.STUCCO, '#e4e3de').box(x - 0.32, x + 0.32, 0, OPEN, -0.95, -0.31, TOP | BOTTOM);
-      F.M.use(LAYER.CONCRETE, '#c9c5b4').box(s, e, 0, 0.1, -0.12, 0, BACK | LEFT | RIGHT | BOTTOM);
+      F.M.use(LAYER.CONCRETE, '#b7afa1').box(s, e, 0, 0.1, -0.12, 0, BACK | LEFT | RIGHT | BOTTOM);
     } else if (kind === 'wall' || kind === 'canopy' || kind === 'small') {
       M.use(LAYER.RIB, TONE.rib).rect(s, e, 0, OPEN, 0);
       fins(F.M.use(LAYER.POWDER, TONE.pier), s, e, 0, OPEN, 0, 0.07, { step: 0.8, w: 0.1 });

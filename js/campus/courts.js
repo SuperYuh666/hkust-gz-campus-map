@@ -37,14 +37,15 @@ function court(C, c) {
 
   if (c.stairs) { stairCourt(C, c, w, v, P, edgeB); for (const l of c.lawns || []) { const q = smooth(l); lawn(M, q, 0.03, { tone: '#6d8546', kerb: 0.14, rise: 0.12, edge: KERB }); plants(q, 0.1, 8); } return; }
 
-  const [, e1] = c.end, d0 = c.hall ? c.upper[1] - 0.1 : s0, ring = map([[d0, A - 2.5], [e1 - 0.3, A - 2.5], [e1 - 0.3, far(e1) + 2.5], [c.hall ? d0 : s0v, far(c.hall ? d0 : s0v) + 2.5]]);
+  const [, e1, e2 = e1] = c.end, rim = (t) => e1 + ((e2 - e1) * (t - edgeA)) / (edgeB(e2) - edgeA), d0 = c.hall ? c.upper[1] - 0.1 : s0; // rim: s of the outer edge, which may run aslant
+  const ring = map([[d0, A - 2.5], [rim(A - 2.5) - 0.3, A - 2.5], [rim(far(e2) + 2.5) - 0.3, far(e2) + 2.5], [c.hall ? d0 : s0v, far(c.hall ? d0 : s0v) + 2.5]]);
   M.use(LAYER.SLABS, TONE.deck).cap(ring, [], Z - 0.006, { ang });
-  const body = C.solid(c.key, map([[s0, A - 1], [e1, A - 1], [e1, far(e1) + 1], [s0v, far(s0v) + 1]]), 0, Z, { pick: false });
+  const body = C.solid(c.key, map([[s0, A - 1], [rim(A - 1), A - 1], [rim(far(e2) + 1), far(e2) + 1], [s0v, far(s0v) + 1]]), 0, Z, { pick: false });
   if (c.hall) C.walkItems.set('court', body);
 
   // raised gardens
   for (const d of c.decks) {
-    const [a, b] = d.s, r = map([[a, A + d.in[0]], [b, A + d.in[0]], [b, far(b) - d.in[1]], [a, far(a) - d.in[1]]]), h = d.h;
+    const [a, b, b2 = b] = d.s, r = map([[a, A + d.in[0]], [b, A + d.in[0]], [b2, far(b2) - d.in[1]], [a, far(a) - d.in[1]]]), h = d.h;
     M.use(LAYER.PANEL, KERB).sweep(r, [[0, Z], [0, h + 0.24]], { closed: true }).use(LAYER.POWDER, TONE.slab).sweep(r, [[0, h + 0.24], [0.04, h + 0.24], [0.04, h + 0.34], [-0.34, h + 0.34], [-0.34, h]], { closed: true });
     if (d.turf) { M.use(LAYER.GRASS, '#6f8544').cap(r, [], h + 0.08, { ang }); plants(r, h, 15); } else M.use(c.traced ? LAYER.POUR : LAYER.SLABS, c.traced ? BANK : PAVE).cap(r, [], h, { ang: ang + 0.4 });
     if (h > Z + 1.4) railing(P, [...r, r[0]], h + 0.34, { t: -0.17, height: 0.9, post: 2, fill: 'bars' });
@@ -91,9 +92,9 @@ function court(C, c) {
   }
 
   // wall at the street: the same planted band and openings as the podiums
-  const F = w.across(P, 1, e1, edgeA, edgeB(e1));
-  const un = c.under, d = (t) => edgeB(e1) - t;
-  podium(C, F, 0, F.len, { seed: w.seed + 21, depth: 0, glow: c.of[0] === 'E', flat: un?.flat, list: un ? [['under', d(un.t[1]), d(un.t[0]), un.posts.map(d)]] : c.gates?.map(([p, q]) => ['garage', p * F.len, q * F.len]) });
+  const F = Face.between(P, w.pt(e2, edgeB(e2)), w.pt(e1, edgeA)), un = c.under, d = (t) => ((edgeB(e2) - t) * F.len) / (edgeB(e2) - edgeA);
+  if (un?.back) for (const [a, b] of [[w.pt(rim(edgeA) - 1, edgeA - 0.01), w.pt(rim(edgeA) + 0.01, edgeA - 0.01)], [w.pt(e2 + 0.01, edgeB(e2) + 0.01), w.pt(e2 - 1, edgeB(e2 - 1) + 0.01)]]) Face.between(P, a, b).M.use(LAYER.STUCCO, '#e4e2dd').rect(0, 1.01, 0, un.open, 0);
+  podium(C, F, 0, F.len, { seed: w.seed + 21, depth: 0, glow: c.of[0] === 'E', flat: un?.flat, ribs: un?.ribs, open: un?.open, list: un ? [['set', 0, d(un.t[1]), un.back], ['under', d(un.t[1]), d(un.t[0]), un.posts.map(d)], ['set', d(un.t[0]), F.len, un.back]] : c.gates?.map(([p, q]) => ['garage', p * F.len, q * F.len]) });
 }
 
 /** Planted terrace on the garden side of a glazed block, open underneath: white edge with a glass rail, paving, shrubs towards the block. */

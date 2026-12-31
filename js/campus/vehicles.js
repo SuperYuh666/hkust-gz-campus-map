@@ -200,6 +200,22 @@ export function truck(M, x, y, a, paint = '#e4e7e7') {
   }), paint);
 }
 
+/** Open electric cart: two benches one behind the other under a roof on thin posts, a wide windscreen, behind them a low bed with rails. */
+export function buggy(M, x, y, a, paint = '#eef0ee') {
+  stamp(M.at(x, y, Math.cos(a), Math.sin(a), 0), once('buggy', () => {
+    const T = new Mesher({ cap: 900 }), W = 0.62; T.at(0, 0, 1, 0, 0); T.use(...TRIM).box(-1.8, 1.62, 0.26, 0.36, -0.5, 0.5, TOP);
+    skin(T, [[0.98, 0.3, 0.46, W], [1.15, 0.3, 0.92, W], [1.42, 0.3, 0.86, W], [1.66, 0.32, 0.72, W - 0.05], [1.8, 0.4, 0.62, W - 0.14]], (k, i) => (i > 4 && i < 7 ? BLACK : PAINT), { n: 12, flat: 7, width: 0.9, shut: true });
+    T.use(...PAINT).box(-0.62, 0.98, 0.34, 0.44, -W, W, BOTTOM).box(-1.82, -0.62, 0.34, 0.66, -W, W, BOTTOM).box(-0.62, -0.18, 0.44, 0.66, -W + 0.03, W - 0.03, BOTTOM).box(0.2, 0.62, 0.44, 0.66, -W + 0.03, W - 0.03, BOTTOM).use(LAYER.POWDER, '#b9bdbb').box(-1.78, -0.68, 0.66, 0.665, -W + 0.04, W - 0.04, BOTTOM);
+    T.use(LAYER.FABRIC, '#3a3d40'); for (const s of [-0.6, 0.22]) T.box(s + 0.04, s + 0.44, 0.66, 0.76, -W + 0.06, W - 0.06, BOTTOM).box(s - 0.05, s + 0.06, 0.78, 1.16, -W + 0.06, W - 0.06, 0);
+    T.use(...PAINT); const post = (l, r) => { for (const t of [-1, 1]) T.tube(l.map(([s, h, u]) => [s, -t * u, h]), r, 6); }; post([[1.3, 0.86, 0.57], [0.98, 1.84, 0.56]], 0.022); post([[-0.66, 0.6, 0.57], [-0.66, 1.84, 0.56]], 0.02); post([[0.16, 0.66, 0.58], [0.16, 1.84, 0.57]], 0.016);
+    T.at(0, 0, 1, 0, 0).box(-0.82, 1.16, 1.84, 1.92, -0.64, 0.64, 0).use(...GLASS).quad([1.29, 0.88, 0.55], [1.29, 0.88, -0.55], [1.0, 1.8, -0.54], [1.0, 1.8, 0.54]).quad([1.27, 0.88, -0.55], [1.27, 0.88, 0.55], [0.98, 1.8, 0.54], [0.98, 1.8, -0.54]).use(...LAMP); for (const t of [-1, 1]) T.box(1.68, 1.77, 0.56, 0.66, Math.min(t * 0.3, t * 0.5), Math.max(t * 0.3, t * 0.5), 0);
+    T.use(LAYER.POWDER, '#d6d9d7'); for (const h of [0.8, 0.94]) T.tube([[-0.7, 0.58, h], [-1.8, 0.58, h], [-1.8, -0.58, h], [-0.7, -0.58, h]], 0.014, 6); for (const [s, u] of [[-1.8, 0.58], [-1.25, 0.58], [-0.7, 0.58], [-1.8, -0.58], [-1.25, -0.58], [-0.7, -0.58], [-1.8, 0]]) T.tube([[s, u, 0.64], [s, u, 0.95]], 0.012, 5);
+    T.use(...BLACK).tube([[0.98, 0.26, 0.8], [0.78, 0.26, 0.98]], 0.016, 6).tube(Array.from({ length: 15 }, (_, i) => { const g = (i / 14) * Math.PI * 2; return [0.76 + Math.sin(g) * 0.1, 0.26 + Math.cos(g) * 0.16, 1.0 + Math.sin(g) * 0.1]; }), 0.012, 5, { caps: false });
+    for (const s of [-1.2, 1.32]) for (const t of [1, -1]) wheel(T, s, t * 0.56, t, 0.25, [LAYER.POWDER, '#c9cccd'], { wide: 0.17, spokes: 5 });
+    return pack(T);
+  }), paint);
+}
+
 // ------------------------------------------------------------------ electric scooters
 /** Closed skin over cross-sections along s: [s, lower edge, upper edge, half width], `flat`: squareness. */
 function skin(M, list, paint, { n = 10, flat = 2.6, width = 0.25, shut = false } = {}) {
@@ -302,7 +318,7 @@ function cycle({ hire = true, lean = 0.1, steer = 0, basket = '#17191b', white =
   return pack(M);
 }
 /** A bicycle as they stand about, its front to the direction `a`; `tint`: a mountain bike of that colour, otherwise one for hire in blue. */
-export function bicycle(M, x, y, a, seed, tint = null) {
+export function bicycle(M, x, y, a, seed, tint = null, z = 0) {
   const steer = Math.floor(hash(seed, 11) * 3), blue = hash(seed, 13) < 0.4, white = !tint && hash(seed, 17) < 0.45;
-  stamp(M.at(x, y, Math.cos(a), Math.sin(a), 0), once(`cycle${tint ? 'm' : 'h'}${steer}${blue}${white}`, () => cycle({ hire: !tint, steer: [0, 0.4, -0.32][steer], basket: blue && !tint ? '#2b7fc6' : '#17191b', white })), tint || '#2b7fc6');
+  stamp(M.at(x, y, Math.cos(a), Math.sin(a), z), once(`cycle${tint ? 'm' : 'h'}${steer}${blue}${white}`, () => cycle({ hire: !tint, steer: [0, 0.4, -0.32][steer], basket: blue && !tint ? '#2b7fc6' : '#17191b', white })), tint || '#2b7fc6');
 }

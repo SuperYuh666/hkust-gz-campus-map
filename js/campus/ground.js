@@ -96,7 +96,7 @@ const TRACED = [...[GARDEN, PLAZA_ZONE, MEADOW, YARD.zone, BEND, ...STAIRS, ...S
 const NET_ZONES = NETS.map(([o]) => zone(o));
 // raised courts, from façade to façade: what the top view shows green there grows on their decks (courts.js), not on the ground below
 const wall = (key, side) => WINGS[key].sides.find((q) => q.side === side).t;
-const RAISED = TERRACES.filter((c) => c.end).map(({ of, to, end, upper }) => { const a = frame(of), b = frame(to), p = wall(of, 1), q = wall(to, -1); return { ...zone(ccw([a(upper[0], p), a(end[1], p), b(end[1], q), b(upper[0], q)])), share: 0.7 }; });
+const RAISED = TERRACES.filter((c) => c.end).map(({ of, to, end, upper }) => { const a = frame(of), b = frame(to), p = wall(of, 1), q = wall(to, -1); return { ...zone(ccw([a(upper[0], p), a(end[1], p), b(end[2] ?? end[1], q), b(upper[0], q)])), share: 0.7 }; });
 
 // podiums of the wings: a classified lawn that lies under one, but for a strip the plan of the yards draws anyway, is left out
 const PODIUMS = Object.keys(WINGS).map((k) => { const p = frame(k), [a, b] = [1, -1].map((side) => WINGS[k].sides.find((q) => q.side === side)), s0 = Math.min(a.s[0], b.s[0]), s1 = Math.max(a.s[1], b.s[1]); return zone(ccw([p(s0, b.edge), p(s1, b.edge), p(s1, a.edge), p(s0, a.edge)])); });

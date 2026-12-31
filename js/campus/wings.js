@@ -170,8 +170,8 @@ export class Wing {
     const { C, end } = this, [m, p] = [this.sideOf(-1), this.sideOf(1)], e = end.edge;
     for (const q of [m, p]) {
       const sg = q.side, a = this.pods[sg], F = this.side(P, sg, a, e, q.edge), t = q.pre && a < q.pre[1] ? q.pre[2] : q.t;
-      podium(C, F, 0, F.len, { seed: this.seed + 3 * sg + 4, glow: this.key[0] === 'E', depth: Math.abs(q.edge - t), plants: Math.min(0.95, Math.abs(q.edge - t) * 0.4), flat: q.flat, list: q.base?.map(([k, x, y, m]) => [k, Math.max(0, sg > 0 ? x - a : e - y), Math.min(F.len, sg > 0 ? y - a : e - x), Array.isArray(m) ? [m[0], m[1], m[2].map(([u, v, o]) => (sg > 0 ? [u - a, v - a, o] : [e - v, e - u, o]))] : m && { ...m, back: m.back && (sg > 0 ? m.back.map((x) => x - a) : m.back.map((x) => e - x).reverse()) }]) });
-      const back = q.base?.some((b) => b[0] === 'yard') ? t : t - sg * 2.6, r = this.across(P, -1, a - 0.012, Math.min(back, q.edge), Math.max(back, q.edge)); // short return towards the garden; not through a corridor that is shown
+      podium(C, F, 0, F.len, { seed: this.seed + 3 * sg + 4, glow: this.key[0] === 'E', depth: Math.abs(q.edge - t), plants: Math.min(0.95, Math.abs(q.edge - t) * 0.4), flat: q.flat, ribs: q.ribs, open: q.open, list: q.base?.map(([k, x, y, m]) => [k, Math.max(0, sg > 0 ? x - a : e - y), Math.min(F.len, sg > 0 ? y - a : e - x), Array.isArray(m) ? [m[0], m[1], m[2].map(([u, v, o]) => (sg > 0 ? [u - a, v - a, o] : [e - v, e - u, o])), m[3] && (sg > 0 ? m[3] - a : e - m[3])] : m && { ...m, back: m.back && (sg > 0 ? m.back.map((x) => x - a) : m.back.map((x) => e - x).reverse()) }]) });
+      const back = q.base?.some((b) => b[0] === 'yard') ? q.edge - sg * 0.3 : t - sg * 2.6, r = this.across(P, -1, a - 0.012, Math.min(back, q.edge), Math.max(back, q.edge)); // short return towards the garden; not through a corridor that is shown
       r.M.use(LAYER.RIB, TONE.rib).rect(0, r.len, 0, LEVEL.podium - 0.08, 0).use(LAYER.POWDER, TONE.slab).box(0, r.len, LEVEL.podium - 0.08, LEVEL.podium, -0.35, 0.06, 0).use(LAYER.STUCCO, TONE.white).box(0, r.len, Z1, LEVEL.podium - 0.08, -0.35, -0.3, FRONT | LEFT | RIGHT | TOP | BOTTOM);
       C.solid(this.key, this.rect(a, e, Math.min(t - sg, q.edge), Math.max(t - sg, q.edge)), 0, LEVEL.podium, { walk: false });
       const b = this.rect(a, e, Math.min(0, q.edge), Math.max(0, q.edge)); C.noTrees.insertBox(...box4(b), { ring: b });
@@ -261,7 +261,7 @@ export function buildWings(C) {
   C.wings = {};
   for (const [key, plan] of Object.entries(WINGS)) C.wings[key] = new Wing(C, key, plan);
   // a podium begins where the end wall of the court beside it meets it
-  for (const c of COURTS) if (c.end) { const w = C.wings[c.of], v = C.wings[c.to]; w.pods[1] = c.end[1]; v.pods[-1] = v.st(w.pt(c.end[1], facing(w, v, v.sideOf(-1).edge)(c.end[1])))[0]; }
+  for (const c of COURTS) if (c.end) { const w = C.wings[c.of], v = C.wings[c.to]; w.pods[1] = c.end[1]; const far = c.end[2] ?? c.end[1]; v.pods[-1] = v.st(w.pt(far, facing(w, v, v.sideOf(-1).edge)(far)))[0]; }
   for (const w of Object.values(C.wings)) w.build();
   for (const [key, q] of Object.entries(LINKS)) if (C.featureByKey.has(key)) link(C, key, q);
   buildCourts(C);

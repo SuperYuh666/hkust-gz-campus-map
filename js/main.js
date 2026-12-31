@@ -754,7 +754,7 @@ class CampusApp {
     const { cutawayOn } = this.builder, { x, y: h, z } = this.camera.position;
     this.roomHere = h < 11 ? this.rooms.find((r) => r.contains(x, -z, h)) : null;
     for (const r of this.rooms) {
-      const on = cutawayOn || r === this.roomHere || !!this.roomHere?.near.includes(r.name) || r.open(x, -z, h, r.group.visible ? 1.2 : 1);
+      const on = cutawayOn || r === this.roomHere || !!this.roomHere?.near.includes(r.name) || r.open(x, -z, h, r.group.visible ? 1.2 : 1, this.roomHere?.name);
       if (r.group.visible === on) continue;
       r.group.visible = on; for (const m of r.stand) m.visible = !on;
     }
@@ -786,7 +786,7 @@ class CampusApp {
     for (const r of rooms) {
       if (!r.group.visible || !r.solver?.done) continue;
       const on = r.light.uRoomOn;
-      if (r.stale) { r.stale = false; r.solver.set(this.lighting.windowLight(), r.light.uRoomLamps.value, 1 + (r.dayLift[0] - 1) * this.among, r.dayLift[1]); busy = true; }
+      if (r.stale) { r.stale = false; r.solver.set(this.lighting.windowLight(), r.light.uRoomLamps.value, (r.dayLift[2] ?? 1) + (r.dayLift[0] - (r.dayLift[2] ?? 1)) * this.among, r.dayLift[1]); busy = true; }
       if (on.value < 1) { on.value = REDUCED_MOTION ? 1 : Math.min(1, (now - r.from) / 500); busy = true; }
     }
     if (busy) this.invalidate(60);
