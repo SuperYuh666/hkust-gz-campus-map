@@ -10,7 +10,7 @@ import { BAYS, MEADOW, MEADOW_BARE, MEADOW_SHRUBS, YARD, RAMPS } from '../data/s
 import { offsetRing, pointInRing, ringArea, tidyRing, obb, bbox, distToSegment, distToRing, finder, SpatialGrid } from '../geo-utils.js';
 import { ccw, cw } from './campus.js';
 import { GROUND } from './tones.js';
-import { spline, fbm, scatter, edgeDistance, bite } from '../build/shape.js';
+import { spline, rounded, fbm, scatter, edgeDistance, bite } from '../build/shape.js';
 import { avenue, avenueDips, avenueMouths, isAvenue, diamond } from './avenues.js';
 import { boulevard, crossingDips, DESCENT_HOLE } from './boulevard.js';
 import { riverGround } from './water.js';
@@ -218,7 +218,7 @@ function roads(C, M) {
     const edge = [[0.16, H.base], [0.16, H.kerb], [0, H.kerb], [0, H.road - 0.01]], flush = edge.map(([t, h]) => [t, Math.min(h, H.road + 0.006)]);
     for (const r of [ring, ...holes]) { const runs = kerbs(r); if (runs) for (const q of runs) M.sweep(q.l, q.k ? flush : edge, { caps: true, tol: 0.008 }); else M.sweep(r, edge, { closed: true, tol: 0.008 }); }
   };
-  for (const [list, tint, kerb] of [[LANDSCAPE.roads, GROUND.asphalt, '#dcdad5'], [LANDSCAPE.city, GROUND.street, '#c6c4bd']]) for (const [o, ...hs] of list) outline(ccw(decodeRing(o)), hs.map((h) => cw(decodeRing(h))), tint, kerb, list === LANDSCAPE.roads);
+  for (const [list, tint, kerb] of [[LANDSCAPE.roads, GROUND.asphalt, '#dcdad5'], [LANDSCAPE.city, GROUND.street, '#c6c4bd']]) for (const [o, ...hs] of list) { const own = list === LANDSCAPE.roads, bent = own ? rounded : (r) => r; outline(ccw(bent(decodeRing(o))), hs.map((h) => cw(bent(decodeRing(h)))), tint, kerb, own); }
   for (const [tint, r, ...hs] of ROADS) { outline(ccw(r), hs.map((h) => cw(h)), tint, '#dcdad5'); C.paved.push({ ring: r, holes: hs }); }
   C.onCity = bands(LANDSCAPE.city.flat().map(decodeRing));
   C.onRoad = bands([...ROADS.flatMap(([, ...r]) => r), ...LANDSCAPE.roads.flat().map(decodeRing)]);

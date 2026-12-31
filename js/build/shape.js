@@ -2,6 +2,20 @@
 import { ccw } from '../campus/campus.js';
 import { pointInRing, distToSegment, SpatialGrid } from '../geo-utils.js';
 
+/**
+ * An outline traced in steps of a metre or two: where it turns the same way in several small steps it goes round a bend, and gets points in between
+ * that lie on the arc through the two beside them. Straight edges and sharp corners stay as they are.
+ */
+export function rounded(ring, { turns = 2, from = 0.1, to = 0.9, long = 5 } = {}) {
+  const bend = (p, q, r) => { const a = q[0] - p[0], b = q[1] - p[1], c = r[0] - q[0], d = r[1] - q[1]; return Math.atan2(a * d - b * c, a * c + b * d); };
+  for (let k = 0; k < turns; k++) ring = ring.flatMap((a, i) => {
+    const n = ring.length, b = ring[(i + 1) % n], s = bend(ring[(i - 1 + n) % n], a, b), t = bend(a, b, ring[(i + 2) % n]), x = b[0] - a[0], y = b[1] - a[1], S = Math.abs(s), T = Math.abs(t);
+    if (s * t <= 0 || Math.min(S, T) < from || Math.max(S, T) > to || Math.hypot(x, y) > long) return [a];
+    const q = Math.tan((s + t) / 8) / 2; return [a, [a[0] + x / 2 + y * q, a[1] + y / 2 - x * q]];
+  });
+  return ring;
+}
+
 /** Smooth line through the points (centripetal Catmull-Rom, no loops). Stretches longer than `straight` stay straight up to
     a few metres before a gentle bend (less than 50°), which is then rounded; sharp corners stay sharp. */
 export function spline(points, { step = 1, closed = false, straight = 9 } = {}) {
