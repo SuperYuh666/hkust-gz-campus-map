@@ -115,8 +115,8 @@ export function leaf(M, T, a, b, z0, z1, { tone = '#e9e8e4', share = 0.6, pane =
 /** Leaf of a glass door from its hinge to its free edge: frame of alloy or steel, a ribbon at the height of the hand, long pulls (`pull` < 0: at the hinge). Heights are those over the ground outside. */
 export function glassLeaf(M, T, a, b, z0, z1, { tone = '#e3e6e5', layer = LAYER.POWDER, w = 0.075, foot = 0.12, pull = 0, grip: [g0, g1] = [0.75, 1.75], frost = false, ribbon = 1.12, stripe = '#155a9c' } = {}) {
   const l = dir(a, b)[2]; face(M.use(layer, tone), a, b).box(0, w, z0, z1, -0.024, 0.024, 0).box(l - w, l, z0, z1, -0.024, 0.024, 0).box(w, l - w, z0, z0 + foot, -0.024, 0.024, LEFT | RIGHT).box(w, l - w, z1 - w, z1, -0.024, 0.024, LEFT | RIGHT);
-  if (frost) face(M.use(LAYER.PLASTER, '#eceae6'), a, b).box(w, l - w, z0 + foot, ribbon, -0.005, 0.005, LEFT | RIGHT | TOP | BOTTOM); // white film on the lower half
-  face(T.use(0, '#e2ecea'), a, b).rect(w, l - w, frost ? ribbon : z0 + foot, z1 - w, 0);
+  const [film, over] = frost === true ? ['#eceae6', ribbon] : [frost, z1 - w]; if (frost) face(M.use(LAYER.PLASTER, film), a, b).box(w, l - w, z0 + foot, over, -0.005, 0.005, LEFT | RIGHT | TOP | BOTTOM); // `frost`: white film on the lower half, or film of this tone all over
+  if (frost === true || !frost) face(T.use(0, '#e2ecea'), a, b).rect(w, l - w, frost ? ribbon : z0 + foot, z1 - w, 0);
   if (stripe) face(M.use(LAYER.PLASTER, stripe), a, b).box(w, l - w, ribbon, ribbon + 0.1, -0.006, 0.006, LEFT | RIGHT | TOP | BOTTOM);
   if (pull) { const x = l - w / 2 - (pull < 0 ? l - w : 0); face(M.use(LAYER.BRUSHED, '#c9cbca'), a, b); for (const m of [-1, 1]) { M.box(x - 0.014, x + 0.014, g0, g1, m * 0.07 - 0.014, m * 0.07 + 0.014); for (const z of [g0 + 0.12, g1 - 0.12]) M.box(x - 0.008, x + 0.008, z - 0.008, z + 0.008, Math.min(m * 0.024, m * 0.06), Math.max(m * 0.024, m * 0.06), FRONT | BACK); } }
   return M;
@@ -376,7 +376,7 @@ export class Interior {
    * Everything written becomes meshes. `box` [s0, s1, t0, t1], `floor`, `top`: the space its light is worked out in; `slab`: middle of a
    * floor between two storeys; `seed` [s, t, z]: a place in its air; `rings`: outlines on the map in which somebody counts as inside.
    */
-  finish({ box, floor = -0.3, top, slab, seed, rings, glow = 3.6, high = 13, dayLift = [1, 1] }) {
+  finish({ box, floor = -0.3, top, slab, seed, rings, glow = 3.6, high = 13, dayLift = [1, 1], view = 1 }) {
     if (this.wires.length) this.net(curtain(this.wires, 0.3), netTexture(6, 3.2, true), this.wires[0].tone);
     const { C, w, name, light } = this, inner = surfaceMaterial({ interior: light }), [s0, s1, t0, t1] = box;
     const solid = (M, k, o) => { if (M.empty) return null; const m = this.add(M.mesh(inner, { name }), o); this.solids.push([m.geometry, k]); return m; };
@@ -385,7 +385,7 @@ export class Interior {
     if (!this.T.empty) this.add(this.T.mesh(clearMaterial({ interior: light }), { name: `${name}:glass` }));
     if (!this.day.empty) { const m = (this.sky = this.day.mesh(daylightMaterial(), { cast: false, name: `${name}:day` })); m.visible = false; this.group.add(m); }
     this.field = { o: [w.x0, w.y0], a: [w.ux, w.uy], b: [-w.uy, w.ux], box: [s0, s1, -t1, -t0], floor, top, slab, seed: [seed[0], -seed[1], seed[2]], uniforms: light };
-    this.rings = rings; this.dayLift = dayLift; // see DAYLIGHT in room.js
+    this.rings = rings; this.dayLift = dayLift; this.view = view; // see DAYLIGHT in room.js; `view`: how much brighter than behind the windows of other rooms the day looks, where they face the shade under a roof
     this.I = this.top = this.lines = this.T = this.W = this.day = null;
     this.group.visible = false;
     return this;

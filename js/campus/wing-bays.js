@@ -297,13 +297,13 @@ export function podium(C, F, a, b, { seed = 1, inner = 2.6, closed = false, gap 
       fins(m, s + c, e - c, 0, OPEN - 0.3, -1.0, -0.86, { step: 1.15, w: 0.07 });
       m.box(s + c, e - c, 2.45, 2.53, -1.0, -0.86, BACK | LEFT | RIGHT);
       const l = F.pt((s + e) / 2, 1.2); C.lampSpots.push({ x: l[0], y: l[1], h: 3.5, r: 7, color: '#ffe2b8', power: 0.8 });
-    } else if (kind === 'bay') { // open bay, in front of glass that stands further back (highbay.js, foyer.js) or of a wall. `floor`: false where the ground of the court goes on into it; `wall`: ribbed sides; `back`: [from, to] of windows in a wall at its back
-      const { depth: D = 4.7, floor = true, wall = false, back = null } = more || {}, side = () => (wall ? M.use(LAYER.RIB, TONE.rib) : M.use(LAYER.STUCCO, '#c9cccb'));
-      side(); F.M.box(s - 0.03, s - 0.01, 0, OPEN, -D, -0.01, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, OPEN, -D, -0.01, RIGHT | TOP | BOTTOM | BACK);
+    } else if (kind === 'bay') { // open bay, in front of glass that stands further back (highbay.js, foyer.js) or of a wall. `floor`: false where the ground of the court goes on into it; `wall`: ribbed sides; `nook`: how thick the wall is that stays of its first side, behind which a corner opens (foyer.js); `back`: [from, to] of windows in a wall at its back, `front`: a front of glass from the floor to the ceiling there instead
+      const { depth: D = 4.7, floor = true, wall = false, nook = 0, back = null, front = false } = more || {}, side = () => (wall ? M.use(LAYER.RIB, TONE.rib) : M.use(LAYER.STUCCO, '#c9cccb'));
+      side(); F.M.box(s - 0.03, s - 0.01, 0, OPEN, -(nook || D), -0.01, LEFT | TOP | BOTTOM | BACK).box(e + 0.01, e + 0.03, 0, OPEN, -D, -0.01, RIGHT | TOP | BOTTOM | BACK);
       M.use(LAYER.POWDER, '#dfe2e1').box(s - 0.02, e + 0.02, OPEN - 0.02, OPEN, -D, -0.3, BACK | TOP | LEFT | RIGHT); if (!back) M.use(LAYER.PANEL, '#e6e7e5').rect(s, e, 3.6, OPEN, 0.08 - D); if (floor) M.use(LAYER.SLABS, '#c9c6bf').box(s, e, 0, 0.06, -D, -0.1, BOTTOM | BACK);
-      if (back) { // windows from the height of a sill to a head in a ribbed wall
-        const [p, q] = back, z0 = 0.9, z1 = 3.1, t = -D; M.use(LAYER.RIB, TONE.rib).rect(s, p, 0, OPEN, t).rect(q, e, 0, OPEN, t).rect(p, q, 0, z0, t).rect(p, q, z1, OPEN, t);
-        F.glass(p, q, z0, z1, t - 0.12, { room: ROOM.OFFICE, w: 3.6, sh: 4.4, d: 7, base: 0, tint: '#7f8f92', seed: 6 }); F.M.use(LAYER.POWDER, TONE.white).box(p, q, z0 - 0.04, z0, t - 0.12, t + 0.05, BACK).box(p, q, z1, z1 + 0.05, t - 0.12, t + 0.02, BACK); fins(F.M, p, q, z0, z1, t - 0.12, t + 0.02, { step: 1.3, w: 0.07, ends: true });
+      if (back) { // windows from the height of a sill to a head in a ribbed wall, or panes from the floor up under a white band, with a blue ribbon across
+        const [p, q] = back, [z0, z1] = front ? [0.26, 3.3] : [0.9, 3.1], t = -D; M.use(LAYER.RIB, TONE.rib).rect(s, p, 0, OPEN, t).rect(q, e, 0, OPEN, t); if (front) M.use(LAYER.PANEL, '#e6e7e5'); M.rect(p, q, 0, z0, t).rect(p, q, z1, OPEN, t);
+        F.glass(p, q, z0, z1, t - 0.12, front ? { room: ROOM.LOBBY, w: 4.7, sh: 3.4, d: 6, base: 0.1, tint: '#a9b8b8', seed: 6 } : { room: ROOM.OFFICE, w: 3.6, sh: 4.4, d: 7, base: 0, tint: '#7f8f92', seed: 6 }); if (front) F.M.use(LAYER.PLASTER, '#24406f').rect(p, q, 1.24, 1.33, t - 0.11); F.M.use(LAYER.POWDER, TONE.white).box(p, q, z0 - 0.04, z0, t - 0.12, t + 0.05, BACK).box(p, q, z1, z1 + 0.05, t - 0.12, t + 0.02, BACK); fins(F.M.use(LAYER.POWDER, TONE.white), p, q, z0, z1, t - 0.12, t + 0.02, { step: front ? 0.95 : 1.3, w: 0.07, ends: true });
       }
       for (let i = 0, n = Math.max(1, Math.round(L / 9)); i < n; i++) { const l = F.pt(s + (L * (i + 0.5)) / n, -D / 2 - 0.05); C.lampSpots.push({ x: l[0], y: l[1], h: 3.5, r: 8, color: '#ffe9c8', power: 0.9 }); }
     } else { // garage or passage: a deep opening

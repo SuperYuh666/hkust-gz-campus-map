@@ -200,25 +200,38 @@ export const CORRIDOR = {
 
 // Corridor of W2 from the lifts past the north door of the hall to a lounge, which has the glass wall of the hall on one side and on the other a
 // glass front under the podium, towards the court between W2 and W3. [s, t] in the frame of W2; heights above the ground like everywhere here.
-// Method: the path of a walk through it came from structure from motion, which also holds the steps of the hall's corner; both walls, the floor, the
-// ceiling and the wall at its end were unrolled from its stills and read, to about 0.1 m near the door of the hall and 0.3 m at the far end. The glass
-// front and what lies outside it were measured in the photograph from the gallery whose camera was fitted to the hall: at t = 13.0 the foot of the panes
-// and the blue strip on them both come out at their known heights, and the shade of the podium ends 6.5 m further out.
-// Not seen, so estimated: the depth of the recess with the lavatories, the wall between the corner of the corridor and the glass front.
+// Method: the path of a walk through it came from structure from motion, which also holds the steps of the hall's corner; both walls and the floor of the corridor
+// were unrolled from its stills and read, to about 0.1 m near the door of the hall. The lounge, its front and the corridor's door to the court opposite the hall were measured
+// again in the walk of 31 December 2026 (labs-plan.js): a model of 128 stills, made level by its floor and ceiling, whose scale comes from the slabs of 1.2 x 0.6 m; ceiling, floor,
+// front and end wall unrolled and read, each on its own plane, to about 0.05 m. By those slabs the lounge is 11.4 m long, here it is 10.55 m, because the hall and the corridor past
+// it stand fixed: what lies across was spread evenly (0.95 of its length, 0.86 behind the line on which both piers and the dark stone end). The glass stands at t = 13.0, where the
+// photograph from the gallery had it too. Not seen, so estimated: the recess with the lavatories, the east half of the front (the mirror image of the west one), the corner outside
+// before the corridor's door: seen through the gap of its leaf, open towards the court, roofed by the podium, paved as far as 13.85.
 export const FOYER = {
   floor: 0.1, ceiling: 3.42,
-  ring: [[27.1, 7.55], [29.1, 7.55], [29.1, 6.1], [31.23, 6.1], [31.23, 7.55], [49.2, 7.55], [49.2, 13], [38.7, 13], [38.7, 9.9], [27.1, 9.9]], // with the room on its right
-  strip: 38.65, // strip of metal in the floor: poured before it, polished stone beyond
+  ring: [[27.1, 7.55], [29.1, 7.55], [29.1, 6.1], [31.23, 6.1], [31.23, 7.55], [49.2, 7.55], [49.2, 13.21], [47.3, 13.21], [47.3, 13], [38.76, 13], [38.76, 9.9], [27.1, 9.9]], // with the room on its right
+  strip: 38.65, band: 47.35, slabs: [43.6, 9.05, 1.2, 0.6], // joint in the floor: poured before it, polished granite beyond, in slabs laid like bricks [a corner, length, depth]; from `band` on dark honed stone as in the corridor past the hall
   // south wall: door of the lavatories in the side of the recess [t0, t1, head], sign beside it; double door of the hall [s0, s1, head] and how far its leaves
   // stand open (degrees); post of steel, sheet of aluminium with a raised board on it [s0, s1, z0, z1]; glass between white fins from a low kerb to the ceiling [s0, s1, panes, kerb, head]; pier
-  wc: { door: [6.2, 7.05, 2.1], sign: 7.29 }, door: [36.58, 38.4, 2.13], leaves: [172, 2], post: [38.4, 38.5], sheet: [38.5, 39.6], board: [38.62, 39.46, 0.28, 2.4], glass: [39.65, 46.45, 6, 0.13, 3.32], pier: [46.5, 47.4], way: [47.4, 49.2], // pier, beside it the way into the corridor past the hall, as high as the ceiling
-  screen: [8, 12.7, 0.45, 3.08], // on the end wall [t0, t1, z0, z1 above the floor]
-  // glass front: fins every 0.926 m from s0 to s1, broad post, door that stands open, pane beside it; sill; blue strip; on the outside it goes on behind other rooms to `on`
-  front: { glass: [38.96, 47.25], panes: 9, post: [47.25, 47.49], door: [47.5, 48.46], side: [48.54, 49.2], sill: 0.2, head: 3.2, strip: [1.28, 1.42], on: 64.5 },
-  // north wall: recess of a door [s0, s1, head, depth], cream board beside it, hydrant behind a door of aluminium, bell over a button, plate
-  north: { door: [37.6, 38.4, 2.35, 0.35], board: [36.95, 37.32, 0.85, 2.15], hydrant: [32.35, 33.15, 0.25, 1.87], bell: 31.05, plate: 30.7 },
-  // ceiling: round lamps [s, t], grilles of loudspeakers, a figure of light: rounded loops on both sides of a luminous disc [s, t, r]; three warm arcs before the screen
-  lamps: [[30.85, 9.1], [33.2, 9.1], [35.57, 9.1], [37.9, 9.1], [39.8, 8.16], [42.2, 8.16], [43.9, 8.16], [46.3, 8.16]], speakers: [[40.65, 8.16], [44.7, 8.16]], loops: { s: [39.4, 46.65], t: [9.04, 11.9] }, disc: [43.15, 10.46, 1],
-  arcs: [[[49.12, 7.75], [48.25, 8.3], [47.55, 9.15], [47.2, 10.2], [47.1, 11.5], [47.15, 12.8]], [[49.12, 8.8], [48.5, 9.46], [47.95, 10.25], [47.65, 11], [47.52, 12], [47.55, 12.8]], [[49.12, 10.15], [48.75, 10.96], [48.35, 11.9], [48.15, 12.8]]],
+  wc: { door: [6.2, 7.05, 2.1], sign: 7.29 }, door: [36.58, 38.4, 2.13], leaves: [172, 2], post: [38.4, 38.5], sheet: [38.5, 39.6], board: [38.62, 39.46, 0.28, 2.4], glass: [39.65, 46.45, 6, 0.13, 3.32], pier: [46.46, 47.4], way: [47.4, 49.2], // pier, beside it the way into the corridor past the hall, as high as the ceiling
+  screen: [7.9, 12.7, 0.45, 3.2], // on the end wall [t0, t1, z0, z1 above the floor]
+  // glass front, heights over the floor. An automatic door of eight panes: the widths that show of four of them from the middle outwards, each one `track` further out than the one before; lower and upper edge of their glass, foot and head of their
+  // frames, the blue ribbon; over them a beam, dark panes between white ribs from there to the ceiling; pier of brushed metal [s0, s1, how far it stands into the room, joint] with a switch; a glass double door `back` behind the front: its
+  // leaves (the first one stands open), their head, the drives over them, where the glass over it ends and the white post beside it. On the outside the front goes on behind other rooms to `on`
+  front: {
+    mid: 42.93, panes: [0.87, 0.97, 0.7, 0.7], track: 0.06, glass: [0.16, 2.74], foot: 0.012, head: 2.84, ribbon: [1.14, 1.23], beam: [2.87, 3.1], ribs: [39.52, 40.94, 42.36, 43.78, 45.2],
+    pier: [46.5, 47.3, 0.05, 1.17], switch: [46.96, 1.29], door: { s: [47.36, 48.92], back: 0.21, head: 2.19, drives: [2.28, 2.39], lite: 48.72, post: 49.06 }, on: 64.5,
+  },
+  // north wall: double door to the court, opposite that of the hall, its west leaf open [s0, s1, head, depth]; green sign and cream board beside it, hydrant behind a door of aluminium, bell over a button, plate. Outside before it a corner under the podium: its east wall, where
+  // the wall of the corridor and that of the podium have their faces, end of the paving
+  north: { door: [36.6, 38.25, 2.1, 0.3], sign: [36.36, 36.52, 1.08, 1.32], board: [35.85, 36.27, 0.82, 1.83], hydrant: [32.35, 33.15, 0.25, 1.87], bell: 31.05, plate: 30.7, switch: [38.37, 1.27], corner: { s: 36.2, t: [10.2, 19.5], paved: 13.85 } },
+  // ceiling: round lamps [s, t], grilles of loudspeakers, a figure of light: rounded loops on both sides of a luminous disc [s, t, r], on which they end `beside` its middle; a joint across the room, behind it three warm bows before the screen;
+  // detectors, sprinklers, a square grille, cameras
+  lamps: [[30.85, 9.1], [33.2, 9.1], [35.57, 9.1], [37.9, 9.1], ...[39.81, 42.04, 43.65, 45.95].flatMap((s) => [[s, 8.2], [s, 12.5]]), [47.02, 8.35], [48.88, 9.7], [48.94, 12.3]], speakers: [[40.6, 8.23], [44.38, 8.23], [44.38, 12.48], [40.6, 12.48]],
+  loops: { s: [39.48, 46.43], t: [9.06, 11.75], beside: 0.44 }, disc: [42.95, 10.46, 0.97], joint: 47.03,
+  bows: [[[48.97, 7.62], [48.68, 7.76], [48.29, 8.1], [47.94, 8.46], [47.62, 8.87], [47.39, 9.33], [47.23, 9.78], [47.14, 10.24], [47.1, 11.1], [47.13, 11.96], [47.19, 12.24], [47.35, 12.55], [47.58, 12.87]],
+    [[49.11, 8.26], [48.68, 8.55], [48.32, 8.89], [48.05, 9.24], [47.83, 9.65], [47.66, 10.15], [47.58, 10.69], [47.56, 11.37], [47.62, 12.05], [47.76, 12.42], [47.97, 12.74], [48.25, 12.96]],
+    [[49.18, 8.92], [48.83, 9.24], [48.52, 9.65], [48.32, 10], [48.21, 10.42], [48.15, 10.96], [48.19, 11.5], [48.29, 12], [48.48, 12.42], [48.75, 12.78], [49.11, 13.05]]],
+  detectors: [[29.6, 9.1], [32.1, 9.1], [34.4, 9.1], [36.8, 9.1], [42.61, 12.2], [45.31, 8.75]], sprinklers: [[41.9, 12.2], [43.89, 12.15], [45.64, 12.1], [43.75, 8.8], [45.69, 8.77]], grille: [44.41, 11.2, 0.2], cameras: [[46.36, 8.15, 0.07], [48.73, 8.05, 0.035]],
   sign: [37.45, 9.08], // sign of the way out hanging across the corridor
 };

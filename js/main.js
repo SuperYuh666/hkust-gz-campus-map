@@ -796,7 +796,7 @@ class CampusApp {
   /** Someone in a room sees the day outside brighter than the picture is exposed for. */
   lightWindows(walking) {
     const lift = 1.3 * THREE.MathUtils.smoothstep(this.lamps, 0.45, 0.95) * (this.among ?? 1);
-    for (const { sky } of this.rooms) if (sky) { sky.visible = walking && lift > 0 && !!this.roomHere; sky.material.uniforms.uLift.value = lift; }
+    for (const { sky, view } of this.rooms) if (sky) { sky.visible = walking && lift > 0 && !!this.roomHere; sky.material.uniforms.uLift.value = lift * view; }
   }
 
   /** Everything that follows the camera: depth range, sky dome, tree detail, shadow cascades. */

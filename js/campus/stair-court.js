@@ -27,7 +27,7 @@ export function stairCourt(C, c, w, v, P, far) {
   // ---- the ground: granite like that of the yard, crossed by dark bands
   const e0 = rim[0][0], e1 = rim[rim.length - 1][0], ground = ccw([w.pt(back, podA - 0.1), w.pt(e0, podA - 0.1), ...rim.map(([s, t]) => w.pt(s, t)), w.pt(e1, far(e1) + 0.1), w.pt(back, far(back) + 0.1)]), mark = (s, t) => w.pt(s + slant * (t - 20), t);
   const [ax, ay] = mark(50, 20), [bx, by] = mark(50, 40), ang = Math.atan2(by - ay, bx - ax);
-  const bays = open.map(([s0, s1, d]) => ccw([w.pt(s0, podA - d), w.pt(s1, podA - d), w.pt(s1, podA - 0.1), w.pt(s0, podA - 0.1)])); // where the podium of the first wing stands open the paving goes on under it
+  const bays = open.map(({ round }) => ccw(round.filter(Boolean).map(([s, t]) => w.pt(s, Math.min(t, podA - 0.1))))); // where the podium of the first wing stands open the paving goes on under it
   for (const r of [ground, ...bays]) { M.use(LAYER.FLECK, stone).cap(r, [], 0.012, { ang }); C.paved.push({ ring: r, holes: [], b: bbox(r) }); }
   M.use(LAYER.STONE, tone); for (const q of at) { const [s, width] = Array.isArray(q) ? q : [q, wide]; ribbon(M, [mark(s, podA + 0.05), mark(s, far(s) - 0.05)], width, 0.024); }
   const on = ([s, t]) => w.pt(s, t < 0 ? far(s) + t : t); // a negative t counts from the podium of the second wing
@@ -37,7 +37,7 @@ export function stairCourt(C, c, w, v, P, far) {
   const [a1, b1] = [A.heads[0], B.heads[0]], ring = ccw([w.pt(back, podA), A.pt(A.from, 0), A.pt(A.from, A.n0), A.pt(a1, A.n0), A.pt(a1, A.n1), A.pt(A.from, A.n1), B.pt(B.from, B.n1), B.pt(b1, B.n1), B.pt(b1, B.n0), B.pt(sideB, B.n0), B.pt(sideB, 0), w.pt(back, far(back))]);
   M.use(LAYER.SLABS, TONE.deck).cap(ring, [], DECK, { ang }).use(LAYER.STUCCO, '#e3e5e4').cap(ring, [], DECK - DEPTH, { up: false });
   C.solid(key, ring, DECK - DEPTH, DECK, { walk: false, pick: false });
-  plan.floor(ground, 0).floor(ring, DECK); for (const r of bays) plan.floor(r, 0);
+  plan.floor(ground, 0).floor(ring, DECK); for (const r of bays) plan.floor(r, 0); for (const { raised = [] } of open) for (const [s0, s1, t0, t1, h] of raised) plan.floor([w.pt(s0, t0), w.pt(s1, t0), w.pt(s1, t1), w.pt(s0, t1)], h);
 
   /** Parapet from a to b, seen from outside to its right, over steps that climb from za to zb. */
   const guard = (a, b, za, zb, { foot = null, ends = 0 } = {}) => {
@@ -103,8 +103,8 @@ export function stairCourt(C, c, w, v, P, far) {
     for (const [x, y] of scatter(r, bed ? 0.8 : 6, () => M.rand(), { gap: bed ? 0.6 : 1.2, margin: 0.35 })) C.tufts.push([x, y, 0.1, (bed ? 0.5 : 0.3) + 0.35 * M.rand(), M.rand() < 0.25 ? 3 : bed ? 2 : 0]);
   }
   const wall = (...l) => plan.block([l.map(([s, t]) => w.pt(s, t)), 0.05], 0, 9);
-  { let s = back; for (const [p, q] of [...open, [e0, e0]]) { wall([s, podA], [p, podA]); s = q; } wall([back, far(back)], [e1, far(e1)]); }
-  for (const [s0, s1, d, [q0, q1]] of open) { wall([s0, podA], [s0, podA - d], [q0, podA - d]); wall([q1, podA - d], [s1, podA - d], [s1, podA]); } // a door in the wall at the back leads into the wing
+  { let s = back; for (const { round: r } of open) { wall([s, podA], r[0]); s = r[r.length - 1][0]; } wall([s, podA], [e0, podA]); wall([back, far(back)], [e1, far(e1)]); }
+  for (const { round, leaves = [] } of open) { let l = []; for (const p of [...round, null]) if (p) l.push(p); else { wall(...l); l = []; } for (const q of leaves) plan.block([q.map(([s, t]) => w.pt(s, t)), 0.03], 0, 3); } // doors at the back lead into the wing
   if (box) { // red cabinet of the fire service before the podium of the second wing
     const [s, off] = box, G = Face.between(P, w.pt(s + 0.3, far(s + 0.3)), w.pt(s - 0.3, far(s - 0.3))); G.M.use(LAYER.POWDER, '#b8302a').box(0.05, G.len - 0.05, 0.03, 0.86, off - 0.12, off + 0.12, BOTTOM).use(LAYER.GLOSS, '#8c2420').rect(0.1, G.len - 0.1, 0.2, 0.78, off + 0.124).use(LAYER.POWDER, '#d8d9d5').rect(0.16, G.len - 0.16, 0.5, 0.56, off + 0.128); plan.block([[G.pt(0, off), G.pt(G.len, off)], 0.14], 0, 0.9);
   }

@@ -353,7 +353,7 @@ Surf surf(int id, vec2 uv) {
   } else if (id == ${LAYER.GLAZED}) {
     float row = floor(p.y / 0.143), x = p.x + 0.3 * mod(row, 2.0), j = max(groove(edgeDist(x, 0.6), 0.003, 0.003), groove(edgeDist(p.y, 0.143), 0.004, 0.003));
     float rib = smoothstep(0.98, 0.60, abs(fract(x / 0.0230769) - 0.5) * 2.0), tone = hash1(wrap(ivec2(int(floor(x / 0.6)), int(row)), ivec2(2, 8)), 21) - 0.5; // 26 ribs to a tile
-    s.a *= (1.0 + 0.03 * tone + 0.015 * n1) * mix(0.90, 1.0, rib) * (1.0 - 0.05 * j); s.h = 0.0010 * rib * (1.0 - j) - 0.0002 * j; s.r = 0.27 + 0.04 * n2 + 0.4 * j; s.o = 1.0 - 0.22 * (1.0 - rib) - 0.10 * j;
+    s.a *= (1.0 + 0.03 * tone + 0.015 * n1) * mix(0.955, 1.0, rib) * (1.0 - 0.07 * j); s.h = 0.0006 * rib * (1.0 - j) - 0.0003 * j; s.r = 0.27 + 0.04 * n2 + 0.4 * j; s.o = 1.0 - 0.10 * (1.0 - rib) - 0.14 * j;
   } else if (id == ${LAYER.FOIL}) {
     // pins some 0.3 m apart hold the foil down; creases run out from them, a net of finer ones fills the cushions between
     vec2 q = uv * 6.0, to = vec2(1.0); ivec2 cell = ivec2(floor(q)); float near = 9.0, own = 0.0;

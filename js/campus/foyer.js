@@ -1,15 +1,16 @@
 // Corridor on the ground floor of W2, from the lifts past the north door of the High Bay, and the lounge at its end: ribbed glazed tiles, the
-// door of the hall with its name on a board beside it, the glass wall between hall and lounge, a wide screen, figures of light on the ceiling, and
-// a glass front that looks out under the podium into the court between W2 and W3. One can walk out there. Plan: data/highbay-plan.js.
+// door of the hall with its name on a board beside it and opposite it one to the court, the glass wall between hall and lounge, a wide screen under bows
+// of warm light, a front of sliding panes that looks out under the podium into the court between W2 and W3. One can walk out through two doors. Plan: data/highbay-plan.js.
 import { Mesher } from '../build/mesher.js';
 import { Face, ROOM, fins } from '../build/facade.js';
-import { Interior, LAYER, BACK, LEFT, RIGHT, TOP, BOTTOM, band, beside, cards, curtain, door, face, hydrant, leaf, rnd } from '../build/indoor.js';
+import { Interior, LAYER, BACK, LEFT, RIGHT, TOP, BOTTOM, band, beside, cards, curtain, door, face, glassLeaf, hydrant, leaf, rnd } from '../build/indoor.js';
 import { Sheet, canvasTexture, exitSign, line } from '../build/pictures.js';
 import { spline } from '../build/shape.js';
+import { PANEL } from '../build/panels.js';
 import { FOYER as K } from '../data/highbay-plan.js';
 
 const KEY = 'W2';
-const TILE = '#e6e3db', WHITE = '#ecebe7', PALE = '#8f8988', STONE = '#6b6e6c', INK = '#1b1e20', STEEL = '#eceae6', ALU = '#c9cdce', NAVY = '#24406f';
+const TILE = '#e6e3db', WHITE = '#ecebe7', PALE = '#8c8988', STONE = '#525250', DARK = `rgb(${PANEL.slabs.map((c) => Math.round(c * 0.72)).join(',')})`, INK = '#1b1e20', STEEL = '#eceae6', ALU = '#c9cdce', NAVY = '#24406f', METAL = '#9ba4a9', CREAM = '#dbd9d1';
 
 /** Picture on the wide screen: a court between white houses in a curve, a round square with a red mark in a ring of water, trees. */
 function court(g, w, h) {
@@ -28,7 +29,7 @@ export function buildFoyer(C) {
   const v = C.wings?.W2, hall = C.rooms?.find((r) => r.name === 'highbay'); if (!v || !hall) return;
   const R = new Interior(C, KEY, 'foyer', v), { I, top, T, plan } = R, { floor: F0, ceiling: Z1, front: G, glass: [g0, g1, bays, sill, gh] } = K, Q = (s, t) => v.pt(s, t), on = (l) => l.map((p) => Q(p[0], p[1])), rect = (s0, s1, t0, t1) => on([[s0, t0], [s1, t0], [s1, t1], [s0, t1]]);
   const at = (M) => M.at(v.x0, v.y0, v.ux, v.uy, 0), box = (M, s0, s1, t0, t1, z0, z1, skip = 0) => at(M).box(s0, s1, z0, z1, t0, t1, skip), dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const ring = on(K.ring), [[W, tS], , [r0, rT], [r1]] = K.ring, [E1, , [c0, tN], [, tC]] = [K.ring[5][0], 0, K.ring[7], K.ring[8]];
+  const ring = on(K.ring), [[W, tS], , [r0, rT], [r1], , [E1], [, tD], , , [c0, tN], [, tC]] = K.ring;
 
   // everything printed shares one picture, everything that shines another
   const prints = new Sheet(1024, 1024), lights = new Sheet(512, 256, '#000000'), printed = [], shining = [];
@@ -40,10 +41,13 @@ export function buildFoyer(C) {
   const skirt = (a, b, tone = '#dcd9d1', h = 0.1) => band(I.use(LAYER.POWDER, tone), [a, b], 0, 0.013, F0, F0 + h);
   const wall = (a, b, layer, tone, o, deep) => { R.wall(I.use(layer, tone), a, b, F0, Z1, o, deep); return I; };
 
-  // ---------------------------------------------------------------- floor: poured in the corridor, polished stone in the lounge
-  I.use(LAYER.EPOXY, PALE).cap(on([[W, tS], [r0, tS], [r0, rT], [r1, rT], [r1, tS], [K.strip, tS], [K.strip, tC], [W, tC]]), [], F0).use(LAYER.GLOSS, STONE).cap(on([[K.strip, tS], [E1, tS], [E1, tN], [c0, tN], [c0, tC], [K.strip, tC]]), [], F0);
-  box(I.use(LAYER.BRUSHED, '#a9aca9'), K.strip - 0.015, K.strip + 0.015, tS, tC, F0, F0 + 0.004, BOTTOM);
-  at(I.use(LAYER.STUCCO, '#8f9894')); { const h = 0.0018, z = F0 + 0.0036; for (let s = K.strip + 1.2; s < E1; s += 1.2) { const e = s > c0 ? tN : tC; I.quad([s - h, z, e], [s + h, z, e], [s + h, z, tS], [s - h, z, tS]); } for (let t = tS + 0.6; t < tN; t += 0.6) { const p = t < tC ? K.strip : c0; I.quad([p, z, t + h], [E1, z, t + h], [E1, z, t - h], [p, z, t - h]); } }
+  // ---------------------------------------------------------------- floor: poured in the corridor, polished granite in the lounge, dark honed stone from the mouth of the corridor past the hall to the glass door
+  const J = K.band, [pw0, pw1] = G.pier; I.use(LAYER.EPOXY, PALE).cap(on([[W, tS], [r0, tS], [r0, rT], [r1, rT], [r1, tS], [K.strip, tS], [K.strip, tC], [W, tC]]), [], F0);
+  I.use(LAYER.GLOSS, STONE).cap(on([[K.strip, tS], [J, tS], [J, tN], [c0, tN], [c0, tC], [K.strip, tC]]), [], F0).use(LAYER.GLOSS, DARK).cap(on([[J, tS], [E1, tS], [E1, tD], [pw1, tD], [pw1, tN], [J, tN]]), [], F0);
+  box(I.use(LAYER.POWDER, '#5d5f5e'), K.strip - 0.01, K.strip + 0.01, tS, tC, F0, F0 + 0.004, BOTTOM);
+  { const [u, w, l, d] = K.slabs, h = 0.0017, z = F0 + 0.0036, line = (s0, s1, t0, t1) => { if (s1 > s0 && t1 > t0) I.quad([s0, z, t1], [s1, z, t1], [s1, z, t0], [s0, z, t0]); }; at(I.use(LAYER.STUCCO, '#3b3c3b'));
+    for (let j = Math.floor((tS - w) / d); w + j * d < tN; j++) { const t0 = Math.max(tS, w + j * d), t1 = Math.min(tN, w + (j + 1) * d), from = t0 < tC - 0.01 ? K.strip : c0; if (t0 > tS) line(from, E1, t0 - h, t0 + h); for (let i = Math.ceil((from + 0.1 - u) / l - 1); ; i++) { const s = u + (i + (j & 1) / 2) * l; if (s > J - 0.1) break; if (s > from + 0.1) line(s - h, s + h, t0, t1); } }
+    line(J - h, J + h, tS, tN); }
   for (const [s, t, r] of [[33.45, 8.7, 0.075], [33.85, 8.42, 0.055]]) I.use(LAYER.BRUSHED, '#b3b1ab').cyl(...Q(s, t), F0, F0 + 0.004, r, r, 18); // outlets
   plan.floor(ring, F0);
 
@@ -78,47 +82,69 @@ export function buildFoyer(C) {
   {
     const a = Q(g0, tS), b = Q(E1, tS), L = E1 - g0, l = g1 - g0, z0 = F0 + sill, z1 = F0 + gh, D = 0.13, [p0, p1] = K.pier.map((s) => s - g0), [u0, u1] = K.way.map((s) => s - g0); wall(a, beside(a, b, u0), LAYER.PLASTER, WHITE, [[0, l, z0, z1]], D); // beside the pier the way into the corridor past the hall (westway.js) stands open
     I.use(LAYER.POWDER, '#e9eae7'); face(I, a, b); for (let i = 0; i <= bays; i++) { const s = (l * i) / bays; I.box(Math.max(0, s - 0.04), Math.min(l, s + 0.04), z0, z1, -D, 0.02, BACK | TOP | BOTTOM); } I.use(LAYER.STUCCO, '#4b5355'); for (let i = 1; i <= bays; i++) I.rect((l * i) / bays - 0.075, (l * i) / bays - 0.04, z0, z1, -D + 0.012);
-    face(I.use(LAYER.POWDER, '#eff0ee'), a, b).box(0, l, z0 - 0.02, z0 + 0.003, -D, 0.03, BACK).box(l, p0, F0 + 0.1, Z1, 0, 0.012, BACK | TOP); face(I.use(LAYER.BRUSHED, '#9ba4a9'), a, b).box(p0, p1, F0, Z1, 0, 0.012, BACK | TOP | BOTTOM); I.use(LAYER.STUCCO, '#7d868b').rect(p0, p1, F0 + 1.24, F0 + 1.244, 0.0158); skirt(beside(a, b, l), beside(a, b, u0), INK); R.beyond(beside(a, b, u0, -0.03), beside(a, b, u1, -0.03), F0, Z1, '#cfcfca', 0.8); R.beyond(beside(a, b, 0, -D - 0.02), beside(a, b, l, -D - 0.02), z0, z1, '#d5dadb', 0.9);
-    const c = b, d = Q(E1, tN), [s0, s1, q0, q1] = K.screen, k = (t) => t - tS; wall(c, d, LAYER.PLASTER, WHITE); skirt(c, d, INK);
+    face(I.use(LAYER.POWDER, '#eff0ee'), a, b).box(0, l, z0 - 0.02, z0 + 0.003, -D, 0.03, BACK).box(l, p0, F0 + 0.1, Z1, 0, 0.012, BACK | TOP); face(I.use(LAYER.BRUSHED, METAL), a, b).box(p0, p1, F0, Z1, 0, 0.012, BACK | TOP | BOTTOM); I.use(LAYER.STUCCO, '#7d868b').rect(p0, p1, F0 + 1.24, F0 + 1.244, 0.0158); skirt(beside(a, b, l), beside(a, b, u0), INK); R.beyond(beside(a, b, u0, -0.03), beside(a, b, u1, -0.03), F0, Z1, '#cfcfca', 0.8); R.beyond(beside(a, b, 0, -D - 0.02), beside(a, b, l, -D - 0.02), z0, z1, '#d5dadb', 0.9);
+    const c = b, d = Q(E1, tD), [s0, s1, q0, q1] = K.screen, k = (t) => t - tS; wall(c, d, LAYER.PLASTER, WHITE); skirt(c, Q(E1, tN), INK); face(I.use(LAYER.POWDER, '#7f8485'), c, d).box(k(tN) + 0.02, k(tD), F0, Z1, 0, 0.012, BACK | TOP | BOTTOM);
     face(I.use(LAYER.POWDER, '#0c0e10'), c, d).box(k(s0), k(s1), F0 + q0, F0 + q1, 0, 0.05, BACK); R.screen(curtain([{ pts: [beside(c, d, k(s0) + 0.02, 0.0545), beside(c, d, k(s1) - 0.02, 0.0545)], z0: F0 + q0 + 0.02, z1: F0 + q1 - 0.02 }]), canvasTexture(1024, 584, court), 1.15);
     plan.block([[c, d], 0.06], 0, Z1);
   }
 
-  // ---------------------------------------------------------------- glass front towards the court
+  // ---------------------------------------------------------------- glass front towards the court: an automatic door of eight panes that slide behind one another under a beam, a pier of brushed metal, a glass double door that stands back
   {
-    const a = Q(E1, tN), b = Q(c0, tN), k = (s) => E1 - s, [q0, q1] = G.glass, [d0, d1] = G.door, o = { out: true, d: 0.1, t: 0.05, tone: STEEL }, z0 = F0 + G.sill, z1 = F0 + G.head, F = () => face(I, a, b);
-    I.use(LAYER.POWDER, STEEL); F().rect(0, k(c0), z1, Z1, 0.02); plan.block([[a, beside(a, b, k(d1))], 0.05], 0, Z1); plan.block([[beside(a, b, k(d0)), b], 0.05], 0, Z1);
-    for (const [s0, s1, cols] of [[k(q1), k(q0), G.panes], [k(G.side[1]), k(G.side[0]), 1]]) { R.glazing(a, b, s0, s1, z0, z1, { ...o, cols, w: 0.07 }); F(); I.use(LAYER.POWDER, STEEL).box(s0, s1, F0, z0, -0.04, 0.11, BACK | BOTTOM).use(LAYER.PLASTER, NAVY); const n = (s1 - s0) / cols; for (let i = 0; i < cols; i++) I.box(s0 + i * n + 0.05, s0 + (i + 1) * n - 0.05, F0 + G.strip[0], F0 + G.strip[1], 0.043, 0.057, LEFT | RIGHT | TOP | BOTTOM); }
-    I.use(LAYER.POWDER, STEEL); F().box(k(G.post[1]), k(G.post[0]), F0, z1, -0.02, 0.14, BACK | BOTTOM).box(k(q0), k(c0), F0, z1, -0.02, 0.06, BACK | BOTTOM).box(k(G.side[0]) - 0.01, k(d1), F0, z1, -0.02, 0.12, BACK | BOTTOM).box(k(d1), k(d0), F0 + 2.3, z1, -0.02, 0.1, BACK); I.use(LAYER.BRUSHED, '#a9aca9').box(k(d1), k(d0), F0, F0 + 0.006, -0.1, 0.1, BOTTOM);
-    R.gap(beside(a, b, k(d1)), beside(a, b, k(d0)), F0 - 0.1, F0 + 2.32); pin(shining, a, b, k(d1) + 0.3, k(d1) + 0.63, 2.42, 2.57, 0.1065, EXIT[0]);
+    const a = Q(E1, tN), b = Q(c0, tN), k = (s) => E1 - s, F = (M) => face(M, a, b), steel = () => F(I.use(LAYER.POWDER, STEEL)), D = G.door, [d0, d1] = D.s, [gz0, gz1] = G.glass.map((z) => F0 + z), [b0, b1] = G.beam.map((z) => F0 + z), [r0, r1] = G.ribbon.map((z) => F0 + z), pane = (s0, s1, z0, z1, n) => { F(R.W.use(0, '#e6eeec')).rect(s0, s1, z0, z1, n); F(R.day).rect(s0, s1, z0, z1, n); };
+    sashes((u, w, n) => { const s0 = k(w), s1 = k(u), y = 0.055, e = 0.0225, f = F0 + G.foot, h = F0 + G.head;
+      steel().box(s0, s0 + y, f, h, -n - e, -n + e, BOTTOM).box(s1 - y, s1, f, h, -n - e, -n + e, BOTTOM).box(s0 + y, s1 - y, f, gz0, -n - e, -n + e, LEFT | RIGHT).box(s0 + y, s1 - y, gz1, h, -n - e, -n + e, LEFT | RIGHT);
+      pane(s0 + y, s1 - y, gz0, gz1, -n); F(I.use(LAYER.PLASTER, NAVY)).box(s0 + y, s1 - y, r0, r1, -n - 0.006, -n + 0.006, LEFT | RIGHT | TOP | BOTTOM); });
+    const far = G.panes.reduce((p, q) => p + q), [e0, e1] = [G.mid - far, G.mid + far], back = -0.24; plan.block([[Q(c0, tN), Q(pw1, tN)], 0.05], 0, Z1).block(rect(pw0, pw1, tN - G.pier[2], tD), 0, Z1);
+    F(I.use(LAYER.BRUSHED, '#a7abaa')).box(k(e1), k(e0), F0 - 0.02, F0 + 0.005, back, 0.05, BOTTOM | BACK); F(I.use(LAYER.STUCCO, '#4a4e50')); for (let i = 0; i < G.panes.length; i++) I.box(k(e1), k(e0), F0 + 0.005, F0 + 0.009, -(i + 0.5) * G.track - 0.004, -(i + 0.5) * G.track + 0.004, BOTTOM | LEFT | RIGHT); // rails in the floor
+    steel().box(k(pw0), k(e1) + 0.02, F0, b0, back, 0, BACK | TOP | BOTTOM).box(k(pw0), k(pw0) + 0.045, F0, b0, 0, 0.05, BACK | TOP | BOTTOM | LEFT).box(k(e0) - 0.02, k(c0), F0, b0, back, 0, BACK | TOP | BOTTOM).box(k(pw0), k(c0), b0, b1, back, 0.04, BACK | LEFT | RIGHT);
+    F(I.use(LAYER.STUCCO, '#5f6668')).box(k(e1), k(e0), F0 + G.head - 0.004, b0 + 0.01, back, 0.02, BACK | TOP | LEFT | RIGHT); skirt(beside(a, b, k(e0) - 0.02), b, INK);
+    F(I.use(LAYER.GLOSS, '#3f4855')).rect(k(pw0), k(c0), b1, Z1 + 0.09, -0.085); steel(); for (const s of [pw0 - 0.05, ...G.ribs, c0 + 0.05]) I.box(k(s) - 0.05, k(s) + 0.05, b1, Z1, -0.085, 0.02, BACK | TOP | BOTTOM); // dark panes between white ribs
+    F(I.use(LAYER.POWDER, '#3a3f42')).box(k(G.mid) - 0.05, k(G.mid) + 0.05, b0 + 0.1, b0 + 0.165, 0.04, 0.1, BACK).use(LAYER.GLOSS, '#15181a').rect(k(G.mid) - 0.035, k(G.mid) + 0.035, b0 + 0.108, b0 + 0.14, 0.1036); // eye of the drive
+    { const [s, z] = G.switch, n = G.pier[2], x = k(s); F(I.use(LAYER.BRUSHED, METAL)).box(k(pw1), k(pw0), F0 + 0.1, Z1, back, n, BACK | TOP | BOTTOM).use(LAYER.STUCCO, INK).box(k(pw1), k(pw0), F0, F0 + 0.1, back, n + 0.003, BACK | TOP | BOTTOM).use(LAYER.STUCCO, '#7d868b').rect(k(pw1), k(pw0), F0 + G.pier[3], F0 + G.pier[3] + 0.004, n + 0.0036).use(LAYER.POWDER, '#eceeec').box(x - 0.043, x + 0.043, F0 + z - 0.043, F0 + z + 0.043, n, n + 0.01, BACK); }
+
+    // the double door behind the line of the front: one leaf shut, the other stands open to the outside; two drives over them with the sign of the way out between, a pane up to the ceiling, white posts
+    const n = -D.back, m = (d0 + d1) / 2, [q0, q1] = D.drives.map((z) => F0 + z), h = F0 + D.head, o = { tone: STEEL, w: 0.07, foot: 0.17, pull: 1, grip: [0.55, 1.84], ribbon: r0, stripe: NAVY }; glassLeaf(I, R.W, beside(a, b, k(d1) + 0.004, n), beside(a, b, k(m) - 0.003, n), F0 + 0.012, h - 0.008, o); F(R.day).rect(k(d1) + 0.07, k(m) - 0.07, F0 + 0.18, h - 0.08, n);
+    steel().box(k(d0), k(pw1), F0, Z1, n - 0.05, n + 0.05, BACK | TOP | BOTTOM).box(k(D.post), k(d1), F0, Z1, n - 0.05, n + 0.05, BACK | TOP | BOTTOM).box(k(d1), k(d0), h, q1 + 0.01, n - 0.05, n + 0.05, BACK | LEFT | RIGHT).box(k(d1), k(D.lite), q1 + 0.01, Z1, n - 0.05, n + 0.03, BACK | LEFT | TOP | BOTTOM).box(k(D.lite), k(d0), Z1 - 0.06, Z1, n - 0.05, n + 0.03, BACK | LEFT | RIGHT | TOP);
+    pane(k(D.lite), k(d0), q1 + 0.01, Z1 - 0.06, n); steel().box(k(d1) - 0.04, k(m) - 0.13, q0, q1, n + 0.05, n + 0.14, BACK).box(k(m) + 0.13, k(d0) - 0.005, q0, q1, n + 0.05, n + 0.14, BACK); plate(a, b, k(m) - 0.12, k(m) + 0.12, D.drives[0] - 0.005, D.drives[1] + 0.005, '#a9adaa', LAYER.POWDER, n + 0.12); pin(shining, a, b, k(m) - 0.112, k(m) + 0.112, D.drives[0] + 0.003, D.drives[1] - 0.003, n + 0.1245, EXIT[0]);
+    F(I.use(LAYER.POWDER, '#6c7173')).rect(0, k(D.post), F0, Z1, n); F(I.use(LAYER.BRUSHED, '#a9aca9')).box(k(d1), k(d0), F0, F0 + 0.005, n - 0.08, n + 0.1, BOTTOM);
+    plan.block([[Q(m, tD), Q(E1, tD)], 0.03], 0, Z1); R.gap(beside(a, b, k(m), n), beside(a, b, k(d0), n), F0 - 0.1, h); F(R.day).rect(k(m), k(d0), F0, h, n); // the open half shows the day as bright as the panes
     wall(b, Q(c0, tC), LAYER.PLASTER, WHITE); skirt(b, Q(c0, tC), INK);
   }
 
-  // ---------------------------------------------------------------- north wall of the corridor
+  // ---------------------------------------------------------------- north wall of the corridor, its double door to the court
   {
-    const a = Q(c0, tC), b = Q(W, tC), k = (s) => c0 - s, N = K.north, [d0, d1, dz, D] = N.door, [m0, m1] = [k(d1), k(d0)], c = beside(a, b, m0, -D), d = beside(a, b, m1, -D); wall(a, b, LAYER.GLAZED, TILE, [[m0, m1, F0, F0 + dz]], D); skirt(a, beside(a, b, m0)); skirt(beside(a, b, m1), b);
-    I.use(LAYER.EPOXY, PALE).cap([beside(a, b, m0), beside(a, b, m1), d, c], [], F0); door(I, c, d, 0, m1 - m0, F0, dz, { leaves: 1, tone: '#e3e2dd', back: -0.02, frame: '#5b3a30' }); plan.block([[c, d], 0.06], 0, dz);
-    plate(a, b, m0 + 0.2, m0 + 0.56, 2.52, 2.69, '#a9adaa', LAYER.POWDER, 0.012); pin(shining, a, b, m0 + 0.215, m0 + 0.545, 2.532, 2.678, 0.0165, EXIT[1]);
-    { const [s0, s1, z0, z1] = N.board; plate(a, b, k(s1), k(s0), z0, z1, '#cbb98c', LAYER.POWDER, 0.03); face(I.use(LAYER.PLASTER, '#efe6c8'), a, b).rect(k(s1) + 0.025, k(s0) - 0.025, F0 + z0 + 0.025, F0 + z1 - 0.025, 0.0345); }
+    const a = Q(c0, tC), b = Q(W, tC), k = (s) => c0 - s, N = K.north, [d0, d1, dz, D] = N.door, [m0, m1] = [k(d1), k(d0)], q = (x, n = 0) => beside(a, b, x, n), e = k(K.strip), f = 0.05, m = (m0 + m1) / 2, F = () => face(I, a, b); wall(a, b, LAYER.GLAZED, TILE, [[m0, m1, F0, F0 + dz]], D); skirt(q(e), q(m0)); skirt(q(m1), b);
+    face(I.use(LAYER.POWDER, '#8b9295'), a, b).box(-0.018, e, F0 + 0.12, Z1, -0.05, 0.018, BACK | TOP | BOTTOM).use(LAYER.STUCCO, INK).box(-0.018, e, F0, F0 + 0.12, -0.05, 0.018, BACK | TOP | BOTTOM); // metal round the corner
+    I.use(LAYER.EPOXY, PALE).cap([q(m0), q(m1), q(m1, -D - 0.02), q(m0, -D - 0.02)], [], F0); I.use(LAYER.POWDER, '#cfccc4'); F().box(m0, m0 + f, F0, F0 + dz, -D - 0.02, -D + 0.06, BACK | TOP | BOTTOM).box(m1 - f, m1, F0, F0 + dz, -D - 0.02, -D + 0.06, BACK | TOP | BOTTOM).box(m0 + f, m1 - f, F0 + dz - f, F0 + dz, -D - 0.02, -D + 0.06, BACK | TOP | LEFT | RIGHT);
+    leaf(I, T, q(m1 - f - 0.004, -D + 0.01), q(m + 0.002, -D + 0.01), F0, F0 + dz - f - 0.004, { tone: CREAM, pane: null, kick: 0, lever: 0 }); I.use(LAYER.BRUSHED, '#8d979c'); F().box(m + 0.05, m + 0.17, F0 + 1.09, F0 + 1.3, -D + 0.032, -D + 0.036, BACK).use(LAYER.BRUSHED, '#bcc0c0').box(m - 0.36, m + 0.3, F0 + dz - f - 0.07, F0 + dz - f - 0.008, -D + 0.032, -D + 0.08, BACK);
+    plan.block([[q(m, -D), q(m1, -D)], 0.03], 0, dz).floor([q(m0, 0.05), q(m1, 0.05), q(m1, -D - 0.03), q(m0, -D - 0.03)], F0); R.gap(q(m0 + f, -D), q(m, -D), F0 - 0.1, F0 + dz - f); face(R.day, a, b).rect(m0 + f, m, F0, F0 + dz - f, -D);
+    plate(a, b, m - 0.2, m + 0.2, 2.36, 2.54, '#a9adaa', LAYER.POWDER, 0.012); pin(shining, a, b, m - 0.185, m + 0.185, 2.37, 2.53, 0.0165, EXIT[1]);
+    { const [s0, s1, z0, z1] = N.board; plate(a, b, k(s1) + 0.02, k(s0) - 0.02, z0 + 0.015, z1 - 0.015, '#d0cfba', LAYER.PLASTER, 0.022); for (const s of [s0, s1 - 0.022]) plate(a, b, k(s + 0.022), k(s), z0, z1, '#ebe7da', LAYER.POWDER, 0.04); } // a board between two rails
+    { const [s0, s1, z0, z1] = N.sign; plate(a, b, k(s1), k(s0), z0, z1, '#1f7a4c', LAYER.POWDER, 0.004); I.use(LAYER.PLASTER, '#dfe9e2'); for (const [u0, u1, y0, y1] of [[0.12, 0.88, 0.88, 0.91], [0.12, 0.88, 0.78, 0.8], [0.2, 0.42, 0.3, 0.62], [0.5, 0.86, 0.5, 0.53], [0.5, 0.86, 0.4, 0.43], [0.12, 0.88, 0.12, 0.15]]) face(I, a, b).rect(k(s1) + (s1 - s0) * u0, k(s1) + (s1 - s0) * u1, F0 + z0 + (z1 - z0) * y0, F0 + z0 + (z1 - z0) * y1, 0.0082); }
     { const [s0, s1, z0, z1] = N.hydrant; printed.push(...hydrant(I, prints, a, b, k(s1), k(s0), F0 + z0, F0 + z1, F0 + z0 + 0.52)); }
-    plate(a, b, k(N.plate) - 0.1, k(N.plate) + 0.1, 1.5, 1.7, '#9fa5a6'); plate(a, b, k(N.bell) + 0.05, k(N.bell) + 0.15, 1.44, 1.54, '#c0342b', LAYER.POWDER, 0.045); { const p = beside(a, b, k(N.bell), 0), q = beside(a, b, k(N.bell), 0.06); I.use(LAYER.POWDER, '#b92f27').tube([[...p, F0 + 2.45], [...q, F0 + 2.45]], 0.085, 20); }
-    R.beyond(beside(a, b, k(W)), Q(W, tS), F0, Z1, '#cfc6b8', 0.7); // towards the lifts
+    { const [s, z] = N.switch, x = k(s); plate(a, b, x - 0.045, x + 0.045, z - 0.045, z + 0.045, '#f0efea', LAYER.POWDER, 0.01); I.use(LAYER.STUCCO, '#b9b8b2'); F().rect(x - 0.03, x + 0.03, F0 + z - 0.002, F0 + z + 0.002, 0.0138); }
+    plate(a, b, k(N.plate) - 0.1, k(N.plate) + 0.1, 1.5, 1.7, '#9fa5a6'); plate(a, b, k(N.bell) + 0.05, k(N.bell) + 0.15, 1.44, 1.54, '#c0342b', LAYER.POWDER, 0.045); { const p = q(k(N.bell)), r = q(k(N.bell), 0.06); I.use(LAYER.POWDER, '#b92f27').tube([[...p, F0 + 2.45], [...r, F0 + 2.45]], 0.085, 20); }
+    R.beyond(b, Q(W, tS), F0, Z1, '#cfc6b8', 0.7); // towards the lifts
   }
 
-  // ---------------------------------------------------------------- ceiling: panels of white metal, lamps, figures of light
+  // ---------------------------------------------------------------- ceiling: panels of white metal in the corridor, a smooth one in the lounge, lamps, figures of light
   {
-    top.use(LAYER.POWDER, '#c9cdce').cap(ring, [], Z1, { up: false }); const h = 0.002, z = Z1 - 0.0036; at(top.use(LAYER.STUCCO, '#aeaca6')); for (let s = W + 1.35; s < E1; s += 1.2) { const e = s < c0 ? tC : tN; top.quad([s - h, z, tS], [s + h, z, tS], [s + h, z, e], [s - h, z, e]); }
-    for (const t of [tS + 0.02, tC - 0.02]) top.quad([W, z, t - 0.006], [t > 9 ? c0 : E1, z, t - 0.006], [t > 9 ? c0 : E1, z, t + 0.006], [W, z, t + 0.006]);
-    for (const [s, t] of K.lamps) R.downlight(top, s, t, Z1, { r: 0.075, power: 13, tone: '#fff4e2', rim: '#f3f2ee' });
-    for (const [s, t] of K.speakers) top.use(LAYER.PERF, '#d6d8d6').cyl(...Q(s, t), Z1 - 0.008, Z1, 0.13, 0.135, 24, { top: false, bottom: true });
-    for (const [s, t] of [[29.6, 9.1], [32.1, 9.1], [34.4, 9.1], [36.8, 9.1], [41.2, 8.62], [45.4, 8.62]]) top.use(LAYER.POWDER, '#efeeea').cyl(...Q(s, t), Z1 - 0.045, Z1, 0.05, 0.06, 14, { top: false, bottom: true }); // detectors
+    top.use(LAYER.POWDER, '#c0c5c9').cap(ring, [], Z1, { up: false }); const h = 0.002, z = Z1 - 0.0036; at(top.use(LAYER.STUCCO, '#aeaca6')); for (let s = W + 1.35; s < c0; s += 1.2) top.quad([s - h, z, tS], [s + h, z, tS], [s + h, z, tC], [s - h, z, tC]);
+    for (const [t, e] of [[tS + 0.02, E1], [tC - 0.02, c0]]) top.quad([W, z, t - 0.006], [e, z, t - 0.006], [e, z, t + 0.006], [W, z, t + 0.006]);
+    top.use(LAYER.STUCCO, '#4d5153').quad([K.joint - 0.009, z, tS + 0.03], [K.joint + 0.009, z, tS + 0.03], [K.joint + 0.009, z, tN], [K.joint - 0.009, z, tN]);
+    for (const [s, t] of K.lamps) R.downlight(top, s, t, Z1, { r: 0.075, power: s < K.joint - 0.1 ? 13 : 6, tone: '#fff4e2', rim: '#f3f2ee' });
+    for (const [s, t] of K.speakers) top.use(LAYER.PERF, '#c3c6c6').cyl(...Q(s, t), Z1 - 0.008, Z1, 0.14, 0.145, 24, { top: false, bottom: true });
+    for (const [s, t] of K.detectors) top.use(LAYER.POWDER, '#efeeea').cyl(...Q(s, t), Z1 - 0.045, Z1, 0.05, 0.06, 14, { top: false, bottom: true });
+    for (const [s, t] of K.sprinklers) top.use(LAYER.BRUSHED, '#9da1a1').cyl(...Q(s, t), Z1 - 0.06, Z1, 0.009, 0.012, 8, { top: false }).cyl(...Q(s, t), Z1 - 0.066, Z1 - 0.06, 0.024, 0.024, 10, { bottom: true });
+    { const [s, t, w] = K.grille; box(top.use(LAYER.POWDER, '#dcdedd'), s - w, s + w, t - w, t + w, Z1 - 0.012, Z1, TOP); top.use(LAYER.STUCCO, '#50565a'); for (let i = 0; i < 6; i++) { const u = s - w + 0.045 + i * 0.058; box(top, u, u + 0.03, t - w + 0.03, t + w - 0.03, Z1 - 0.016, Z1 - 0.012, TOP); } }
+    for (const [s, t, r] of K.cameras) { const [x, y] = Q(s, t); top.use(LAYER.POWDER, r > 0.05 ? '#3c4043' : '#e6e7e5').cyl(x, y, Z1 - 0.05, Z1, r, r, 18, { top: false, bottom: r < 0.05 }).use(LAYER.GLOSS, '#14171a').cyl(x, y, Z1 - 0.05 - r, Z1 - 0.05, r * 0.5, r * 0.88, 18, { top: false, bottom: true }); }
     top.use(LAYER.POWDER, '#eceae5'); box(top, 36.35, 36.6, 8.98, 9.23, Z1 - 0.05, Z1, TOP); // access point
     // figure of light: a rounded loop on either side of a disc, on which both end
-    const { s: [l0, l1], t: [n0, n1] } = K.loops, [ds, dt, dr] = K.disc, glow = (pts, w, tone) => { band(top.use(LAYER.POWDER, '#d9dbda'), pts, -w - 0.018, w + 0.018, Z1 - 0.016, Z1); top.use(LAYER.GLOW, tone).sweep(pts, [[-w, Z1 - 0.02], [w, Z1 - 0.02]]); };
-    for (const [e, u] of [[l0, ds - 0.62 * dr], [l1, ds + 0.62 * dr]]) glow(on(rounded([[u, dt - 0.78 * dr], [u, n0], [e, n0], [e, n1], [u, n1], [u, dt + 0.78 * dr]], 0.42)), 0.065, '#ffffff');
+    const { s: [l0, l1], t: [n0, n1], beside: bu } = K.loops, [ds, dt, dr] = K.disc, by = Math.sqrt(dr * dr - bu * bu) - 0.04, glow = (pts, w, tone) => { band(top.use(LAYER.POWDER, '#d9dbda'), pts, -w - 0.018, w + 0.018, Z1 - 0.016, Z1); top.use(LAYER.GLOW, tone).sweep(pts, [[-w, Z1 - 0.02], [w, Z1 - 0.02]]); };
+    for (const [e, u] of [[l0, ds - bu], [l1, ds + bu]]) glow(on(rounded([[u, dt - by], [u, n0], [e, n0], [e, n1], [u, n1], [u, dt + by]], 0.34)), 0.068, '#ffffff');
     top.use(LAYER.GLOW, '#ffffff').cyl(...Q(ds, dt), Z1 - 0.03, Z1 - 0.024, dr, dr, 56, { top: false, bottom: true }).use(LAYER.POWDER, '#d9dbda').cyl(...Q(ds, dt), Z1 - 0.03, Z1, dr + 0.02, dr + 0.02, 56, { top: false });
     R.spot(ds, dt, Z1 - 0.12, 0, 0, -1, 26, 1); for (const s of [l0 + 0.9, l1 - 0.9]) for (const t of [n0 + 0.3, n1 - 0.3]) R.spot(s, t, Z1 - 0.12, 0, 0, -1, 8, 1);
-    for (const l of K.arcs) glow(spline(on(l), { step: 0.12 }), 0.07, '#ffd9ae'); for (const [s, t] of [[48.3, 8.6], [47.9, 10.4], [48.2, 12]]) R.spot(s, t, Z1 - 0.12, 0.25, 0, -1, 9, 1);
+    for (const l of K.bows) { const q = spline(on(l), { step: 0.12 }); glow(q, 0.07, '#e59c5c'); top.use(LAYER.GLOW, '#fff0d6').sweep(q, [[-0.04, Z1 - 0.024], [0.04, Z1 - 0.024]]); } for (const [s, t] of [[48.3, 8.6], [47.9, 10.4], [48.2, 12]]) R.spot(s, t, Z1 - 0.12, 0.25, 0, -1, 3, 1); // bright in the middle, warm beside it
     { const [x, y] = Q(K.post[0] - 0.1, tS + 0.24); top.use(LAYER.POWDER, '#3c4043').cyl(x, y, Z1 - 0.05, Z1, 0.07, 0.07, 18, { top: false }).use(LAYER.GLOSS, '#14171a').cyl(x, y, Z1 - 0.12, Z1 - 0.05, 0.035, 0.062, 18, { top: false, bottom: true }); }
     { // the way out, hanging across the corridor on two rods
       const [s, t] = K.sign, z0 = 2.5, H = 0.17; box(I.use(LAYER.BRUSHED, '#a89a86'), s - 0.014, s + 0.014, t - 0.19, t + 0.19, F0 + z0, F0 + z0 + H, 0); shining.push([Q(s - 0.018, t - 0.175), Q(s - 0.018, t + 0.175), F0 + z0 + 0.012, F0 + z0 + H - 0.012, FLOOR1[0]], [Q(s + 0.018, t + 0.175), Q(s + 0.018, t - 0.175), F0 + z0 + 0.012, F0 + z0 + H - 0.012, FLOOR1[1]]);
@@ -129,28 +155,49 @@ export function buildFoyer(C) {
   // ---------------------------------------------------------------- light, views
   R.picture(cards(printed), prints.texture, { cut: true }); R.screen(cards(shining), lights.texture, 1.9);
   R.near = ['lobby', 'highbay']; hall.near.push('foyer');
-  const m = (G.glass[0] + G.glass[1]) / 2, REACH = 36; R.seen(m, tN, 0, 1, REACH);
+  const m = G.mid, REACH = 36, N = K.north; R.seen(m, tN, 0, 1, REACH); R.seen((N.door[0] + 3 * N.door[1]) / 4, tC + N.door[3], 0, 1, 14);
   { const p = hall.w.st(Q(m, tN)), q = hall.w.st(Q(m, tN + 1)); hall.seen(p[0], p[1], q[0] - p[0], q[1] - p[1], REACH); } // through both walls of glass one looks from the court into the hall
-  R.finish({ box: [W - 0.25, E1 + 0.3, rT - 0.25, tN + 0.3], floor: -0.3, top: 4, slab: 3.6, seed: [40, 9, 1.5], rings: [ring, rect(K.door[0], K.door[1], tS - 0.25, tS + 0.02)], glow: 2.5, high: 4.5, dayLift: [20, 0.9] });
+  R.finish({ box: [W - 0.25, E1 + 0.3, rT - 0.25, tD + 0.3], floor: -0.3, top: 4, slab: 3.6, seed: [40, 9, 1.5], rings: [ring, rect(K.door[0], K.door[1], tS - 0.25, tS + 0.02), rect(N.door[0], N.door[1], tC - 0.02, tC + N.door[3] + 0.02)], glow: 2.5, high: 4.5, dayLift: [20, 0.9], view: 2.6 });
   outside(C, R, v);
 }
 
-/** The glass front from outside, at the back of the deep opening of the podium. Beyond the lounge other rooms lie behind it. */
+/** The panes of the automatic door: from, to, how far outwards. The edge next to the middle lies behind the frame of the one before. */
+function sashes(draw) {
+  const { mid, panes, track } = K.front;
+  for (const m of [-1, 1]) { let x = 0; panes.forEach((w, i) => { const p = mid + m * (x - (i ? 0.055 : 0)), q = mid + m * (x += w); draw(Math.min(p, q), Math.max(p, q), i * track); }); }
+}
+
+/** The glass front from outside, at the back of the deep opening of the podium, and the corner before the corridor's door. Beyond the lounge other rooms lie behind it. */
 function outside(C, R, v) {
-  const G = K.front, P = C.part(KEY), tN = K.ring[6][1], [c0] = K.ring[7], [E1] = K.ring[5], F = Face.between(P, v.pt(c0, tN), v.pt(64.6, tN)), k = (s) => s - c0, M = () => F.M.use(LAYER.POWDER, STEEL), HEAD = 4, z0 = K.floor + G.sill, z1 = K.floor + G.head, n = (G.glass[1] - G.glass[0]) / G.panes, [s0, s1] = [k(G.glass[0]), k(G.glass[1])], [d0, d1] = G.door.map(k), strip = G.strip.map((z) => z + K.floor), rest = [k(E1) + 0.15, k(G.on)];
-  // what stands for the lounge while nobody is near, and the painted rooms beside it
-  const g = new Mesher({ rooms: true }), S = Face.between({ M: P.M, G: g, T: P.T }, v.pt(c0, tN), v.pt(64.6, tN)); S.glass(0, k(E1), K.floor, z1, -0.02, { room: ROOM.LOBBY, w: 5.2, sh: 3.4, d: 5.4, base: K.floor, tint: '#a9bab9', seed: 3 });
-  const x = g.mesh(C.mats.glass, { cast: false, name: 'foyer:stand' }); C.groups.buildings.add(x); C.register(KEY, x); R.stand.push(x);
-  F.glass(...rest, z0, z1, -0.02, { room: ROOM.OFFICE, w: 4.6, sh: 3.4, d: 7, base: K.floor, tint: '#93a2a3', seed: 9 });
-  F.M.use(LAYER.PANEL, '#e9ebea').rect(0, F.len, z1, HEAD, 0.02); M().box(0, F.len, z1 - 0.06, z1 + 0.06, -0.04, 0.1, BACK | LEFT | RIGHT);
-  for (const [p, q] of [[0, d0 - 0.01], [k(G.side[0]) - 0.08, F.len]]) M().box(p, q, 0, z0, -0.04, 0.12, BACK | BOTTOM);
-  fins(M(), s0, s1, z0, z1, -0.04, 0.14, { step: n, w: 0.07, ends: true }); fins(M(), ...rest, z0, z1, -0.04, 0.14, { step: n, w: 0.07, ends: true });
-  M().box(0, s0, z0, z1, -0.04, 0.06, BACK | TOP | BOTTOM).box(k(G.post[0]), k(G.post[1]), 0, z1, -0.04, 0.16, BACK | TOP | BOTTOM).box(d1, k(G.side[0]), 0, z1, -0.04, 0.14, BACK | TOP | BOTTOM).box(k(E1) - 0.06, rest[0], 0, z1, -0.04, 0.16, BACK | TOP | BOTTOM).box(rest[1], F.len, z0, z1, -0.04, 0.02, BACK | TOP | BOTTOM).box(d0, d1, K.floor + 2.3, z1, -0.04, 0.1, BACK);
-  F.M.use(LAYER.PLASTER, NAVY); for (const [p, q] of [[s0, s1], rest]) for (let s = p; s < q - 0.2; s += n) F.M.rect(s + 0.045, Math.min(q, s + n) - 0.045, ...strip, 0.004); F.M.rect(k(G.side[0]) + 0.02, k(E1) - 0.08, ...strip, 0.004);
-  F.M.use(LAYER.CONCRETE, '#c9c8c4').box(d0, d1, 0, K.floor, -0.1, 0.35, BACK | BOTTOM); // step before the door
-  { // the door, a leaf of grey-brown metal, stands open outwards along the pane beside it
-    const w = d1 - d0 - 0.04, h = v.pt(c0 + d1 - 0.02, tN + 0.12), e = v.pt(c0 + d1 + 0.06, tN + 0.12 + w), D = Face.between(P, h, e); D.M.use(LAYER.POWDER, '#8b857b').box(0, w, K.floor + 0.012, K.floor + 2.28, -0.022, 0.022, 0).use(LAYER.PLASTER, '#d8b63a').box(w * 0.42, w * 0.62, K.floor + 1.38, K.floor + 1.48, -0.025, 0.025, LEFT | RIGHT | TOP | BOTTOM).use(LAYER.BRUSHED, '#c5c8c8'); for (const m of [-1, 1]) D.M.box(w - 0.16, w - 0.06, K.floor + 1, K.floor + 1.02, m * 0.06 - 0.01, m * 0.06 + 0.01).box(w - 0.08, w - 0.06, K.floor + 1, K.floor + 1.02, Math.min(m * 0.022, m * 0.055), Math.max(m * 0.022, m * 0.055)); C.storeys.block([[h, e], 0.03], 0, 2.4);
+  const G = K.front, D = G.door, N = K.north, Y = N.corner, P = C.part(KEY), [, , , , , [E1], , , , [c0, tN]] = K.ring, F0 = K.floor, F = Face.between(P, v.pt(c0, tN), v.pt(G.on, tN)), k = (s) => s - c0, M = () => F.M.use(LAYER.POWDER, STEEL), HEAD = 4, OUT = 0.27, far = G.panes.reduce((p, q) => p + q), [pw0, pw1] = G.pier, [d0, d1] = D.s.map(k), m = (d0 + d1) / 2, n = D.back, [gz0, gz1, z1, h] = [...G.glass, G.head, D.head].map((z) => F0 + z), ribbon = G.ribbon.map((z) => z + F0), rest = [k(E1) + 0.15, F.len];
+  // what stands for the lounge and for the door of the corridor while nobody is near, and the painted rooms beside the lounge
+  const g = new Mesher({ rooms: true }), S = Face.between({ M: P.M, G: g, T: P.T }, v.pt(c0, tN), v.pt(G.on, tN)); S.glass(0, k(E1), F0, z1, -0.02, { room: ROOM.LOBBY, w: 5.2, sh: 3.4, d: 5.4, base: F0, tint: '#a9bab9', seed: 3 });
+  const shut = new Mesher({ cap: 16 }), [n0, n1, dz, deep] = N.door, tW = Y.t[0]; Face.between({ M: shut }, v.pt(n0, tW - 0.03), v.pt(n1, tW - 0.03)).M.use(LAYER.POWDER, CREAM).rect(0, n1 - n0, F0, F0 + dz, 0);
+  for (const x of [g.mesh(C.mats.glass, { cast: false, name: 'foyer:stand' }), shut.mesh(C.mats.surface, { cast: false, name: 'foyer:stand' })]) { C.groups.buildings.add(x); C.register(KEY, x); R.stand.push(x); }
+  F.glass(...rest, gz0, z1, n - 0.03, { room: ROOM.OFFICE, w: 4.6, sh: 3.4, d: 7, base: F0, tint: '#93a2a3', seed: 9 });
+
+  // white band up to the soffit, low plinth, smooth panels beside the automatic door, the pier
+  const Z = K.ceiling - 0.06; F.M.use(LAYER.PANEL, '#e9ebea').box(0, k(pw1), z1, HEAD, 0, OUT, BACK | TOP | RIGHT).box(k(pw1), rest[0], Z, HEAD, n - 0.03, OUT, BACK | TOP | LEFT | RIGHT).box(rest[0], F.len, z1, HEAD, 0, OUT, BACK | TOP | RIGHT).use(LAYER.CONCRETE, '#b9b9b5').box(0, F.len, 0, F0, -0.1, OUT + 0.06, BACK | BOTTOM | RIGHT);
+  M(); for (const [p, q] of [[0, k(G.mid - far) + 0.02], [k(G.mid + far) - 0.02, k(pw1)]]) F.M.box(p, q, F0, z1, 0, OUT, BACK | TOP | BOTTOM);
+  // frames before those of the room, so that they show from afar too: the sliding panes, the double door, the panes that go on behind the other rooms
+  const frame = (s0, s1, z0, z2, w, foot, head, t0, t1) => M().box(s0, s0 + w, z0, z2, t0, t1, BACK | TOP | BOTTOM).box(s1 - w, s1, z0, z2, t0, t1, BACK | TOP | BOTTOM).box(s0 + w, s1 - w, z0, foot, t0, t1 - 0.002, BACK | LEFT | RIGHT).box(s0 + w, s1 - w, head, z2, t0, t1 - 0.002, BACK | LEFT | RIGHT), blue = (s0, s1, t) => F.M.use(LAYER.PLASTER, NAVY).rect(s0, s1, ...ribbon, t);
+  sashes((u, w, o) => { frame(k(u), k(w), F0 + G.foot, z1, 0.055, gz0, gz1, o + 0.0265, o + 0.038); blue(k(u) + 0.055, k(w) - 0.055, o + 0.0105); });
+  M().box(k(pw1), d0, F0, Z, n - 0.03, OUT + 0.02, BACK | BOTTOM).box(k(D.lite), rest[0], h + 0.14, Z, n - 0.03, OUT + 0.02, BACK | BOTTOM).box(d1, rest[0], F0, h + 0.14, n - 0.03, OUT + 0.02, BACK | TOP | BOTTOM).box(d0, d1, h, h + 0.14, n - 0.03, OUT + 0.02, BACK | LEFT | RIGHT); frame(m + 0.003, d1 - 0.004, F0 + 0.012, h - 0.008, 0.07, F0 + 0.182, h - 0.078, n + 0.028, n + 0.036); blue(m + 0.073, d1 - 0.074, n + 0.0105);
+  { const c = Math.round((rest[1] - rest[0]) / 0.95), w = (rest[1] - rest[0]) / c; for (let i = 0; i < c; i++) { const s = rest[0] + i * w; frame(s, s + w, F0 + G.foot, z1, 0.04, gz0, gz1, n - 0.03, n + 0.02); blue(s + 0.04, s + w - 0.04, n - 0.026); } }
+  F.M.use(LAYER.CONCRETE, '#c9c8c4').box(d0, d1, 0, F0, 0.1, 0.62, BACK | BOTTOM); // step before the door
+  { const l = (D.s[1] - D.s[0]) / 2 - 0.01, a = v.pt(D.s[0] + 0.03, tN + OUT + 0.03), b = v.pt(D.s[0] - 0.03, tN + OUT + 0.03 + l); glassLeaf(P.M, P.T, a, b, F0 + 0.012, h - 0.008, { tone: STEEL, w: 0.07, foot: 0.17, pull: 1, grip: [0.55, 1.84], ribbon: ribbon[0], stripe: NAVY }); } // the leaf that stands open
+
+  // the corner before the door of the corridor: walls, soffit, paving, the leaf that stands open
+  {
+    const SKIN = '#c9cccb', wall = (a, b) => Face.between(P, v.pt(...a), v.pt(...b)), W0 = wall([Y.s, tW], [c0, tW]), x0 = n0 - Y.s, x1 = n1 - Y.s, l = (n1 - n0) / 2 - 0.05, U = [[Y.s, tW], [c0, tW], [c0, tN], [c0 + 0.12, tN], [c0 + 0.12, Y.t[1]], [Y.s, Y.t[1]]];
+    W0.M.use(LAYER.STUCCO, SKIN).rect(0, x0, 0, HEAD, 0).rect(x1, W0.len, 0, HEAD, 0).rect(x0, x1, F0 + dz, HEAD, 0); for (const [a, b] of [[[c0, tW], [c0, tN + OUT]], [[Y.s, Y.t[1]], [Y.s, tW]], [[c0 + 0.12, Y.t[1]], [Y.s, Y.t[1]]]]) { const f = wall(a, b); f.M.use(LAYER.STUCCO, SKIN).rect(0, f.len, 0, HEAD, 0); }
+    P.M.use(LAYER.POWDER, '#dfe2e1').cap(U.map((p) => v.pt(...p)), [], HEAD - 0.02, { up: false }); W0.M.use(LAYER.SLABS, '#a9a7a2').box(0, W0.len, 0, F0, 0, Y.paved - tW, BACK | BOTTOM | LEFT);
+    W0.M.use(LAYER.POWDER, '#cfccc4').box(x0 - 0.05, x0, F0, F0 + dz + 0.05, 0, 0.02, BACK | BOTTOM).box(x1, x1 + 0.05, F0, F0 + dz + 0.05, 0, 0.02, BACK | BOTTOM).box(x0, x1, F0 + dz, F0 + dz + 0.05, 0, 0.02, BACK | LEFT | RIGHT);
+    const h0 = v.pt(n1 - 0.055, tW + 0.03), e = v.pt(n1 - 0.01, tW + 0.03 + l), L = Face.between(P, h0, e); L.M.use(LAYER.POWDER, CREAM).box(0, L.len, F0 + 0.012, F0 + dz - 0.06, -0.022, 0.022, 0).use(LAYER.STUCCO, '#25292b'); for (const q of [-1, 1]) L.M.box(l - 0.17, l - 0.05, F0 + 0.99, F0 + 1.01, q * 0.05 - 0.01, q * 0.05 + 0.01).box(l - 0.07, l - 0.05, F0 + 0.99, F0 + 1.01, Math.min(q * 0.022, q * 0.045), Math.max(q * 0.022, q * 0.045), 0);
+    { const c = v.pt((Y.s + c0) / 2, 12.5); C.lampSpots.push({ x: c[0], y: c[1], h: 3.5, r: 6, color: '#ffe9c8', power: 0.8 }); }
   }
+  // joints of the soffit, a metre apart
+  { const z = HEAD - 0.024, E = 0.006, q = (s0, s1, t0, t1) => P.M.cap([[s0, t0], [s1, t0], [s1, t1], [s0, t1]].map((p) => v.pt(...p)), [], z, { up: false }); P.M.use(LAYER.STUCCO, '#8d9391'); for (let s = Math.ceil(Y.s + 0.3); s < G.on; s++) q(s - E, s + E, s < c0 + 0.1 ? tW : tN + OUT, Y.t[1]); for (const t of [15.2, 17.4]) q(Y.s, G.on, t - E, t + E); }
 }
 
 /** A path of [s, t] whose corners are rounded off with a radius r. */
