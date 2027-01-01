@@ -121,12 +121,12 @@ export function line(g, text, x, y, size, color, { weight = 600, align = 'left',
   g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(text, x, y);
 }
 /** Sign of the way out: somebody running through a door, an arrow beside them. `turn`: the arrow points to the right. */
-export function exitSign(g, w, h, turn = false) {
-  g.fillStyle = '#0a5a35'; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = '#7dffb0'; const s = h / 100, X = (v) => (turn ? w * 0.3 : w * 0.7) + v * s;
-  g.fillRect(X(-34), 14 * s, 68 * s, 72 * s); g.fillStyle = g.strokeStyle = '#0a5a35'; g.lineWidth = 9 * s; g.lineCap = 'round'; g.lineJoin = 'round';
+export function exitSign(g, w, h, turn = false, plate = '#0a5a35', light = '#7dffb0') {
+  g.fillStyle = plate; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = light; const s = h / 100, X = (v) => (turn ? w * 0.3 : w * 0.7) + v * s;
+  g.fillRect(X(-34), 14 * s, 68 * s, 72 * s); g.fillStyle = g.strokeStyle = plate; g.lineWidth = 9 * s; g.lineCap = 'round'; g.lineJoin = 'round';
   const m = turn ? 1 : -1, l = (...p) => { g.beginPath(); p.forEach(([x, y]) => g.lineTo(X(x * m), y * s)); g.stroke(); }; g.beginPath(); g.arc(X(9 * m), 26 * s, 7 * s, 0, 7); g.fill();
   l([4, 38], [-6, 58], [6, 68], [2, 82]); l([-6, 58], [-14, 70], [-26, 70]); l([4, 40], [18, 46], [24, 40]); l([2, 40], [-12, 42], [-16, 52]);
-  g.strokeStyle = '#7dffb0'; g.lineWidth = 10 * s; const c = turn ? w * 0.74 : w * 0.26, d = turn ? 1 : -1; g.beginPath(); g.moveTo(c - 26 * d * s, 50 * s); g.lineTo(c + 24 * d * s, 50 * s); g.moveTo(c + 6 * d * s, 32 * s); g.lineTo(c + 24 * d * s, 50 * s); g.lineTo(c + 6 * d * s, 68 * s); g.stroke();
+  g.strokeStyle = light; g.lineWidth = 10 * s; const c = turn ? w * 0.74 : w * 0.26, d = turn ? 1 : -1; g.beginPath(); g.moveTo(c - 26 * d * s, 50 * s); g.lineTo(c + 24 * d * s, 50 * s); g.moveTo(c + 6 * d * s, 32 * s); g.lineTo(c + 24 * d * s, 50 * s); g.lineTo(c + 6 * d * s, 68 * s); g.stroke();
 }
 /** A page of a talk as it might stand on a screen: bars, rings, lines, no words. */
 export function slide(g, w, h, seed) {

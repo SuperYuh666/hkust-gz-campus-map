@@ -5,7 +5,7 @@
 import { Mesher } from '../build/mesher.js';
 import { Face, ROOM } from '../build/facade.js';
 import { Interior, LAYER, FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, alarm, band, beside, cards, curtain, door, face, glassLeaf as paneLeaf, hydrant, leaf, letters, lettersWide, mound, rnd } from '../build/indoor.js';
-import { PANEL, panelled, portal } from '../build/panels.js';
+import { FOOT, PANEL, panelled, portal } from '../build/panels.js';
 import { Sheet, line, slide, whirl } from '../build/pictures.js';
 import { pathLength, resample, spline } from '../build/shape.js';
 import { CORRIDOR as K } from '../data/highbay-plan.js';
@@ -13,7 +13,7 @@ import { bicycle } from './vehicles.js';
 import { ccw } from './campus.js';
 
 const KEY = 'W1';
-const { white: WHITE, pale: PALE, ink: INK, old: OLD, seam: SEAM, glass: GLASS } = PANEL, GRANITE = `rgb(${PANEL.slabs})`, DARK = '#86817a', ALU = '#e3e6e5', RIBBON = '#155a9c', CONCRETE = '#7b716c';
+const { white: WHITE, pale: PALE, ink: INK, skirt: SKIRT, old: OLD, seam: SEAM, glass: GLASS } = PANEL, GRANITE = `rgb(${PANEL.slabs})`, DARK = '#86817a', ALU = '#e3e6e5', RIBBON = '#155a9c', CONCRETE = '#7b716c';
 
 export function buildCorridor(C) {
   const w = C.wings?.W1, hall = C.rooms?.find((r) => r.name === 'highbay'); if (!w || !hall) return;
@@ -23,6 +23,7 @@ export function buildCorridor(C) {
 
   // the two long walls: a line with the corridor on its right, and how far along it a place s lies
   const SIDE = { N: { a: P(E1, tN), b: P(E0, tN), d: (s) => E1 - s }, S: { a: P(E0, tS), b: P(E1, tS), d: (s) => s - E0 } };
+  { const [, , s1] = K.north.find((q) => q[0] === 'way'), t = tN - (K.north.find((q) => q[0] === 'closet')?.[3] ?? 0); SIDE.W = { a: P(s1, t), b: P(s1, t + 1), d: (x) => x - t }; } // west wall of the passage to W2, from its corner northwards
   /** Raised letters in the middle of a stretch of wall. */
   const write = (a, b, text, s, z, size, tone, { depth = 0.018, off = 0.014, side = tone } = {}) => { const l = dist(a, b), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; letters(I, text, (x) => [...beside(a, b, x), ...u], s - lettersWide(text, size) / 2, z, size, { depth, off, glow: false, tone, side }); };
 
@@ -53,10 +54,13 @@ export function buildCorridor(C) {
   const KIND = {
     glass: kit.glass, blue: kit.blue,
     door(k, s0, s1) { const [a, b, m, u] = setBack(k, s0, s1); door(I, a, b, m - u, m + u, F0, 2.2, { leaves: 2, back: -0.012, tone: '#e6e7e4', frame: '#d6d8d6' }); notice(a, b, m + u * 0.42); },
-    doors(k, s0, s1) { const [a, b, m, u] = setBack(k, s0, s1); door(I, a, b, m - u, m + u, F0, 2.2, { leaves: 2, lite: true, kick: '#5f5750', back: -0.012, tone: '#e6e7e4', frame: '#d6d8d6' }); notice(a, b, m - u * 0.72); if (k === 'S') { const s = (s0 + s1) / 2; bar(k, I.use(LAYER.POWDER, '#8c918f'), s - 0.18, s + 0.18, 2.72, 2.89, 0.03, 0.05); card(shining, k, s - 0.165, s + 0.165, 2.732, 2.878, 0.0545, EXIT[1]); } },
+    doors(k, s0, s1) { // flush white leaves with narrow panes and a plate of steel over their whole width, a panel over them as far as the architrave; under the ceiling a sign of the way out
+      const [a, b, m, u, z1] = setBack(k, s0, s1, k === 'S' ? 0.25 : 0.4), wood = k === 'S'; kit.leaves(a, b, z1, 2, { high: 2.05, kick: true, pane: wood ? '#a07a5a' : '#565b5c' }); if (!wood) { notice(a, b, m - u * 0.72); return; }
+      for (const [z0, z2, tone] of [[0.41, 0.68, '#7c624f'], [0.68, 0.92, '#4a3a31']]) for (const e of [-1, 1]) face(I.use(LAYER.GLOSS, tone), a, b).rect(m + e * 0.325 - 0.082, m + e * 0.325 + 0.082, F0 + z0, F0 + z2, 0.0158); const s = (s0 + s1) / 2; bar(k, I.use(LAYER.POWDER, '#8c918f'), s - 0.17, s + 0.17, Z1 - 0.155, Z1 - 0.01, 0, 0.045); card(shining, k, s - 0.155, s + 0.155, Z1 - 0.147, Z1 - 0.018, 0.0495, EXIT[1]);
+    },
     closet(k, s0, s1, d) { // it stands out of the wall as far as the glass door: flush doors, small plates of brass; its end is a wall of the passage beside it
-      const [a, b, l] = sub(k, s0, s1, d), g = k === 'S' ? 1 : -1, t0 = k === 'S' ? tS : tN, end = (g > 0 ? [t0, t0 + d] : [t0 - d, t0]).map((t) => P(s0, t)); R.wall(I.use(LAYER.POWDER, WHITE), a, b, F0, Z1); R.wall(I.use(LAYER.POWDER, WHITE), ...end, F0, Z1); band(I.use(LAYER.POWDER, INK), [a, b], 0, 0.013, F0, F0 + 0.13); band(I.use(LAYER.POWDER, INK), end, 0, 0.013, F0, F0 + 0.13);
-      I.use(LAYER.STUCCO, SEAM); for (const s of [s0 + 0.2, (s0 + s1) / 2 + 0.05, s1 - 0.12]) lay(k, I, s - 0.003, s + 0.003, F0 + 0.13, 2.45, d + 0.0042); lay(k, I, s0 + 0.2, s1 - 0.12, 2.447, 2.453, d + 0.0042); I.use(LAYER.BRUSHED, '#a58a62'); for (const s of [s1 - 0.84, s1 - 0.66, s1 - 0.42]) bar(k, I, s - 0.045, s + 0.045, 1.42, 1.51, d, d + 0.012);
+      const [a, b, l] = sub(k, s0, s1, d), g = k === 'S' ? 1 : -1, t0 = k === 'S' ? tS : tN, end = (g > 0 ? [t0, t0 + d] : [t0 - d, t0]).map((t) => P(s0, t)); R.wall(I.use(LAYER.POWDER, WHITE), a, b, F0, Z1); R.wall(I.use(LAYER.POWDER, WHITE), ...end, F0, Z1); band(I.use(LAYER.POWDER, SKIRT), [a, b], 0, 0.013, F0, F0 + FOOT); band(I.use(LAYER.POWDER, SKIRT), end, 0, 0.013, F0, F0 + FOOT);
+      I.use(LAYER.STUCCO, SEAM); for (const s of [s0 + 0.2, (s0 + s1) / 2 + 0.05, s1 - 0.12]) lay(k, I, s - 0.003, s + 0.003, F0 + FOOT, 2.45, d + 0.0042); lay(k, I, s0 + 0.2, s1 - 0.12, 2.447, 2.453, d + 0.0042); I.use(LAYER.BRUSHED, '#a58a62'); for (const s of [s1 - 0.84, s1 - 0.66, s1 - 0.42]) bar(k, I, s - 0.045, s + 0.045, 1.42, 1.51, d, d + 0.012);
     },
     leaf(k, s0, s1) { plain(k, s0, s1); const { a, b } = SIDE[k], [p, q] = span(k, s0, s1); door(I, a, b, p + 0.01, q - 0.01, F0, 2.05, { back: -0.02, tone: '#e4e5e2', frame: '#d2d4d2' }); bar(k, I.use(LAYER.BRUSHED, '#a89c8c'), s0 - 0.22, s0 - 0.12, 1.34, 1.46, 0, 0.012); },
     steel(k, s0, s1, D, top) { // portal of black steel, behind it a recess lined with stainless steel; over it the glass and the frame of the wall go on
@@ -74,7 +78,7 @@ export function buildCorridor(C) {
     },
     way(k, s0, s1, D) { if (D) passage(k, s0, s1, D); },
     rear() { rear(); },
-    mural(k, s0, s1) { stop(k, s0, s1); band(I.use(LAYER.POWDER, INK), sub(k, s0, s1).slice(0, 2), 0, 0.013, F0, F0 + 0.13); lay(k, I.use(LAYER.POWDER, WHITE), s0, s1, F0, Z1); const [a, b] = sub(k, s0, s1, 0.006); R.picture(curtain([{ pts: [a, b], z0: F0 + 0.13, z1: Z1 - 0.03 }]), whirl(1280, 736, 29)); },
+    mural(k, s0, s1) { stop(k, s0, s1); band(I.use(LAYER.POWDER, SKIRT), sub(k, s0, s1).slice(0, 2), 0, 0.013, F0, F0 + FOOT); lay(k, I.use(LAYER.POWDER, WHITE), s0, s1, F0, Z1); const [a, b] = sub(k, s0, s1, 0.006); R.picture(curtain([{ pts: [a, b], z0: F0 + FOOT, z1: Z1 - 0.03 }]), whirl(1280, 736, 29)); },
     hall(k, s0, s1) { // opening of the hall under the court: a white frame, a white panel over it; its leaves lie folded back on the far side
       const [a, b, l] = sub(k, s0, s1), D = U.t - tN, z1 = 2.8, F = () => face(I, a, b); R.wall(I.use(LAYER.PLASTER, WHITE), a, b, F0, Z1, [[0, l, F0, z1]], D); I.use(LAYER.POWDER, '#e2e3df'); F().box(-0.12, 0, F0, z1 + 0.1, 0, 0.02, BACK | BOTTOM).box(l, l + 0.12, F0, z1 + 0.1, 0, 0.02, BACK | BOTTOM).box(0, l, z1, z1 + 0.1, 0, 0.02, BACK | LEFT | RIGHT);
       I.use(LAYER.GLOSS, '#dfe7e6'); F().box(0.02, l - 0.02, 2.33, z1 - 0.02, -0.2, -0.17, 0); I.use(LAYER.GALV, '#8f9392').tube([[...beside(a, b, l * 0.4, -0.14), z1], [...beside(a, b, l * 0.4, -0.14), 2.25]], 0.012, 6); I.use(LAYER.POWDER, '#c9ccca'); F().box(l * 0.4 - 0.24, l * 0.4 + 0.24, 2.23, 2.27, -0.19, -0.12);
@@ -96,7 +100,7 @@ export function buildCorridor(C) {
   /** Passage that leaves the corridor at a right angle: walls, floor, ceiling, lamps lying across it. */
   function passage(k, s0, s1, D) {
     const g = k === 'S' ? -1 : 1, t0 = k === 'S' ? tS : tN, t1 = t0 + g * D, q = k === 'S' ? [[s0, t0], [s0, t1], [s1, t1], [s1, t0]] : [[s1, t0], [s1, t1], [s0, t1], [s0, t0]], old = s0 > K.steel.s, tone = old || k === 'N' ? WHITE : '#e6ddca', ring = q.map((p) => P(...p));
-    for (let i = 0; i < 3; i++) { R.wall(I.use(LAYER.PLASTER, tone), ring[i], ring[i + 1], F0, Z1); if (old) foot(ring[i], ring[i + 1]); else band(I.use(k === 'S' ? LAYER.BRUSHED : LAYER.POWDER, k === 'S' ? OLD : INK), [ring[i], ring[i + 1]], 0, 0.014, F0, F0 + 0.13); }
+    for (let i = 0; i < 3; i++) { R.wall(I.use(LAYER.PLASTER, tone), ring[i], ring[i + 1], F0, Z1); if (old) foot(ring[i], ring[i + 1]); else band(I.use(k === 'S' ? LAYER.BRUSHED : LAYER.POWDER, k === 'S' ? OLD : SKIRT), [ring[i], ring[i + 1]], 0, 0.014, F0, F0 + (k === 'S' ? 0.13 : FOOT)); }
     I.use(LAYER.EPOXY, old ? '#b9b2a6' : PALE).cap(ring, [], F0); top.use(LAYER.PLASTER, '#e6e5e0').cap(ring, [], Z1, { up: false }); const m = (s0 + s1) / 2, half = Math.min(0.62, (s1 - s0) / 2 - 0.15);
     for (let x = 1.7; x < D - 0.5; x += 2.4) { const t = t0 + g * x; top.use(LAYER.GLOW, '#fff8ea'); box(top, m - half, m + half, t - 0.05, t + 0.05, Z1 - 0.014, Z1 - 0.006, TOP); top.use(LAYER.STUCCO, '#54585a'); box(top, s0, s1, t + 0.6, t + 0.61, Z1 - 0.0045, Z1 - 0.004, TOP); }
     ways.push(k === 'S' ? rect(s0, s1, t1, t0 + 0.02) : rect(s0, s1, t0 - 0.02, t1));
@@ -154,9 +158,7 @@ export function buildCorridor(C) {
   box(I.use(LAYER.GLOSS, '#c0281f'), K.red - 0.23, K.red + 0.23, tS + 0.03, tS + 0.29, F0, F0 + 0.62, BOTTOM); box(I.use(LAYER.POWDER, '#8f1d17'), K.red - 0.24, K.red + 0.24, tS + 0.02, tS + 0.3, F0 + 0.5, F0 + 0.53); plan.block([[P(K.red - 0.1, tS + 0.16), P(K.red + 0.1, tS + 0.16)], 0.16], 0, 0.7);
   card(printed, 'N', ...K.plan, 1.36, 2.08, 0.012, kit.storeys());
   kit.hall('S', K.label);
-  { // on the wall of the passage to the north: which rooms lie there
-    const q = K.north.find((x) => x[0] === 'way'); const t = tN - (K.north.find((x) => x[0] === 'closet')?.[3] ?? 0); printed.push([P(q[2] - 0.006, t + 0.02), P(q[2] - 0.006, t + 1.32), 1.3, 1.66, kit.rooms(0)]);
-  }
+  kit.rooms('W', tN - 0.235, 0, 1.46); // on the wall of the passage to the north: which rooms lie there
 
   // ---------------------------------------------------------------- across the corridor
   top.use(LAYER.BRUSHED, '#c9cccb'); box(top, K.joint - 0.07, K.joint + 0.07, tS, tN, Z1 - 0.012, Z1 - 0.004, TOP); for (const q of K.hung) hang(...q); // aluminium joint, signs

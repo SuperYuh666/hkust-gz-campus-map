@@ -43,27 +43,47 @@ export const LABS = {
   floor: 0.1, ceiling: 2.92, south: -15.55, north: -12.75, end: 95.7, // where it goes on as LINK, whose north wall stands 0.2 m further in
   // W2's portal of bronze-coloured steel: front, plane of the doors, back; its sides; doors [t0, t1, head]; soffit. Both leaves stand open
   portal: { s: [49.52, 50.45, 50.72], t: [-15.42, -12.75], door: [-14.95, -13.22, 2.2], soffit: 2.62, both: true },
-  // in the two walls, outwards: glass: white glass in a black frame · door: recess with a door [leaves, its look: 1 with a pane, 2 with a yellow edge; sign over it] · way: passage · leaf: flush door · bay: recess [depth]
+  // in the two walls, outwards: glass: white glass, standing out of the wall as a box with dark sides · door: recess with flush leaves [how many; their look: 0 as high as the recess, 1 with a panel over them,
+  // narrow panes and a plate of steel, 2 the same with light behind the panes and papers on them, 3 without panes; place of a sign over it, 0: none; depth] · way: passage · leaf: flush door · bay: recess [depth].
+  // Read a second time from both walls and the ceiling unrolled out of all stills of the third video, each thing on the plane it lies in: the glass stands 0.09 m before the wall
   walls: {
-    S: [['glass', 50.78, 53.8], ['door', 53.8, 54.75, 1, 0], ['glass', 56.55, 60.45], ['door', 62.15, 63.9, 2, 0], ['door', 64.95, 66.65, 2, 0], ['glass', 66.65, 70.1], ['door', 70.1, 71.8, 2, 1], ['glass', 74, 77.15], ['way', 78.97, 81.27]],
-    N: [['door', 51.6, 53.4, 2, 0], ['door', 60.35, 62.3, 2, 0, 1], ['door', 66.25, 68.1, 2, 2], ['door', 75.2, 77.1, 2, 1], ['door', 78.9, 80.6, 2, 1, 1], ['leaf', 86.4, 87.4], ['bay', 93.5, 95.7, 0.95]],
+    S: [['glass', 50.78, 53.78], ['door', 53.78, 54.87, 1, 0, 0, 0.32], ['glass', 56.76, 60.48], ['door', 62.37, 64.43, 2, 0, 0, 0.46], ['door', 65.19, 67.27, 2, 0, 0, 0.42], ['glass', 67.27, 70.1], ['door', 70.1, 72.19, 2, 1, 0, 0.24], ['glass', 74.2, 77.12], ['way', 78.97, 81.27]],
+    N: [['door', 51.6, 53.65, 2, 0, 0, 0.28], ['door', 60.6, 62.63, 2, 3, 61.63, 0.22], ['door', 66.48, 68.57, 2, 2, 0, 0.26], ['door', 75.4, 77.41, 2, 2, 0, 0.32], ['door', 79.1, 81.08, 2, 1, 79.9, 0.32], ['leaf', 86.05, 86.85], ['bay', 93.5, 95.7, 0.95]],
   },
-  screens: [['S', 51.37, 52.75, 1], ['S', 57.95, 59.35, 0], ['S', 68, 69.4, 1], ['S', 75, 76.4, 1]], screen: [1.17, 2.05],
-  tablets: [['S', 61.92], ['N', 53.82], ['N', 65.98], ['N', 74.9]], readers: [['S', 55], ['S', 69.75], ['N', 62.6], ['N', 78.55]], signs: [['S', 56.1], ['S', 68.25], ['S', 76.75], ['S', 85.6]], bells: [['N', 54.25], ['N', 69.05], ['N', 91.9]], hydrants: [['N', 69.5, 70.5], ['S', 90.2, 91.05]],
-  name: ['N', 78.72], // the name of the hall in blue, beside the door opposite the passage
-  joint: 78.7, shutter: { s: [81.55, 82.05], field: [81.2, 82.45] }, hung: [80.75, -14.2, 2.45], // strip of aluminium in the ceiling; roller shutter: its case, the field to keep clear; sign of the way out
-  pier: [86.35, 88.55, 0.4], hatch: [88.8, 89.75, -15.5, -14.6], // box that stands out of the south wall; lid in the floor behind it
+  screens: [['S', 51.35, 52.71, 1], ['S', 57.88, 59.27, 0], ['S', 67.91, 69.28, 1], ['S', 74.91, 76.28, 1]], screen: [1.19, 2.04], // each as wide as the pane it is let into
+  tablets: [['S', 62], ['N', 53.83], ['N', 66.04], ['N', 74.95]], readers: [['S', 55.07], ['S', 69.71], ['N', 62.78]], keys: ['N', 78.75, 1.57], signs: [['S', 56.33], ['S', 68.17], ['S', 76.36], ['S', 85.6]], bells: [['N', 54.24], ['N', 69.06], ['N', 91.9]], hydrants: [['N', 69.72, 70.49], ['S', 90.2, 91.05]],
+  name: ['N', 78.92], // the name of the hall in blue, beside the door opposite the passage
+  shutter: { s: [81.46, 81.81], face: 81.27, field: [80.99, 82.14] }, hung: [79.93, -14.2, 2.43], amber: [76.28, -12.98], // roller shutter: its posts, the front of its case, the field to keep clear; sign of the way out; a small amber lamp under the ceiling
+  // box that stands out of the south wall; lid in the floor before it; two small lids at the wall; joint across the floor and three outlets in it
+  pier: [86.45, 88.45, 0.4], hatch: [86.65, 88.4, -15.14, -14.65], lids: [[78.58, -15.47], [84.5, -15.47]], seam: 59.5, outlets: [[56.1, -12.86], [57.5, -12.97], [65.3, -12.82]],
   stand: [95.15, -14.95, 0.9, 8], // stand with a poster [s, t, width, degrees]
-  // ceiling as in W1: joints along, joints across every 1.2 m from the first, lines of light [t, from, to, first lamp, 1: without gaps], grille, cameras
-  joints: [-13.9, -14.5], tiles: 50.96, lamps: [[-13.35, 50.95, 81.4, 52.2, 0], [-15, 50.95, 78.5, 51, 1], [-15, 78.9, 81.4, 79.1, 0], [-13.35, 82.2, 95.5, 82.5, 0], [-15, 82.2, 95.5, 83.7, 0]], lamp: [1.35, 2.4], grilles: [[67.8, 69.6, -13.87, -13.42]], domes: [[59.4, -14.2], [77.6, -14.2], [90.1, -14.2]],
-  // passage to W1, square to W2 in its northern part and to W1 in the southern one, where places are given in W1's frame. Sides [s in W2, s in W1]; where it ends [t in W1]
+  // ceiling. Joints along it, the outer ones beside the lines of light; across it from the first one every so many metres, and where they begin again behind the shutter; in the middle row a tile of half the length across two of them; strip of metal at the joint of the building
+  joints: [-13.317, -13.9, -14.5, -15.078], tiles: [51.71, 1.194, 83.08], narrow: [[66.05, -14.5, -13.9], [69.65, -14.5, -13.9]], joint: 78.66,
+  // lines of light [t, from, to, its lit stretches, or the first lamp where they follow each other evenly]: the northern one is broken by the grilles, both at the joint and before the shutter
+  lamps: [
+    [-13.385, 50.95, 67.3, [[50.95, 51.8], [52.76, 54.17], [55.14, 56.56], [57.55, 58.91], [59.89, 61.31], [62.27, 63.69], [64.67, 66.06]]], [-13.385, 69.7, 77.96, [[69.71, 70.97], [71.95, 73.3], [74.28, 75.66], [76.62, 77.91]]], [-13.385, 78.86, 80.04, []], [-13.385, 81.9, 95.5, 81.9],
+    [-15.01, 50.95, 77.96, [[51.5, 55.3], [56.3, 60.16], [61.14, 64.91], [65.86, 69.69], [70.58, 71.95], [72.93, 76.68]]], [-15.01, 78.86, 80.03, [[78.86, 80.03]]], [-15.01, 81.94, 95.5, 82.97],
+  ], lamp: [1.35, 2.39], grilles: [[67.91, 68.49, -13.9, -13.36], [68.51, 69.09, -13.9, -13.36], [69.11, 69.69, -13.9, -13.36]],
+  // in the middle row: detectors, flat discs [s, radius], sprinklers, cameras; beyond the shutter continued at the same distances
+  above: { t: -14.19, smoke: [57.05, 72.55, 82.8, 92.5], discs: [[56.15, 0.05], [56.66, 0.04], [58.28, 0.09], [61.91, 0.05], [63.45, 0.06], [65.45, 0.05], [67.89, 0.05], [69.05, 0.09], [71.8, 0.05], [73.8, 0.05], [75.05, 0.05], [79.56, 0.055], [79.76, 0.04], [82.08, 0.05]], heads: [52, 55.54, 59.11, 62.67, 66.14, 69.68, 73.2, 76.7, 80.37, 83.4, 86.9, 90.4, 93.9], domes: [79.05, 80, 83.8, 90.1] },
+  // passage to W1: the northern part is square to W2, the southern one runs along W1 (0.4 degrees off), and places in it are given in W1's frame. Measured a second time from the walk back through it (a third
+  // video of the same day): all its stills in one scale, its walls and its ceiling unrolled from them; both videos agree along the east wall within 0.05 m, while the first had put what stands in the west wall 1.1 m too
+  // far south. Sides [s in W2, s in W1 where it ends]; bends, t in W1: the east wall turns in a curve between two places, the west wall in an edge; where it ends [t in W1]; glass front from here on [t in W2]
   passage: {
-    east: [78.97, 82.25], west: [81.27, 84.6], end: 21.52, glass: -24.86, // where the glass front begins, t in W2
+    east: [78.97, 82.25], west: [81.27, 84.6], bend: { east: 32.6, round: [33.16, 32.06], west: 32.23 }, end: 21.52, glass: -24.3,
     name: ['MCPF', '材料表征与制备中央实验室', 'Materials Characterization and Preparation Facility'], // as it stands on the blue panel
-    // northern part, by t of W2: recess in the east wall [t0, t1, depth], hidden hydrant, bell, door in a recess, tablet; in the west wall the wall steps back [t0, t1, by], double door of steel, tablet, name plates
-    north: { recess: [-19.82, -18.2, 0.45], hydrant: [-20.99, -20.21], bell: -21.96, door: [-23.37, -22.29], tablet: -23.63, back: [-21.87, -19.89, 1.1], steel: [-23.81, -22.25, 2.13], pad: -24.06, plates: -24.86 },
-    // southern part, by t of W1. West: glass front, its bronze-coloured entrance, blue panel beside it, end of the glass, bay [t0, t1, depth]; east: recess, white glass door across (its east leaf open towards the south), hydrant, door in a recess, tablet, bells
-    south: { front: [27.8, 34.1], entrance: [30.4, 31.99], blue: 29.55, bay: [22.78, 23.91, 0.5], recess: [28.36, 29.81, 0.5], sign: 31.59, bells: [30.24, 23.2], switch: 27.93, across: 27.7, hydrant: [26.2, 26.95], door: [23.91, 25.92], tablet: 23.53, west: 22.68 },
-    lamps: { n: 80.19, s: 83.69, lit: [[-18.7, -17.4], [-21.1, -19.4], [-25.4, -21.9]], turned: [[32.6, 28.5], [27, 26.1], [25.7, 22]] }, cart: [33.15, 31.95], // line of light in both parts, its lit stretches; cleaner's cart before the glass
+    // northern part, by t of W2. East wall: recess with a door [t0, t1, depth], hidden hydrant, bell, door in a recess with its head, tablet; west wall: deep recess with beige sides, double door of steel [t0, t1, head], tablet, board of
+    // clear acrylic with a heading in gold, sign of the rooms [foot of its line] and the keys over it [t, height]
+    north: { recess: [-19.82, -18.2, 0.4], hydrant: [-20.99, -20.21], bell: -21.96, door: [-23.34, -22.25, 2.54], tablet: -23.58, back: [-20.71, -18.72, 1.1], steel: [-22.75, -21.15, 2.16], pad: -22.98, board: -23.93, rooms: -15.77, keys: [-15.79, 1.54] },
+    // southern part, by t of W1. West wall: glass front, blue panel in it, bronze-coloured entrance as far as the bend; east wall: recess with a door [t0, t1, depth], red button, siren over the recess with a lamp beside it,
+    // white glass door across (its east leaf open towards the south), hydrant, door in a recess, tablet, bell; low signs of the way out in both walls
+    south: { front: 27.75, blue: 29.57, entrance: [30.35, 32.23], recess: [28.3, 29.97, 0.4], button: 30.21, siren: [29.25, 29.02], bell: 23.07, sign: 31.72, switch: [27.99, 1.44], across: 27.69, hydrant: [26.09, 26.87], door: [23.66, 25.79], tablet: 23.41, west: 22.4 },
+    // ceiling: line of light in both parts [distance from the east wall], where it bends [t in W1], its lit stretches; joints along it [distances from the east wall], across it from the bend on, every so many metres to the
+    // north [step, last one, t in W2], to the south [t in W1]; grilles [s0, s1, t0, t1 in W2]; detectors, small discs, sprinklers and a camera, [s, t] in W2 up to the bend and in W1 behind it
+    light: { off: [1.24, 1.51], bend: 30.88, north: [[-18.32, -17.15], [-20.71, -19.26], [-25.54, -21.7], [null, -26.55]], south: [[null, 28.45], [26.91, 21.7]] },
+    joints: { north: [0.56, 1.8], south: [0.23, 0.85, 2.1], step: 1.2275, last: -16.8, cross: [29.75, 28.52, 26.56, 25.35, 24.17, 22.99, 21.79] }, grilles: [[79.55, 80.13, -18.12, -17.5], [79.55, 80.13, -18.76, -18.17]],
+    smoke: { north: [[79.82, -19.05], [79.83, -26.1]], south: [[83.38, 23.2]] }, discs: { north: [[79.83, -23.7, 0.1], [79.89, -22.55, 0.045], [79.83, -24.65, 0.05], [79.83, -20.05, 0.045], [79.83, -20.25, 0.05]], south: [[83.49, 30.24, 0.05], [83.45, 28.1, 0.045], [83.44, 25.92, 0.05], [83.4, 24.3, 0.05]] },
+    heads: { north: [[80.44, -17.85], [80.4, -21.45], [80.4, -25.1]], south: [[83.455, 29.47], [83.53, 23.7]] }, dome: [82.62, 30.73],
+    cart: [80.55, 81.05, -25.8, -24.8], // cleaner's cart before the glass, its sides and ends in W2
   },
 };
